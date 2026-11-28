@@ -137,6 +137,16 @@ else
                     </div>
                     <div class="col-12 mt-3">
                         <div class="form-check form-switch">
+                            <InputCheckbox @bind-Value="SettingsModel.FriendsScreens" class="form-check-input"
+                                           id="friendsScreens" />
+                            <label class="form-check-label" for="friendsScreens">Friends: separate screens</label>
+                            <div class="form-text text-white">
+                                Keeps the buildplate list to the player's own buildplates and serves friends and friends online on their own lists. Needs a client with the friends screens.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 mt-3">
+                        <div class="form-check form-switch">
                             <InputCheckbox @bind-Value="SettingsModel.OnlyAllowLocalLogin" class="form-check-input"
                                            id="onlyAllowLocalLogin" />
                             <label class="form-check-label" for="onlyAllowLocalLogin">Only Allow Local Login</label>
@@ -525,6 +535,7 @@ else
         SettingsModel.HealthResetsEachSession = source.HealthResetsEachSession ?? false;
         SettingsModel.FriendsEnabled = source.FriendsEnabled ?? false;
         SettingsModel.FriendsOwnPlateTitles = source.FriendsOwnPlateTitles ?? false;
+        SettingsModel.FriendsScreens = source.FriendsScreens ?? false;
     }
 
     private void HandleSave()
@@ -560,6 +571,7 @@ else
         settings.HealthResetsEachSession = SettingsModel.HealthResetsEachSession;
         settings.FriendsEnabled = SettingsModel.FriendsEnabled;
         settings.FriendsOwnPlateTitles = SettingsModel.FriendsOwnPlateTitles;
+        settings.FriendsScreens = SettingsModel.FriendsScreens;
 
         settings.Save(Settings.DefaultPath);
         Log.Information("Settings Saved Successfully!");
@@ -650,6 +662,8 @@ else
         public bool FriendsEnabled { get; set; }
 
         public bool FriendsOwnPlateTitles { get; set; }
+
+        public bool FriendsScreens { get; set; }
 
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {

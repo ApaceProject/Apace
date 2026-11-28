@@ -95,7 +95,72 @@ internal sealed class BuildplatesController : ApaceControllerBase
             );
         }).Where(ownedBuildplate => ownedBuildplate is not null));
 
-        return EarthJson(await AddFriendRowsAsync(playerId, ownedBuildplates, cancellationToken));
+        return EarthJson(await ComposeBuildplateListAsync(playerId, ownedBuildplates, cancellationToken));
+    }
+
+    internal static async Task<OwnedBuildplate[]> ComposeBuildplateListAsync(string playerId, OwnedBuildplate[] ownedBuildplates, CancellationToken cancellationToken)
+    {
+        if (!Program.FriendsScreens)
+        {
+            return await AddFriendRowsAsync(playerId, ownedBuildplates, cancellationToken);
+        }
+
+        Program.Friends?.QueueTouch(playerId);
+        return ownedBuildplates;
+    }
+
+    [HttpGet("buildplatef")]
+    public async Task<Results<ContentHttpResult, BadRequest, NotFound>> GetFriendsPage(CancellationToken cancellationToken)
+        => await GetFriendScreenAsync(online: false, cancellationToken);
+
+    [HttpGet("buildplateo")]
+    public async Task<Results<ContentHttpResult, BadRequest, NotFound>> GetFriendsOnline(CancellationToken cancellationToken)
+        => await GetFriendScreenAsync(online: true, cancellationToken);
+
+    private async Task<Results<ContentHttpResult, BadRequest, NotFound>> GetFriendScreenAsync(bool online, CancellationToken cancellationToken)
+    {
+        string? playerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(playerId))
+        {
+            return TypedResults.BadRequest();
+        }
+
+        if (!Program.FriendsScreens)
+        {
+            return TypedResults.NotFound();
+        }
+
+        return EarthJson(await BuildFriendScreenAsync(playerId, online, cancellationToken));
+    }
+
+    internal static async Task<OwnedBuildplate[]> BuildFriendScreenAsync(string playerId, bool online, CancellationToken cancellationToken, Func<FriendRow, CancellationToken, Task<string>>? previewLoader = null)
+    {
+        if (Program.FriendRows is not { } friendRows || Program.Friends is not { } friends)
+        {
+            return [];
+        }
+
+        try
+        {
+            friends.QueueTouch(playerId);
+            IReadOnlyList<FriendRow> rows = online
+                ? await friendRows.ListOnlineAsync(playerId, cancellationToken)
+                : await friendRows.ListPageAsync(playerId, cancellationToken);
+
+            previewLoader ??= GetFriendRowPreviewAsync;
+            var models = new Dictionary<string, string>();
+            foreach (FriendRow row in rows)
+            {
+                models[row.Id] = online ? await previewLoader(row, cancellationToken) : "";
+            }
+
+            return FriendRows.ComposeScreen(rows, row => models[row.Id], DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            Log.Warning(exception, $"Could not build the {(online ? "friends online" : "friends")} list of player {playerId}");
+            return [];
+        }
     }
 
     internal static async Task<OwnedBuildplate[]> AddFriendRowsAsync(string playerId, OwnedBuildplate[] ownedBuildplates, CancellationToken cancellationToken, Func<FriendRow, CancellationToken, Task<string>>? previewLoader = null)
@@ -158,6 +223,8 @@ internal sealed class BuildplatesController : ApaceControllerBase
         }
     }
 
+    internal const string ActionDoneBody = "{\"namespace\":\"genoa\",\"code\":\"DistanceTooFar\",\"message\":\"\",\"customData\":{}}";
+
     internal static async Task<Results<ContentHttpResult, InternalServerError, NotFound, BadRequest>> HandleFriendRowAsync(string playerId, string rowId, bool play, CancellationToken cancellationToken)
     {
         RowActionResult result = play
@@ -167,7 +234,9 @@ internal sealed class BuildplatesController : ApaceControllerBase
         if (result.Kind != RowActionKind.Join || result.Instance is null)
         {
             Log.Information($"Friend row {rowId} of player {playerId} ({(play ? "play" : "build")}): {result.Kind}");
-            return TypedResults.NotFound();
+            return result.Kind == RowActionKind.Done && Program.FriendsScreens
+                ? TypedResults.Content(ActionDoneBody, "application/json", Encoding.UTF8, StatusCodes.Status400BadRequest)
+                : TypedResults.NotFound();
         }
 
         return await JoinAsGuestAsync(playerId, result.Instance, $"friend row {rowId}", cancellationToken, requireHostPresent: true);

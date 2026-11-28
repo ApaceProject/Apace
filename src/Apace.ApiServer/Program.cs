@@ -37,6 +37,7 @@ public static class Program
     internal static bool HealthResetsEachSession { get; private set; }
     internal static bool FriendsEnabled { get; private set; }
     internal static bool FriendsOwnPlateTitles { get; set; }
+    internal static bool FriendsScreens { get; set; }
     internal static bool LivePersonaCatalogEnabled { get; private set; }
 
     /// <summary>
@@ -78,6 +79,9 @@ public static class Program
 
         [Option("local-login-only", Default = false, Required = false, HelpText = "Whether to only allow local accounts, or also allow microsoft accounts")]
         public bool LocalLoginOnly { get; set; }
+
+        [Option("friends-screens", Default = false, Required = false, HelpText = "With friends enabled: keep friend rows out of the buildplate list and serve them on the separate friends and friends-online lists")]
+        public bool FriendsScreens { get; set; }
 
         [Option("health-resets-each-session", Default = false, Required = false, HelpText = "Start every session at full health and leave the stored health at full, so damage never carries over to the map")]
         public bool HealthResetsEachSession { get; set; }
@@ -159,6 +163,7 @@ public static class Program
         HealthResetsEachSession = options.HealthResetsEachSession;
         FriendsEnabled = options.FriendsEnabled;
         FriendsOwnPlateTitles = options.FriendsOwnPlateTitles;
+        FriendsScreens = options.FriendsEnabled && options.FriendsScreens;
         MojangAssetsDir = Path.GetFullPath(options.MojangAssetsDir ?? Path.Combine("..", "data", "mojang-assets"));
         SkinPackCacheBudgetBytes = Math.Max(0, options.SkinPackCacheBudgetMb) * 1024 * 1024;
         Services.LivePersonaCatalog.Enabled = options.LivePersonaCatalog;
@@ -474,6 +479,7 @@ public static class Program
             Friends = new Services.FriendsService(DB, new Services.AccountPlayerDirectory(host.Services.GetRequiredService<IServiceScopeFactory>()), buildplateInstancesManager);
             FriendRows = new Services.FriendRows(
                 Friends,
+                screens: FriendsScreens,
                 allowInvite: playerId => Utils.RateLimiter.IsAllowed($"friend_invite:{playerId}", 20, TimeSpan.FromHours(1)),
                 allowAction: playerId => Utils.RateLimiter.IsAllowed($"friend_row:{playerId}", 30, TimeSpan.FromMinutes(1)));
             buildplateInstancesManager.PlayerPresenceChanged += (instanceId, playerId) => _ = Task.Run(async () =>

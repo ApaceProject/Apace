@@ -43,6 +43,7 @@ public sealed class Settings
         HealthResetsEachSession = false,
         FriendsEnabled = false,
         FriendsOwnPlateTitles = false,
+        FriendsScreens = false,
         BridgePort = 19132,
         LivePersonaCatalog = true,
         PersonaLegacyCosmetics = true,
@@ -83,6 +84,7 @@ public sealed class Settings
     public bool? HealthResetsEachSession { get; set; }
     public bool? FriendsEnabled { get; set; }
     public bool? FriendsOwnPlateTitles { get; set; }
+    public bool? FriendsScreens { get; set; }
 
     public ushort? BridgePort { get; set; }
 
@@ -432,6 +434,7 @@ public sealed class Settings
 
         settings.FriendsEnabled ??= Default.FriendsEnabled;
         settings.FriendsOwnPlateTitles ??= Default.FriendsOwnPlateTitles;
+        settings.FriendsScreens ??= Default.FriendsScreens;
 
         if (settings.OnlyAllowLocalLogin is null)
         {

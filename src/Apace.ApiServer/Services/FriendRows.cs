@@ -33,6 +33,7 @@ public sealed class FriendRows
     public const string IdPrefix = "f1f1f1f1-f1f1-5";
     public const string OwnPlateTitle = "Your buildplate";
     public const int MaxPlayerRows = 30;
+    public const int MaxScreenTitleLength = 24;
 
     private const long RemoveConfirmWindowMs = 30_000;
     private const long ListCacheMs = 30_000;
@@ -46,12 +47,14 @@ public sealed class FriendRows
     private readonly Func<long> _clock;
     private readonly Func<string, bool> _allowInvite;
     private readonly Func<string, bool> _allowAction;
+    private readonly bool _screens;
     private readonly ConcurrentDictionary<string, long> _pendingRemovals = [];
     private readonly ConcurrentDictionary<string, CacheEntry> _cache = [];
     private readonly ConcurrentDictionary<string, int> _generations = [];
 
-    public FriendRows(FriendsService friends, byte[]? secret = null, Func<long>? clock = null, Func<string, bool>? allowInvite = null, Func<string, bool>? allowAction = null)
+    public FriendRows(FriendsService friends, byte[]? secret = null, Func<long>? clock = null, Func<string, bool>? allowInvite = null, Func<string, bool>? allowAction = null, bool screens = false)
     {
+        _screens = screens;
         _friends = friends;
         _secret = secret ?? RandomNumberGenerator.GetBytes(32);
         _clock = clock ?? (() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
@@ -83,6 +86,18 @@ public sealed class FriendRows
         _cache[viewerId] = new CacheEntry(now, rows, _generations.GetValueOrDefault(viewerId) != generation);
         return rows;
     }
+
+    public async Task<IReadOnlyList<FriendRow>> ListPageAsync(string viewerId, CancellationToken cancellationToken = default)
+        => PageRows(await ListAsync(viewerId, cancellationToken));
+
+    public async Task<IReadOnlyList<FriendRow>> ListOnlineAsync(string viewerId, CancellationToken cancellationToken = default)
+        => OnlineRows(await ListAsync(viewerId, cancellationToken));
+
+    internal static IReadOnlyList<FriendRow> PageRows(IEnumerable<FriendRow> rows)
+        => [.. rows.Where(row => row.Kind != FriendRowKind.FriendSession)];
+
+    internal static IReadOnlyList<FriendRow> OnlineRows(IEnumerable<FriendRow> rows)
+        => [.. rows.Where(row => row.Kind == FriendRowKind.FriendSession)];
 
     public async Task<RowActionResult> PlayAsync(string viewerId, string rowId, CancellationToken cancellationToken = default)
     {
@@ -136,6 +151,8 @@ public sealed class FriendRows
                 return await DoneAsync(viewerId, row, _friends.DeclineAsync(viewerId, row.TargetId, cancellationToken));
             case FriendRowKind.InviteOut:
                 return await DoneAsync(viewerId, row, _friends.CancelAsync(viewerId, row.TargetId, cancellationToken));
+            case FriendRowKind.Friend when _screens:
+                return await DoneAsync(viewerId, row, _friends.RemoveAsync(viewerId, row.TargetId, cancellationToken));
             case FriendRowKind.Friend:
                 string key = RemovalKey(viewerId, row.TargetId);
                 long now = _clock();
@@ -188,7 +205,20 @@ public sealed class FriendRows
         return [.. result];
     }
 
-    internal static OwnedBuildplate ToOwnedBuildplate(FriendRow row, int order, string model, long lastUpdated)
+    internal static OwnedBuildplate[] ComposeScreen(IReadOnlyList<FriendRow> rows, Func<FriendRow, string> modelOf, long now)
+        => [.. rows.Select((row, index) => ToOwnedBuildplate(row, index, modelOf(row), now, IsLockedOnScreen(row.Kind)))];
+
+    internal static bool IsLockedOnScreen(FriendRowKind kind)
+        => kind is FriendRowKind.Friend or FriendRowKind.InviteOut;
+
+    internal static string ScreenTitle(string displayName, string status)
+    {
+        string suffix = $" · {status}";
+        int room = Math.Max(1, MaxScreenTitleLength - suffix.Length);
+        return (displayName.Length > room ? displayName[..room].TrimEnd() : displayName) + suffix;
+    }
+
+    internal static OwnedBuildplate ToOwnedBuildplate(FriendRow row, int order, string model, long lastUpdated, bool locked = false)
         => new(
             row.Id,
             row.Title,
@@ -199,7 +229,7 @@ public sealed class FriendRows
             SurfaceOrientation.HORIZONTAL,
             model,
             order,
-            false,
+            locked,
             0,
             false,
             TimeFormatter.FormatTime(lastUpdated),
@@ -222,32 +252,59 @@ public sealed class FriendRows
             foreach (FriendSession session in friend.Sessions)
             {
                 string what = session.Kind == FriendSessionKind.Adventure ? "in an adventure" : "playing now";
-                rows.Add(Row(viewerId, FriendRowKind.FriendSession, friend.PlayerId, friend.DisplayName, $"{friend.DisplayName} · {what}: tap Play to join", session));
+                string title = _screens
+                    ? ScreenTitle(friend.DisplayName, session.Kind == FriendSessionKind.Adventure ? "adventure" : "building")
+                    : $"{friend.DisplayName} · {what}: tap Play to join";
+                rows.Add(Row(viewerId, FriendRowKind.FriendSession, friend.PlayerId, friend.DisplayName, title, session));
             }
         }
 
         foreach (FriendRequestInfo request in overview.Incoming)
         {
-            rows.Add(Row(viewerId, FriendRowKind.InviteIn, request.PlayerId, request.DisplayName, $"{request.DisplayName} · wants to be friends: Play = accept, Build = decline"));
+            rows.Add(Row(viewerId, FriendRowKind.InviteIn, request.PlayerId, request.DisplayName, _screens
+                ? ScreenTitle(request.DisplayName, "invites you")
+                : $"{request.DisplayName} · wants to be friends: Play = accept, Build = decline"));
         }
 
         foreach (FriendInfo friend in overview.Friends)
         {
-            bool confirming = _pendingRemovals.TryGetValue(RemovalKey(viewerId, friend.PlayerId), out long at) && now - at <= RemoveConfirmWindowMs;
-            rows.Add(Row(viewerId, FriendRowKind.Friend, friend.PlayerId, friend.DisplayName, confirming ? $"{friend.DisplayName} · tap Build again to remove" : $"{friend.DisplayName} · friend"));
+            bool confirming = !_screens && _pendingRemovals.TryGetValue(RemovalKey(viewerId, friend.PlayerId), out long at) && now - at <= RemoveConfirmWindowMs;
+            rows.Add(Row(viewerId, FriendRowKind.Friend, friend.PlayerId, friend.DisplayName, _screens
+                ? ScreenTitle(friend.DisplayName, "friend")
+                : confirming ? $"{friend.DisplayName} · tap Build again to remove" : $"{friend.DisplayName} · friend"));
         }
 
-        foreach (FriendRequestInfo request in overview.Outgoing)
+        if (_screens)
         {
-            rows.Add(Row(viewerId, FriendRowKind.InviteOut, request.PlayerId, request.DisplayName, $"{request.DisplayName} · invite sent"));
+            AddPlayerRows(rows, viewerId, players);
+            AddOutgoingRows(rows, viewerId, overview);
+            return rows;
         }
 
-        foreach (PlayerName player in players)
-        {
-            rows.Add(Row(viewerId, FriendRowKind.Player, player.PlayerId, player.DisplayName, $"{player.DisplayName} · tap Play to add as friend"));
-        }
+        AddOutgoingRows(rows, viewerId, overview);
+        AddPlayerRows(rows, viewerId, players);
 
         return rows;
+    }
+
+    private void AddOutgoingRows(List<FriendRow> rows, string viewerId, FriendsOverview overview)
+    {
+        foreach (FriendRequestInfo request in overview.Outgoing)
+        {
+            rows.Add(Row(viewerId, FriendRowKind.InviteOut, request.PlayerId, request.DisplayName, _screens
+                ? ScreenTitle(request.DisplayName, "invited")
+                : $"{request.DisplayName} · invite sent"));
+        }
+    }
+
+    private void AddPlayerRows(List<FriendRow> rows, string viewerId, IReadOnlyList<PlayerName> players)
+    {
+        foreach (PlayerName player in players)
+        {
+            rows.Add(Row(viewerId, FriendRowKind.Player, player.PlayerId, player.DisplayName, _screens
+                ? ScreenTitle(player.DisplayName, "add")
+                : $"{player.DisplayName} · tap Play to add as friend"));
+        }
     }
 
     private async Task<RowActionResult> JoinAsync(string viewerId, FriendRow row, CancellationToken cancellationToken)

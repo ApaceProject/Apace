@@ -58,6 +58,11 @@ internal static class ApiServer
             {
                 arguments.Add("--friends-own-plate-titles");
             }
+
+            if (settings.FriendsScreens is true)
+            {
+                arguments.Add("--friends-screens");
+            }
         }
 
         // The assets dir is always passed so the CDN controllers can serve the
