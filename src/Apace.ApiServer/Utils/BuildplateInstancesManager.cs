@@ -626,14 +626,7 @@ public sealed class BuildplateInstancesManager
                         }
                     }
 
-                    try
-                    {
-                        InstanceStopped?.Invoke(instanceId);
-                    }
-                    catch (Exception exception)
-                    {
-                        Log.Warning(exception, "Instance stop listener failed for {InstanceId}", instanceId);
-                    }
+                    InvokeStopListeners(InstanceStopped, instanceId);
                 }
 
                 break;
@@ -712,6 +705,21 @@ public sealed class BuildplateInstancesManager
         }
 
         return Task.CompletedTask;
+    }
+
+    internal static void InvokeStopListeners(Action<string>? listeners, string instanceId)
+    {
+        foreach (Action<string> listener in listeners?.GetInvocationList().Cast<Action<string>>() ?? [])
+        {
+            try
+            {
+                listener(instanceId);
+            }
+            catch (Exception exception)
+            {
+                Log.Warning(exception, "Instance stop listener failed for {InstanceId}", instanceId);
+            }
+        }
     }
 
     internal static bool IsOnOwnBuildplate(IEnumerable<InstanceInfo> instances, string playerId)
