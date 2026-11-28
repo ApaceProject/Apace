@@ -6,7 +6,7 @@ using Apace.EventBus.Client;
 
 namespace Apace.ApiServer.Utils;
 
-public sealed class BuildplateInstancesManager
+public sealed class BuildplateInstancesManager : Apace.ApiServer.Services.IFriendSessionSource
 {
     private readonly EventBusClient _eventBusClient;
     private readonly SemaphoreSlim _requestSenderLock = new(1, 1);
@@ -387,6 +387,16 @@ public sealed class BuildplateInstancesManager
             }
 
             return null;
+        }
+    }
+
+    public IReadOnlyList<Apace.ApiServer.Services.PlayerSession> GetSessionsOf(IReadOnlyCollection<string> playerIds)
+    {
+        lock (_instances)
+        {
+            return [.. Apace.ApiServer.Services.FriendSessionRules
+                .Collect(_instances.Values, _guests, playerIds)
+                .Select(session => new Apace.ApiServer.Services.PlayerSession(session.PlayerId, session.Instance, session.IsHost, GetJoinCode(session.Instance.InstanceId)))];
         }
     }
 

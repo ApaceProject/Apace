@@ -10,6 +10,7 @@ using System.Text.Json.Serialization;
 using Apace.ApiServer.Exceptions;
 using Apace.ApiServer.Types.Buildplates;
 using Apace.ApiServer.Types.Common;
+using Apace.ApiServer.Services;
 using Apace.ApiServer.Types.Inventory;
 using Apace.ApiServer.Types.Tappables;
 using Apace.ApiServer.Utils;
@@ -379,7 +380,9 @@ internal sealed class BuildplatesController : ApaceControllerBase
             return TypedResults.BadRequest();
         }
 
-        BuildplateInstancesManager.InstanceInfo? instanceInfo = buildplateInstancesManager.GetInstanceInfoByJoinCode(joinCode);
+        BuildplateInstancesManager.InstanceInfo? instanceInfo = FriendCodes.TryNormalize(joinCode, out _) && Program.Friends is { } friends
+            ? await friends.ResolveFriendCodeJoinAsync(playerId, joinCode, cancellationToken)
+            : buildplateInstancesManager.GetInstanceInfoByJoinCode(joinCode);
         if (instanceInfo is null || instanceInfo.ShuttingDown)
         {
             Log.Information($"Player {playerId} tried to join with unknown code {joinCode}");
