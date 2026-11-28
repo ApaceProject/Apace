@@ -71,6 +71,21 @@ public sealed class ChallengeEventPipelineTests
         => Assert.Null(PersistentProcessManager.ParseChallengeLine(line));
 
     [Theory]
+    [InlineData("[apace-event] gold_ore")]
+    [InlineData("[apace-stat] mobs_killed 100000")]
+    public void OnlyTheSayFormatNamesAPlayer(string marker)
+    {
+        Assert.NotNull(PersistentProcessManager.ParseChallengeLine($"[18:02:11] [Server thread/INFO]: [Not Secure] [{PlayerId}] {marker}"));
+        Assert.NotNull(PersistentProcessManager.ParseChallengeLine($"[18:02:11] [Server thread/INFO]: [{PlayerId}] {marker}"));
+        Assert.Null(PersistentProcessManager.ParseChallengeLine($"[18:02:11] [Server thread/INFO]: [Not Secure] * attacker [{PlayerId}] {marker}"));
+        Assert.Null(PersistentProcessManager.ParseChallengeLine($"[18:02:11] [Server thread/INFO]: * <attacker> [{PlayerId}] {marker}"));
+        Assert.Null(PersistentProcessManager.ParseChallengeLine($"[18:02:11] [Server thread/INFO]: [Not Secure] <attacker> [{PlayerId}] {marker}"));
+        Assert.Null(PersistentProcessManager.ParseChallengeLine($"[18:02:11] [Server thread/INFO]: [Not Secure] [attacker] [{PlayerId}] {marker}"));
+        Assert.Null(PersistentProcessManager.ParseChallengeLine($"[18:02:11] [Server thread/INFO]: [Not Secure] <attacker> ]: [Not Secure] [{PlayerId}] {marker}"));
+        Assert.Null(PersistentProcessManager.ParseChallengeLine($"[18:02:11] [Server thread/INFO]: [Not Secure] [{PlayerId}] [other] {marker}"));
+    }
+
+    [Theory]
     [InlineData("[18:02:11] [Server thread/INFO]: <someone> [apace-event] gold_ore")]
     [InlineData("[18:02:11] [Server thread/INFO]: [Not Secure] <someone> [6bd8769afeba7d52] [apace-event] gold_ore")]
     [InlineData("[18:02:11] [Server thread/INFO]: <someone> [apace-placed-cow]")]
@@ -154,7 +169,7 @@ public sealed class ChallengeEventPipelineTests
         => Assert.True(ShouldCountChallengeEvent([], PlayerId, ChallengeEvents.GetEventRule("spider_kill")!));
 
     [Fact]
-    public void StatReportsCountOnEveryInstanceType()
+    public void AStatLineIsNotTiedToAChallengeRule()
     {
         var line = PersistentProcessManager.ParseChallengeLine($"{Prefix}[{PlayerId}] [apace-stat] mobs_killed 3")!;
 

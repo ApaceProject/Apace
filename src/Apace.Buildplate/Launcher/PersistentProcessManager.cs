@@ -392,6 +392,13 @@ public sealed class PersistentProcessManager
 
     internal sealed record ChallengeLine(string EventType, string PlayerId, string Data);
 
+    private static bool IsSayPrefix(string prefix)
+    {
+        int logEnd = prefix.IndexOf("]: ", StringComparison.Ordinal);
+        string rest = logEnd < 0 ? prefix : prefix[(logEnd + 3)..];
+        return logEnd < 0 ? rest.Length == 0 : rest is "" or "[Not Secure] ";
+    }
+
     internal static ChallengeLine? ParseChallengeLine(string line)
     {
         string eventType;
@@ -439,7 +446,7 @@ public sealed class PersistentProcessManager
 
         string before = line[..markerIndex].TrimEnd();
         int nameStart = before.LastIndexOf('[');
-        if (!before.EndsWith(']') || nameStart < 0 || before[..nameStart].Contains('<', StringComparison.Ordinal))
+        if (!before.EndsWith(']') || nameStart < 0 || !IsSayPrefix(before[..nameStart]))
         {
             return null;
         }
