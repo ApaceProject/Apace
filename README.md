@@ -60,7 +60,7 @@ Remaining work lives in [TODO.md](TODO.md).
 
 The v0.1 **persistent-server architecture**: one Fabric server hosts every buildplate as an on-demand dimension on a single shared Bedrock port, with the client patcher built into the panel.
 
-|                                        | Previous architecture                              | Apace v0.1                                                       |
+|                                        | Previous architecture                              | Apace v0.1/solace                                                       |
 |----------------------------------------|----------------------------------------------------|------------------------------------------------------------------|
 | Buildplate instance creation           | Boots a whole new server (JVM pair) per buildplate | Dynamically registered dimension, created in **~1 s**            |
 | Buildplate load                        | Wait for a full server boot                        | **3471% faster** — wait time reduced by **97.2%**                |
