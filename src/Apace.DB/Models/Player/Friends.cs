@@ -8,6 +8,15 @@ public sealed class Friends
     public string? FriendCode { get; set; }
 
     [JsonInclude]
+    public bool HideSessions { get; set; }
+
+    [JsonInclude]
+    public long LastSeen { get; set; }
+
+    [JsonInclude]
+    public List<string> Blocked { get; set; } = [];
+
+    [JsonInclude]
     public List<FriendEntry> Members { get; set; } = [];
 
     [JsonInclude]
@@ -18,6 +27,9 @@ public sealed class Friends
 
     public bool IsFriend(string playerId)
         => Members.Any(entry => entry.PlayerId == playerId);
+
+    public bool HasBlocked(string playerId)
+        => Blocked.Contains(playerId);
 
     public bool HasIncoming(string playerId)
         => Incoming.Any(entry => entry.PlayerId == playerId);

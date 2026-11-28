@@ -14,6 +14,8 @@ public sealed class FriendsTests : IDisposable
     private const string Dave = "d000000000000004";
     private const string Erin = "e000000000000006";
 
+    private const long Now = 100L * 24 * 60 * 60 * 1000;
+
     private readonly TempStaticData _data = new();
     private readonly FakeDirectory _directory = new();
     private readonly FakeSessions _sessions = new();
@@ -39,7 +41,7 @@ public sealed class FriendsTests : IDisposable
     private FriendsService Create(FriendsLimits? limits = null)
     {
         _earthDB ??= EarthDB.Open(Path.Combine(_data.Root, "earth.db"));
-        return new FriendsService(_earthDB, _directory, _sessions, limits, () => 1_000);
+        return new FriendsService(_earthDB, _directory, _sessions, limits, () => Now);
     }
 
     private static async Task Befriend(FriendsService service, string a, string b)
@@ -422,7 +424,7 @@ public sealed class FriendsTests : IDisposable
     private static InstanceInfo Instance(string id, InstanceType type, string? owner, bool shuttingDown = false, string? encounterId = null)
         => new(type, id, owner, encounterId, "template", "localhost", 19132, true, shuttingDown);
 
-    private sealed class FakeDirectory : IPlayerDirectory
+    internal sealed class FakeDirectory : IPlayerDirectory
     {
         private readonly Dictionary<string, string> _names = [];
 
@@ -435,11 +437,18 @@ public sealed class FriendsTests : IDisposable
                 .Take(limit)
                 .Select(entry => new PlayerName(entry.Key, entry.Value))]);
 
+        public Task<IReadOnlyList<PlayerName>> ListAsync(string? excludePlayerId, int limit, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<PlayerName>>([.. _names
+                .Where(entry => entry.Key != excludePlayerId)
+                .OrderBy(entry => entry.Value, StringComparer.OrdinalIgnoreCase)
+                .Take(limit)
+                .Select(entry => new PlayerName(entry.Key, entry.Value))]);
+
         public Task<IReadOnlyDictionary<string, string>> GetNamesAsync(IEnumerable<string> playerIds, CancellationToken cancellationToken = default)
             => Task.FromResult<IReadOnlyDictionary<string, string>>(playerIds.Distinct().Where(_names.ContainsKey).ToDictionary(id => id, id => _names[id]));
     }
 
-    private sealed class FakeSessions : IFriendSessionSource
+    internal sealed class FakeSessions : IFriendSessionSource
     {
         private readonly List<PlayerSession> _sessions = [];
 

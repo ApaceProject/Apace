@@ -10,6 +10,8 @@ public interface IPlayerDirectory
     Task<IReadOnlyList<PlayerName>> SearchByPrefixAsync(string prefix, int limit, string? excludePlayerId, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyDictionary<string, string>> GetNamesAsync(IEnumerable<string> playerIds, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<PlayerName>> ListAsync(string? excludePlayerId, int limit, CancellationToken cancellationToken = default);
 }
 
 public sealed class AccountPlayerDirectory : IPlayerDirectory
@@ -31,6 +33,22 @@ public sealed class AccountPlayerDirectory : IPlayerDirectory
 
         return [.. accounts
             .Where(account => account.Id != excludePlayerId && account.Username.StartsWith(prefix, StringComparison.CurrentCultureIgnoreCase))
+            .OrderBy(account => account.Username, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(account => account.Id, StringComparer.Ordinal)
+            .Take(limit)
+            .Select(account => new PlayerName(account.Id, account.Username))];
+    }
+
+    public async Task<IReadOnlyList<PlayerName>> ListAsync(string? excludePlayerId, int limit, CancellationToken cancellationToken = default)
+    {
+        using IServiceScope scope = _scopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<LiveDbContext>();
+        var accounts = await db.Accounts.AsNoTracking()
+            .Where(account => account.Id != excludePlayerId)
+            .Select(account => new { account.Id, account.Username })
+            .ToListAsync(cancellationToken);
+
+        return [.. accounts
             .OrderBy(account => account.Username, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(account => account.Id, StringComparer.Ordinal)
             .Take(limit)

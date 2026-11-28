@@ -12,7 +12,10 @@ public sealed record FriendsLimits(
     int MaxIncomingRequests = 100,
     int MaxOutgoingRequests = 50,
     int MaxSearchResults = 20,
-    int MinSearchLength = 2);
+    int MinSearchLength = 2,
+    long ActivePlayerWindowMs = 30L * 24 * 60 * 60 * 1000,
+    long LastSeenRefreshMs = 10L * 60 * 1000,
+    int MaxPlayerScan = 500);
 
 public enum FriendOutcome
 {
@@ -21,6 +24,7 @@ public enum FriendOutcome
     AlreadyFriends,
     AlreadyRequested,
     NoSuchPlayer,
+    Blocked,
     NoSuchRequest,
     NotFriends,
     Self,
@@ -135,8 +139,16 @@ public sealed class FriendsService
         IReadOnlyList<PlayerName> found = await _directory.SearchByPrefixAsync(prefix, take, playerId, cancellationToken);
         FriendsData mine = await ReadAsync(playerId, cancellationToken);
 
-        return [.. found
-            .Where(player => player.PlayerId != playerId)
+        List<PlayerName> visible = [];
+        foreach (PlayerName player in found.Where(player => player.PlayerId != playerId))
+        {
+            if (!mine.HasBlocked(player.PlayerId) && !(await ReadAsync(player.PlayerId, cancellationToken)).HasBlocked(playerId))
+            {
+                visible.Add(player);
+            }
+        }
+
+        return [.. visible
             .Take(take)
             .Select(player => new SearchResult(
                 player.PlayerId,
@@ -161,6 +173,11 @@ public sealed class FriendsService
 
         return await MutatePairAsync(playerId, targetId, (me, them, now) =>
         {
+            if (me.HasBlocked(targetId) || them.HasBlocked(playerId))
+            {
+                return (FriendOutcome.Blocked, false);
+            }
+
             if (me.IsFriend(targetId))
             {
                 return (FriendOutcome.AlreadyFriends, false);
@@ -269,7 +286,7 @@ public sealed class FriendsService
             mine.Members.Select(entry => entry.PlayerId).Concat(mine.Incoming.Select(entry => entry.PlayerId)).Concat(mine.Outgoing.Select(entry => entry.PlayerId)),
             cancellationToken);
 
-        Dictionary<string, List<FriendSession>> sessionsByFriend = SessionsOf([.. mine.Members.Select(entry => entry.PlayerId)]);
+        Dictionary<string, List<FriendSession>> sessionsByFriend = await SessionsOfAsync([.. mine.Members.Select(entry => entry.PlayerId)], cancellationToken);
 
         return new FriendsOverview(
             [.. mine.Members
@@ -288,10 +305,10 @@ public sealed class FriendsService
     public async Task<IReadOnlyList<FriendSession>> GetFriendSessionsAsync(string playerId, CancellationToken cancellationToken = default)
     {
         FriendsData mine = await ReadAsync(playerId, cancellationToken);
-        return [.. SessionsOf([.. mine.Members.Select(entry => entry.PlayerId)]).Values.SelectMany(sessions => sessions)];
+        return [.. (await SessionsOfAsync([.. mine.Members.Select(entry => entry.PlayerId)], cancellationToken)).Values.SelectMany(sessions => sessions)];
     }
 
-    public async Task<InstanceInfo?> ResolveJoinTargetAsync(string requesterId, string friendId, CancellationToken cancellationToken = default)
+    public async Task<InstanceInfo?> ResolveJoinTargetAsync(string requesterId, string friendId, string? instanceId = null, CancellationToken cancellationToken = default)
     {
         if (requesterId == friendId)
         {
@@ -299,19 +316,105 @@ public sealed class FriendsService
         }
 
         FriendsData theirs = await ReadAsync(friendId, cancellationToken);
-        if (!theirs.IsFriend(requesterId))
+        if (!theirs.IsFriend(requesterId) || theirs.HideSessions || theirs.HasBlocked(requesterId))
         {
             return null;
         }
 
-        return FriendSessionRules.Order(_sessions.GetSessionsOf([friendId]).Where(session => session.PlayerId == friendId))
+        return FriendSessionRules.Order(_sessions.GetSessionsOf([friendId])
+                .Where(session => session.PlayerId == friendId && (instanceId is null || session.Instance.InstanceId == instanceId)))
             .FirstOrDefault()?.Instance;
     }
+
+    public async Task<IReadOnlyList<PlayerName>> FindActivePlayersAsync(string playerId, int limit, CancellationToken cancellationToken = default)
+    {
+        FriendsData mine = await ReadAsync(playerId, cancellationToken);
+        long oldest = _clock() - _limits.ActivePlayerWindowMs;
+        List<PlayerName> found = [];
+
+        foreach (PlayerName player in await _directory.ListAsync(playerId, _limits.MaxPlayerScan, cancellationToken))
+        {
+            if (found.Count >= limit)
+            {
+                break;
+            }
+
+            if (mine.IsFriend(player.PlayerId) || mine.HasIncoming(player.PlayerId) || mine.HasOutgoing(player.PlayerId) || mine.HasBlocked(player.PlayerId))
+            {
+                continue;
+            }
+
+            FriendsData theirs = await ReadAsync(player.PlayerId, cancellationToken);
+            if (theirs.LastSeen >= oldest && !theirs.HasBlocked(playerId))
+            {
+                found.Add(player);
+            }
+        }
+
+        return found;
+    }
+
+    public async Task TouchAsync(string playerId, CancellationToken cancellationToken = default)
+    {
+        long now = _clock();
+        if (now - (await ReadAsync(playerId, cancellationToken)).LastSeen < _limits.LastSeenRefreshMs)
+        {
+            return;
+        }
+
+        await WithRetryAsync(async () =>
+        {
+            await new EarthDB.Query(true)
+                .Get(FriendsType, playerId, typeof(FriendsData))
+                .Then(results =>
+                {
+                    FriendsData mine = results.Get<FriendsData>(FriendsType);
+                    mine.LastSeen = now;
+                    return new EarthDB.Query(true).Update(FriendsType, playerId, mine);
+                })
+                .ExecuteAsync(_db, cancellationToken);
+            return true;
+        }, cancellationToken);
+    }
+
+    public Task SetHideSessionsAsync(string playerId, bool hide, CancellationToken cancellationToken = default)
+        => WithRetryAsync(async () =>
+        {
+            await new EarthDB.Query(true)
+                .Get(FriendsType, playerId, typeof(FriendsData))
+                .Then(results =>
+                {
+                    FriendsData mine = results.Get<FriendsData>(FriendsType);
+                    mine.HideSessions = hide;
+                    return new EarthDB.Query(true).Update(FriendsType, playerId, mine);
+                })
+                .ExecuteAsync(_db, cancellationToken);
+            return true;
+        }, cancellationToken);
+
+    public Task<FriendOutcome> BlockAsync(string playerId, string targetId, CancellationToken cancellationToken = default)
+        => MutatePairAsync(playerId, targetId, (me, them, _) =>
+        {
+            if (!me.HasBlocked(targetId))
+            {
+                me.Blocked.Add(targetId);
+            }
+
+            ClearRequests(me, them, playerId, targetId);
+            me.Members.RemoveAll(entry => entry.PlayerId == targetId);
+            them.Members.RemoveAll(entry => entry.PlayerId == playerId);
+            return (FriendOutcome.Ok, true);
+        }, cancellationToken);
+
+    public Task<FriendOutcome> UnblockAsync(string playerId, string targetId, CancellationToken cancellationToken = default)
+        => MutatePairAsync(playerId, targetId, (me, _, _) => me.Blocked.RemoveAll(id => id == targetId) > 0
+            ? (FriendOutcome.Ok, true)
+            : (FriendOutcome.NoSuchPlayer, false), cancellationToken);
 
     public async Task<InstanceInfo?> ResolveFriendCodeJoinAsync(string requesterId, string? code, CancellationToken cancellationToken = default)
     {
         string? ownerId = await FindFriendCodeOwnerAsync(code, cancellationToken);
-        return ownerId is null ? null : await ResolveJoinTargetAsync(requesterId, ownerId, cancellationToken);
+        return ownerId is null ? null : await ResolveJoinTargetAsync(requesterId, ownerId, null, cancellationToken);
     }
 
     public Task<string> GetFriendCodeAsync(string playerId, CancellationToken cancellationToken = default)
@@ -378,14 +481,25 @@ public sealed class FriendsService
             return result.Length == 0 ? throw new RetryException() : result;
         }, cancellationToken);
 
-    private Dictionary<string, List<FriendSession>> SessionsOf(IReadOnlyCollection<string> friendIds)
+    private async Task<Dictionary<string, List<FriendSession>>> SessionsOfAsync(IReadOnlyCollection<string> friendIds, CancellationToken cancellationToken)
     {
         if (friendIds.Count == 0)
         {
             return [];
         }
 
-        return FriendSessionRules.Order(_sessions.GetSessionsOf(friendIds))
+        List<PlayerSession> sessions = [.. FriendSessionRules.Order(_sessions.GetSessionsOf(friendIds))];
+        HashSet<string> hidden = [];
+        foreach (string hostId in sessions.Select(session => session.PlayerId).Distinct())
+        {
+            if ((await ReadAsync(hostId, cancellationToken)).HideSessions)
+            {
+                hidden.Add(hostId);
+            }
+        }
+
+        return sessions
+            .Where(session => !hidden.Contains(session.PlayerId))
             .Select(session => new FriendSession(
                 session.PlayerId,
                 session.Instance.InstanceId,

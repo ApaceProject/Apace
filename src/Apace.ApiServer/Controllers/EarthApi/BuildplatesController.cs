@@ -95,7 +95,83 @@ internal sealed class BuildplatesController : ApaceControllerBase
             );
         }).Where(ownedBuildplate => ownedBuildplate is not null));
 
-        return EarthJson(ownedBuildplates);
+        return EarthJson(await AddFriendRowsAsync(playerId, ownedBuildplates, cancellationToken));
+    }
+
+    private static async Task<OwnedBuildplate[]> AddFriendRowsAsync(string playerId, OwnedBuildplate[] ownedBuildplates, CancellationToken cancellationToken)
+    {
+        if (Program.FriendRows is not { } friendRows || Program.Friends is not { } friends)
+        {
+            return ownedBuildplates;
+        }
+
+        try
+        {
+            await friends.TouchAsync(playerId, cancellationToken);
+            IReadOnlyList<FriendRow> rows = await friendRows.ListAsync(playerId, cancellationToken);
+            if (rows.Count == 0)
+            {
+                return ownedBuildplates;
+            }
+
+            long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            List<OwnedBuildplate> result = [];
+            for (int i = 0; i < rows.Count; i++)
+            {
+                result.Add(FriendRows.ToOwnedBuildplate(rows[i], i, await GetFriendRowPreviewAsync(rows[i], cancellationToken), now));
+            }
+
+            result.AddRange(ownedBuildplates.Select((plate, index) => plate with { TemplateId = FriendRows.OwnPlateTitle, Order = rows.Count + index }));
+            return [.. result];
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            Log.Warning(exception, $"Could not add friend rows to the buildplate list of player {playerId}");
+            return ownedBuildplates;
+        }
+    }
+
+    private static async Task<string> GetFriendRowPreviewAsync(FriendRow row, CancellationToken cancellationToken)
+    {
+        if (row.Session is not { InstanceType: BuildplateInstancesManager.InstanceType.BUILD or BuildplateInstancesManager.InstanceType.PLAY } session)
+        {
+            return "";
+        }
+
+        try
+        {
+            Buildplates.Buildplate? buildplate = (await new EarthDB.Query(false)
+                .Get("buildplates", row.TargetId, typeof(Buildplates))
+                .ExecuteAsync(earthDB, cancellationToken)).Get<Buildplates>("buildplates").GetBuildplate(session.BuildplateId);
+            if (buildplate is null)
+            {
+                return "";
+            }
+
+            await using var objectStoreClient = await Program.GetObjectStoreClient();
+            byte[]? previewData = await objectStoreClient.GetAsync(buildplate.PreviewObjectId);
+            return previewData is null ? "" : Encoding.ASCII.GetString(previewData);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            Log.Warning(exception, $"Could not load the preview for friend row {row.Id}");
+            return "";
+        }
+    }
+
+    private static async Task<Results<ContentHttpResult, InternalServerError, NotFound, BadRequest>> HandleFriendRowAsync(string playerId, string rowId, bool play, CancellationToken cancellationToken)
+    {
+        RowActionResult result = play
+            ? await Program.FriendRows.PlayAsync(playerId, rowId, cancellationToken)
+            : await Program.FriendRows.TapBuildAsync(playerId, rowId, cancellationToken);
+
+        if (result.Kind != RowActionKind.Join || result.Instance is null)
+        {
+            Log.Information($"Friend row {rowId} of player {playerId} ({(play ? "play" : "build")}): {result.Kind}");
+            return TypedResults.NotFound();
+        }
+
+        return await JoinAsGuestAsync(playerId, result.Instance, $"friend row {rowId}", cancellationToken);
     }
 
     [HttpPost("multiplayer/buildplate/{buildplateId}/instances")]
@@ -104,6 +180,11 @@ internal sealed class BuildplatesController : ApaceControllerBase
         // TODO: coordinates etc.
 
         string? playerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!string.IsNullOrEmpty(playerId) && Program.FriendRows is not null && FriendRows.IsRowId(buildplateId))
+        {
+            return await HandleFriendRowAsync(playerId, buildplateId, play: false, cancellationToken);
+        }
+
         return string.IsNullOrEmpty(playerId)
             ? TypedResults.BadRequest()
             : await GetNewBuildplateInstanceResponse(playerId, buildplateId, BuildplateInstancesManager.InstanceType.BUILD, cancellationToken);
@@ -115,6 +196,11 @@ internal sealed class BuildplatesController : ApaceControllerBase
         // TODO: coordinates etc.
 
         string? playerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!string.IsNullOrEmpty(playerId) && Program.FriendRows is not null && FriendRows.IsRowId(buildplateId))
+        {
+            return await HandleFriendRowAsync(playerId, buildplateId, play: true, cancellationToken);
+        }
+
         return string.IsNullOrEmpty(playerId)
             ? TypedResults.BadRequest()
             : await GetNewBuildplateInstanceResponse(playerId, buildplateId, BuildplateInstancesManager.InstanceType.PLAY, cancellationToken);
@@ -336,7 +422,7 @@ internal sealed class BuildplatesController : ApaceControllerBase
     }
 
     [HttpPost("multiplayer/join/instances")]
-    public async Task<Results<ContentHttpResult, NotFound, BadRequest, InternalServerError>> JoinInstance(CancellationToken cancellationToken)
+    public async Task<Results<ContentHttpResult, InternalServerError, NotFound, BadRequest>> JoinInstance(CancellationToken cancellationToken)
     {
         string? playerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(playerId))
@@ -380,15 +466,31 @@ internal sealed class BuildplatesController : ApaceControllerBase
             return TypedResults.BadRequest();
         }
 
-        BuildplateInstancesManager.InstanceInfo? instanceInfo = FriendCodes.TryNormalize(joinCode, out _) && Program.Friends is { } friends
-            ? await friends.ResolveFriendCodeJoinAsync(playerId, joinCode, cancellationToken)
-            : buildplateInstancesManager.GetInstanceInfoByJoinCode(joinCode);
+        BuildplateInstancesManager.InstanceInfo? instanceInfo;
+        if (FriendRows.IsRowId(joinCode) && Program.FriendRows is { } friendRows)
+        {
+            instanceInfo = (await friendRows.PlayAsync(playerId, joinCode, cancellationToken)).Instance;
+        }
+        else if (FriendCodes.TryNormalize(joinCode, out _) && Program.Friends is { } friends)
+        {
+            instanceInfo = await friends.ResolveFriendCodeJoinAsync(playerId, joinCode, cancellationToken);
+        }
+        else
+        {
+            instanceInfo = buildplateInstancesManager.GetInstanceInfoByJoinCode(joinCode);
+        }
+
         if (instanceInfo is null || instanceInfo.ShuttingDown)
         {
             Log.Information($"Player {playerId} tried to join with unknown code {joinCode}");
             return TypedResults.NotFound();
         }
 
+        return await JoinAsGuestAsync(playerId, instanceInfo, $"code {joinCode}", cancellationToken);
+    }
+
+    private static async Task<Results<ContentHttpResult, InternalServerError, NotFound, BadRequest>> JoinAsGuestAsync(string playerId, BuildplateInstancesManager.InstanceInfo instanceInfo, string via, CancellationToken cancellationToken)
+    {
         var (readyInstanceInfo, _) = await WaitForInstanceReadyAsync(instanceInfo.InstanceId, cancellationToken);
         instanceInfo = readyInstanceInfo;
         if (instanceInfo is null)
@@ -408,7 +510,7 @@ internal sealed class BuildplatesController : ApaceControllerBase
             return TypedResults.NotFound();
         }
 
-        Log.Information($"Player {playerId} joined instance {instanceInfo.InstanceId} with code {joinCode}");
+        Log.Information($"Player {playerId} joined instance {instanceInfo.InstanceId} with {via}");
         return EarthJson(buildplateInstance);
     }
 

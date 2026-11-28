@@ -30,6 +30,7 @@ public static class Program
     internal static TappablesManager tappablesManager;
     internal static BuildplateInstancesManager buildplateInstancesManager;
     internal static Services.FriendsService Friends;
+    internal static Services.FriendRows FriendRows;
     internal static Importer importer;
     internal static int PlayableScale { get; private set; } = 4;
     internal static bool LocalLoginOnly { get; private set; }
@@ -459,6 +460,7 @@ public static class Program
         var host = CreateHostBuilder(args, options.HttpPort, options.LiveDatabaseConnectionString).Build();
 
         Friends = new Services.FriendsService(DB, new Services.AccountPlayerDirectory(host.Services.GetRequiredService<IServiceScopeFactory>()), buildplateInstancesManager);
+        FriendRows = new Services.FriendRows(Friends, allowInvite: playerId => Utils.RateLimiter.IsAllowed($"friend_invite:{playerId}", 20, TimeSpan.FromHours(1)));
 
         Log.Information("Updating live db");
         using (var scope = host.Services.CreateScope())

@@ -61,4 +61,17 @@ public sealed class AccountPlayerDirectoryTests : IDisposable
         Assert.Equal("Bob", Assert.Single(names).Value);
         Assert.Empty(await directory.GetNamesAsync([]));
     }
+
+    [Fact]
+    public async Task ListingIsOrderedByNameAndSkipsTheCaller()
+    {
+        var directory = new AccountPlayerDirectory(_services.GetRequiredService<IServiceScopeFactory>());
+
+        IReadOnlyList<PlayerName> all = await directory.ListAsync("b1", 10);
+
+        Assert.Equal(3, all.Count);
+        Assert.Equal(new[] { "Alice", "alfred", "Ålborg" }.Order(StringComparer.CurrentCultureIgnoreCase), all.Select(player => player.DisplayName));
+        Assert.DoesNotContain(all, player => player.PlayerId == "b1");
+        Assert.Single(await directory.ListAsync(null, 1));
+    }
 }
