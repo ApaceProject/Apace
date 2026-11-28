@@ -4,8 +4,17 @@ internal sealed class PlayerStatsSessions
 {
     private const long MaxSessionMilliseconds = 24L * 60 * 60 * 1000;
 
-    private readonly Dictionary<(string InstanceId, string PlayerId), long> _openSessions = [];
-    private readonly HashSet<(string InstanceId, string PlayerId)> _countedAdventures = [];
+    private sealed class SessionKeyComparer : IEqualityComparer<(string InstanceId, string PlayerId)>
+    {
+        public bool Equals((string InstanceId, string PlayerId) x, (string InstanceId, string PlayerId) y)
+            => string.Equals(x.InstanceId, y.InstanceId, StringComparison.Ordinal) && string.Equals(x.PlayerId, y.PlayerId, StringComparison.OrdinalIgnoreCase);
+
+        public int GetHashCode((string InstanceId, string PlayerId) key)
+            => HashCode.Combine(StringComparer.Ordinal.GetHashCode(key.InstanceId), StringComparer.OrdinalIgnoreCase.GetHashCode(key.PlayerId));
+    }
+
+    private readonly Dictionary<(string InstanceId, string PlayerId), long> _openSessions = new(new SessionKeyComparer());
+    private readonly HashSet<(string InstanceId, string PlayerId)> _countedAdventures = new(new SessionKeyComparer());
 
     public void Open(string instanceId, string playerId, long nowMilliseconds)
     {
@@ -19,7 +28,7 @@ internal sealed class PlayerStatsSessions
     {
         lock (_openSessions)
         {
-            return _openSessions.Keys.Any(key => key.InstanceId == instanceId && string.Equals(key.PlayerId, playerId, StringComparison.OrdinalIgnoreCase));
+            return _openSessions.ContainsKey((instanceId, playerId));
         }
     }
 

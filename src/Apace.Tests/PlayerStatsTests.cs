@@ -76,6 +76,29 @@ public sealed class PlayerStatsTests : IDisposable
     }
 
     [Fact]
+    public void ASessionClosesWhateverTheCaseOfThePlayerId()
+    {
+        var sessions = new PlayerStatsSessions();
+        sessions.Open("inst-1", "ABCDEF0123456789", 1_000_000);
+
+        Assert.True(sessions.IsOpen("inst-1", "abcdef0123456789"));
+        Assert.Equal(30, sessions.Close("inst-1", "abcdef0123456789", 1_030_000));
+        Assert.False(sessions.IsOpen("inst-1", "ABCDEF0123456789"));
+        Assert.False(sessions.IsOpen("inst-1", "abcdef0123456789"));
+    }
+
+    [Fact]
+    public void ReopeningWithADifferentCaseKeepsOneSession()
+    {
+        var sessions = new PlayerStatsSessions();
+        sessions.Open("inst-1", "ABCDEF0123456789", 1_000_000);
+        sessions.Open("inst-1", "abcdef0123456789", 1_010_000);
+
+        Assert.Equal(20, sessions.Close("inst-1", "ABCDEF0123456789", 1_030_000));
+        Assert.False(sessions.IsOpen("inst-1", "abcdef0123456789"));
+    }
+
+    [Fact]
     public void ASessionNeverRunsBackwardsOrPastADay()
     {
         var sessions = new PlayerStatsSessions();

@@ -656,9 +656,12 @@ public sealed class FriendsTests : IDisposable
 
         public int ListedLookups { get; private set; }
 
+        public Action? OnListedLookup { get; set; }
+
         public Task<IReadOnlyDictionary<string, string>> GetListedNamesAsync(IEnumerable<string> playerIds, CancellationToken cancellationToken = default)
         {
             ListedLookups++;
+            OnListedLookup?.Invoke();
             return Task.FromResult<IReadOnlyDictionary<string, string>>(playerIds.Distinct().Where(id => _names.ContainsKey(id) && !_unlisted.Contains(id)).ToDictionary(id => id, id => _names[id]));
         }
     }

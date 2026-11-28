@@ -576,6 +576,21 @@ public sealed class FriendRowsTests : IDisposable
         Assert.DoesNotContain(await rows.ListAsync(Carol), row => row.Kind == FriendRowKind.FriendSession);
     }
 
+    [Fact]
+    public async Task AnInvalidationDuringABuildLeavesTheStoredListStale()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        await friends.TouchAsync(Bob);
+        _directory.OnListedLookup = () => rows.Invalidate(Alice);
+
+        IReadOnlyList<FriendRow> first = await rows.ListAsync(Alice);
+        _directory.OnListedLookup = null;
+        int lookups = _directory.ListedLookups;
+
+        Assert.NotSame(first, await rows.ListAsync(Alice));
+        Assert.True(_directory.ListedLookups > lookups);
+    }
+
     private static OwnedBuildplate Plate(string id)
         => new(id, "00000000-0000-0000-0000-000000000000", new Dimension(8, 8), new Offset(0, 0, 0), 33, OwnedBuildplate.TypeE.SURVIVAL, SurfaceOrientation.HORIZONTAL, "model-" + id, 0, false, 0, false, "2026-01-01T00:00:00Z", 0, "");
 }

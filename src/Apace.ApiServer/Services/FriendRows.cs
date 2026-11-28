@@ -48,6 +48,7 @@ public sealed class FriendRows
     private readonly Func<string, bool> _allowAction;
     private readonly ConcurrentDictionary<string, long> _pendingRemovals = [];
     private readonly ConcurrentDictionary<string, CacheEntry> _cache = [];
+    private readonly ConcurrentDictionary<string, int> _generations = [];
 
     public FriendRows(FriendsService friends, byte[]? secret = null, Func<long>? clock = null, Func<string, bool>? allowInvite = null, Func<string, bool>? allowAction = null)
     {
@@ -69,6 +70,7 @@ public sealed class FriendRows
             return cached.Rows;
         }
 
+        int generation = _generations.GetValueOrDefault(viewerId);
         IReadOnlyList<FriendRow> rows = await BuildRowsAsync(viewerId, now, cancellationToken);
         if (_cache.Count >= MaxCachedViewers)
         {
@@ -78,7 +80,7 @@ public sealed class FriendRows
             }
         }
 
-        _cache[viewerId] = new CacheEntry(now, rows);
+        _cache[viewerId] = new CacheEntry(now, rows, _generations.GetValueOrDefault(viewerId) != generation);
         return rows;
     }
 
@@ -264,6 +266,7 @@ public sealed class FriendRows
 
     public void Invalidate(string playerId)
     {
+        _generations.AddOrUpdate(playerId, 1, (_, value) => value + 1);
         if (_cache.TryGetValue(playerId, out CacheEntry? entry))
         {
             _cache[playerId] = entry with { Stale = true };
