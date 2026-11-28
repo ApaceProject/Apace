@@ -43,10 +43,7 @@ internal sealed class ProfileController : ControllerBase
         int experienceRemaining = profile.Level - 1 < levels.Length ? levels[profile.Level - 1].ExperienceRequired - profile.Experience : 0;
 
         int maxPlayerHealth = BoostUtils.GetMaxPlayerHealth(boosts, requestStartedOn, staticData.Catalog.ItemsCatalog);
-        if (profile.Health > maxPlayerHealth)
-        {
-            profile.Health = maxPlayerHealth;
-        }
+        int health = PlayerHealthPolicy.ProfileHealth(Program.HealthResetsEachSession, profile.Health, maxPlayerHealth);
 
         string resp = Json.Serialize(new EarthApiResponse(new Types.Profile.Profile(
             Enumerable.Range(0, levels.Length).Select(levelIndex =>
@@ -58,8 +55,8 @@ internal sealed class ProfileController : ControllerBase
             profile.Level,
             currentLevelExperience,
             experienceRemaining,
-            profile.Health,
-            profile.Health / (float)maxPlayerHealth * 100.0f)));
+            health,
+            health / (float)maxPlayerHealth * 100.0f)));
 
         return TypedResults.Content(resp, "application/json");
     }

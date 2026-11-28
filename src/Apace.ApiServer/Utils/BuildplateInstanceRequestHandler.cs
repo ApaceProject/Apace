@@ -623,15 +623,7 @@ public sealed class BuildplateInstanceRequestHandler
             await PlayerStatsUtils.AddAsync(playerDisconnectedRequest.PlayerId, stats => stats.BuildplateSeconds += playedSeconds, _earthDB);
         }
 
-        // Persist the player's health for instance types that use health
-        // (full-size play sessions, encounters, adventures). A health of zero
-        // means the player died: restore full health for the next session,
-        // like respawning in the original game.
-        bool usesHealth = instanceInfo.Type is BuildplateInstancesManager.InstanceType.PLAY
-            or BuildplateInstancesManager.InstanceType.SHARED_PLAY
-            or BuildplateInstancesManager.InstanceType.ENCOUNTER
-            or BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE;
-        if (usesHealth && playerDisconnectedRequest.Health is float health)
+        if (PlayerHealthPolicy.PersistsOnDisconnect(Program.HealthResetsEachSession, instanceInfo.Type) && playerDisconnectedRequest.Health is float health)
         {
             try
             {
@@ -779,9 +771,6 @@ public sealed class BuildplateInstanceRequestHandler
         var (useHealth, useBoosts) = instanceInfo.Type switch
         {
             BuildplateInstancesManager.InstanceType.BUILD => (false, false),
-            // Full-size play sessions use health like the original game: the
-            // client shows the hearts HUD, damage applies and health persists
-            // between sessions (see HandlePlayerDisconnected).
             BuildplateInstancesManager.InstanceType.PLAY => (true, true),
             BuildplateInstancesManager.InstanceType.SHARED_BUILD => (false, false),
             BuildplateInstancesManager.InstanceType.SHARED_PLAY => (true, true),
@@ -811,7 +800,7 @@ public sealed class BuildplateInstanceRequestHandler
             float maxHealth = BoostUtils.GetMaxPlayerHealth(boosts, currentTime, _catalog.ItemsCatalog);
 
             return new InitialPlayerStateResponse(
-                useHealth ? float.Min(profile.Health, maxHealth) : maxHealth,
+                PlayerHealthPolicy.InitialHealth(Program.HealthResetsEachSession, instanceInfo.Type, profile.Health, maxHealth),
                 [.. boosts.ActiveBoosts
                 .Where(activeBoost => activeBoost is not null)
                 .Where(activeBoost => activeBoost!.StartTime + activeBoost.Duration >= currentTime)

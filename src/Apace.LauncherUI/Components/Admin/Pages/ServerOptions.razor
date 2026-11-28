@@ -107,6 +107,16 @@ else
                     </div>
                     <div class="col-12 mt-3">
                         <div class="form-check form-switch">
+                            <InputCheckbox @bind-Value="SettingsModel.HealthResetsEachSession" class="form-check-input"
+                                           id="healthResetsEachSession" />
+                            <label class="form-check-label" for="healthResetsEachSession">Full health every session</label>
+                            <div class="form-text text-white">
+                                Every session starts at full health and damage is never carried over to the map. Takes effect after the Api server restarts.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 mt-3">
+                        <div class="form-check form-switch">
                             <InputCheckbox @bind-Value="SettingsModel.OnlyAllowLocalLogin" class="form-check-input"
                                            id="onlyAllowLocalLogin" />
                             <label class="form-check-label" for="onlyAllowLocalLogin">Only Allow Local Login</label>
@@ -492,6 +502,7 @@ else
         SettingsModel.SkinPackCacheBudgetMb = source.SkinPackCacheBudgetMb ?? Settings.Default.SkinPackCacheBudgetMb;
         SettingsModel.LogLines = source.LogLines ?? Settings.Default.LogLines;
         SettingsModel.OnlyAllowLocalLogin = source.OnlyAllowLocalLogin ?? false;
+        SettingsModel.HealthResetsEachSession = source.HealthResetsEachSession ?? false;
     }
 
     private void HandleSave()
@@ -524,6 +535,7 @@ else
         settings.SkinPackCacheBudgetMb = SettingsModel.SkinPackCacheBudgetMb;
         settings.LogLines = SettingsModel.LogLines;
         settings.OnlyAllowLocalLogin = SettingsModel.OnlyAllowLocalLogin;
+        settings.HealthResetsEachSession = SettingsModel.HealthResetsEachSession;
 
         settings.Save(Settings.DefaultPath);
         Log.Information("Settings Saved Successfully!");
@@ -608,6 +620,8 @@ else
         public int? LogLines { get; set; }
 
         public bool OnlyAllowLocalLogin { get; set; }
+
+        public bool HealthResetsEachSession { get; set; }
 
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {

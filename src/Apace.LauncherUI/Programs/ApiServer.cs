@@ -46,6 +46,11 @@ internal static class ApiServer
             arguments.Add($"--local-login-only");
         }
 
+        if (settings.HealthResetsEachSession is true)
+        {
+            arguments.Add("--health-resets-each-session");
+        }
+
         // The assets dir is always passed so the CDN controllers can serve the
         // persona binaries, thumbnails and skin packs from the data volume.
         // Startup never depends on these assets — their download sources are

@@ -32,6 +32,7 @@ public static class Program
     internal static Importer importer;
     internal static int PlayableScale { get; private set; } = 4;
     internal static bool LocalLoginOnly { get; private set; }
+    internal static bool HealthResetsEachSession { get; private set; }
     internal static bool LivePersonaCatalogEnabled { get; private set; }
 
     /// <summary>
@@ -73,6 +74,9 @@ public static class Program
 
         [Option("local-login-only", Default = false, Required = false, HelpText = "Whether to only allow local accounts, or also allow microsoft accounts")]
         public bool LocalLoginOnly { get; set; }
+
+        [Option("health-resets-each-session", Default = false, Required = false, HelpText = "Start every session at full health and leave the stored health at full, so damage never carries over to the map")]
+        public bool HealthResetsEachSession { get; set; }
 
         [Option("mojang-assets-dir", Default = null, Required = false, HelpText = "Persistent directory holding the additional Mojang assets (default ../data/mojang-assets)")]
         public string? MojangAssetsDir { get; set; }
@@ -142,6 +146,7 @@ public static class Program
 
         PlayableScale = Math.Clamp(options.PlayableScale, 1, 32);
         LocalLoginOnly = options.LocalLoginOnly;
+        HealthResetsEachSession = options.HealthResetsEachSession;
         MojangAssetsDir = Path.GetFullPath(options.MojangAssetsDir ?? Path.Combine("..", "data", "mojang-assets"));
         SkinPackCacheBudgetBytes = Math.Max(0, options.SkinPackCacheBudgetMb) * 1024 * 1024;
         Services.LivePersonaCatalog.Enabled = options.LivePersonaCatalog;

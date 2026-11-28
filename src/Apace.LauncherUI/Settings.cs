@@ -40,6 +40,7 @@ public sealed class Settings
         PlayableScale = 4,
         SkinPackCacheBudgetMb = 0,
         OnlyAllowLocalLogin = false,
+        HealthResetsEachSession = false,
         BridgePort = 19132,
         LivePersonaCatalog = true,
         PersonaLegacyCosmetics = true,
@@ -77,6 +78,7 @@ public sealed class Settings
     public int? SkinPackCacheBudgetMb { get; set; }
 
     public bool? OnlyAllowLocalLogin { get; set; }
+    public bool? HealthResetsEachSession { get; set; }
 
     public ushort? BridgePort { get; set; }
 
@@ -421,6 +423,8 @@ public sealed class Settings
 
             settings.SkinPackCacheBudgetMb = Default.SkinPackCacheBudgetMb;
         }
+
+        settings.HealthResetsEachSession ??= Default.HealthResetsEachSession;
 
         if (settings.OnlyAllowLocalLogin is null)
         {
