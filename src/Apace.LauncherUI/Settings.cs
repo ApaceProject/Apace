@@ -46,6 +46,7 @@ public sealed class Settings
         PersonaCatalogSyncIntervalHours = 24,
         PatcherRejectNonOriginalApk = true,
         LogLines = 2500,
+        AutostartComponents = false,
     };
 
     public static Settings Instance { get; set; } = Default;
@@ -232,6 +233,18 @@ public sealed class Settings
     /// LogsLogService ring buffer). 100..10000, default 2500.
     /// </summary>
     public int? LogLines { get; set; }
+
+    /// <summary>
+    /// "Start all components automatically when the panel launches" (Server
+    /// Status, Controls): when true, the panel starts the whole component
+    /// stack on boot — the same flow as a manual "Start All" click, still
+    /// behind the Minecraft EULA gate (declining aborts the start). Default
+    /// false — components start only when the user presses Start All. The
+    /// APACE_AUTOSTART=1/true environment variable still forces the autostart
+    /// regardless of this flag (an explicit opt-in for Docker deployments).
+    /// Treat null as false.
+    /// </summary>
+    public bool? AutostartComponents { get; set; }
 
     public enum TileDataSourceE
     {
@@ -443,6 +456,12 @@ public sealed class Settings
         {
             Log.Warning($"LogLines is invalid, using default: '{Default.LogLines}'");
             settings.LogLines = Default.LogLines;
+        }
+
+        if (settings.AutostartComponents is null)
+        {
+            Log.Information($"AutostartComponents is not set, using default: '{Default.AutostartComponents}'");
+            settings.AutostartComponents = Default.AutostartComponents;
         }
 
         Log.Information("Loaded settings");

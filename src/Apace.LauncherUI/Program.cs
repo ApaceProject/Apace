@@ -223,9 +223,30 @@ public partial class Program
             // First update check ~30 s after startup, then every 6 h (UpdateCheckService).
             updateCheckService.Start();
 
-            if (Environment.GetEnvironmentVariable("APACE_AUTOSTART") is "1" or "true")
+            // Component autostart: OFF by default. It is enabled either by the
+            // panel-side setting (Server Status → Controls, persisted in
+            // config.json) or by the APACE_AUTOSTART=1/true environment
+            // variable, which still wins as an explicit opt-in (Docker
+            // deployments). Settings.Instance is loaded in Main before the
+            // builder, so the flag is already available here.
+            var autostartEnv = Environment.GetEnvironmentVariable("APACE_AUTOSTART") is "1" or "true";
+            var autostartSetting = Settings.Instance.AutostartComponents == true;
+
+            if (autostartEnv)
             {
                 Log.Information("APACE_AUTOSTART is set, starting all components");
+            }
+            else if (autostartSetting)
+            {
+                Log.Information("Component autostart is enabled in the panel settings, starting all components");
+            }
+            else
+            {
+                Log.Information("Component autostart is disabled — enable it in the panel (Server Status → Controls → \"Start all components automatically when the panel launches\") or set APACE_AUTOSTART=1/true");
+            }
+
+            if (autostartEnv || autostartSetting)
+            {
                 var serverManager = app.Services.GetRequiredService<ServerManager>();
                 _ = Task.Run(async () =>
                 {
