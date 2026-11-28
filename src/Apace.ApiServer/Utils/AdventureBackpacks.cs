@@ -6,10 +6,30 @@ namespace Apace.ApiServer.Utils;
 internal sealed class AdventureBackpacks
 {
     private readonly Dictionary<(string InstanceId, string PlayerId), Backpack> _backpacks = [];
+    private readonly Dictionary<(string InstanceId, string PlayerId), Marks> _marks = [];
+    private readonly long _marksExpiryMillis;
+    private readonly Func<long> _clock;
+
+    public AdventureBackpacks()
+        : this(TimeSpan.FromHours(2), () => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())
+    {
+    }
+
+    public AdventureBackpacks(TimeSpan marksExpiry, Func<long> clock)
+    {
+        _marksExpiryMillis = (long)marksExpiry.TotalMilliseconds;
+        _clock = clock;
+    }
 
     public void Open(string instanceId, string playerId, Hotbar hotbar)
     {
-        var backpack = new Backpack();
+        Marks marks;
+        lock (_backpacks)
+        {
+            marks = GetMarks(instanceId, playerId);
+        }
+
+        var backpack = new Backpack(marks);
         foreach (Hotbar.Item? item in hotbar.Items)
         {
             if (item is not null && item.Count > 0)
@@ -32,15 +52,43 @@ internal sealed class AdventureBackpacks
         }
     }
 
-    public void Add(string instanceId, string playerId, string itemId, int count, string? itemInstanceId)
+    public int Add(string instanceId, string playerId, string itemId, int count, string? itemInstanceId)
     {
         lock (_backpacks)
         {
-            if (_backpacks.TryGetValue((instanceId, playerId), out Backpack? backpack))
+            if (!_backpacks.TryGetValue((instanceId, playerId), out Backpack? backpack))
             {
-                backpack.Add(itemId, count, itemInstanceId);
+                return 0;
             }
+
+            _marks[(instanceId, playerId)].LastUsed = _clock();
+            return backpack.Add(itemId, count, itemInstanceId);
         }
+    }
+
+    private Marks GetMarks(string instanceId, string playerId)
+    {
+        long now = _clock();
+        foreach (var entry in _marks.Where(entry => now - entry.Value.LastUsed >= _marksExpiryMillis).ToArray())
+        {
+            _marks.Remove(entry.Key);
+        }
+
+        if (!_marks.TryGetValue((instanceId, playerId), out Marks? marks))
+        {
+            marks = new Marks();
+            _marks[(instanceId, playerId)] = marks;
+        }
+
+        marks.LastUsed = now;
+        return marks;
+    }
+
+    private sealed class Marks
+    {
+        public Dictionary<string, int> HighestCounts { get; } = [];
+        public Dictionary<string, HashSet<string>> SeenInstances { get; } = [];
+        public long LastUsed { get; set; }
     }
 
     public void Remove(string instanceId, string playerId, string itemId, int count, string? itemInstanceId)
@@ -62,12 +110,14 @@ internal sealed class AdventureBackpacks
         }
     }
 
-    private sealed class Backpack
+    private sealed class Backpack(Marks marks)
     {
         private readonly Dictionary<string, int> _counts = [];
         private readonly Dictionary<string, HashSet<string>> _instances = [];
+        private readonly Dictionary<string, int> _highestCounts = marks.HighestCounts;
+        private readonly Dictionary<string, HashSet<string>> _seenInstances = marks.SeenInstances;
 
-        public void Add(string itemId, int count, string? itemInstanceId)
+        public int Add(string itemId, int count, string? itemInstanceId)
         {
             if (itemInstanceId is not null)
             {
@@ -78,11 +128,31 @@ internal sealed class AdventureBackpacks
                 }
 
                 instances.Add(itemInstanceId);
+
+                if (!_seenInstances.TryGetValue(itemId, out HashSet<string>? seen))
+                {
+                    seen = [];
+                    _seenInstances[itemId] = seen;
+                }
+
+                return seen.Add(itemInstanceId) ? 1 : 0;
             }
-            else if (count > 0)
+
+            if (count <= 0)
             {
-                _counts[itemId] = _counts.GetValueOrDefault(itemId) + count;
+                return 0;
             }
+
+            int total = _counts.GetValueOrDefault(itemId) + count;
+            _counts[itemId] = total;
+            int highest = _highestCounts.GetValueOrDefault(itemId);
+            if (total <= highest)
+            {
+                return 0;
+            }
+
+            _highestCounts[itemId] = total;
+            return total - highest;
         }
 
         public void Remove(string itemId, int count, string? itemInstanceId)

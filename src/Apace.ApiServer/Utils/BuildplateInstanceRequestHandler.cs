@@ -908,7 +908,9 @@ public sealed class BuildplateInstanceRequestHandler
             })
             .ExecuteAsync(_earthDB);
 
-        _adventureBackpacks.Add(instanceId, inventoryAddItemMessage.PlayerId, inventoryAddItemMessage.ItemId, inventoryAddItemMessage.Count, inventoryAddItemMessage.InstanceId);
+        int newlyCollected = _adventureBackpacks.Add(instanceId, inventoryAddItemMessage.PlayerId, inventoryAddItemMessage.ItemId, inventoryAddItemMessage.Count, inventoryAddItemMessage.InstanceId);
+
+        await AdventureExperience.AwardCollectedAsync(_earthDB, Program.staticData, BuildplateInstancesManager.GetInstanceInfo(instanceId)?.Type, inventoryAddItemMessage.PlayerId, inventoryAddItemMessage.ItemId, newlyCollected, timestamp);
 
         return true;
     }

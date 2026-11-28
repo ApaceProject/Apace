@@ -35,6 +35,93 @@ public sealed class AdventureBackpacksTests
     }
 
     [Fact]
+    public void OnlyCountsAboveTheHighestCollectedValueGiveExperience()
+    {
+        var backpacks = new AdventureBackpacks();
+        const string other = "0123456789abcdef";
+        backpacks.Open(InstanceId, PlayerId, HotbarWith(new Hotbar.Item(Dirt, 5, null)));
+        backpacks.Open(InstanceId, other, HotbarWith());
+
+        Assert.Equal(3, backpacks.Add(InstanceId, PlayerId, Cobblestone, 3, null));
+
+        backpacks.Remove(InstanceId, PlayerId, Cobblestone, 3, null);
+        Assert.Equal(0, backpacks.Add(InstanceId, PlayerId, Cobblestone, 3, null));
+
+        Assert.Equal(2, backpacks.Add(InstanceId, PlayerId, Cobblestone, 2, null));
+
+        backpacks.Remove(InstanceId, PlayerId, Cobblestone, 5, null);
+        Assert.Equal(1, backpacks.Add(InstanceId, PlayerId, Cobblestone, 6, null));
+
+        backpacks.Remove(InstanceId, PlayerId, Dirt, 5, null);
+        Assert.Equal(0, backpacks.Add(InstanceId, PlayerId, Dirt, 5, null));
+        Assert.Equal(1, backpacks.Add(InstanceId, PlayerId, Dirt, 1, null));
+
+        Assert.Equal(1, backpacks.Add(InstanceId, PlayerId, Pickaxe, 1, "p1"));
+        backpacks.Remove(InstanceId, PlayerId, Pickaxe, 1, "p1");
+        Assert.Equal(0, backpacks.Add(InstanceId, PlayerId, Pickaxe, 1, "p1"));
+        Assert.Equal(1, backpacks.Add(InstanceId, PlayerId, Pickaxe, 1, "p2"));
+    }
+
+    [Fact]
+    public void PassingAnItemBackAndForthOnlyPaysEachPlayerOnce()
+    {
+        var backpacks = new AdventureBackpacks();
+        const string other = "0123456789abcdef";
+        backpacks.Open(InstanceId, PlayerId, HotbarWith());
+        backpacks.Open(InstanceId, other, HotbarWith());
+
+        int paid = backpacks.Add(InstanceId, PlayerId, Cobblestone, 1, null);
+        for (int round = 0; round < 3; round++)
+        {
+            backpacks.Remove(InstanceId, PlayerId, Cobblestone, 1, null);
+            paid += backpacks.Add(InstanceId, other, Cobblestone, 1, null);
+            backpacks.Remove(InstanceId, other, Cobblestone, 1, null);
+            paid += backpacks.Add(InstanceId, PlayerId, Cobblestone, 1, null);
+        }
+
+        Assert.Equal(2, paid);
+    }
+
+    [Fact]
+    public void LeavingAndRejoiningDoesNotResetTheCollectedMarks()
+    {
+        long now = 1_000;
+        var backpacks = new AdventureBackpacks(TimeSpan.FromHours(2), () => now);
+        backpacks.Open(InstanceId, PlayerId, HotbarWith());
+        Assert.Equal(2, backpacks.Add(InstanceId, PlayerId, Cobblestone, 2, null));
+        Assert.Equal(1, backpacks.Add(InstanceId, PlayerId, Pickaxe, 1, "p1"));
+
+        backpacks.Close(InstanceId, PlayerId);
+        now += 60_000;
+        backpacks.Open(InstanceId, PlayerId, HotbarWith());
+
+        Assert.Equal(0, backpacks.Add(InstanceId, PlayerId, Cobblestone, 2, null));
+        Assert.Equal(0, backpacks.Add(InstanceId, PlayerId, Pickaxe, 1, "p1"));
+        Assert.Equal(1, backpacks.Add(InstanceId, PlayerId, Cobblestone, 1, null));
+    }
+
+    [Fact]
+    public void MarksAreForgottenOnceTheInstanceHasBeenQuietForTheExpiry()
+    {
+        long now = 1_000;
+        var backpacks = new AdventureBackpacks(TimeSpan.FromHours(2), () => now);
+        backpacks.Open(InstanceId, PlayerId, HotbarWith());
+        backpacks.Add(InstanceId, PlayerId, Cobblestone, 2, null);
+        backpacks.Close(InstanceId, PlayerId);
+
+        now += (long)TimeSpan.FromHours(2).TotalMilliseconds;
+        backpacks.Open(InstanceId, PlayerId, HotbarWith());
+
+        Assert.Equal(2, backpacks.Add(InstanceId, PlayerId, Cobblestone, 2, null));
+    }
+
+    [Fact]
+    public void ItemsAddedWithoutAnOpenBackpackGiveNothing()
+    {
+        Assert.Equal(0, new AdventureBackpacks().Add(InstanceId, PlayerId, Cobblestone, 4, null));
+    }
+
+    [Fact]
     public void BackpackHoldsOnlyTheHotbar()
     {
         var backpacks = new AdventureBackpacks();
