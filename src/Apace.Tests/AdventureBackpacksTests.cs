@@ -198,4 +198,34 @@ public sealed class AdventureBackpacksTests
 
         Assert.Null(backpacks.GetContents(InstanceId, PlayerId, Owned()));
     }
+
+    [Fact]
+    public void AnOpenBackpackKeepsItsMarksPastTheExpiryAndStillCountsCollectedItems()
+    {
+        long now = 0;
+        var backpacks = new AdventureBackpacks(TimeSpan.FromHours(2), () => now);
+        const string other = "0123456789abcdef";
+        backpacks.Open(InstanceId, PlayerId, HotbarWith());
+        Assert.Equal(3, backpacks.Add(InstanceId, PlayerId, Cobblestone, 3, null));
+
+        now = TimeSpan.FromHours(3).Ticks / TimeSpan.TicksPerMillisecond;
+        backpacks.Open(InstanceId, other, HotbarWith());
+
+        backpacks.Remove(InstanceId, PlayerId, Cobblestone, 3, null);
+        Assert.Equal(0, backpacks.Add(InstanceId, PlayerId, Cobblestone, 3, null));
+        Assert.Equal(1, backpacks.Add(InstanceId, PlayerId, Cobblestone, 1, null));
+    }
+
+    [Fact]
+    public void StoppingAnInstanceRemovesItsBackpacks()
+    {
+        var backpacks = new AdventureBackpacks();
+        backpacks.Open(InstanceId, PlayerId, HotbarWith());
+        backpacks.Open("another-instance", PlayerId, HotbarWith());
+
+        backpacks.CloseInstance(InstanceId);
+
+        Assert.Equal(0, backpacks.Add(InstanceId, PlayerId, Cobblestone, 3, null));
+        Assert.Equal(3, backpacks.Add("another-instance", PlayerId, Cobblestone, 3, null));
+    }
 }

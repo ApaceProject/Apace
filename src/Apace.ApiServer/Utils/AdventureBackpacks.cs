@@ -52,6 +52,22 @@ internal sealed class AdventureBackpacks
         }
     }
 
+    public void CloseInstance(string instanceId)
+    {
+        lock (_backpacks)
+        {
+            foreach (var key in _backpacks.Keys.Where(key => key.InstanceId == instanceId).ToArray())
+            {
+                _backpacks.Remove(key);
+            }
+
+            foreach (var key in _marks.Keys.Where(key => key.InstanceId == instanceId).ToArray())
+            {
+                _marks.Remove(key);
+            }
+        }
+    }
+
     public int Add(string instanceId, string playerId, string itemId, int count, string? itemInstanceId)
     {
         lock (_backpacks)
@@ -61,7 +77,11 @@ internal sealed class AdventureBackpacks
                 return 0;
             }
 
-            _marks[(instanceId, playerId)].LastUsed = _clock();
+            if (_marks.TryGetValue((instanceId, playerId), out Marks? marks))
+            {
+                marks.LastUsed = _clock();
+            }
+
             return backpack.Add(itemId, count, itemInstanceId);
         }
     }
@@ -69,7 +89,7 @@ internal sealed class AdventureBackpacks
     private Marks GetMarks(string instanceId, string playerId)
     {
         long now = _clock();
-        foreach (var entry in _marks.Where(entry => now - entry.Value.LastUsed >= _marksExpiryMillis).ToArray())
+        foreach (var entry in _marks.Where(entry => now - entry.Value.LastUsed >= _marksExpiryMillis && !_backpacks.ContainsKey(entry.Key)).ToArray())
         {
             _marks.Remove(entry.Key);
         }
