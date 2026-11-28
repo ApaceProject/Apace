@@ -36,13 +36,34 @@ internal sealed class ChallengesController : ControllerBase
     private const string TappableChestReferenceId = "d5cbfe47-504a-4e8a-a7b8-481de901c20f";
     private const string LegacySeasonPersonaReward1Id = "00000000-0000-0000-0000-000000000001";
     private const string LegacySeasonPersonaReward2Id = "00000000-0000-0000-0000-000000000002";
-    private const string CommonAdventureCrystalId = "4f16a053-4929-263a-c91a-29663e29df76";
+    internal const string CommonAdventureCrystalId = "4f16a053-4929-263a-c91a-29663e29df76";
     internal const string ActiveSeasonId = "season_17";
     internal static readonly TimeSpan SeasonLength = TimeSpan.FromDays(14);
     private const string FinalSeasonChallengeReferenceId = "1e4899f5-039e-48f0-a1cc-bd1bda871e96";
     internal const string DefaultActiveSeasonChallengeId = "f0532069-a70a-4a01-8611-f770bb46d9cd";
 
     internal const int PlaceholderDailyLoginExperience = 25;
+
+    internal const string MiningSpeedBoostId = "1b527574-8260-42f4-bd34-49d2cad6b91f";
+    internal const string CoalBlockId = "00aaa165-3797-13f6-a8d1-6d5449316e15";
+    internal const string UncommonAdventureCrystalId = "81a84b7e-928f-7157-254c-6543e90dbc59";
+    internal const string StrengthBoostId = "b6bd9483-b995-413c-b9ba-447e4daf8e69";
+    internal const string TappableRadiusBoostId = "234432db-03c6-46f3-85c6-289cc710ca90";
+    internal const string HoardingBoostId = "bef8b1c2-54c6-4f69-a6c9-f1aa1ee18119";
+    internal const string DiamondId = "408bb17b-da92-0cea-7496-ee01c6a542d7";
+
+    private sealed record DailyLoginBonus(int Rubies, string ItemId, int Count);
+
+    private static readonly DailyLoginBonus[] DailyLoginBonuses =
+    [
+        new(0, MiningSpeedBoostId, 1),
+        new(0, CoalBlockId, 3),
+        new(0, UncommonAdventureCrystalId, 1),
+        new(0, StrengthBoostId, 1),
+        new(0, TappableRadiusBoostId, 1),
+        new(0, HoardingBoostId, 1),
+        new(25, DiamondId, 3),
+    ];
 
     internal static readonly string[] DailyLoginChallengeIds =
     [
@@ -333,8 +354,6 @@ internal sealed class ChallengesController : ControllerBase
     {
         string today = DateTimeOffset.FromUnixTimeMilliseconds(now).UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         int currentDay = TokenUtils.GetDailyLoginCycleDay(tokenClaims, today);
-        Rewards rewards = Utils.Rewards.FromDBRewardsModel(DailyLoginRewards()).ToApiResponse();
-
         challenges[DailyLoginParentId] = new ChallengeRecord(
             DailyLoginParentId,
             null,
@@ -359,6 +378,7 @@ internal sealed class ChallengesController : ControllerBase
         {
             int day = index + 1;
             bool reached = day <= currentDay;
+            Rewards rewards = Utils.Rewards.FromDBRewardsModel(DailyLoginRewards(day)).ToApiResponse();
 
             challenges[DailyLoginChallengeIds[index]] = new ChallengeRecord(
                 DailyLoginChallengeIds[index],
@@ -393,8 +413,23 @@ internal sealed class ChallengesController : ControllerBase
         return index >= 0;
     }
 
-    internal static DBRewards DailyLoginRewards()
-        => new(0, PlaceholderDailyLoginExperience, null, new Dictionary<string, int?> { [CommonAdventureCrystalId] = 1 }, [], []);
+    internal static DBRewards DailyLoginRewards(int day)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(day, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(day, DailyLoginBonuses.Length);
+
+        DailyLoginBonus bonus = DailyLoginBonuses[day - 1];
+        var items = new Dictionary<string, int?>
+        {
+            [bonus.ItemId] = bonus.Count,
+            [CommonAdventureCrystalId] = 1
+        };
+
+        return new(bonus.Rubies, PlaceholderDailyLoginExperience, null, items, [], []);
+    }
+
+    internal static DBRewards DailyLoginGift()
+        => new(0, 0, null, new Dictionary<string, int?> { [CommonAdventureCrystalId] = 1 }, [], []);
 
     private static Dictionary<string, object> BuildSeasonChallenges(string seasonEndTime, string dailyEndTime, ChallengeProgressVersion progress, string activeSeasonChallengeId)
     {

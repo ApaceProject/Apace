@@ -14,6 +14,7 @@ public sealed class DailyGoodiesTests(ITestOutputHelper output) : IDisposable
 {
     private const string CommonCrystal = "4f16a053-4929-263a-c91a-29663e29df76";
 
+
     private readonly TempStaticData _data = new();
     private EarthDB? _earthDB;
 
@@ -30,7 +31,8 @@ public sealed class DailyGoodiesTests(ITestOutputHelper output) : IDisposable
     {
         _data.Write("catalog/items.json", $$$"""
             [
-              {"id": "{{{CommonCrystal}}}", "name": "adventure_crystal_common", "aux": 0, "stackable": true, "type": "ADVENTURE_SCROLL", "category": "ITEMS", "rarity": "COMMON", "useType": "CONSUME", "alternativeUseType": "NONE", "blockInfo": null, "toolInfo": null, "consumeInfo": null, "fuelInfo": null, "projectileInfo": null, "mobInfo": null, "boostInfo": null, "journalEntry": null, "experience": {"tappable": 20, "encounter": 0, "crafting": 0, "journal": 0}}
+              {"id": "{{{CommonCrystal}}}", "name": "adventure_crystal_common", "aux": 0, "stackable": true, "type": "ADVENTURE_SCROLL", "category": "ITEMS", "rarity": "COMMON", "useType": "CONSUME", "alternativeUseType": "NONE", "blockInfo": null, "toolInfo": null, "consumeInfo": null, "fuelInfo": null, "projectileInfo": null, "mobInfo": null, "boostInfo": null, "journalEntry": null, "experience": {"tappable": 20, "encounter": 0, "crafting": 0, "journal": 0}},
+              {"id": "{{{ChallengesController.MiningSpeedBoostId}}}", "name": "miningspeed_1", "aux": 0, "stackable": true, "type": "BOOST", "category": "BOOST_MINING_SPEED", "rarity": "COMMON", "useType": "CONSUME", "alternativeUseType": "NONE", "blockInfo": null, "toolInfo": null, "consumeInfo": null, "fuelInfo": null, "projectileInfo": null, "mobInfo": null, "boostInfo": null, "journalEntry": null, "experience": {"tappable": 0, "encounter": 0, "crafting": 0, "journal": 0}}
             ]
             """);
         _data.Write("catalog/itemEfficiencyCategories.json", "[]");
@@ -72,7 +74,9 @@ public sealed class DailyGoodiesTests(ITestOutputHelper output) : IDisposable
         TokenClaims claims = (await new EarthDB.Query(false).Get("tokenClaims", PlayerId, typeof(TokenClaims)).ExecuteAsync(db)).Get<TokenClaims>("tokenClaims");
         Assert.True(TokenUtils.IsDailyLoginClaimedToday(claims, Today));
         Assert.Equal(1, claims.DailyLoginStreak);
-        Assert.Equal(1, (await new EarthDB.Query(false).Get("inventory", PlayerId, typeof(Inventory)).ExecuteAsync(db)).Get<Inventory>("inventory").GetItemCount(CommonCrystal));
+        Inventory inventory = (await new EarthDB.Query(false).Get("inventory", PlayerId, typeof(Inventory)).ExecuteAsync(db)).Get<Inventory>("inventory");
+        Assert.Equal(1, inventory.GetItemCount(CommonCrystal));
+        Assert.Equal(1, inventory.GetItemCount(ChallengesController.MiningSpeedBoostId));
 
         await TokenUtils.EnsureDailyLoginTokenQuery(PlayerId, Today).ExecuteAsync(db);
         Assert.Empty(await DailyTokens(db));
@@ -91,7 +95,7 @@ public sealed class DailyGoodiesTests(ITestOutputHelper output) : IDisposable
             .Then(results =>
             {
                 Tokens tokens = results.Get<Tokens>("tokens");
-                tokens.AddToken(Guid.NewGuid().ToString(), new Tokens.DailyLoginToken(Today, ChallengesController.DailyLoginRewards()));
+                tokens.AddToken(Guid.NewGuid().ToString(), new Tokens.DailyLoginToken(Today, ChallengesController.DailyLoginRewards(1)));
                 return new EarthDB.Query(true).Update("tokens", PlayerId, tokens);
             })
             .ExecuteAsync(db);
@@ -196,7 +200,7 @@ public sealed class DailyGoodiesTests(ITestOutputHelper output) : IDisposable
     public void TokenIsAChallengeCompletedForTheDay()
     {
         string dayId = ChallengesController.DailyLoginChallengeIds[3];
-        var token = new Tokens.DailyLoginToken(Today, ChallengesController.DailyLoginRewards(), dayId);
+        var token = new Tokens.DailyLoginToken(Today, ChallengesController.DailyLoginRewards(4), dayId);
 
         var response = TokensController.TokenToApiResponse(token);
 
@@ -206,5 +210,63 @@ public sealed class DailyGoodiesTests(ITestOutputHelper output) : IDisposable
         output.WriteLine(Json.Serialize(response));
         output.WriteLine(Json.Serialize(List(ClaimsOnDay(4, false))[ChallengesController.DailyLoginParentId]));
         output.WriteLine(Json.Serialize(List(ClaimsOnDay(4, false))[dayId]));
+    }
+
+    private static readonly (int Rubies, string Item, int Count)[] DayBonuses =
+    [
+        (0, ChallengesController.MiningSpeedBoostId, 1),
+        (0, ChallengesController.CoalBlockId, 3),
+        (0, ChallengesController.UncommonAdventureCrystalId, 1),
+        (0, ChallengesController.StrengthBoostId, 1),
+        (0, ChallengesController.TappableRadiusBoostId, 1),
+        (0, ChallengesController.HoardingBoostId, 1),
+        (25, ChallengesController.DiamondId, 3),
+    ];
+
+    [Fact]
+    public void EachDayHasItsOwnReward()
+    {
+        for (int day = 1; day <= 7; day++)
+        {
+            (int rubies, string item, int count) = DayBonuses[day - 1];
+            var rewards = ChallengesController.DailyLoginRewards(day);
+
+            Assert.Equal(rubies, rewards.Rubies);
+            Assert.Equal(count, rewards.Items[item]);
+            Assert.Equal(1, rewards.Items[CommonCrystal]);
+            Assert.Equal(2, rewards.Items.Count);
+        }
+
+        Assert.Equal(7, Enumerable.Range(1, 7).Select(day => string.Join(",", ChallengesController.DailyLoginRewards(day).Items.Keys.Order())).Distinct().Count());
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(8)]
+    [InlineData(-1)]
+    public void DaysOutsideTheCycleAreRejected(int day)
+        => Assert.Throws<ArgumentOutOfRangeException>(() => ChallengesController.DailyLoginRewards(day));
+
+    [Fact]
+    public async Task ListingAndTokenCarryTheDaysReward()
+    {
+        EarthDB db = Open();
+        for (int day = 1; day <= 7; day++)
+        {
+            JsonObject entry = List(ClaimsOnDay(day, false))[ChallengesController.DailyLoginChallengeIds[day - 1]]!.AsObject();
+            (int rubies, string item, int count) = DayBonuses[day - 1];
+            Assert.Equal(rubies, entry["rewards"]!["rubies"]!.GetValue<int>());
+            JsonArray inventory = entry["rewards"]!["inventory"]!.AsArray();
+            Assert.Equal(item, inventory[0]!["id"]!.GetValue<string>());
+            Assert.Equal(count, inventory[0]!["amount"]!.GetValue<int>());
+
+            TokenClaims claims = ClaimsOnDay(day, false);
+            await new EarthDB.Query(true).Update("tokenClaims", PlayerId, claims).ExecuteAsync(db);
+            await TokenUtils.EnsureDailyLoginTokenQuery(PlayerId, Today).ExecuteAsync(db);
+            var token = Assert.IsType<Tokens.DailyLoginToken>(Assert.Single(await DailyTokens(db)).Token);
+            Assert.Equal(ChallengesController.DailyLoginChallengeIds[day - 1], token.ChallengeId);
+            Assert.Equal(count, token.Rewards.Items[item]);
+            Assert.Equal(rubies, token.Rewards.Rubies);
+        }
     }
 }

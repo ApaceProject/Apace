@@ -8,7 +8,6 @@ using Apace.ApiServer.Utils;
 using Apace.Common;
 using Apace.DB;
 using Apace.DB.Models.Player;
-using DBRewards = Apace.DB.Models.Common.Rewards;
 
 namespace Apace.ApiServer.Controllers.EarthApi;
 
@@ -17,7 +16,6 @@ namespace Apace.ApiServer.Controllers.EarthApi;
 [Route("1/api/v{version:apiVersion}")]
 internal sealed class DailyGoodiesController : ApaceControllerBase
 {
-    private const string CommonAdventureCrystalId = "4f16a053-4929-263a-c91a-29663e29df76";
     private static EarthDB earthDB => Program.DB;
     private static StaticData.StaticData staticData => Program.staticData;
 
@@ -143,10 +141,8 @@ internal sealed class DailyGoodiesController : ApaceControllerBase
 
     private static Dictionary<string, object> BuildDailyGoodiesResponse(string today, TokenClaims tokenClaims, string? tokenId, bool hasToken, bool claimed)
     {
-        DBRewards rewards = DailyLoginRewards();
-
-        var rewardResponse = Utils.Rewards.FromDBRewardsModel(rewards).ToApiResponse();
         int currentDay = TokenUtils.GetDailyLoginCycleDay(tokenClaims, today);
+        var rewardResponse = Utils.Rewards.FromDBRewardsModel(ChallengesController.DailyLoginRewards(currentDay)).ToApiResponse();
         int streak = currentDay;
         string state = claimed ? "Completed" : hasToken ? "Available" : "Locked";
 
@@ -161,14 +157,14 @@ internal sealed class DailyGoodiesController : ApaceControllerBase
             ["currentDay"] = currentDay,
             ["tokenId"] = tokenId ?? "",
             ["rewards"] = rewardResponse,
-            ["dailyGift"] = rewardResponse,
+            ["dailyGift"] = Utils.Rewards.FromDBRewardsModel(ChallengesController.DailyLoginGift()).ToApiResponse(),
             ["dailyLoginBonuses"] = Enumerable.Range(1, 7).Select(day => new Dictionary<string, object>
             {
                 ["day"] = day,
                 ["state"] = day < currentDay || claimed && day == currentDay ? "Completed" : day == currentDay ? state : "Locked",
                 ["claimed"] = day < currentDay || claimed && day == currentDay,
                 ["available"] = day == currentDay && hasToken && !claimed,
-                ["rewards"] = rewardResponse
+                ["rewards"] = Utils.Rewards.FromDBRewardsModel(ChallengesController.DailyLoginRewards(day)).ToApiResponse()
             }).ToArray(),
             ["thingsToDoToday"] = new[]
             {
@@ -187,7 +183,4 @@ internal sealed class DailyGoodiesController : ApaceControllerBase
             }
         };
     }
-
-    private static DBRewards DailyLoginRewards()
-        => new(0, 25, null, new Dictionary<string, int?> { [CommonAdventureCrystalId] = 1 }, [], []);
 }

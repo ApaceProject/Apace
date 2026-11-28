@@ -80,7 +80,8 @@ public static class TokenUtils
                     TokenClaims tokenClaims = results.Get<TokenClaims>("tokenClaims");
                     Tokens tokens = results.Get<Tokens>("tokens");
 
-                    string challengeId = ChallengesController.DailyLoginChallengeIds[GetDailyLoginCycleDay(tokenClaims, today) - 1];
+                    int cycleDay = GetDailyLoginCycleDay(tokenClaims, today);
+                    string challengeId = ChallengesController.DailyLoginChallengeIds[cycleDay - 1];
                     bool changed = false;
                     bool hasCurrent = false;
                     foreach (Tokens.TokenWithId existingToken in tokens.GetTokens())
@@ -109,7 +110,7 @@ public static class TokenUtils
                     }
 
                     // the streak advances when the token is claimed (DoActionsOnRedeemedToken), not when it is created
-                    tokens.AddToken(U.RandomUuid().ToString(), new Tokens.DailyLoginToken(today, ChallengesController.DailyLoginRewards(), challengeId));
+                    tokens.AddToken(U.RandomUuid().ToString(), new Tokens.DailyLoginToken(today, ChallengesController.DailyLoginRewards(cycleDay), challengeId));
 
                     return new EarthDB.Query(true).Update("tokens", playerId, tokens);
                 });
