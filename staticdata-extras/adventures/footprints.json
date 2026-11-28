@@ -3784,6 +3784,188 @@
         "z": 16
       }
     },
+    "81ec2302-d742-5cb0-b9f2-3b5501ea4639": {
+      "x": 4,
+      "z": 4,
+      "offset": {
+        "x": 0,
+        "z": 0
+      },
+      "world": "1706dbb9-e34b-a338-1aca-4159821afa53",
+      "name": "Rabbit Infestation",
+      "ring": {
+        "x": 12,
+        "z": 12
+      }
+    },
+    "d39722bf-f4e4-510b-a02b-4527c5e8e270": {
+      "x": 4,
+      "z": 4,
+      "offset": {
+        "x": 0,
+        "z": 0
+      },
+      "world": "18353f53-f68b-22a2-70b9-e5dc796131f2",
+      "name": "Stronghold",
+      "ring": {
+        "x": 12,
+        "z": 12
+      }
+    },
+    "656c700a-8c0c-5db9-a8a1-980ee02e5d2b": {
+      "x": 8,
+      "z": 8,
+      "offset": {
+        "x": 0,
+        "z": 0
+      },
+      "world": "1e235b20-5030-9b5d-ba7d-773613b02f69",
+      "name": "Muddy Pig Pen",
+      "ring": {
+        "x": 16,
+        "z": 16
+      }
+    },
+    "a9f05850-dc98-59d8-8554-5285dea9cebb": {
+      "x": 4,
+      "z": 4,
+      "offset": {
+        "x": 0,
+        "z": 0
+      },
+      "world": "26e7f36d-9035-12f7-7b7c-0531ec3dfadc",
+      "name": "Water Tank",
+      "ring": {
+        "x": 12,
+        "z": 12
+      }
+    },
+    "0162cb1b-ff9d-522b-9d50-9736cc2b0446": {
+      "x": 8,
+      "z": 8,
+      "offset": {
+        "x": 0,
+        "z": 0
+      },
+      "world": "290146e2-05d4-9027-bed4-19b7ba604d8e",
+      "name": "The Diamond Room",
+      "ring": {
+        "x": 12,
+        "z": 12
+      }
+    },
+    "0443c469-8252-570d-9dcd-740b6f77e176": {
+      "x": 8,
+      "z": 6,
+      "offset": {
+        "x": 0,
+        "z": 0
+      },
+      "world": "686e3d41-ab5f-909c-2259-36147d708ffa",
+      "name": "Volcano",
+      "ring": {
+        "x": 12,
+        "z": 12
+      }
+    },
+    "2af7d168-e65a-5555-89ec-ca93fa2afb29": {
+      "x": 4,
+      "z": 4,
+      "offset": {
+        "x": 0,
+        "z": 0
+      },
+      "world": "68a63b22-86ad-6e61-d04f-02f92e2d1def",
+      "name": "Birch and Oak",
+      "ring": {
+        "x": 12,
+        "z": 12
+      }
+    },
+    "bb32b6c0-c632-5eb2-8be7-33e6a47a6e55": {
+      "x": 4,
+      "z": 4,
+      "offset": {
+        "x": 0,
+        "z": 0
+      },
+      "world": "9b34705d-fb75-3a29-f3f6-b13bf961b1fd",
+      "name": "Roof Sheep",
+      "ring": {
+        "x": 12,
+        "z": 12
+      }
+    },
+    "ce5ca833-5485-558c-908b-543bf831724d": {
+      "x": 4,
+      "z": 4,
+      "offset": {
+        "x": 0,
+        "z": 0
+      },
+      "world": "c820af70-d509-d9bf-707d-beebd318199f",
+      "name": "Lava Cave",
+      "ring": {
+        "x": 12,
+        "z": 12
+      }
+    },
+    "ee7c4fb3-73d0-5201-bcda-f8f39e70a6cf": {
+      "x": 4,
+      "z": 4,
+      "offset": {
+        "x": 0,
+        "z": 0
+      },
+      "world": "cf7bc044-7f81-91fb-ecf3-e95049ef4d0b",
+      "name": "Look Up",
+      "ring": {
+        "x": 10,
+        "z": 10
+      }
+    },
+    "b51bdbba-01ad-558e-bb44-0145003fb1db": {
+      "x": 4,
+      "z": 4,
+      "offset": {
+        "x": 0,
+        "z": 0
+      },
+      "world": "d30a10ea-fc1b-523a-fc86-7a438db1dd14",
+      "name": "Sunken Birch",
+      "ring": {
+        "x": 12,
+        "z": 12
+      }
+    },
+    "ffb28633-ac38-57a4-99b2-564817a00379": {
+      "x": 4,
+      "z": 4,
+      "offset": {
+        "x": 0,
+        "z": 0
+      },
+      "world": "da733831-b15c-739b-8cb6-20645ddd46a8",
+      "name": "Moobloom's Flat",
+      "ring": {
+        "x": 12,
+        "z": 12
+      }
+    },
+    "f63a5b34-5680-54cc-b538-4600cb719e33": {
+      "x": 4,
+      "z": 4,
+      "offset": {
+        "x": 0,
+        "z": 0
+      },
+      "world": "f6bf3869-7d1f-3195-21d3-8a693886f926",
+      "name": "Tiny Spring",
+      "ring": {
+        "x": 12,
+        "z": 12
+      }
+    },
     "42c2d6a1-23a0-5d0b-961f-2ae40335c84f": {
       "x": 4,
       "z": 4,

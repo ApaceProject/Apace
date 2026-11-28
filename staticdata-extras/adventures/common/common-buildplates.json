@@ -10,7 +10,7 @@
     { "templateId": "8b233199-ba3f-59be-953a-39839a74081b", "weight": 10, "name": "Home Demolition" },
     { "templateId": "1cf96e9c-54b9-8a5d-9736-2a8313367eb9", "weight": 10, "name": "Jumbo in the Desert" },
     { "templateId": "e56b059c-bee6-5d5c-8bc6-927e12df35d7", "weight": 10, "name": "Jungle Cave 2" },
-    { "templateId": "c6e805d7-3b08-5332-9be7-f2275d07a518", "weight": 10, "name": "Lava Cave" },
+    { "templateId": "ce5ca833-5485-558c-908b-543bf831724d", "weight": 10, "name": "Lava Cave" },
     { "templateId": "638082e8-8b76-5948-a8c7-3dacbab6129d", "weight": 10, "name": "Little House" },
     { "templateId": "7ad5722f-93b3-5a13-8c75-57080215deea", "weight": 10, "name": "Lone Sheep" },
     { "templateId": "3cc57ec4-3d0d-6df9-ce54-630ebcb52079", "weight": 10, "name": "Moobloom's Treasure" },
@@ -24,9 +24,9 @@
     { "templateId": "378aed2e-f11d-5610-a66b-b872765dd76b", "weight": 10, "name": "Spider Infestation" },
     { "templateId": "299f2c37-ddb8-a165-1b62-42a2100ef3b9", "weight": 10, "name": "Three Birch" },
     { "templateId": "db753ff3-801d-5a5b-b416-7bedc5547ad6", "weight": 10, "name": "Tiny Sheep Farm" },
-    { "templateId": "b13568bf-3aeb-5dcd-8aa9-9e1fc37f9902", "weight": 10, "name": "Tiny Spring" },
+    { "templateId": "f63a5b34-5680-54cc-b538-4600cb719e33", "weight": 10, "name": "Tiny Spring" },
     { "templateId": "9146a4f2-b158-8ae5-befd-80c395bf10be", "weight": 10, "name": "Tree Spiders" },
     { "templateId": "13c23253-df79-577e-94f0-c9f7ee08d159", "weight": 10, "name": "Two Little Piggys" },
-    { "templateId": "5d06a5ee-8e13-5e24-9e74-58e6da4e3103", "weight": 10, "name": "Water Tank" }
+    { "templateId": "a9f05850-dc98-59d8-8554-5285dea9cebb", "weight": 10, "name": "Water Tank" }
   ]
 }
