@@ -209,6 +209,22 @@ public sealed class EarthDB : IDisposable
         }
     }
 
+    /// <summary>Lists the ids of every stored object of one type.</summary>
+    public async Task<List<string>> ListObjectIdsAsync(string type, CancellationToken cancellationToken = default)
+    {
+        List<string> ids = [];
+        using var connection = OpenConnection(false);
+        using var command = new SqliteCommand($"SELECT id FROM {ObjectsTable} WHERE type == $type;", connection);
+        command.Parameters.AddWithValue("$type", type);
+        using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            ids.Add(reader.GetString(0));
+        }
+
+        return ids;
+    }
+
     public sealed class Query
     {
         public static Query Empty => new Query(false);

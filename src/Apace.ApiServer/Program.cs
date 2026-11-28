@@ -381,6 +381,8 @@ public static class Program
             Log.Error($"Failed to get current shop buildplates: {ex}");
         }
 
+        var shopSizes = ShopBuildplateSizes.FromCatalog(staticData.Playfab.Items.Values, staticData.Buildplates.ShopBuildplates.Select(buildplate => buildplate.Id));
+
         importer = new Importer(DB, eventBus, objectStore, Log.Logger);
         if (currentShopBuildplates is not null)
         {
@@ -408,7 +410,8 @@ public static class Program
 
                     using (var buidplateData = buidplate.OpenRead())
                     {
-                        await importer.ImportTemplateAsync(buidplate.Id, $"[SHOP] {name}", buidplateData);
+                        int? shopSize = shopSizes.TryGetValue(buidplate.Id, out int classSize) ? classSize : null;
+                        await importer.ImportTemplateAsync(buidplate.Id, $"[SHOP] {name}", buidplateData, sizeOverride: shopSize);
                     }
                 }
                 catch (Exception ex)
@@ -421,6 +424,15 @@ public static class Program
         }
 
         Log.Information("Imported shop buidplates");
+
+        try
+        {
+            await ShopBuildplateSizes.MigrateAsync(DB, shopSizes, Log.Logger);
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Failed to correct shop buildplate sizes: {ex}");
+        }
 
         await ImportAdventureBuildplatesAsync();
         await RemoveMissingAdventureTemplatesAsync();

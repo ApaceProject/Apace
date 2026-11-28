@@ -44,7 +44,16 @@ public sealed class Importer : IAsyncDisposable
         Logger = logger;
     }
 
-    public async Task<ImportResult> ImportTemplateAsync(string templateId, string name, Stream stream, bool requirePreview = false, CancellationToken cancellationToken = default)
+    public static int ScaleFor(int size)
+        => size switch
+        {
+            8 => 14,
+            16 => 33,
+            32 => 64,
+            _ => 33,
+        };
+
+    public async Task<ImportResult> ImportTemplateAsync(string templateId, string name, Stream stream, bool requirePreview = false, int? sizeOverride = null, CancellationToken cancellationToken = default)
     {
         var worldData = await WorldData.LoadFromZipAsync(stream, Logger, cancellationToken);
 
@@ -60,7 +69,7 @@ public sealed class Importer : IAsyncDisposable
             return new ImportResult(false, false);
         }
 
-        bool stored = await StoreTemplate(templateId, name, preview, worldData, cancellationToken);
+        bool stored = await StoreTemplate(templateId, name, preview, worldData, sizeOverride ?? worldData.Size, cancellationToken);
 
         return new ImportResult(stored, preview.Length > 0);
     }
@@ -518,7 +527,7 @@ public sealed class Importer : IAsyncDisposable
         return preview is not null ? Encoding.ASCII.GetBytes(preview) : [];
     }
 
-    private async Task<bool> StoreTemplate(string templateId, string name, byte[] preview, WorldData worldData, CancellationToken cancellationToken)
+    private async Task<bool> StoreTemplate(string templateId, string name, byte[] preview, WorldData worldData, int size, CancellationToken cancellationToken)
     {
         TemplateBuildplate? template;
         try
@@ -604,15 +613,7 @@ public sealed class Importer : IAsyncDisposable
                 return false;
             }
 
-            int scale = worldData.Size switch
-            {
-                8 => 14,
-                16 => 33,
-                32 => 64,
-                _ => 33,
-            };
-
-            template = new TemplateBuildplate(name, worldData.Size, worldData.Offset, scale, worldData.Night, serverDataObjectId, previewObjectId, LastModified: DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            template = new TemplateBuildplate(name, size, worldData.Offset, ScaleFor(size), worldData.Night, serverDataObjectId, previewObjectId, LastModified: DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
 
             try
             {
