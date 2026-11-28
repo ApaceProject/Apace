@@ -245,10 +245,7 @@ public sealed class EarthDB : IDisposable
         }
     }
 
-    /// <summary>
-    /// Ids of the objects of one type whose numeric JSON field at <paramref name="jsonPath"/>
-    /// (for example "$.lastSeen") is at least <paramref name="minValue"/>, highest value first.
-    /// </summary>
+    /// <summary>Ids of the objects of one type whose numeric JSON field at the path is at least the minimum, highest first.</summary>
     public async Task<List<(string Id, long Value)>> ListObjectIdsByNumberAsync(string type, string jsonPath, long minValue, int limit, CancellationToken cancellationToken = default)
     {
         if (!System.Text.RegularExpressions.Regex.IsMatch(jsonPath, @"^\$(\.[A-Za-z_][A-Za-z0-9_]*)+$"))

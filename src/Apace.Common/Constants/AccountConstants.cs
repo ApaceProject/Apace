@@ -20,6 +20,26 @@ public static partial class AccountConstants
     public const int NameLengthMin = 2;
     public const int NameLengthMax = 100;
 
+    public static bool TryNormalizeName(string? input, out string? name, out string? error)
+    {
+        name = null;
+        error = null;
+        string trimmed = input?.Trim() ?? "";
+        if (trimmed.Length == 0)
+        {
+            return true;
+        }
+
+        if (trimmed.Length < NameLengthMin || trimmed.Length > NameLengthMax)
+        {
+            error = $"Display name must be {NameLengthMin}-{NameLengthMax} characters long";
+            return false;
+        }
+
+        name = trimmed;
+        return true;
+    }
+
     public const string UsernameAllowedCharacters = "letters (upper and lower case), numbers, spaces, underscores and dashes";
 
     // Applied to the trimmed username, only on registration; login resolves usernames case-insensitively

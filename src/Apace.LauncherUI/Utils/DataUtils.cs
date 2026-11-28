@@ -164,6 +164,43 @@ internal static class DataUtils
         return accounts;
     }
 
+    public static async Task<Dictionary<string, string>> GetDisplayNamesAsync(SqliteConnection liveConnection, CancellationToken cancellationToken = default)
+    {
+        var names = new Dictionary<string, string>();
+
+        try
+        {
+            using var command = new SqliteCommand("SELECT Id, FirstName FROM Accounts WHERE FirstName IS NOT NULL AND TRIM(FirstName) != '';", liveConnection);
+            using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                names[reader.GetString(0)] = reader.GetString(1);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Failed to load display names: {ex}");
+        }
+
+        return names;
+    }
+
+    public static async Task<bool> UpdateDisplayNameAsync(string userId, string? displayName, SqliteConnection liveConnection, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            using var command = new SqliteCommand("UPDATE Accounts SET FirstName = @name WHERE Id = @id;", liveConnection);
+            command.Parameters.AddWithValue("@name", (object?)displayName ?? DBNull.Value);
+            command.Parameters.AddWithValue("@id", userId);
+            return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Failed to update display name for {userId}: {ex}");
+            return false;
+        }
+    }
+
     public static async Task<bool> IsUsernameTakenAsync(string username, string exceptPlayerId, SqliteConnection liveConnection, CancellationToken cancellationToken = default)
     {
         try

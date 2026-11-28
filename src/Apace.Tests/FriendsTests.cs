@@ -351,6 +351,69 @@ public sealed class FriendsTests : IDisposable
     }
 
     [Fact]
+    public async Task ASuppressedInviteIsDeliveredOnceTheWindowHasPassed()
+    {
+        FriendsService service = Create();
+        await service.SendRequestAsync(Alice, Bob);
+        await service.DeclineAsync(Bob, Alice);
+        _clock += 3 * Day;
+        await service.SendRequestAsync(Alice, Bob);
+
+        _clock += Day;
+        Assert.Equal(FriendOutcome.AlreadyRequested, await service.SendRequestAsync(Alice, Bob));
+        Assert.Empty((await service.GetOverviewAsync(Bob)).Incoming);
+
+        _clock += 5 * Day;
+        Assert.Equal(FriendOutcome.Ok, await service.SendRequestAsync(Alice, Bob));
+        Assert.Equal(Alice, Assert.Single((await service.GetOverviewAsync(Bob)).Incoming).PlayerId);
+        Assert.Equal(Bob, Assert.Single((await service.GetOverviewAsync(Alice)).Outgoing).PlayerId);
+        Assert.Equal(FriendOutcome.AlreadyRequested, await service.SendRequestAsync(Alice, Bob));
+    }
+
+    [Fact]
+    public async Task TheDeclinerInvitingTheSenderCollapsesIntoAFriendship()
+    {
+        FriendsService service = Create();
+        await service.SendRequestAsync(Alice, Bob);
+        await service.DeclineAsync(Bob, Alice);
+        _clock += Day;
+        await service.SendRequestAsync(Alice, Bob);
+
+        Assert.Equal(FriendOutcome.AutoAccepted, await service.SendRequestAsync(Bob, Alice));
+
+        FriendsOverview alice = await service.GetOverviewAsync(Alice);
+        FriendsOverview bob = await service.GetOverviewAsync(Bob);
+        Assert.Equal(Bob, Assert.Single(alice.Friends).PlayerId);
+        Assert.Equal(Alice, Assert.Single(bob.Friends).PlayerId);
+        Assert.Empty(alice.Outgoing);
+        Assert.Empty(alice.Incoming);
+        Assert.Empty(bob.Outgoing);
+        Assert.Empty(bob.Incoming);
+    }
+
+    [Theory]
+    [InlineData("  Alice  ", "Alice", true)]
+    [InlineData("", null, true)]
+    [InlineData("   ", null, true)]
+    [InlineData(null, null, true)]
+    [InlineData("A", null, false)]
+    [InlineData(" B ", null, false)]
+    public void DisplayNamesAreTrimmedAndCheckedLikeRegistration(string? input, string? expected, bool valid)
+    {
+        Assert.Equal(valid, Apace.Common.Constants.AccountConstants.TryNormalizeName(input, out string? name, out string? error));
+        Assert.Equal(expected, name);
+        Assert.Equal(valid, error is null);
+    }
+
+    [Fact]
+    public void DisplayNamesLongerThanTheRegistrationLimitAreRejected()
+    {
+        Assert.True(Apace.Common.Constants.AccountConstants.TryNormalizeName(new string('x', 100), out _, out _));
+        Assert.False(Apace.Common.Constants.AccountConstants.TryNormalizeName(new string('x', 101), out _, out string? error));
+        Assert.Contains("2-100", error);
+    }
+
+    [Fact]
     public async Task ASecondDeclineBlocksThePlayer()
     {
         FriendsService service = Create();

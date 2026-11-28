@@ -2,6 +2,7 @@
 @using Microsoft.AspNetCore.Authorization
 @using Serilog
 @using System.Security.Claims
+@using Apace.Common.Constants
 @using Apace.DB
 @using Apace.DB.Models.Player
 @using Apace.LauncherUI.Utils
@@ -48,6 +49,7 @@ else
                 <thead>
                     <tr>
                         <th>Username</th>
+                        <th>Display name</th>
                         <th>ID</th>
                         <th>Level</th>
                         <th>Rubies</th>
@@ -62,6 +64,9 @@ else
                             {
                                 <td>
                                     <input class="form-control form-control-sm" style="min-width: 160px;" @bind="_editUsername" />
+                                </td>
+                                <td>
+                                    <input class="form-control form-control-sm" style="min-width: 160px;" maxlength="@AccountConstants.NameLengthMax" @bind="_editDisplayName" />
                                 </td>
                                 <td><code style="font-size: 0.7rem;">@player.Id</code></td>
                                 <td>
@@ -78,6 +83,7 @@ else
                             else
                             {
                                 <td class="fw-bold">@(player.Username ?? "—")</td>
+                                <td>@(_displayNames.GetValueOrDefault(player.Id) ?? "—")</td>
                                 <td><code style="font-size: 0.7rem; color: #9a9ab0;">@player.Id</code></td>
                                 <td><span class="badge bg-primary">Lvl @player.Profile.Level</span></td>
                                 <td>
@@ -119,6 +125,10 @@ else
                             <label class="form-label">Username</label>
                             <input class="form-control" @bind="_editUsername" />
                         </div>
+                        <div class="mb-2">
+                            <label class="form-label">Display name</label>
+                            <input class="form-control" maxlength="@AccountConstants.NameLengthMax" @bind="_editDisplayName" />
+                        </div>
                         <div class="row g-2 mb-2">
                             <div class="col-6">
                                 <label class="form-label">Level</label>
@@ -139,6 +149,7 @@ else
                         <div class="d-flex justify-content-between align-items-start mb-2">
                             <div>
                                 <div class="fw-bold">@(player.Username ?? "—")</div>
+                                <div class="small text-muted">@(_displayNames.GetValueOrDefault(player.Id) ?? "No display name")</div>
                                 <code style="font-size: 0.65rem; color: #9a9ab0;">@player.Id</code>
                             </div>
                             <span class="badge bg-primary">Lvl @player.Profile.Level</span>
@@ -171,6 +182,8 @@ else
     // Edit State
     private string? _editingId;
     private string? _editUsername;
+    private string? _editDisplayName;
+    private Dictionary<string, string> _displayNames = [];
     private int _editLevel = 1;
     private int _editTotalRubies = 0;
 
@@ -184,6 +197,7 @@ else
             _earthDB = EarthDB.Open(Settings.Instance.EarthDatabaseConnectionString ?? "");
             using var liveDb = DataUtils.OpenLiveDB(Settings.Instance);
             _players = await DataUtils.GetFullProfilesAsync(_earthDB, liveDb, default).ToListAsync();
+            _displayNames = liveDb is null ? [] : await DataUtils.GetDisplayNamesAsync(liveDb);
         }
         catch (Exception ex)
         {
@@ -196,6 +210,8 @@ else
     {
         _editingId = player.Id;
         _editUsername = player.Username ?? "";
+        _editDisplayName = _displayNames.GetValueOrDefault(player.Id) ?? "";
+        _errorMessage = null;
         _editLevel = player.Profile.Level;
         _editTotalRubies = player.Profile.Rubies.Total;
     }
@@ -216,6 +232,14 @@ else
         {
             return;
         }
+
+        if (!AccountConstants.TryNormalizeName(_editDisplayName, out string? displayName, out string? displayNameError))
+        {
+            _errorMessage = displayNameError;
+            return;
+        }
+
+        _errorMessage = null;
 
         if (!string.IsNullOrWhiteSpace(_editUsername))
         {
@@ -255,6 +279,17 @@ else
         if (liveDb is not null)
         {
             await DataUtils.UpdateUsernameAsync(player.Id, _editUsername, liveDb);
+            if (await DataUtils.UpdateDisplayNameAsync(player.Id, displayName, liveDb))
+            {
+                if (displayName is null)
+                {
+                    _displayNames.Remove(player.Id);
+                }
+                else
+                {
+                    _displayNames[player.Id] = displayName;
+                }
+            }
         }
         
         await DataUtils.UpdateProfileAsync(_earthDB, player.Id, player.Profile);

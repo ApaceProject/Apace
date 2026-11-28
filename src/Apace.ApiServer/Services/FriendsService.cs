@@ -185,14 +185,19 @@ public sealed class FriendsService : IDisposable
                 return (FriendOutcome.AlreadyFriends, false);
             }
 
-            if (me.HasIncoming(targetId))
+            if (me.HasIncoming(targetId) || them.HasOutgoing(playerId))
             {
                 return Befriend(me, them, playerId, targetId, now, FriendOutcome.AutoAccepted);
             }
 
             if (me.HasOutgoing(targetId))
             {
-                return (FriendOutcome.AlreadyRequested, false);
+                if (them.HasIncoming(playerId) || IsSuppressed(them, playerId, now))
+                {
+                    return (FriendOutcome.AlreadyRequested, false);
+                }
+
+                me.Outgoing.RemoveAll(entry => entry.PlayerId == targetId);
             }
 
             if (me.Members.Count >= _limits.MaxFriends)
@@ -205,7 +210,7 @@ public sealed class FriendsService : IDisposable
                 return (FriendOutcome.TooManyOutgoing, false);
             }
 
-            if (them.Declines.Any(decline => decline.PlayerId == playerId && now - decline.At < _limits.DeclineSuppressMs))
+            if (IsSuppressed(them, playerId, now))
             {
                 me.Outgoing.Add(new FriendsData.FriendRequestEntry { PlayerId = targetId, Sent = now });
                 return (FriendOutcome.Ok, true);
@@ -567,6 +572,9 @@ public sealed class FriendsService : IDisposable
             .Where(entry => names.ContainsKey(entry.PlayerId))
             .OrderBy(entry => entry.Sent)
             .Select(entry => new FriendRequestInfo(entry.PlayerId, names[entry.PlayerId], entry.Sent))];
+
+    private bool IsSuppressed(FriendsData decliner, string senderId, long now)
+        => decliner.Declines.Any(decline => decline.PlayerId == senderId && now - decline.At < _limits.DeclineSuppressMs);
 
     private (FriendOutcome, bool) Befriend(FriendsData me, FriendsData them, string playerId, string otherId, long now, FriendOutcome success)
     {
