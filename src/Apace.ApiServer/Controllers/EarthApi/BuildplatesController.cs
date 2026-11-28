@@ -170,7 +170,7 @@ internal sealed class BuildplatesController : ApaceControllerBase
             return TypedResults.NotFound();
         }
 
-        return await JoinAsGuestAsync(playerId, result.Instance, $"friend row {rowId}", cancellationToken);
+        return await JoinAsGuestAsync(playerId, result.Instance, $"friend row {rowId}", cancellationToken, requireHostPresent: true);
     }
 
     [HttpPost("multiplayer/buildplate/{buildplateId}/instances")]
@@ -466,6 +466,7 @@ internal sealed class BuildplatesController : ApaceControllerBase
         }
 
         BuildplateInstancesManager.InstanceInfo? instanceInfo;
+        bool viaFriend = true;
         if (FriendRows.IsRowId(joinCode) && Program.FriendRows is { } friendRows)
         {
             instanceInfo = await friendRows.ResolveJoinAsync(playerId, joinCode, cancellationToken);
@@ -476,6 +477,7 @@ internal sealed class BuildplatesController : ApaceControllerBase
         }
         else
         {
+            viaFriend = false;
             instanceInfo = buildplateInstancesManager.GetInstanceInfoByJoinCode(joinCode);
         }
 
@@ -485,14 +487,20 @@ internal sealed class BuildplatesController : ApaceControllerBase
             return TypedResults.NotFound();
         }
 
-        return await JoinAsGuestAsync(playerId, instanceInfo, $"code {joinCode}", cancellationToken);
+        return await JoinAsGuestAsync(playerId, instanceInfo, $"code {joinCode}", cancellationToken, requireHostPresent: viaFriend);
     }
 
-    private static async Task<Results<ContentHttpResult, InternalServerError, NotFound, BadRequest>> JoinAsGuestAsync(string playerId, BuildplateInstancesManager.InstanceInfo requestedInstance, string via, CancellationToken cancellationToken)
+    private static async Task<Results<ContentHttpResult, InternalServerError, NotFound, BadRequest>> JoinAsGuestAsync(string playerId, BuildplateInstancesManager.InstanceInfo requestedInstance, string via, CancellationToken cancellationToken, bool requireHostPresent = false)
     {
         (BuildplateInstancesManager.InstanceInfo? instanceInfo, _) = await WaitForInstanceReadyAsync(requestedInstance.InstanceId, cancellationToken);
         if (instanceInfo is null)
         {
+            return TypedResults.NotFound();
+        }
+
+        if (requireHostPresent && (instanceInfo.PlayerId is null || !buildplateInstancesManager.IsPlayerConnected(instanceInfo.InstanceId, instanceInfo.PlayerId)))
+        {
+            Log.Information($"Player {playerId} was refused {via}: the host has left instance {instanceInfo.InstanceId}");
             return TypedResults.NotFound();
         }
 

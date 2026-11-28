@@ -27,11 +27,11 @@ public static class FriendSessionRules
     public static bool IsJoinable(InstanceInfo instance)
         => !instance.ShuttingDown && IsJoinableType(instance.Type);
 
-    internal static List<PlayerSession> Collect(IEnumerable<InstanceInfo> instances, IReadOnlyCollection<string> playerIds)
+    internal static List<PlayerSession> Collect(IEnumerable<InstanceInfo> instances, IReadOnlyCollection<string> playerIds, Func<string, string, bool> isConnected)
     {
         var wanted = playerIds as ISet<string> ?? new HashSet<string>(playerIds);
         return [.. instances
-            .Where(instance => IsJoinable(instance) && instance.PlayerId is not null && wanted.Contains(instance.PlayerId))
+            .Where(instance => IsJoinable(instance) && instance.PlayerId is not null && wanted.Contains(instance.PlayerId) && isConnected(instance.InstanceId, instance.PlayerId))
             .Select(instance => new PlayerSession(instance.PlayerId!, instance))];
     }
 

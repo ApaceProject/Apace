@@ -315,9 +315,65 @@ public sealed class FriendsTests : IDisposable
             Instance("unowned", InstanceType.ENCOUNTER, null),
         ];
 
-        var sessions = FriendSessionRules.Collect(instances, new HashSet<string> { Bob, Dave });
+        var sessions = FriendSessionRules.Collect(instances, new HashSet<string> { Bob, Dave }, (_, _) => true);
 
         Assert.Equal("own", Assert.Single(sessions).Instance.InstanceId);
+    }
+
+    [Fact]
+    public async Task AHostWhoLeftIsNotListedWhileTheInstanceKeepsRunning()
+    {
+        FriendsService service = Create();
+        await Befriend(service, Alice, Bob);
+        _sessions.Add(Bob, Instance("i-1", InstanceType.BUILD, Bob));
+        Assert.Single(await service.GetFriendSessionsAsync(Alice));
+
+        _sessions.Disconnect("i-1", Bob);
+
+        Assert.Empty(await service.GetFriendSessionsAsync(Alice));
+        Assert.False((await service.GetOverviewAsync(Alice)).Friends.Single().Active);
+
+        _sessions.Connect("i-1", Bob);
+        Assert.Single(await service.GetFriendSessionsAsync(Alice));
+    }
+
+    [Fact]
+    public async Task AHostWhoNeverConnectedIsNotListed()
+    {
+        FriendsService service = Create();
+        await Befriend(service, Alice, Bob);
+        _sessions.Add(Bob, Instance("i-1", InstanceType.BUILD, Bob), connected: false);
+
+        Assert.Empty(await service.GetFriendSessionsAsync(Alice));
+        Assert.Null(await service.ResolveJoinTargetAsync(Alice, Bob));
+    }
+
+    [Fact]
+    public async Task JoiningIsRefusedAfterTheHostLeavesEvenThroughAFriendCode()
+    {
+        FriendsService service = Create();
+        string code = await service.GetFriendCodeAsync(Bob);
+        await Befriend(service, Alice, Bob);
+        _sessions.Add(Bob, Instance("i-1", InstanceType.BUILD, Bob));
+        Assert.Equal("i-1", (await service.ResolveJoinTargetAsync(Alice, Bob, "i-1"))?.InstanceId);
+
+        _sessions.Disconnect("i-1", Bob);
+
+        Assert.Null(await service.ResolveJoinTargetAsync(Alice, Bob, "i-1"));
+        Assert.Null(await service.ResolveFriendCodeJoinAsync(Alice, code));
+    }
+
+    [Fact]
+    public void AnotherPlayerBeingInsideDoesNotCountAsTheHostBeingPresent()
+    {
+        var presence = new Apace.ApiServer.Utils.PlayerStatsSessions();
+        presence.Open("i-1", Carol, 0);
+
+        Assert.Empty(FriendSessionRules.Collect([Instance("i-1", InstanceType.BUILD, Bob)], new HashSet<string> { Bob }, presence.IsOpen));
+        presence.Open("i-1", Bob, 0);
+        Assert.Single(FriendSessionRules.Collect([Instance("i-1", InstanceType.BUILD, Bob)], new HashSet<string> { Bob }, presence.IsOpen));
+        presence.CloseInstance("i-1");
+        Assert.Empty(FriendSessionRules.Collect([Instance("i-1", InstanceType.BUILD, Bob)], new HashSet<string> { Bob }, presence.IsOpen));
     }
 
     [Fact]
@@ -325,7 +381,7 @@ public sealed class FriendsTests : IDisposable
     {
         FriendsService service = Create();
         await Befriend(service, Alice, Bob);
-        var hosted = FriendSessionRules.Collect([Instance("carols", InstanceType.BUILD, Carol)], new HashSet<string> { Bob });
+        var hosted = FriendSessionRules.Collect([Instance("carols", InstanceType.BUILD, Carol)], new HashSet<string> { Bob }, (_, _) => true);
 
         Assert.Empty(hosted);
         Assert.Empty(await service.GetFriendSessionsAsync(Alice));
@@ -609,12 +665,25 @@ public sealed class FriendsTests : IDisposable
 
     internal sealed class FakeSessions : IFriendSessionSource
     {
-        private readonly List<PlayerSession> _sessions = [];
+        private readonly List<InstanceInfo> _instances = [];
+        private readonly Apace.ApiServer.Utils.PlayerStatsSessions _presence = new();
 
-        public void Add(string playerId, InstanceInfo instance)
-            => _sessions.Add(new PlayerSession(playerId, instance));
+        public void Add(string playerId, InstanceInfo instance, bool connected = true)
+        {
+            _instances.Add(instance);
+            if (connected)
+            {
+                Connect(instance.InstanceId, playerId);
+            }
+        }
+
+        public void Connect(string instanceId, string playerId)
+            => _presence.Open(instanceId, playerId, 0);
+
+        public void Disconnect(string instanceId, string playerId)
+            => _presence.Close(instanceId, playerId, 0);
 
         public IReadOnlyList<PlayerSession> GetSessionsOf(IReadOnlyCollection<string> playerIds)
-            => [.. _sessions.Where(session => playerIds.Contains(session.PlayerId) && FriendSessionRules.IsJoinable(session.Instance))];
+            => FriendSessionRules.Collect(_instances, playerIds, _presence.IsOpen);
     }
 }

@@ -45,6 +45,7 @@ public sealed class BuildplateInstanceRequestHandler
     {
         var buildplateInstanceRequestHandler = new BuildplateInstanceRequestHandler(earthDB, objectStoreClient, catalog, LoadAdventureChestBlocks(), await eventBusClient.AddPublisherAsync());
         Program.buildplateInstancesManager.InstanceStopped += buildplateInstanceRequestHandler._statsSessions.CloseInstance;
+        Program.buildplateInstancesManager.PlayerPresence = buildplateInstanceRequestHandler._statsSessions.IsOpen;
         Program.buildplateInstancesManager.InstanceStopped += buildplateInstanceRequestHandler._adventureBackpacks.CloseInstance;
         Program.buildplateInstancesManager.InstanceStopped += buildplateInstanceRequestHandler._adventureExperienceTotals.CloseInstance;
         Program.buildplateInstancesManager.MobKilledByPlayer += (playerId, stat, kills) => buildplateInstanceRequestHandler.OnMobKilled(playerId, stat, kills).Forget();
@@ -518,6 +519,7 @@ public sealed class BuildplateInstanceRequestHandler
         }
 
         _statsSessions.Open(instanceId, playerConnectedRequest.Uuid, timestamp);
+        BuildplateInstancesManager.NotifyPlayerPresenceChanged(instanceId, playerConnectedRequest.Uuid);
 
         if (instanceInfo.Type is BuildplateInstancesManager.InstanceType.ENCOUNTER or BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE &&
             _statsSessions.FirstAdventureVisit(instanceId, playerConnectedRequest.Uuid))
@@ -623,6 +625,7 @@ public sealed class BuildplateInstanceRequestHandler
         }
 
         int playedSeconds = _statsSessions.Close(instanceId, playerDisconnectedRequest.PlayerId, timestamp);
+        BuildplateInstancesManager.NotifyPlayerPresenceChanged(instanceId, playerDisconnectedRequest.PlayerId);
         if (playedSeconds > 0)
         {
             await PlayerStatsUtils.AddAsync(playerDisconnectedRequest.PlayerId, stats => stats.BuildplateSeconds += playedSeconds, _earthDB);

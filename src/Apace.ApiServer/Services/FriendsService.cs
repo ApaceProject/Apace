@@ -343,6 +343,9 @@ public sealed class FriendsService : IDisposable
             ToRequestInfo(mine.Outgoing, names));
     }
 
+    public async Task<IReadOnlyList<string>> GetFriendIdsAsync(string playerId, CancellationToken cancellationToken = default)
+        => [.. (await ReadAsync(playerId, cancellationToken)).Members.Select(entry => entry.PlayerId)];
+
     public async Task<IReadOnlyList<FriendSession>> GetFriendSessionsAsync(string playerId, CancellationToken cancellationToken = default)
     {
         FriendsData mine = await ReadAsync(playerId, cancellationToken);

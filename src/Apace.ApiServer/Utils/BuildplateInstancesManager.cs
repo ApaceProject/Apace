@@ -13,6 +13,8 @@ public sealed class BuildplateInstancesManager : Apace.ApiServer.Services.IFrien
     private readonly SemaphoreSlim _startLock = new(1, 1);
     public event Action<string>? InstanceStopped;
     public event Action<string, string, int>? MobKilledByPlayer;
+    public event Action<string, string>? PlayerPresenceChanged;
+    internal Func<string, string, bool>? PlayerPresence { get; set; }
 
     private Subscriber _subscriber = null!;
     private RequestSender _requestSender = null!;
@@ -390,11 +392,17 @@ public sealed class BuildplateInstancesManager : Apace.ApiServer.Services.IFrien
         }
     }
 
+    public bool IsPlayerConnected(string instanceId, string playerId)
+        => PlayerPresence?.Invoke(instanceId, playerId) ?? false;
+
+    internal void NotifyPlayerPresenceChanged(string instanceId, string playerId)
+        => PlayerPresenceChanged?.Invoke(instanceId, playerId);
+
     public IReadOnlyList<Apace.ApiServer.Services.PlayerSession> GetSessionsOf(IReadOnlyCollection<string> playerIds)
     {
         lock (_instances)
         {
-            return Apace.ApiServer.Services.FriendSessionRules.Collect(_instances.Values, playerIds);
+            return Apace.ApiServer.Services.FriendSessionRules.Collect(_instances.Values, playerIds, IsPlayerConnected);
         }
     }
 

@@ -152,6 +152,15 @@ public sealed class FriendRows
         }
     }
 
+    public async Task InvalidateFriendsOfAsync(string playerId, CancellationToken cancellationToken = default)
+    {
+        Invalidate(playerId);
+        foreach (string friendId in await _friends.GetFriendIdsAsync(playerId, cancellationToken))
+        {
+            Invalidate(friendId);
+        }
+    }
+
     public async Task<InstanceInfo?> ResolveJoinAsync(string viewerId, string rowId, CancellationToken cancellationToken = default)
     {
         if (!_allowAction(viewerId))

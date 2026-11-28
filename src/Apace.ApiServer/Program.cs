@@ -476,6 +476,17 @@ public static class Program
                 Friends,
                 allowInvite: playerId => Utils.RateLimiter.IsAllowed($"friend_invite:{playerId}", 20, TimeSpan.FromHours(1)),
                 allowAction: playerId => Utils.RateLimiter.IsAllowed($"friend_row:{playerId}", 30, TimeSpan.FromMinutes(1)));
+            buildplateInstancesManager.PlayerPresenceChanged += (instanceId, playerId) => _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await FriendRows.InvalidateFriendsOfAsync(playerId);
+                }
+                catch (Exception exception)
+                {
+                    Log.Warning(exception, "Could not refresh the friend lists after a presence change");
+                }
+            });
         }
 
         Log.Information("Updating live db");

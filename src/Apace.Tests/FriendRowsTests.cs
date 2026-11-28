@@ -541,6 +541,41 @@ public sealed class FriendRowsTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task ATapOnAStaleSessionRowIsRefusedOnceTheHostHasLeft()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        await Befriend(friends, Alice, Bob);
+        _sessions.Add(Bob, Instance("i-1", InstanceType.BUILD, Bob));
+        string id = (await Fresh(rows, Alice)).Single(row => row.Kind == FriendRowKind.FriendSession).Id;
+
+        _sessions.Disconnect("i-1", Bob);
+
+        Assert.Equal(RowActionKind.NotFound, (await rows.PlayAsync(Alice, id)).Kind);
+        Assert.Equal(RowActionKind.NotFound, (await rows.TapBuildAsync(Alice, id)).Kind);
+        Assert.Null(await rows.ResolveJoinAsync(Alice, id));
+    }
+
+    [Fact]
+    public async Task APresenceChangeRefreshesTheListsOfTheHostAndTheHostsFriends()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        await Befriend(friends, Alice, Bob);
+        await Befriend(friends, Carol, Bob);
+        _sessions.Add(Bob, Instance("i-1", InstanceType.BUILD, Bob));
+        IReadOnlyList<FriendRow> aliceBefore = await rows.ListAsync(Alice);
+        await rows.ListAsync(Carol);
+        await rows.ListAsync(Dave);
+
+        _sessions.Disconnect("i-1", Bob);
+        Assert.Same(aliceBefore, await rows.ListAsync(Alice));
+
+        await rows.InvalidateFriendsOfAsync(Bob);
+
+        Assert.DoesNotContain(await rows.ListAsync(Alice), row => row.Kind == FriendRowKind.FriendSession);
+        Assert.DoesNotContain(await rows.ListAsync(Carol), row => row.Kind == FriendRowKind.FriendSession);
+    }
+
     private static OwnedBuildplate Plate(string id)
         => new(id, "00000000-0000-0000-0000-000000000000", new Dimension(8, 8), new Offset(0, 0, 0), 33, OwnedBuildplate.TypeE.SURVIVAL, SurfaceOrientation.HORIZONTAL, "model-" + id, 0, false, 0, false, "2026-01-01T00:00:00Z", 0, "");
 }
