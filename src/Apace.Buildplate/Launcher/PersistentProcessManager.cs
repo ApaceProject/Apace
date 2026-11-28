@@ -43,6 +43,8 @@ public sealed class PersistentProcessManager
     private const string PLACED_CHICKEN_LOG_MARKER = "[apace-placed-chicken]";
     private const string PLACED_COW_LOG_MARKER = "[apace-placed-cow]";
     private const string EVENT_LOG_MARKER = "[apace-event] ";
+    private const string STAT_LOG_MARKER = "[apace-stat] ";
+    private const int MAX_STAT_AMOUNT = 100000;
     private readonly EventBusClient _eventBusClient;
     private readonly SemaphoreSlim _challengePublisherLock = new SemaphoreSlim(1, 1);
     private Publisher? _challengePublisher;
@@ -395,6 +397,8 @@ public sealed class PersistentProcessManager
         string eventType;
         string? mob = null;
         string? eventName = null;
+        string? stat = null;
+        int statAmount = 0;
         int markerIndex;
         if ((markerIndex = line.IndexOf(PLACED_CHICKEN_LOG_MARKER, StringComparison.Ordinal)) >= 0)
         {
@@ -414,6 +418,19 @@ public sealed class PersistentProcessManager
             {
                 return null;
             }
+        }
+        else if ((markerIndex = line.IndexOf(STAT_LOG_MARKER, StringComparison.Ordinal)) >= 0)
+        {
+            eventType = "playerStat";
+            string[] parts = line[(markerIndex + STAT_LOG_MARKER.Length)..].Trim().Split(' ');
+            if (parts.Length != 2 || parts[0].Length == 0 || !parts[0].All(c => c is (>= 'a' and <= 'z') or '_')
+                || !int.TryParse(parts[1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out statAmount)
+                || statAmount is < 1 or > MAX_STAT_AMOUNT)
+            {
+                return null;
+            }
+
+            stat = parts[0];
         }
         else
         {
@@ -435,7 +452,9 @@ public sealed class PersistentProcessManager
 
         string data = eventName is not null
             ? Json.Serialize(new ChallengeEventNotification(playerId, eventName))
-            : Json.Serialize(new MobPlacedNotification(playerId, mob!));
+            : stat is not null
+                ? Json.Serialize(new PlayerStatNotification(playerId, stat, statAmount))
+                : Json.Serialize(new MobPlacedNotification(playerId, mob!));
 
         return new ChallengeLine(eventType, playerId, data);
     }
@@ -468,6 +487,12 @@ public sealed class PersistentProcessManager
     private sealed record ChallengeEventNotification(
         string PlayerId,
         string Event
+    );
+
+    private sealed record PlayerStatNotification(
+        string PlayerId,
+        string Stat,
+        int Amount
     );
 
     private sealed record MobPlacedNotification(

@@ -80,15 +80,35 @@ public static class PlayerStatsUtils
     public static int CountRewardItems(Apace.DB.Models.Common.Rewards rewards)
         => rewards.Items.Values.Sum(count => Math.Max(0, count ?? 0));
 
+    public static bool IsReportedStat(string stat)
+        => stat is "blocks_placed" or "tools_broken" or "mobs_killed";
+
+    public static void ApplyReported(PlayerStats stats, string stat, int amount)
+    {
+        int added = Math.Max(0, amount);
+        switch (stat)
+        {
+            case "blocks_placed":
+                stats.BlocksPlaced += added;
+                break;
+            case "tools_broken":
+                stats.ToolsBroken += added;
+                break;
+            case "mobs_killed":
+                stats.MobsKilled += added;
+                break;
+        }
+    }
+
     public static Dictionary<string, int> ToStatistics(PlayerStats stats)
         => new()
         {
-            ["BlocksPlaced"] = 0,
+            ["BlocksPlaced"] = stats.BlocksPlaced,
             ["Deaths"] = stats.Deaths,
             ["ItemsCrafted"] = stats.ItemsCrafted,
             ["ItemsSmelted"] = stats.ItemsSmelted,
-            ["ToolsBroken"] = 0,
-            ["MobsKilled"] = 0,
+            ["ToolsBroken"] = stats.ToolsBroken,
+            ["MobsKilled"] = stats.MobsKilled,
             ["BuildplateSeconds"] = stats.BuildplateSeconds,
             ["SharedBuildplateViews"] = 0,
             ["AdventuresPlayed"] = stats.AdventuresPlayed,

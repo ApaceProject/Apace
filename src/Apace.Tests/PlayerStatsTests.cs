@@ -130,6 +130,42 @@ public sealed class PlayerStatsTests : IDisposable
         Assert.Equal(0, served["SharedBuildplateViews"]);
     }
 
+    [Fact]
+    public void ReportedStatsAddToTheirOwnCounter()
+    {
+        var stats = new PlayerStats();
+
+        PlayerStatsUtils.ApplyReported(stats, "blocks_placed", 12);
+        PlayerStatsUtils.ApplyReported(stats, "blocks_placed", 3);
+        PlayerStatsUtils.ApplyReported(stats, "tools_broken", 2);
+        PlayerStatsUtils.ApplyReported(stats, "mobs_killed", 5);
+        PlayerStatsUtils.ApplyReported(stats, "mobs_killed", -4);
+        PlayerStatsUtils.ApplyReported(stats, "deaths", 9);
+
+        Assert.Equal(15, stats.BlocksPlaced);
+        Assert.Equal(2, stats.ToolsBroken);
+        Assert.Equal(5, stats.MobsKilled);
+        Assert.Equal(0, stats.Deaths);
+        Assert.True(PlayerStatsUtils.IsReportedStat("mobs_killed"));
+        Assert.False(PlayerStatsUtils.IsReportedStat("deaths"));
+
+        var served = PlayerStatsUtils.ToStatistics(stats);
+        Assert.Equal(15, served["BlocksPlaced"]);
+        Assert.Equal(2, served["ToolsBroken"]);
+        Assert.Equal(5, served["MobsKilled"]);
+    }
+
+    [Fact]
+    public async Task ReportedStatsAccumulateInTheDatabase()
+    {
+        EarthDB db = Open();
+
+        await PlayerStatsUtils.AddAsync(PlayerId, stats => PlayerStatsUtils.ApplyReported(stats, "blocks_placed", 7), db);
+        await PlayerStatsUtils.AddAsync(PlayerId, stats => PlayerStatsUtils.ApplyReported(stats, "blocks_placed", 5), db);
+
+        Assert.Equal(12, (await Read(db)).BlocksPlaced);
+    }
+
     private static ActivityLog LogWithCrafts(int entries)
     {
         var log = new ActivityLog();

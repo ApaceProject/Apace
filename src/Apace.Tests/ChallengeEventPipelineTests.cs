@@ -42,6 +42,35 @@ public sealed class ChallengeEventPipelineTests
     }
 
     [Theory]
+    [InlineData("blocks_placed", 14)]
+    [InlineData("tools_broken", 1)]
+    [InlineData("mobs_killed", 100000)]
+    public void AStatLineNamesThePlayerTheStatAndTheAmount(string stat, int amount)
+    {
+        var line = PersistentProcessManager.ParseChallengeLine($"{Prefix}[{PlayerId}] [apace-stat] {stat} {amount}")!;
+
+        Assert.Equal("playerStat", line.EventType);
+        Assert.Equal(PlayerId, line.PlayerId);
+        Assert.Equal(PlayerId, Data(line)["playerId"]!.GetValue<string>());
+        Assert.Equal(stat, Data(line)["stat"]!.GetValue<string>());
+        Assert.Equal(amount, Data(line)["amount"]!.GetValue<int>());
+    }
+
+    [Theory]
+    [InlineData("[18:02:11] [Server thread/INFO]: [Not Secure] [6bd8769afeba7d52] [apace-stat] blocks_placed")]
+    [InlineData("[18:02:11] [Server thread/INFO]: [Not Secure] [6bd8769afeba7d52] [apace-stat] blocks_placed 0")]
+    [InlineData("[18:02:11] [Server thread/INFO]: [Not Secure] [6bd8769afeba7d52] [apace-stat] blocks_placed -3")]
+    [InlineData("[18:02:11] [Server thread/INFO]: [Not Secure] [6bd8769afeba7d52] [apace-stat] blocks_placed 100001")]
+    [InlineData("[18:02:11] [Server thread/INFO]: [Not Secure] [6bd8769afeba7d52] [apace-stat] blocks_placed 99999999999")]
+    [InlineData("[18:02:11] [Server thread/INFO]: [Not Secure] [6bd8769afeba7d52] [apace-stat] Blocks 4")]
+    [InlineData("[18:02:11] [Server thread/INFO]: [Not Secure] [6bd8769afeba7d52] [apace-stat] blocks_placed 4 5")]
+    [InlineData("[18:02:11] [Server thread/INFO]: [Not Secure] <someone> [6bd8769afeba7d52] [apace-stat] blocks_placed 4")]
+    [InlineData("[18:02:11] [Server thread/INFO]: <someone> [apace-stat] blocks_placed 4")]
+    [InlineData("[18:02:11] [Server thread/INFO]: [apace-stat] blocks_placed 4")]
+    public void MalformedStatLinesAreIgnored(string line)
+        => Assert.Null(PersistentProcessManager.ParseChallengeLine(line));
+
+    [Theory]
     [InlineData("[18:02:11] [Server thread/INFO]: <someone> [apace-event] gold_ore")]
     [InlineData("[18:02:11] [Server thread/INFO]: [Not Secure] <someone> [6bd8769afeba7d52] [apace-event] gold_ore")]
     [InlineData("[18:02:11] [Server thread/INFO]: <someone> [apace-placed-cow]")]
@@ -123,6 +152,15 @@ public sealed class ChallengeEventPipelineTests
     [Fact]
     public void UngatedEventsCountAnywhere()
         => Assert.True(ShouldCountChallengeEvent([], PlayerId, ChallengeEvents.GetEventRule("spider_kill")!));
+
+    [Fact]
+    public void StatReportsCountOnEveryInstanceType()
+    {
+        var line = PersistentProcessManager.ParseChallengeLine($"{Prefix}[{PlayerId}] [apace-stat] mobs_killed 3")!;
+
+        Assert.Equal("playerStat", line.EventType);
+        Assert.False(ChallengeEvents.GetEventRule("mobs_killed") is not null);
+    }
 
     private static ChallengeProgressVersion ActiveOn(params string[] challengeIds)
     {

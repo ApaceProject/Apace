@@ -690,6 +690,23 @@ public sealed class BuildplateInstancesManager
                 }
 
                 break;
+            case "playerStat":
+                {
+                    try
+                    {
+                        PlayerStatNotification? notification = Json.Deserialize<PlayerStatNotification>(@event.Data);
+                        if (notification is not null && !string.IsNullOrEmpty(notification.PlayerId) && PlayerStatsUtils.IsReportedStat(notification.Stat))
+                        {
+                            PlayerStatsUtils.AddAsync(notification.PlayerId, stats => PlayerStatsUtils.ApplyReported(stats, notification.Stat, notification.Amount), Program.DB).Forget();
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warning($"Bad player stat notification: {ex}");
+                    }
+                }
+
+                break;
             default:
                 break;
         }
@@ -713,6 +730,12 @@ public sealed class BuildplateInstancesManager
     private sealed record ChallengeEventNotification(
         string PlayerId,
         string Event
+    );
+
+    private sealed record PlayerStatNotification(
+        string PlayerId,
+        string Stat,
+        int Amount
     );
 
     private sealed record MobPlacedNotification(

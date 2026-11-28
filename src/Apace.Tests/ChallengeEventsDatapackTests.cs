@@ -46,6 +46,24 @@ public sealed partial class ChallengeEventsDatapackTests
     }
 
     [Fact]
+    public void TheStatFlushPrintsOneParsableLinePerReportedStat()
+    {
+        string emit = File.ReadAllText(Path.Combine(PackDir().FullName, "data", "apace_challenge_events", "functions", "stat", "emit.mcfunction")).Trim();
+        Assert.Equal("$say [apace-stat] $(stat) $(n)", emit);
+
+        string[] stats = [.. FunctionLines().Select(line => Regex.Match(line, @"storage apace_challenge_events:stat stat set value ""([a-z_]+)""")).Where(match => match.Success).Select(match => match.Groups[1].Value)];
+        Assert.Equal(["blocks_placed", "mobs_killed", "tools_broken"], stats.Order());
+
+        foreach (string stat in stats)
+        {
+            var line = PersistentProcessManager.ParseChallengeLine($"[18:02:11] [Server thread/INFO]: [Not Secure] [6bd8769afeba7d52] [apace-stat] {stat} 12");
+            Assert.NotNull(line);
+            Assert.Equal("playerStat", line.EventType);
+            Assert.True(PlayerStatsUtils.IsReportedStat(stat));
+        }
+    }
+
+    [Fact]
     public void ThePackTargetsMinecraft1204AndItsJsonParses()
     {
         using JsonDocument meta = JsonDocument.Parse(File.ReadAllText(Path.Combine(PackDir().FullName, "pack.mcmeta")));

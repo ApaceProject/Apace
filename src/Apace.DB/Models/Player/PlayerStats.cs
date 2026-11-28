@@ -20,5 +20,14 @@ public sealed class PlayerStats
     public int AdventuresPlayed { get; set; }
 
     [JsonInclude]
+    public int BlocksPlaced { get; set; }
+
+    [JsonInclude]
+    public int ToolsBroken { get; set; }
+
+    [JsonInclude]
+    public int MobsKilled { get; set; }
+
+    [JsonInclude]
     public bool LogSeeded { get; set; }
 }
