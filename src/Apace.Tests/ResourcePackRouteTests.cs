@@ -29,8 +29,36 @@ public sealed class ResourcePackRouteTests
     [InlineData("a.b.c")]
     [InlineData("2020.-1.4")]
     public void AMalformedVersionFallsBackToTheDefault(string version)
+        => Assert.Equal(ResourcePackController.DefaultVersion, ResourcePackController.Describe(version).ResourcePackVersion);
+
+    [Fact]
+    public void TheManifestVersionIsReadFromThePack()
     {
-        Assert.Equal(ResourcePackController.DefaultVersion, ResourcePackController.Describe(version).ResourcePackVersion);
+        string path = Path.Combine(Path.GetTempPath(), $"pack-{Guid.NewGuid():N}.zip");
+        try
+        {
+            var inner = new MemoryStream();
+            using (var mcpack = new System.IO.Compression.ZipArchive(inner, System.IO.Compression.ZipArchiveMode.Create, true))
+            using (var writer = new StreamWriter(mcpack.CreateEntry("manifest.json").Open()))
+            {
+                writer.Write("{\"header\":{\"version\":[2026,1128,7]}}");
+            }
+
+            using (var outer = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create))
+            {
+                inner.Position = 0;
+                using var entry = outer.CreateEntry("genoa.mcpack").Open();
+                inner.CopyTo(entry);
+            }
+
+            Assert.True(ResourcePackController.TryReadManifestVersion(path, out string version));
+            Assert.Equal("2026.1128.07", version);
+            Assert.False(ResourcePackController.TryReadManifestVersion(path + ".missing", out _));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]

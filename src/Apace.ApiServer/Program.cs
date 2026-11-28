@@ -38,6 +38,7 @@ public static class Program
     internal static bool FriendsEnabled { get; private set; }
     internal static bool FriendsOwnPlateTitles { get; set; }
     internal static bool FriendsScreens { get; set; }
+    internal static bool ResourcePackPrefixedRoute { get; set; }
     internal static string ResourcePackVersion { get; set; } = Controllers.EarthApi.ResourcePackController.DefaultVersion;
     internal static bool LivePersonaCatalogEnabled { get; private set; }
 
@@ -86,6 +87,9 @@ public static class Program
 
         [Option("resource-pack-version", Default = null, Required = false, HelpText = "Version the resource pack endpoint announces, as year.monthday.build (default 2020.1214.04)")]
         public string? ResourcePackVersion { get; set; }
+
+        [Option("resource-pack-prefixed-route", Default = false, Required = false, HelpText = "Also answer the resource pack request under the 1/ prefix the client uses; enable together with a pack version bump")]
+        public bool ResourcePackPrefixedRoute { get; set; }
 
         [Option("health-resets-each-session", Default = false, Required = false, HelpText = "Start every session at full health and leave the stored health at full, so damage never carries over to the map")]
         public bool HealthResetsEachSession { get; set; }
@@ -168,6 +172,7 @@ public static class Program
         FriendsEnabled = options.FriendsEnabled;
         FriendsOwnPlateTitles = options.FriendsOwnPlateTitles;
         FriendsScreens = options.FriendsEnabled && options.FriendsScreens;
+        ResourcePackPrefixedRoute = options.ResourcePackPrefixedRoute;
         if (Controllers.EarthApi.ResourcePackController.TryParseVersion(options.ResourcePackVersion, out _))
         {
             ResourcePackVersion = options.ResourcePackVersion!;
@@ -403,6 +408,19 @@ public static class Program
             Log.Fatal($"Failed to load static data: {staticDataException}");
             Log.CloseAndFlush();
             return 1;
+        }
+
+        string packPath = Path.GetFullPath(Path.Combine(staticData.Directory, "resourcepacks/vanilla.zip"));
+        if (Controllers.EarthApi.ResourcePackController.TryReadManifestVersion(packPath, out string manifestVersion))
+        {
+            if (options.ResourcePackVersion is null)
+            {
+                ResourcePackVersion = manifestVersion;
+            }
+            else if (ResourcePackVersion != manifestVersion)
+            {
+                Log.Warning($"The announced resource pack version {ResourcePackVersion} differs from the served pack's manifest {manifestVersion}; clients may download the pack on every launch");
+            }
         }
 
         Log.Information("Loaded static data");

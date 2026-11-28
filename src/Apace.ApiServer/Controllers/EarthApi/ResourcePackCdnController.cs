@@ -19,8 +19,13 @@ internal sealed class ResourcePackController : ControllerBase
     internal const string DefaultVersion = "2020.1214.04";
 
     [HttpGet]
-    public ContentResult Get()
+    public IActionResult Get()
     {
+        if (!Program.ResourcePackPrefixedRoute && Request.Path.StartsWithSegments("/1"))
+        {
+            return NotFound();
+        }
+
         string resp = Json.Serialize(new EarthApiResponse(new ResourcePackResponse[]{
             Describe(Program.ResourcePackVersion)
         }));
@@ -42,6 +47,46 @@ internal sealed class ResourcePackController : ControllerBase
             version,
             "dba38e59-091a-4826-b76a-a08d7de5a9e2"
         );
+    }
+
+    internal static bool TryReadManifestVersion(string packPath, out string version)
+    {
+        version = "";
+        try
+        {
+            using var outer = System.IO.Compression.ZipFile.OpenRead(packPath);
+            var inner = outer.GetEntry("genoa.mcpack");
+            if (inner is null)
+            {
+                return false;
+            }
+
+            using var innerStream = inner.Open();
+            using var buffered = new MemoryStream();
+            innerStream.CopyTo(buffered);
+            buffered.Position = 0;
+            using var archive = new System.IO.Compression.ZipArchive(buffered);
+            var manifest = archive.GetEntry("manifest.json");
+            if (manifest is null)
+            {
+                return false;
+            }
+
+            using var manifestStream = manifest.Open();
+            using var document = System.Text.Json.JsonDocument.Parse(manifestStream);
+            var numbers = document.RootElement.GetProperty("header").GetProperty("version").EnumerateArray().Select(element => element.GetInt32()).ToArray();
+            if (numbers.Length != 3)
+            {
+                return false;
+            }
+
+            version = $"{numbers[0]}.{numbers[1]}.{numbers[2]:00}";
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
+        {
+            return false;
+        }
     }
 
     internal static bool TryParseVersion(string? version, out int[] parsed)

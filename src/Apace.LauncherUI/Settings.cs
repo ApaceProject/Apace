@@ -86,6 +86,7 @@ public sealed class Settings
     public bool? FriendsOwnPlateTitles { get; set; }
     public bool? FriendsScreens { get; set; }
     public string? ResourcePackVersion { get; set; }
+    public bool? ResourcePackPrefixedRoute { get; set; }
 
     public ushort? BridgePort { get; set; }
 

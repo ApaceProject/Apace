@@ -16,11 +16,14 @@ public enum FriendRowKind
     Player,
 }
 
+public sealed record FriendPlate(string Model, int Size, int Offset, int Scale);
+
 public sealed record FriendRow(string Id, FriendRowKind Kind, string TargetId, string DisplayName, string Title, FriendSession? Session);
 
 public enum RowActionKind
 {
     Done,
+    NoChange,
     Join,
     NotFound,
     RateLimited,
@@ -126,7 +129,7 @@ public sealed class FriendRows
 
                 return await DoneAsync(viewerId, row, _friends.SendRequestAsync(viewerId, row.TargetId, cancellationToken));
             default:
-                return new RowActionResult(RowActionKind.Done);
+                return new RowActionResult(RowActionKind.NoChange);
         }
     }
 
@@ -167,7 +170,7 @@ public sealed class FriendRows
                 Invalidate(viewerId);
                 return new RowActionResult(RowActionKind.Done);
             default:
-                return new RowActionResult(RowActionKind.Done);
+                return new RowActionResult(RowActionKind.NoChange);
         }
     }
 
@@ -205,18 +208,37 @@ public sealed class FriendRows
         return [.. result];
     }
 
-    internal static OwnedBuildplate[] ComposeScreen(IReadOnlyList<FriendRow> rows, Func<FriendRow, string> modelOf, long now)
-        => [.. rows.Select((row, index) => ToOwnedBuildplate(row, index, modelOf(row), now, IsLockedOnScreen(row.Kind)))];
+    internal static OwnedBuildplate[] ComposeScreen(IReadOnlyList<FriendRow> rows, Func<FriendRow, FriendPlate?> plateOf, long now)
+        => [.. rows.Select((row, index) =>
+        {
+            FriendPlate? plate = plateOf(row);
+            OwnedBuildplate card = ToOwnedBuildplate(row, index, plate?.Model ?? "", now, IsLockedOnScreen(row.Kind));
+            if (row.Kind != FriendRowKind.FriendSession)
+            {
+                int size = KindCode(row.Kind);
+                return card with { Dimension = new Dimension(size, size) };
+            }
+
+            return plate is null
+                ? card
+                : card with { Dimension = new Dimension(plate.Size, plate.Size), Offset = new Offset(0, plate.Offset, 0), BlocksPerMeter = plate.Scale };
+        })];
+
+    internal static int KindCode(FriendRowKind kind)
+        => kind switch
+        {
+            FriendRowKind.InviteIn => 1,
+            FriendRowKind.Friend => 2,
+            FriendRowKind.Player => 3,
+            FriendRowKind.InviteOut => 4,
+            _ => 8,
+        };
 
     internal static bool IsLockedOnScreen(FriendRowKind kind)
         => kind is FriendRowKind.Friend or FriendRowKind.InviteOut;
 
-    internal static string ScreenTitle(string displayName, string status)
-    {
-        string suffix = $" · {status}";
-        int room = Math.Max(1, MaxScreenTitleLength - suffix.Length);
-        return (displayName.Length > room ? displayName[..room].TrimEnd() : displayName) + suffix;
-    }
+    internal static string ScreenTitle(string displayName)
+        => displayName.Length > MaxScreenTitleLength ? displayName[..MaxScreenTitleLength].TrimEnd() : displayName;
 
     internal static OwnedBuildplate ToOwnedBuildplate(FriendRow row, int order, string model, long lastUpdated, bool locked = false)
         => new(
@@ -253,7 +275,7 @@ public sealed class FriendRows
             {
                 string what = session.Kind == FriendSessionKind.Adventure ? "in an adventure" : "playing now";
                 string title = _screens
-                    ? ScreenTitle(friend.DisplayName, session.Kind == FriendSessionKind.Adventure ? "adventure" : "building")
+                    ? ScreenTitle(friend.DisplayName)
                     : $"{friend.DisplayName} · {what}: tap Play to join";
                 rows.Add(Row(viewerId, FriendRowKind.FriendSession, friend.PlayerId, friend.DisplayName, title, session));
             }
@@ -262,7 +284,7 @@ public sealed class FriendRows
         foreach (FriendRequestInfo request in overview.Incoming)
         {
             rows.Add(Row(viewerId, FriendRowKind.InviteIn, request.PlayerId, request.DisplayName, _screens
-                ? ScreenTitle(request.DisplayName, "invites you")
+                ? ScreenTitle(request.DisplayName)
                 : $"{request.DisplayName} · wants to be friends: Play = accept, Build = decline"));
         }
 
@@ -270,7 +292,7 @@ public sealed class FriendRows
         {
             bool confirming = !_screens && _pendingRemovals.TryGetValue(RemovalKey(viewerId, friend.PlayerId), out long at) && now - at <= RemoveConfirmWindowMs;
             rows.Add(Row(viewerId, FriendRowKind.Friend, friend.PlayerId, friend.DisplayName, _screens
-                ? ScreenTitle(friend.DisplayName, "friend")
+                ? ScreenTitle(friend.DisplayName)
                 : confirming ? $"{friend.DisplayName} · tap Build again to remove" : $"{friend.DisplayName} · friend"));
         }
 
@@ -292,7 +314,7 @@ public sealed class FriendRows
         foreach (FriendRequestInfo request in overview.Outgoing)
         {
             rows.Add(Row(viewerId, FriendRowKind.InviteOut, request.PlayerId, request.DisplayName, _screens
-                ? ScreenTitle(request.DisplayName, "invited")
+                ? ScreenTitle(request.DisplayName)
                 : $"{request.DisplayName} · invite sent"));
         }
     }
@@ -302,7 +324,7 @@ public sealed class FriendRows
         foreach (PlayerName player in players)
         {
             rows.Add(Row(viewerId, FriendRowKind.Player, player.PlayerId, player.DisplayName, _screens
-                ? ScreenTitle(player.DisplayName, "add")
+                ? ScreenTitle(player.DisplayName)
                 : $"{player.DisplayName} · tap Play to add as friend"));
         }
     }
@@ -318,7 +340,12 @@ public sealed class FriendRows
         FriendOutcome outcome = await action;
         Invalidate(viewerId);
         Invalidate(row.TargetId);
-        return new RowActionResult(outcome is FriendOutcome.NoSuchPlayer or FriendOutcome.NoSuchRequest or FriendOutcome.Blocked ? RowActionKind.NotFound : RowActionKind.Done);
+        return new RowActionResult(outcome switch
+        {
+            FriendOutcome.NoSuchPlayer or FriendOutcome.NoSuchRequest or FriendOutcome.Blocked => RowActionKind.NotFound,
+            FriendOutcome.Ok or FriendOutcome.AutoAccepted => RowActionKind.Done,
+            _ => RowActionKind.NoChange,
+        });
     }
 
     public void Invalidate(string playerId)

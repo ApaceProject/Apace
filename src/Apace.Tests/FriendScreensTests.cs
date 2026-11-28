@@ -101,7 +101,9 @@ public sealed class FriendScreensTests : IDisposable
 
         OwnedBuildplate[] page = await WithScreens(friends, rows, true, () => BuildplatesController.BuildFriendScreenAsync(Alice, online: false, CancellationToken.None));
 
-        Assert.Equal(["carol · invites you", "bob · friend", "dave · add", "erin · invited"], page.Select(plate => plate.TemplateId));
+        Assert.Equal(["carol", "bob", "dave", "erin"], page.Select(plate => plate.TemplateId));
+        Assert.Equal([1, 2, 3, 4], page.Select(plate => plate.Dimension.X));
+        Assert.All(page, plate => Assert.Equal(plate.Dimension.X, plate.Dimension.Z));
         Assert.Equal([false, true, false, true], page.Select(plate => plate.Locked));
         Assert.Equal([0, 1, 2, 3], page.Select(plate => plate.Order));
         Assert.All(page, plate => Assert.Equal("", plate.Model));
@@ -118,7 +120,7 @@ public sealed class FriendScreensTests : IDisposable
         FriendRow row = (await rows.ListPageAsync(Alice)).Single();
 
         Assert.True(row.Title.Length <= FriendRows.MaxScreenTitleLength);
-        Assert.EndsWith(" · invites you", row.Title);
+        Assert.StartsWith("averyveryverylongplayern", row.Title);
     }
 
     [Fact]
@@ -129,26 +131,29 @@ public sealed class FriendScreensTests : IDisposable
         _sessions.Add(Carol, Instance("i-2", InstanceType.PLAYER_ADVENTURE, Carol), connected: false);
         _sessions.Add(Dave, Instance("i-3", InstanceType.BUILD, Dave));
 
-        OwnedBuildplate[] online = await WithScreens(friends, rows, true, () => BuildplatesController.BuildFriendScreenAsync(Alice, online: true, CancellationToken.None, (_, _) => Task.FromResult("preview")));
+        OwnedBuildplate[] online = await WithScreens(friends, rows, true, () => BuildplatesController.BuildFriendScreenAsync(Alice, online: true, CancellationToken.None, (_, _) => Task.FromResult<FriendPlate?>(new FriendPlate("preview", 16, 3, 20))));
 
         OwnedBuildplate only = Assert.Single(online);
-        Assert.Equal("bob · building", only.TemplateId);
+        Assert.Equal("bob", only.TemplateId);
         Assert.Equal("preview", only.Model);
+        Assert.Equal(new Dimension(16, 16), only.Dimension);
+        Assert.Equal(3, only.Offset.Y);
+        Assert.Equal(20, only.BlocksPerMeter);
         Assert.False(only.Locked);
 
         _sessions.Disconnect("i-1", Bob);
         rows.Invalidate(Alice);
-        Assert.Empty(await WithScreens(friends, rows, true, () => BuildplatesController.BuildFriendScreenAsync(Alice, online: true, CancellationToken.None, (_, _) => Task.FromResult(""))));
+        Assert.Empty(await WithScreens(friends, rows, true, () => BuildplatesController.BuildFriendScreenAsync(Alice, online: true, CancellationToken.None, (_, _) => Task.FromResult<FriendPlate?>(null))));
     }
 
     [Fact]
-    public async Task APresentAdventureHostIsListedAsAnAdventure()
+    public async Task APresentAdventureHostIsListedByName()
     {
         (FriendsService friends, FriendRows rows) = Create();
         await Befriend(friends, Alice, Bob);
         _sessions.Add(Bob, Instance("i-1", InstanceType.PLAYER_ADVENTURE, Bob));
 
-        Assert.Equal("bob · adventure", (await rows.ListOnlineAsync(Alice)).Single().Title);
+        Assert.Equal("bob", (await rows.ListOnlineAsync(Alice)).Single().Title);
     }
 
     [Fact]
@@ -209,7 +214,7 @@ public sealed class FriendScreensTests : IDisposable
 
         foreach (FriendRow row in await rows.ListPageAsync(Alice))
         {
-            await rows.PlayAsync(Alice, row.Id);
+            Assert.Equal(RowActionKind.NoChange, (await rows.PlayAsync(Alice, row.Id)).Kind);
         }
 
         FriendsOverview overview = await friends.GetOverviewAsync(Alice);
@@ -259,6 +264,42 @@ public sealed class FriendScreensTests : IDisposable
         Assert.Equal("{\"namespace\":\"genoa\",\"code\":\"DistanceTooFar\",\"message\":\"\",\"customData\":{}}", content.ResponseContent);
         Assert.Equal("application/json; charset=utf-8", content.ContentType);
         Assert.Equal(Bob, Assert.Single((await friends.GetOverviewAsync(Alice)).Friends).PlayerId);
+    }
+
+    [Fact]
+    public async Task ANoOpTapAnswers404InsteadOfTheDoneBody()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        await Befriend(friends, Alice, Bob);
+        string id = (await rows.ListPageAsync(Alice)).Single().Id;
+
+        var result = await WithScreens(friends, rows, true, () => BuildplatesController.HandleFriendRowAsync(Alice, id, play: true, CancellationToken.None));
+
+        Assert.IsType<NotFound>(result.Result);
+        Assert.Single((await friends.GetOverviewAsync(Alice)).Friends);
+    }
+
+    [Fact]
+    public async Task AnInviteThatCannotBeSentAnswers404()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        await friends.TouchAsync(Dave);
+        string id = (await rows.ListPageAsync(Alice)).Single().Id;
+        await Befriend(friends, Alice, Dave);
+
+        var result = await WithScreens(friends, rows, true, () => BuildplatesController.HandleFriendRowAsync(Alice, id, play: true, CancellationToken.None));
+
+        Assert.IsType<NotFound>(result.Result);
+    }
+
+    [Fact]
+    public async Task TheNewListsAnswer404WhenTheSettingIsOff()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        var controller = new BuildplatesController();
+
+        Assert.IsType<NotFound>((await WithScreens(friends, rows, false, async () => await controller.GetFriendsPage(CancellationToken.None))).Result);
+        Assert.IsType<NotFound>((await WithScreens(friends, rows, false, async () => await controller.GetFriendsOnline(CancellationToken.None))).Result);
     }
 
     [Fact]

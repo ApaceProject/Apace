@@ -119,21 +119,21 @@ internal sealed class BuildplatesController : ApaceControllerBase
 
     private async Task<Results<ContentHttpResult, BadRequest, NotFound>> GetFriendScreenAsync(bool online, CancellationToken cancellationToken)
     {
+        if (!Program.FriendsScreens)
+        {
+            return TypedResults.NotFound();
+        }
+
         string? playerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(playerId))
         {
             return TypedResults.BadRequest();
         }
 
-        if (!Program.FriendsScreens)
-        {
-            return TypedResults.NotFound();
-        }
-
         return EarthJson(await BuildFriendScreenAsync(playerId, online, cancellationToken));
     }
 
-    internal static async Task<OwnedBuildplate[]> BuildFriendScreenAsync(string playerId, bool online, CancellationToken cancellationToken, Func<FriendRow, CancellationToken, Task<string>>? previewLoader = null)
+    internal static async Task<OwnedBuildplate[]> BuildFriendScreenAsync(string playerId, bool online, CancellationToken cancellationToken, Func<FriendRow, CancellationToken, Task<FriendPlate?>>? plateLoader = null)
     {
         if (Program.FriendRows is not { } friendRows || Program.Friends is not { } friends)
         {
@@ -147,14 +147,14 @@ internal sealed class BuildplatesController : ApaceControllerBase
                 ? await friendRows.ListOnlineAsync(playerId, cancellationToken)
                 : await friendRows.ListPageAsync(playerId, cancellationToken);
 
-            previewLoader ??= GetFriendRowPreviewAsync;
-            var models = new Dictionary<string, string>();
+            plateLoader ??= LoadFriendPlateAsync;
+            var plates = new Dictionary<string, FriendPlate?>();
             foreach (FriendRow row in rows)
             {
-                models[row.Id] = online ? await previewLoader(row, cancellationToken) : "";
+                plates[row.Id] = online ? await plateLoader(row, cancellationToken) : null;
             }
 
-            return FriendRows.ComposeScreen(rows, row => models[row.Id], DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            return FriendRows.ComposeScreen(rows, row => plates[row.Id], DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -192,6 +192,34 @@ internal sealed class BuildplatesController : ApaceControllerBase
         {
             Log.Warning(exception, $"Could not add friend rows to the buildplate list of player {playerId}");
             return ownedBuildplates;
+        }
+    }
+
+    private static async Task<FriendPlate?> LoadFriendPlateAsync(FriendRow row, CancellationToken cancellationToken)
+    {
+        if (row.Session is not { InstanceType: BuildplateInstancesManager.InstanceType.BUILD or BuildplateInstancesManager.InstanceType.PLAY } session)
+        {
+            return null;
+        }
+
+        try
+        {
+            Buildplates.Buildplate? buildplate = (await new EarthDB.Query(false)
+                .Get("buildplates", row.TargetId, typeof(Buildplates))
+                .ExecuteAsync(earthDB, cancellationToken)).Get<Buildplates>("buildplates").GetBuildplate(session.BuildplateId);
+            if (buildplate is null)
+            {
+                return null;
+            }
+
+            await using var objectStoreClient = await Program.GetObjectStoreClient();
+            byte[]? previewData = await objectStoreClient.GetAsync(buildplate.PreviewObjectId);
+            return new FriendPlate(previewData is null ? "" : Encoding.ASCII.GetString(previewData), buildplate.Size, buildplate.Offset, buildplate.Scale);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            Log.Warning(exception, $"Could not load the plate for friend row {row.Id}");
+            return null;
         }
     }
 
