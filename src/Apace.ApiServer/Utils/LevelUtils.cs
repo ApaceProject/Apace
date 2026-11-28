@@ -52,6 +52,11 @@ public sealed class LevelUtils
 
         foreach (string buildplate in level.Buildplates)
         {
+            if (!Guid.TryParse(buildplate, out _))
+            {
+                continue;
+            }
+
             rewards.AddBuildplate(buildplate);
         }
 
