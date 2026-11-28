@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Apace.DB;
 using Apace.DB.Models.Global;
 using Microsoft.Data.Sqlite;
+using Serilog;
 using FriendsData = Apace.DB.Models.Player.Friends;
 using static Apace.ApiServer.Utils.BuildplateInstancesManager;
 
@@ -9,13 +10,15 @@ namespace Apace.ApiServer.Services;
 
 public sealed record FriendsLimits(
     int MaxFriends = 200,
-    int MaxIncomingRequests = 100,
+    int MaxIncomingRequests = 50,
     int MaxOutgoingRequests = 50,
     int MaxSearchResults = 20,
     int MinSearchLength = 2,
     long ActivePlayerWindowMs = 30L * 24 * 60 * 60 * 1000,
     long LastSeenRefreshMs = 10L * 60 * 1000,
-    int MaxPlayerScan = 500);
+    int MaxPlayerScan = 200,
+    long DeclineSuppressMs = 7L * 24 * 60 * 60 * 1000,
+    int DeclinesBeforeBlock = 2);
 
 public enum FriendOutcome
 {
@@ -49,9 +52,7 @@ public sealed record FriendSession(
     string InstanceId,
     InstanceType InstanceType,
     FriendSessionKind Kind,
-    string JoinCode,
     bool Ready,
-    bool IsHost,
     string BuildplateId,
     string? EncounterId);
 
@@ -106,17 +107,18 @@ public static class FriendCodes
     }
 }
 
-public sealed class FriendsService
+public sealed class FriendsService : IDisposable
 {
     private const string FriendsType = "friends";
     private const string FriendCodesType = "friendCodes";
-    private const int MaxAttempts = 40;
+    private const int MaxAttempts = 3;
 
     private readonly EarthDB _db;
     private readonly IPlayerDirectory _directory;
     private readonly IFriendSessionSource _sessions;
     private readonly FriendsLimits _limits;
     private readonly Func<long> _clock;
+    private readonly SemaphoreSlim _writeLock = new(1, 1);
 
     public FriendsService(EarthDB db, IPlayerDirectory directory, IFriendSessionSource sessions, FriendsLimits? limits = null, Func<long>? clock = null)
     {
@@ -203,6 +205,12 @@ public sealed class FriendsService
                 return (FriendOutcome.TooManyOutgoing, false);
             }
 
+            if (them.Declines.Any(decline => decline.PlayerId == playerId && now - decline.At < _limits.DeclineSuppressMs))
+            {
+                me.Outgoing.Add(new FriendsData.FriendRequestEntry { PlayerId = targetId, Sent = now });
+                return (FriendOutcome.Ok, true);
+            }
+
             if (them.Incoming.Count >= _limits.MaxIncomingRequests)
             {
                 return (FriendOutcome.TheirInboxFull, false);
@@ -239,11 +247,17 @@ public sealed class FriendsService
                 return (FriendOutcome.NoSuchRequest, false);
             }
 
-            return Befriend(me, them, playerId, requesterId, now, FriendOutcome.Ok);
+            (FriendOutcome outcome, bool changed) = Befriend(me, them, playerId, requesterId, now, FriendOutcome.Ok);
+            if (changed)
+            {
+                me.Declines.RemoveAll(decline => decline.PlayerId == requesterId);
+            }
+
+            return (outcome, changed);
         }, cancellationToken);
 
     public Task<FriendOutcome> DeclineAsync(string playerId, string requesterId, CancellationToken cancellationToken = default)
-        => MutatePairAsync(playerId, requesterId, (me, them, _) =>
+        => MutatePairAsync(playerId, requesterId, (me, them, now) =>
         {
             if (!me.HasIncoming(requesterId) && !them.HasOutgoing(playerId))
             {
@@ -251,6 +265,28 @@ public sealed class FriendsService
             }
 
             ClearRequests(me, them, playerId, requesterId);
+
+            FriendsData.DeclineEntry? previous = me.Declines.Find(decline => decline.PlayerId == requesterId);
+            if (previous is null)
+            {
+                me.Declines.Add(new FriendsData.DeclineEntry { PlayerId = requesterId, At = now, Count = 1 });
+                if (me.Declines.Count > 200)
+                {
+                    me.Declines.RemoveAt(0);
+                }
+            }
+            else
+            {
+                previous.Count++;
+                previous.At = now;
+                if (previous.Count >= _limits.DeclinesBeforeBlock && !me.HasBlocked(requesterId))
+                {
+                    me.Blocked.Add(requesterId);
+                    me.Members.RemoveAll(entry => entry.PlayerId == requesterId);
+                    them.Members.RemoveAll(entry => entry.PlayerId == playerId);
+                }
+            }
+
             return (FriendOutcome.Ok, true);
         }, cancellationToken);
 
@@ -297,7 +333,7 @@ public sealed class FriendsService
                     return new FriendInfo(entry.PlayerId, names[entry.PlayerId], entry.Since, sessions.Count > 0, sessions);
                 })
                 .OrderByDescending(friend => friend.Active)
-                .ThenBy(friend => friend.DisplayName, StringComparer.CurrentCultureIgnoreCase)],
+                .ThenBy(friend => friend.DisplayName, StringComparer.InvariantCultureIgnoreCase)],
             ToRequestInfo(mine.Incoming, names),
             ToRequestInfo(mine.Outgoing, names));
     }
@@ -330,29 +366,43 @@ public sealed class FriendsService
     {
         FriendsData mine = await ReadAsync(playerId, cancellationToken);
         long oldest = _clock() - _limits.ActivePlayerWindowMs;
+        List<string> recent = [.. (await _db.ListObjectIdsByNumberAsync(FriendsType, "$.lastSeen", oldest, _limits.MaxPlayerScan, cancellationToken))
+            .Select(entry => entry.Id)
+            .Where(id => id != playerId && !mine.IsFriend(id) && !mine.HasIncoming(id) && !mine.HasOutgoing(id) && !mine.HasBlocked(id))];
+        IReadOnlyDictionary<string, string> names = await _directory.GetListedNamesAsync(recent, cancellationToken);
         List<PlayerName> found = [];
 
-        foreach (PlayerName player in await _directory.ListAsync(playerId, _limits.MaxPlayerScan, cancellationToken))
+        foreach (string id in recent.Where(names.ContainsKey))
         {
             if (found.Count >= limit)
             {
                 break;
             }
 
-            if (mine.IsFriend(player.PlayerId) || mine.HasIncoming(player.PlayerId) || mine.HasOutgoing(player.PlayerId) || mine.HasBlocked(player.PlayerId))
+            if (!(await ReadAsync(id, cancellationToken)).HasBlocked(playerId))
             {
-                continue;
-            }
-
-            FriendsData theirs = await ReadAsync(player.PlayerId, cancellationToken);
-            if (theirs.LastSeen >= oldest && !theirs.HasBlocked(playerId))
-            {
-                found.Add(player);
+                found.Add(new PlayerName(id, names[id]));
             }
         }
 
         return found;
     }
+
+    public void Dispose()
+        => _writeLock.Dispose();
+
+    public void QueueTouch(string playerId)
+        => _ = Task.Run(async () =>
+        {
+            try
+            {
+                await TouchAsync(playerId);
+            }
+            catch (Exception exception)
+            {
+                Log.Warning(exception, "Could not update the last seen time of player {PlayerId}", playerId);
+            }
+        });
 
     public async Task TouchAsync(string playerId, CancellationToken cancellationToken = default)
     {
@@ -505,9 +555,7 @@ public sealed class FriendsService
                 session.Instance.InstanceId,
                 session.Instance.Type,
                 FriendSessionRules.KindOf(session.Instance.Type),
-                session.JoinCode,
                 session.Instance.Ready,
-                session.IsHost,
                 session.Instance.BuildplateId,
                 session.Instance.EncounterId))
             .GroupBy(session => session.FriendId)
@@ -593,18 +641,24 @@ public sealed class FriendsService
     {
     }
 
-    private static async Task<T> WithRetryAsync<T>(Func<Task<T>> attempt, CancellationToken cancellationToken)
+    private async Task<T> WithRetryAsync<T>(Func<Task<T>> attempt, CancellationToken cancellationToken)
     {
         for (int tries = 1; ; tries++)
         {
+            await _writeLock.WaitAsync(cancellationToken);
             try
             {
                 return await attempt();
             }
             catch (Exception exception) when (tries < MaxAttempts && IsTransient(exception))
             {
-                await Task.Delay(Random.Shared.Next(5, 15 + tries * 5), cancellationToken);
             }
+            finally
+            {
+                _writeLock.Release();
+            }
+
+            await Task.Delay(Random.Shared.Next(5, 25), cancellationToken);
         }
     }
 

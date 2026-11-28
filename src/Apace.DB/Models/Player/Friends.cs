@@ -17,6 +17,9 @@ public sealed class Friends
     public List<string> Blocked { get; set; } = [];
 
     [JsonInclude]
+    public List<DeclineEntry> Declines { get; set; } = [];
+
+    [JsonInclude]
     public List<FriendEntry> Members { get; set; } = [];
 
     [JsonInclude]
@@ -36,6 +39,18 @@ public sealed class Friends
 
     public bool HasOutgoing(string playerId)
         => Outgoing.Any(entry => entry.PlayerId == playerId);
+
+    public sealed class DeclineEntry
+    {
+        [JsonInclude]
+        public string PlayerId { get; set; } = "";
+
+        [JsonInclude]
+        public long At { get; set; }
+
+        [JsonInclude]
+        public int Count { get; set; }
+    }
 
     public sealed class FriendEntry
     {

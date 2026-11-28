@@ -98,7 +98,7 @@ internal sealed class BuildplatesController : ApaceControllerBase
         return EarthJson(await AddFriendRowsAsync(playerId, ownedBuildplates, cancellationToken));
     }
 
-    private static async Task<OwnedBuildplate[]> AddFriendRowsAsync(string playerId, OwnedBuildplate[] ownedBuildplates, CancellationToken cancellationToken)
+    internal static async Task<OwnedBuildplate[]> AddFriendRowsAsync(string playerId, OwnedBuildplate[] ownedBuildplates, CancellationToken cancellationToken, Func<FriendRow, CancellationToken, Task<string>>? previewLoader = null)
     {
         if (Program.FriendRows is not { } friendRows || Program.Friends is not { } friends)
         {
@@ -107,22 +107,21 @@ internal sealed class BuildplatesController : ApaceControllerBase
 
         try
         {
-            await friends.TouchAsync(playerId, cancellationToken);
+            friends.QueueTouch(playerId);
             IReadOnlyList<FriendRow> rows = await friendRows.ListAsync(playerId, cancellationToken);
             if (rows.Count == 0)
             {
                 return ownedBuildplates;
             }
 
-            long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            List<OwnedBuildplate> result = [];
-            for (int i = 0; i < rows.Count; i++)
+            previewLoader ??= GetFriendRowPreviewAsync;
+            var models = new Dictionary<string, string>();
+            foreach (FriendRow row in rows)
             {
-                result.Add(FriendRows.ToOwnedBuildplate(rows[i], i, await GetFriendRowPreviewAsync(rows[i], cancellationToken), now));
+                models[row.Id] = await previewLoader(row, cancellationToken);
             }
 
-            result.AddRange(ownedBuildplates.Select((plate, index) => plate with { TemplateId = FriendRows.OwnPlateTitle, Order = rows.Count + index }));
-            return [.. result];
+            return FriendRows.Compose(rows, ownedBuildplates, row => models[row.Id], Program.FriendsOwnPlateTitles, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -159,7 +158,7 @@ internal sealed class BuildplatesController : ApaceControllerBase
         }
     }
 
-    private static async Task<Results<ContentHttpResult, InternalServerError, NotFound, BadRequest>> HandleFriendRowAsync(string playerId, string rowId, bool play, CancellationToken cancellationToken)
+    internal static async Task<Results<ContentHttpResult, InternalServerError, NotFound, BadRequest>> HandleFriendRowAsync(string playerId, string rowId, bool play, CancellationToken cancellationToken)
     {
         RowActionResult result = play
             ? await Program.FriendRows.PlayAsync(playerId, rowId, cancellationToken)
@@ -469,7 +468,7 @@ internal sealed class BuildplatesController : ApaceControllerBase
         BuildplateInstancesManager.InstanceInfo? instanceInfo;
         if (FriendRows.IsRowId(joinCode) && Program.FriendRows is { } friendRows)
         {
-            instanceInfo = (await friendRows.PlayAsync(playerId, joinCode, cancellationToken)).Instance;
+            instanceInfo = await friendRows.ResolveJoinAsync(playerId, joinCode, cancellationToken);
         }
         else if (FriendCodes.TryNormalize(joinCode, out _) && Program.Friends is { } friends)
         {
@@ -489,10 +488,9 @@ internal sealed class BuildplatesController : ApaceControllerBase
         return await JoinAsGuestAsync(playerId, instanceInfo, $"code {joinCode}", cancellationToken);
     }
 
-    private static async Task<Results<ContentHttpResult, InternalServerError, NotFound, BadRequest>> JoinAsGuestAsync(string playerId, BuildplateInstancesManager.InstanceInfo instanceInfo, string via, CancellationToken cancellationToken)
+    private static async Task<Results<ContentHttpResult, InternalServerError, NotFound, BadRequest>> JoinAsGuestAsync(string playerId, BuildplateInstancesManager.InstanceInfo requestedInstance, string via, CancellationToken cancellationToken)
     {
-        var (readyInstanceInfo, _) = await WaitForInstanceReadyAsync(instanceInfo.InstanceId, cancellationToken);
-        instanceInfo = readyInstanceInfo;
+        (BuildplateInstancesManager.InstanceInfo? instanceInfo, _) = await WaitForInstanceReadyAsync(requestedInstance.InstanceId, cancellationToken);
         if (instanceInfo is null)
         {
             return TypedResults.NotFound();

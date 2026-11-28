@@ -394,9 +394,7 @@ public sealed class BuildplateInstancesManager : Apace.ApiServer.Services.IFrien
     {
         lock (_instances)
         {
-            return [.. Apace.ApiServer.Services.FriendSessionRules
-                .Collect(_instances.Values, _guests, playerIds)
-                .Select(session => new Apace.ApiServer.Services.PlayerSession(session.PlayerId, session.Instance, session.IsHost, GetJoinCode(session.Instance.InstanceId)))];
+            return Apace.ApiServer.Services.FriendSessionRules.Collect(_instances.Values, playerIds);
         }
     }
 

@@ -30,24 +30,32 @@ public sealed record RowActionResult(RowActionKind Kind, InstanceInfo? Instance 
 
 public sealed class FriendRows
 {
-    public const string IdPrefix = "f1f1f1f1-f1f1-";
+    public const string IdPrefix = "f1f1f1f1-f1f1-5";
     public const string OwnPlateTitle = "Your buildplate";
     public const int MaxPlayerRows = 30;
 
     private const long RemoveConfirmWindowMs = 30_000;
+    private const long ListCacheMs = 30_000;
+    private const long ResolveCacheMs = 10 * 60_000;
+    private const int MaxCachedViewers = 1000;
+
+    private sealed record CacheEntry(long At, IReadOnlyList<FriendRow> Rows, bool Stale = false);
 
     private readonly FriendsService _friends;
     private readonly byte[] _secret;
     private readonly Func<long> _clock;
     private readonly Func<string, bool> _allowInvite;
+    private readonly Func<string, bool> _allowAction;
     private readonly ConcurrentDictionary<string, long> _pendingRemovals = [];
+    private readonly ConcurrentDictionary<string, CacheEntry> _cache = [];
 
-    public FriendRows(FriendsService friends, byte[]? secret = null, Func<long>? clock = null, Func<string, bool>? allowInvite = null)
+    public FriendRows(FriendsService friends, byte[]? secret = null, Func<long>? clock = null, Func<string, bool>? allowInvite = null, Func<string, bool>? allowAction = null)
     {
         _friends = friends;
         _secret = secret ?? RandomNumberGenerator.GetBytes(32);
         _clock = clock ?? (() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         _allowInvite = allowInvite ?? (_ => true);
+        _allowAction = allowAction ?? (_ => true);
     }
 
     public static bool IsRowId(string? id)
@@ -55,9 +63,147 @@ public sealed class FriendRows
 
     public async Task<IReadOnlyList<FriendRow>> ListAsync(string viewerId, CancellationToken cancellationToken = default)
     {
+        long now = _clock();
+        if (_cache.TryGetValue(viewerId, out CacheEntry? cached) && !cached.Stale && now - cached.At < ListCacheMs)
+        {
+            return cached.Rows;
+        }
+
+        IReadOnlyList<FriendRow> rows = await BuildRowsAsync(viewerId, now, cancellationToken);
+        if (_cache.Count >= MaxCachedViewers)
+        {
+            foreach (var stale in _cache.Where(entry => now - entry.Value.At > ResolveCacheMs).ToList())
+            {
+                _cache.TryRemove(stale.Key, out _);
+            }
+        }
+
+        _cache[viewerId] = new CacheEntry(now, rows);
+        return rows;
+    }
+
+    public async Task<RowActionResult> PlayAsync(string viewerId, string rowId, CancellationToken cancellationToken = default)
+    {
+        if (!_allowAction(viewerId))
+        {
+            return new RowActionResult(RowActionKind.RateLimited);
+        }
+
+        FriendRow? row = Find(viewerId, rowId);
+        if (row is null)
+        {
+            return new RowActionResult(RowActionKind.NotFound);
+        }
+
+        switch (row.Kind)
+        {
+            case FriendRowKind.FriendSession:
+                return await JoinAsync(viewerId, row, cancellationToken);
+            case FriendRowKind.InviteIn:
+                return await DoneAsync(viewerId, row, _friends.AcceptAsync(viewerId, row.TargetId, cancellationToken));
+            case FriendRowKind.Player:
+                if (!_allowInvite(viewerId))
+                {
+                    return new RowActionResult(RowActionKind.RateLimited);
+                }
+
+                return await DoneAsync(viewerId, row, _friends.SendRequestAsync(viewerId, row.TargetId, cancellationToken));
+            default:
+                return new RowActionResult(RowActionKind.Done);
+        }
+    }
+
+    public async Task<RowActionResult> TapBuildAsync(string viewerId, string rowId, CancellationToken cancellationToken = default)
+    {
+        if (!_allowAction(viewerId))
+        {
+            return new RowActionResult(RowActionKind.RateLimited);
+        }
+
+        FriendRow? row = Find(viewerId, rowId);
+        if (row is null)
+        {
+            return new RowActionResult(RowActionKind.NotFound);
+        }
+
+        switch (row.Kind)
+        {
+            case FriendRowKind.FriendSession:
+                return await JoinAsync(viewerId, row, cancellationToken);
+            case FriendRowKind.InviteIn:
+                return await DoneAsync(viewerId, row, _friends.DeclineAsync(viewerId, row.TargetId, cancellationToken));
+            case FriendRowKind.InviteOut:
+                return await DoneAsync(viewerId, row, _friends.CancelAsync(viewerId, row.TargetId, cancellationToken));
+            case FriendRowKind.Friend:
+                string key = RemovalKey(viewerId, row.TargetId);
+                long now = _clock();
+                PruneRemovals(now);
+                if (_pendingRemovals.TryGetValue(key, out long at) && now - at <= RemoveConfirmWindowMs)
+                {
+                    _pendingRemovals.TryRemove(key, out _);
+                    return await DoneAsync(viewerId, row, _friends.RemoveAsync(viewerId, row.TargetId, cancellationToken));
+                }
+
+                _pendingRemovals[key] = now;
+                Invalidate(viewerId);
+                return new RowActionResult(RowActionKind.Done);
+            default:
+                return new RowActionResult(RowActionKind.Done);
+        }
+    }
+
+    public async Task<InstanceInfo?> ResolveJoinAsync(string viewerId, string rowId, CancellationToken cancellationToken = default)
+    {
+        if (!_allowAction(viewerId))
+        {
+            return null;
+        }
+
+        FriendRow? row = Find(viewerId, rowId);
+        return row is { Kind: FriendRowKind.FriendSession } ? (await JoinAsync(viewerId, row, cancellationToken)).Instance : null;
+    }
+
+    internal static OwnedBuildplate[] Compose(IReadOnlyList<FriendRow> rows, OwnedBuildplate[] ownedBuildplates, Func<FriendRow, string> modelOf, bool retitleOwnPlates, long now)
+    {
+        if (rows.Count == 0)
+        {
+            return ownedBuildplates;
+        }
+
+        List<OwnedBuildplate> result = [.. rows.Select((row, index) => ToOwnedBuildplate(row, retitleOwnPlates ? index : 0, modelOf(row), now))];
+        result.AddRange(retitleOwnPlates
+            ? ownedBuildplates.Select((plate, index) => plate with { TemplateId = OwnPlateTitle, Order = rows.Count + index })
+            : ownedBuildplates);
+        return [.. result];
+    }
+
+    internal static OwnedBuildplate ToOwnedBuildplate(FriendRow row, int order, string model, long lastUpdated)
+        => new(
+            row.Id,
+            row.Title,
+            new Dimension(8, 8),
+            new Offset(0, 0, 0),
+            33,
+            OwnedBuildplate.TypeE.SURVIVAL,
+            SurfaceOrientation.HORIZONTAL,
+            model,
+            order,
+            false,
+            0,
+            false,
+            TimeFormatter.FormatTime(lastUpdated),
+            0,
+            "");
+
+    private FriendRow? Find(string viewerId, string rowId)
+        => IsRowId(rowId) && _cache.TryGetValue(viewerId, out CacheEntry? entry) && _clock() - entry.At <= ResolveCacheMs
+            ? entry.Rows.FirstOrDefault(row => string.Equals(row.Id, rowId, StringComparison.OrdinalIgnoreCase))
+            : null;
+
+    private async Task<IReadOnlyList<FriendRow>> BuildRowsAsync(string viewerId, long now, CancellationToken cancellationToken)
+    {
         FriendsOverview overview = await _friends.GetOverviewAsync(viewerId, cancellationToken);
         IReadOnlyList<PlayerName> players = await _friends.FindActivePlayersAsync(viewerId, MaxPlayerRows, cancellationToken);
-        long now = _clock();
         List<FriendRow> rows = [];
 
         foreach (FriendInfo friend in overview.Friends)
@@ -93,77 +239,40 @@ public sealed class FriendRows
         return rows;
     }
 
-    public async Task<FriendRow?> FindAsync(string viewerId, string rowId, CancellationToken cancellationToken = default)
-        => IsRowId(rowId)
-            ? (await ListAsync(viewerId, cancellationToken)).FirstOrDefault(row => string.Equals(row.Id, rowId, StringComparison.OrdinalIgnoreCase))
-            : null;
-
-    public async Task<RowActionResult> PlayAsync(string viewerId, string rowId, CancellationToken cancellationToken = default)
-    {
-        FriendRow? row = await FindAsync(viewerId, rowId, cancellationToken);
-        if (row is null)
-        {
-            return new RowActionResult(RowActionKind.NotFound);
-        }
-
-        switch (row.Kind)
-        {
-            case FriendRowKind.FriendSession:
-                return await JoinAsync(viewerId, row, cancellationToken);
-            case FriendRowKind.InviteIn:
-                return Done(await _friends.AcceptAsync(viewerId, row.TargetId, cancellationToken));
-            case FriendRowKind.Player:
-                if (!_allowInvite(viewerId))
-                {
-                    return new RowActionResult(RowActionKind.RateLimited);
-                }
-
-                return Done(await _friends.SendRequestAsync(viewerId, row.TargetId, cancellationToken));
-            default:
-                return new RowActionResult(RowActionKind.Done);
-        }
-    }
-
-    public async Task<RowActionResult> TapBuildAsync(string viewerId, string rowId, CancellationToken cancellationToken = default)
-    {
-        FriendRow? row = await FindAsync(viewerId, rowId, cancellationToken);
-        if (row is null)
-        {
-            return new RowActionResult(RowActionKind.NotFound);
-        }
-
-        switch (row.Kind)
-        {
-            case FriendRowKind.FriendSession:
-                return await JoinAsync(viewerId, row, cancellationToken);
-            case FriendRowKind.InviteIn:
-                return Done(await _friends.DeclineAsync(viewerId, row.TargetId, cancellationToken));
-            case FriendRowKind.InviteOut:
-                return Done(await _friends.CancelAsync(viewerId, row.TargetId, cancellationToken));
-            case FriendRowKind.Friend:
-                string key = RemovalKey(viewerId, row.TargetId);
-                long now = _clock();
-                if (_pendingRemovals.TryGetValue(key, out long at) && now - at <= RemoveConfirmWindowMs)
-                {
-                    _pendingRemovals.TryRemove(key, out _);
-                    return Done(await _friends.RemoveAsync(viewerId, row.TargetId, cancellationToken));
-                }
-
-                _pendingRemovals[key] = now;
-                return new RowActionResult(RowActionKind.Done);
-            default:
-                return new RowActionResult(RowActionKind.Done);
-        }
-    }
-
     private async Task<RowActionResult> JoinAsync(string viewerId, FriendRow row, CancellationToken cancellationToken)
     {
         InstanceInfo? instance = await _friends.ResolveJoinTargetAsync(viewerId, row.TargetId, row.Session?.InstanceId, cancellationToken);
         return instance is null ? new RowActionResult(RowActionKind.NotFound) : new RowActionResult(RowActionKind.Join, instance);
     }
 
-    private static RowActionResult Done(FriendOutcome outcome)
-        => new(outcome is FriendOutcome.NoSuchPlayer or FriendOutcome.NoSuchRequest or FriendOutcome.Blocked ? RowActionKind.NotFound : RowActionKind.Done);
+    private async Task<RowActionResult> DoneAsync(string viewerId, FriendRow row, Task<FriendOutcome> action)
+    {
+        FriendOutcome outcome = await action;
+        Invalidate(viewerId);
+        Invalidate(row.TargetId);
+        return new RowActionResult(outcome is FriendOutcome.NoSuchPlayer or FriendOutcome.NoSuchRequest or FriendOutcome.Blocked ? RowActionKind.NotFound : RowActionKind.Done);
+    }
+
+    public void Invalidate(string playerId)
+    {
+        if (_cache.TryGetValue(playerId, out CacheEntry? entry))
+        {
+            _cache[playerId] = entry with { Stale = true };
+        }
+    }
+
+    private void PruneRemovals(long now)
+    {
+        if (_pendingRemovals.Count < 100)
+        {
+            return;
+        }
+
+        foreach (var stale in _pendingRemovals.Where(entry => now - entry.Value > RemoveConfirmWindowMs).ToList())
+        {
+            _pendingRemovals.TryRemove(stale.Key, out _);
+        }
+    }
 
     private static string RemovalKey(string viewerId, string targetId)
         => $"{viewerId}|{targetId}";
@@ -181,22 +290,4 @@ public sealed class FriendRows
         bytes[8] = (byte)((bytes[8] & 0x3f) | 0x80);
         return new Guid(bytes, bigEndian: true).ToString();
     }
-
-    internal static OwnedBuildplate ToOwnedBuildplate(FriendRow row, int order, string model, long lastUpdated)
-        => new(
-            row.Id,
-            row.Title,
-            new Dimension(8, 8),
-            new Offset(0, 0, 0),
-            33,
-            OwnedBuildplate.TypeE.SURVIVAL,
-            SurfaceOrientation.HORIZONTAL,
-            model,
-            order,
-            false,
-            0,
-            false,
-            TimeFormatter.FormatTime(lastUpdated),
-            0,
-            "");
 }

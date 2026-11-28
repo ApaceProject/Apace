@@ -14,7 +14,8 @@ public sealed class FriendsTests : IDisposable
     private const string Dave = "d000000000000004";
     private const string Erin = "e000000000000006";
 
-    private const long Now = 100L * 24 * 60 * 60 * 1000;
+    private const long Day = 24L * 60 * 60 * 1000;
+    private long _clock = 100 * Day;
 
     private readonly TempStaticData _data = new();
     private readonly FakeDirectory _directory = new();
@@ -41,7 +42,7 @@ public sealed class FriendsTests : IDisposable
     private FriendsService Create(FriendsLimits? limits = null)
     {
         _earthDB ??= EarthDB.Open(Path.Combine(_data.Root, "earth.db"));
-        return new FriendsService(_earthDB, _directory, _sessions, limits, () => Now);
+        return new FriendsService(_earthDB, _directory, _sessions, limits, () => _clock);
     }
 
     private static async Task Befriend(FriendsService service, string a, string b)
@@ -269,16 +270,14 @@ public sealed class FriendsTests : IDisposable
     {
         FriendsService service = Create();
         await Befriend(service, Alice, Bob);
-        _sessions.Add(Bob, Instance("i-1", InstanceType.BUILD, Bob), isHost: true, "ABCD2345");
+        _sessions.Add(Bob, Instance("i-1", InstanceType.BUILD, Bob));
 
         FriendsOverview alice = await service.GetOverviewAsync(Alice);
         FriendInfo bob = Assert.Single(alice.Friends);
         Assert.True(bob.Active);
         FriendSession session = Assert.Single(bob.Sessions);
         Assert.Equal("i-1", session.InstanceId);
-        Assert.Equal("ABCD2345", session.JoinCode);
         Assert.Equal(FriendSessionKind.Buildplate, session.Kind);
-        Assert.True(session.IsHost);
 
         Assert.Empty(await service.GetFriendSessionsAsync(Carol));
         await service.SendRequestAsync(Carol, Bob);
@@ -292,9 +291,9 @@ public sealed class FriendsTests : IDisposable
     {
         FriendsService service = Create();
         await Befriend(service, Alice, Bob);
-        _sessions.Add(Bob, Instance("shared", InstanceType.SHARED_PLAY, Bob), true, "SHAREDCD");
-        _sessions.Add(Bob, Instance("stopping", InstanceType.BUILD, Bob, shuttingDown: true), true, "STOPPING");
-        _sessions.Add(Bob, Instance("adv", InstanceType.PLAYER_ADVENTURE, Bob, encounterId: "e1"), true, "ADVENTUR");
+        _sessions.Add(Bob, Instance("shared", InstanceType.SHARED_PLAY, Bob));
+        _sessions.Add(Bob, Instance("stopping", InstanceType.BUILD, Bob, shuttingDown: true));
+        _sessions.Add(Bob, Instance("adv", InstanceType.PLAYER_ADVENTURE, Bob, encounterId: "e1"));
 
         IReadOnlyList<FriendSession> sessions = await service.GetFriendSessionsAsync(Alice);
 
@@ -305,35 +304,124 @@ public sealed class FriendsTests : IDisposable
     }
 
     [Fact]
-    public void SessionCollectionFindsOwnedInstancesAndGuestInstances()
+    public void SessionCollectionOnlyFindsJoinableInstancesTheFriendHosts()
     {
         List<InstanceInfo> instances =
         [
             Instance("own", InstanceType.BUILD, Bob),
             Instance("other", InstanceType.PLAY, Carol),
-            Instance("gone", InstanceType.PLAY, Carol, shuttingDown: true),
-            Instance("shared", InstanceType.SHARED_BUILD, Carol),
+            Instance("gone", InstanceType.PLAY, Bob, shuttingDown: true),
+            Instance("shared", InstanceType.SHARED_BUILD, Bob),
+            Instance("unowned", InstanceType.ENCOUNTER, null),
         ];
-        var guests = new Dictionary<string, string> { [Dave] = "other", [Alice] = "gone", [Bob] = "own", ["x"] = "shared" };
 
-        var sessions = FriendSessionRules.Collect(instances, guests, new HashSet<string> { Bob, Dave, Alice, "x" });
+        var sessions = FriendSessionRules.Collect(instances, new HashSet<string> { Bob, Dave });
 
-        Assert.Contains(sessions, session => session.PlayerId == Bob && session.Instance.InstanceId == "own" && session.IsHost);
-        Assert.Contains(sessions, session => session.PlayerId == Dave && session.Instance.InstanceId == "other" && !session.IsHost);
-        Assert.Equal(2, sessions.Count);
+        Assert.Equal("own", Assert.Single(sessions).Instance.InstanceId);
     }
 
     [Fact]
-    public async Task AFriendsHostedSessionComesBeforeOneTheyOnlyGuestIn()
+    public async Task AFriendWhoOnlyJoinedAnotherSessionShowsNoSession()
     {
         FriendsService service = Create();
         await Befriend(service, Alice, Bob);
-        _sessions.Add(Bob, Instance("guest-of", InstanceType.BUILD, Carol), isHost: false, "GUESTJOI");
-        _sessions.Add(Bob, Instance("own", InstanceType.PLAY, Bob), isHost: true, "OWNOWNOW");
+        var hosted = FriendSessionRules.Collect([Instance("carols", InstanceType.BUILD, Carol)], new HashSet<string> { Bob });
 
-        InstanceInfo? target = await service.ResolveJoinTargetAsync(Alice, Bob);
+        Assert.Empty(hosted);
+        Assert.Empty(await service.GetFriendSessionsAsync(Alice));
+        Assert.Null(await service.ResolveJoinTargetAsync(Alice, Bob));
+    }
 
-        Assert.Equal("own", target?.InstanceId);
+    [Fact]
+    public async Task ADeclinedPlayerCannotReinviteForAWeekAndSeesNothingDifferent()
+    {
+        FriendsService service = Create();
+        await service.SendRequestAsync(Alice, Bob);
+        await service.DeclineAsync(Bob, Alice);
+
+        _clock += 3 * Day;
+        Assert.Equal(FriendOutcome.Ok, await service.SendRequestAsync(Alice, Bob));
+        Assert.Empty((await service.GetOverviewAsync(Bob)).Incoming);
+        Assert.Single((await service.GetOverviewAsync(Alice)).Outgoing);
+
+        await service.CancelAsync(Alice, Bob);
+        _clock += 5 * Day;
+        Assert.Equal(FriendOutcome.Ok, await service.SendRequestAsync(Alice, Bob));
+        Assert.Single((await service.GetOverviewAsync(Bob)).Incoming);
+    }
+
+    [Fact]
+    public async Task ASecondDeclineBlocksThePlayer()
+    {
+        FriendsService service = Create();
+        await service.SendRequestAsync(Alice, Bob);
+        await service.DeclineAsync(Bob, Alice);
+        _clock += 8 * Day;
+        await service.SendRequestAsync(Alice, Bob);
+
+        Assert.Equal(FriendOutcome.Ok, await service.DeclineAsync(Bob, Alice));
+
+        Assert.Equal(FriendOutcome.Blocked, await service.SendRequestAsync(Alice, Bob));
+        Assert.Equal(FriendOutcome.Blocked, await service.SendRequestAsync(Bob, Alice));
+    }
+
+    [Fact]
+    public async Task AcceptingAfterAnEarlierDeclineForgetsTheDecline()
+    {
+        FriendsService service = Create();
+        await service.SendRequestAsync(Alice, Bob);
+        await service.DeclineAsync(Bob, Alice);
+        _clock += 8 * Day;
+        await service.SendRequestAsync(Alice, Bob);
+        await service.AcceptAsync(Bob, Alice);
+        await service.RemoveAsync(Bob, Alice);
+        await service.SendRequestAsync(Alice, Bob);
+
+        Assert.Equal(FriendOutcome.Ok, await service.DeclineAsync(Bob, Alice));
+        Assert.Equal(FriendOutcome.Ok, await service.SendRequestAsync(Alice, Bob));
+    }
+
+    [Fact]
+    public void TheDefaultLimitsAreTheDocumentedOnes()
+    {
+        var limits = new FriendsLimits();
+
+        Assert.Equal(200, limits.MaxFriends);
+        Assert.Equal(50, limits.MaxIncomingRequests);
+        Assert.Equal(50, limits.MaxOutgoingRequests);
+    }
+
+    [Fact]
+    public async Task OnlyPlayersWithAListedNameAreSearchableOrOfferedAndTheMostRecentComeFirst()
+    {
+        _directory.Add("a000000000000009", "Hidden", listed: false);
+        FriendsService service = Create();
+        await service.TouchAsync("a000000000000009");
+        _clock += Day;
+        await service.TouchAsync(Dave);
+        _clock += Day;
+        await service.TouchAsync(Carol);
+        _clock += Day;
+        await service.TouchAsync(Bob);
+
+        Assert.Empty(await service.SearchAsync(Alice, "hid"));
+        Assert.Equal([Bob, Carol, Dave], (await service.FindActivePlayersAsync(Alice, 10)).Select(player => player.PlayerId));
+        Assert.Equal([Bob, Carol], (await service.FindActivePlayersAsync(Alice, 2)).Select(player => player.PlayerId));
+    }
+
+    [Fact]
+    public async Task OldPlayersFallOutOfTheActiveWindowBeforeTheScanLimit()
+    {
+        FriendsService service = Create(new FriendsLimits(MaxPlayerScan: 2));
+        await service.TouchAsync(Dave);
+        _clock += Day;
+        await service.TouchAsync(Carol);
+        _clock += Day;
+        await service.TouchAsync(Bob);
+
+        Assert.Equal([Bob, Carol], (await service.FindActivePlayersAsync(Alice, 10)).Select(player => player.PlayerId));
+        _clock += 40 * Day;
+        Assert.Empty(await service.FindActivePlayersAsync(Alice, 10));
     }
 
     [Fact]
@@ -358,7 +446,7 @@ public sealed class FriendsTests : IDisposable
     {
         FriendsService service = Create();
         string code = await service.GetFriendCodeAsync(Bob);
-        _sessions.Add(Bob, Instance("i-1", InstanceType.BUILD, Bob), true, "ABCD2345");
+        _sessions.Add(Bob, Instance("i-1", InstanceType.BUILD, Bob));
 
         Assert.Null(await service.ResolveFriendCodeJoinAsync(Alice, code));
 
@@ -379,7 +467,7 @@ public sealed class FriendsTests : IDisposable
 
         Assert.Null(await service.ResolveFriendCodeJoinAsync(Alice, code));
 
-        _sessions.Add(Bob, Instance("i-1", InstanceType.BUILD, Bob, shuttingDown: true), true, "ABCD2345");
+        _sessions.Add(Bob, Instance("i-1", InstanceType.BUILD, Bob, shuttingDown: true));
         Assert.Null(await service.ResolveFriendCodeJoinAsync(Alice, code));
     }
 
@@ -405,9 +493,7 @@ public sealed class FriendsTests : IDisposable
     [InlineData("")]
     [InlineData(null)]
     public void OrdinaryJoinCodesAndMalformedTextAreNotFriendCodes(string? text)
-    {
-        Assert.False(FriendCodes.TryNormalize(text, out _));
-    }
+        => Assert.False(FriendCodes.TryNormalize(text, out _));
 
     [Fact]
     public void GeneratedFriendCodesNeverLookLikeJoinCodes()
@@ -428,32 +514,42 @@ public sealed class FriendsTests : IDisposable
     {
         private readonly Dictionary<string, string> _names = [];
 
-        public void Add(string id, string name) => _names[id] = name;
+        private readonly HashSet<string> _unlisted = [];
+
+        public void Add(string id, string name, bool listed = true)
+        {
+            _names[id] = name;
+            if (!listed)
+            {
+                _unlisted.Add(id);
+            }
+        }
 
         public Task<IReadOnlyList<PlayerName>> SearchByPrefixAsync(string prefix, int limit, string? excludePlayerId, CancellationToken cancellationToken = default)
             => Task.FromResult<IReadOnlyList<PlayerName>>([.. _names
-                .Where(entry => entry.Key != excludePlayerId && entry.Value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                .OrderBy(entry => entry.Value, StringComparer.OrdinalIgnoreCase)
-                .Take(limit)
-                .Select(entry => new PlayerName(entry.Key, entry.Value))]);
-
-        public Task<IReadOnlyList<PlayerName>> ListAsync(string? excludePlayerId, int limit, CancellationToken cancellationToken = default)
-            => Task.FromResult<IReadOnlyList<PlayerName>>([.. _names
-                .Where(entry => entry.Key != excludePlayerId)
+                .Where(entry => entry.Key != excludePlayerId && !_unlisted.Contains(entry.Key) && entry.Value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                 .OrderBy(entry => entry.Value, StringComparer.OrdinalIgnoreCase)
                 .Take(limit)
                 .Select(entry => new PlayerName(entry.Key, entry.Value))]);
 
         public Task<IReadOnlyDictionary<string, string>> GetNamesAsync(IEnumerable<string> playerIds, CancellationToken cancellationToken = default)
             => Task.FromResult<IReadOnlyDictionary<string, string>>(playerIds.Distinct().Where(_names.ContainsKey).ToDictionary(id => id, id => _names[id]));
+
+        public int ListedLookups { get; private set; }
+
+        public Task<IReadOnlyDictionary<string, string>> GetListedNamesAsync(IEnumerable<string> playerIds, CancellationToken cancellationToken = default)
+        {
+            ListedLookups++;
+            return Task.FromResult<IReadOnlyDictionary<string, string>>(playerIds.Distinct().Where(id => _names.ContainsKey(id) && !_unlisted.Contains(id)).ToDictionary(id => id, id => _names[id]));
+        }
     }
 
     internal sealed class FakeSessions : IFriendSessionSource
     {
         private readonly List<PlayerSession> _sessions = [];
 
-        public void Add(string playerId, InstanceInfo instance, bool isHost, string joinCode)
-            => _sessions.Add(new PlayerSession(playerId, instance, isHost, joinCode));
+        public void Add(string playerId, InstanceInfo instance)
+            => _sessions.Add(new PlayerSession(playerId, instance));
 
         public IReadOnlyList<PlayerSession> GetSessionsOf(IReadOnlyCollection<string> playerIds)
             => [.. _sessions.Where(session => playerIds.Contains(session.PlayerId) && FriendSessionRules.IsJoinable(session.Instance))];

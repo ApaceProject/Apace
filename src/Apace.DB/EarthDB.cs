@@ -245,6 +245,33 @@ public sealed class EarthDB : IDisposable
         }
     }
 
+    /// <summary>
+    /// Ids of the objects of one type whose numeric JSON field at <paramref name="jsonPath"/>
+    /// (for example "$.lastSeen") is at least <paramref name="minValue"/>, highest value first.
+    /// </summary>
+    public async Task<List<(string Id, long Value)>> ListObjectIdsByNumberAsync(string type, string jsonPath, long minValue, int limit, CancellationToken cancellationToken = default)
+    {
+        if (!System.Text.RegularExpressions.Regex.IsMatch(jsonPath, @"^\$(\.[A-Za-z_][A-Za-z0-9_]*)+$"))
+        {
+            throw new ArgumentException("Invalid JSON path", nameof(jsonPath));
+        }
+
+        List<(string, long)> ids = [];
+        using var connection = OpenConnection(false);
+        using var command = new SqliteCommand($"SELECT id, json_extract(value, $path) AS number FROM {ObjectsTable} WHERE type == $type AND json_extract(value, $path) >= $min ORDER BY number DESC, id LIMIT $limit;", connection);
+        command.Parameters.AddWithValue("$type", type);
+        command.Parameters.AddWithValue("$path", jsonPath);
+        command.Parameters.AddWithValue("$min", minValue);
+        command.Parameters.AddWithValue("$limit", limit);
+        using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            ids.Add((reader.GetString(0), reader.GetInt64(1)));
+        }
+
+        return ids;
+    }
+
     /// <summary>Lists the ids of every stored object of one type.</summary>
     public async Task<List<string>> ListObjectIdsAsync(string type, CancellationToken cancellationToken = default)
     {

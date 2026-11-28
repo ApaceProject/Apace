@@ -41,6 +41,8 @@ public sealed class Settings
         SkinPackCacheBudgetMb = 0,
         OnlyAllowLocalLogin = false,
         HealthResetsEachSession = false,
+        FriendsEnabled = false,
+        FriendsOwnPlateTitles = false,
         BridgePort = 19132,
         LivePersonaCatalog = true,
         PersonaLegacyCosmetics = true,
@@ -79,6 +81,8 @@ public sealed class Settings
 
     public bool? OnlyAllowLocalLogin { get; set; }
     public bool? HealthResetsEachSession { get; set; }
+    public bool? FriendsEnabled { get; set; }
+    public bool? FriendsOwnPlateTitles { get; set; }
 
     public ushort? BridgePort { get; set; }
 
@@ -425,6 +429,9 @@ public sealed class Settings
         }
 
         settings.HealthResetsEachSession ??= Default.HealthResetsEachSession;
+
+        settings.FriendsEnabled ??= Default.FriendsEnabled;
+        settings.FriendsOwnPlateTitles ??= Default.FriendsOwnPlateTitles;
 
         if (settings.OnlyAllowLocalLogin is null)
         {

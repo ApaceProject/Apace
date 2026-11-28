@@ -23,9 +23,16 @@ public sealed class AccountPlayerDirectoryTests : IDisposable
         using IServiceScope scope = _services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LiveDbContext>();
         db.Database.EnsureCreated();
-        foreach ((string id, string name) in new[] { ("a1", "Alice"), ("a2", "alfred"), ("b1", "Bob"), ("a3", "Ålborg") })
+        foreach ((string id, string login, string? first) in new (string, string, string?)[]
         {
-            db.Accounts.Add(new Account { Id = id, CreatedDate = 0, Username = name, ProfilePictureUrl = "", FirstName = "secret", PasswordSalt = new byte[16], PasswordHash = new byte[64] });
+            ("a1", "login_one", "Alice"),
+            ("a2", "login_two", "alfred"),
+            ("b1", "bobby_login", null),
+            ("a3", "login_three", "Ålborg"),
+            ("c1", "login_four", "  "),
+        })
+        {
+            db.Accounts.Add(new Account { Id = id, CreatedDate = 0, Username = login, ProfilePictureUrl = "", FirstName = first, PasswordSalt = new byte[16], PasswordHash = new byte[64] });
         }
 
         db.SaveChanges();
@@ -38,40 +45,45 @@ public sealed class AccountPlayerDirectoryTests : IDisposable
         _data.Dispose();
     }
 
-    [Fact]
-    public async Task SearchMatchesPrefixesIgnoringCaseAndSkipsTheCaller()
-    {
-        var directory = new AccountPlayerDirectory(_services.GetRequiredService<IServiceScopeFactory>());
+    private AccountPlayerDirectory Create()
+        => new(_services.GetRequiredService<IServiceScopeFactory>());
 
-        IReadOnlyList<PlayerName> found = await directory.SearchByPrefixAsync("AL", 10, "a1");
+    [Fact]
+    public async Task SearchMatchesTheNonLoginNameIgnoringCaseAndSkipsTheCaller()
+    {
+        IReadOnlyList<PlayerName> found = await Create().SearchByPrefixAsync("AL", 10, "a1");
 
         Assert.Equal(["alfred"], found.Select(player => player.DisplayName));
-        Assert.Equal(["Ålborg"], (await directory.SearchByPrefixAsync("ålb", 10, null)).Select(player => player.DisplayName));
-        Assert.Equal(2, (await directory.SearchByPrefixAsync("al", 10, null)).Count);
-        Assert.Single(await directory.SearchByPrefixAsync("al", 1, null));
+        Assert.Equal(["Ålborg"], (await Create().SearchByPrefixAsync("ålb", 10, null)).Select(player => player.DisplayName));
+        Assert.Equal(2, (await Create().SearchByPrefixAsync("al", 10, null)).Count);
+        Assert.Single(await Create().SearchByPrefixAsync("al", 1, null));
     }
 
     [Fact]
-    public async Task NamesAreLookedUpByIdAndUnknownIdsAreLeftOut()
+    public async Task LoginNamesAreNeverSearchable()
     {
-        var directory = new AccountPlayerDirectory(_services.GetRequiredService<IServiceScopeFactory>());
-
-        IReadOnlyDictionary<string, string> names = await directory.GetNamesAsync(["b1", "zz", "b1"]);
-
-        Assert.Equal("Bob", Assert.Single(names).Value);
-        Assert.Empty(await directory.GetNamesAsync([]));
+        Assert.Empty(await Create().SearchByPrefixAsync("login", 10, null));
+        Assert.Empty(await Create().SearchByPrefixAsync("bobby", 10, null));
     }
 
     [Fact]
-    public async Task ListingIsOrderedByNameAndSkipsTheCaller()
+    public async Task NamesFallBackToTheLoginNameOnlyForPeopleAlreadyRelated()
     {
-        var directory = new AccountPlayerDirectory(_services.GetRequiredService<IServiceScopeFactory>());
+        IReadOnlyDictionary<string, string> names = await Create().GetNamesAsync(["a1", "b1", "zz", "b1", "c1"]);
 
-        IReadOnlyList<PlayerName> all = await directory.ListAsync("b1", 10);
+        Assert.Equal("Alice", names["a1"]);
+        Assert.Equal("bobby_login", names["b1"]);
+        Assert.Equal("login_four", names["c1"]);
+        Assert.False(names.ContainsKey("zz"));
+        Assert.Empty(await Create().GetNamesAsync([]));
+    }
 
-        Assert.Equal(3, all.Count);
-        Assert.Equal(new[] { "Alice", "alfred", "Ålborg" }.Order(StringComparer.CurrentCultureIgnoreCase), all.Select(player => player.DisplayName));
-        Assert.DoesNotContain(all, player => player.PlayerId == "b1");
-        Assert.Single(await directory.ListAsync(null, 1));
+    [Fact]
+    public async Task ListedNamesCoverOnlyAccountsWithADisplayName()
+    {
+        IReadOnlyDictionary<string, string> names = await Create().GetListedNamesAsync(["a1", "b1", "c1", "a3"]);
+
+        Assert.Equal(["a1", "a3"], names.Keys.Order());
+        Assert.Equal("Alice", names["a1"]);
     }
 }

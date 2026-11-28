@@ -117,6 +117,26 @@ else
                     </div>
                     <div class="col-12 mt-3">
                         <div class="form-check form-switch">
+                            <InputCheckbox @bind-Value="SettingsModel.FriendsEnabled" class="form-check-input"
+                                           id="friendsEnabled" />
+                            <label class="form-check-label" for="friendsEnabled">Friends</label>
+                            <div class="form-text text-white">
+                                Shows friends, invites and friends' running sessions as rows in the buildplate list. Takes effect after the Api server restarts.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 mt-3">
+                        <div class="form-check form-switch">
+                            <InputCheckbox @bind-Value="SettingsModel.FriendsOwnPlateTitles" class="form-check-input"
+                                           id="friendsOwnPlateTitles" />
+                            <label class="form-check-label" for="friendsOwnPlateTitles">Friends: title own buildplates</label>
+                            <div class="form-text text-white">
+                                Also titles the player's own buildplates and orders them after the friend rows. Leave off until the client shows the titles correctly.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 mt-3">
+                        <div class="form-check form-switch">
                             <InputCheckbox @bind-Value="SettingsModel.OnlyAllowLocalLogin" class="form-check-input"
                                            id="onlyAllowLocalLogin" />
                             <label class="form-check-label" for="onlyAllowLocalLogin">Only Allow Local Login</label>
@@ -503,6 +523,8 @@ else
         SettingsModel.LogLines = source.LogLines ?? Settings.Default.LogLines;
         SettingsModel.OnlyAllowLocalLogin = source.OnlyAllowLocalLogin ?? false;
         SettingsModel.HealthResetsEachSession = source.HealthResetsEachSession ?? false;
+        SettingsModel.FriendsEnabled = source.FriendsEnabled ?? false;
+        SettingsModel.FriendsOwnPlateTitles = source.FriendsOwnPlateTitles ?? false;
     }
 
     private void HandleSave()
@@ -536,6 +558,8 @@ else
         settings.LogLines = SettingsModel.LogLines;
         settings.OnlyAllowLocalLogin = SettingsModel.OnlyAllowLocalLogin;
         settings.HealthResetsEachSession = SettingsModel.HealthResetsEachSession;
+        settings.FriendsEnabled = SettingsModel.FriendsEnabled;
+        settings.FriendsOwnPlateTitles = SettingsModel.FriendsOwnPlateTitles;
 
         settings.Save(Settings.DefaultPath);
         Log.Information("Settings Saved Successfully!");
@@ -622,6 +646,10 @@ else
         public bool OnlyAllowLocalLogin { get; set; }
 
         public bool HealthResetsEachSession { get; set; }
+
+        public bool FriendsEnabled { get; set; }
+
+        public bool FriendsOwnPlateTitles { get; set; }
 
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
