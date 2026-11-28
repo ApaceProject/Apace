@@ -37,12 +37,33 @@ internal sealed class AdventureExperienceTotals
         }
     }
 
+    public int ReserveKillExperience(string instanceId, string playerId, int requested)
+    {
+        lock (_entries)
+        {
+            Entry entry = GetEntry(instanceId, playerId);
+            int granted = Math.Clamp(requested, 0, Math.Max(0, MaxKillExperiencePerInstance - entry.Kills - entry.Reserved));
+            entry.Reserved += granted;
+            return granted;
+        }
+    }
+
+    public AdventureExperienceMessage? SettleKillExperience(string instanceId, string playerId, int reserved, int awarded)
+    {
+        lock (_entries)
+        {
+            Entry entry = GetEntry(instanceId, playerId);
+            entry.Reserved = Math.Max(0, entry.Reserved - reserved);
+        }
+
+        return Record(instanceId, playerId, awarded, true);
+    }
+
     public int RemainingKillExperience(string instanceId, string playerId)
     {
         lock (_entries)
         {
-            int kills = _entries.TryGetValue(Key(instanceId, playerId), out Entry? entry) ? entry.Kills : 0;
-            return Math.Max(0, MaxKillExperiencePerInstance - kills);
+            return _entries.TryGetValue(Key(instanceId, playerId), out Entry? entry) ? Math.Max(0, MaxKillExperiencePerInstance - entry.Kills - entry.Reserved) : MaxKillExperiencePerInstance;
         }
     }
 
@@ -84,5 +105,6 @@ internal sealed class AdventureExperienceTotals
     {
         public int Total { get; set; }
         public int Kills { get; set; }
+        public int Reserved { get; set; }
     }
 }

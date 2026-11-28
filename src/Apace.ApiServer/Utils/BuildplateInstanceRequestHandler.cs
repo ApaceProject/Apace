@@ -1142,8 +1142,16 @@ public sealed class BuildplateInstanceRequestHandler
             return;
         }
 
-        int points = await AdventureExperience.AwardKillsAsync(_earthDB, Program.staticData, BuildplateInstancesManager.GetInstanceInfo(instanceId)?.Type, playerId, stat, kills, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), _adventureExperienceTotals.RemainingKillExperience(instanceId, playerId));
-        await PublishAdventureExperience(_adventureExperienceTotals.Record(instanceId, playerId, points, true));
+        int reserved = 0;
+        int points = 0;
+        try
+        {
+            points = await AdventureExperience.AwardKillsAsync(_earthDB, Program.staticData, BuildplateInstancesManager.GetInstanceInfo(instanceId)?.Type, playerId, stat, kills, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), requested => reserved = _adventureExperienceTotals.ReserveKillExperience(instanceId, playerId, requested));
+        }
+        finally
+        {
+            await PublishAdventureExperience(_adventureExperienceTotals.SettleKillExperience(instanceId, playerId, reserved, points));
+        }
     }
 
     private async Task PublishToInstanceQueues(string instanceId, IEnumerable<string> queueNames, string eventType, string json)

@@ -216,9 +216,58 @@ public sealed partial class AdventureKillExperienceTests : IDisposable
     [Fact]
     public async Task AKillAwardNeverExceedsTheRemainingKillBudget()
     {
-        Assert.Equal(35, await AdventureExperience.AwardKillsAsync(_earthDB, _data.Load(), BuildplateInstancesManager.InstanceType.ENCOUNTER, PlayerId, "kill_zombie", 5, 1_000, 35));
-        Assert.Equal(0, await AdventureExperience.AwardKillsAsync(_earthDB, _data.Load(), BuildplateInstancesManager.InstanceType.ENCOUNTER, PlayerId, "kill_zombie", 5, 1_000, 0));
+        Assert.Equal(35, await AdventureExperience.AwardKillsAsync(_earthDB, _data.Load(), BuildplateInstancesManager.InstanceType.ENCOUNTER, PlayerId, "kill_zombie", 5, 1_000, requested => Math.Min(requested, 35)));
+        Assert.Equal(0, await AdventureExperience.AwardKillsAsync(_earthDB, _data.Load(), BuildplateInstancesManager.InstanceType.ENCOUNTER, PlayerId, "kill_zombie", 5, 1_000, _ => 0));
         Assert.Equal(35, (await GetProfileAsync()).Experience);
+    }
+
+    [Fact]
+    public void ReservationsAreTakenOutOfTheBudgetBeforeTheAwardIsSettled()
+    {
+        var totals = new AdventureExperienceTotals();
+        const int cap = AdventureExperienceTotals.MaxKillExperiencePerInstance;
+
+        int first = totals.ReserveKillExperience("instance-a", PlayerId, cap - 100);
+        int second = totals.ReserveKillExperience("instance-a", PlayerId, 500);
+
+        Assert.Equal(cap - 100, first);
+        Assert.Equal(100, second);
+        Assert.Equal(0, totals.ReserveKillExperience("instance-a", PlayerId, 1));
+
+        Assert.Equal(new AdventureExperienceMessage("instance-a", PlayerId, 40, 40), totals.SettleKillExperience("instance-a", PlayerId, first, 40));
+        Assert.Null(totals.SettleKillExperience("instance-a", PlayerId, second, 0));
+        Assert.Equal(cap - 40, totals.RemainingKillExperience("instance-a", PlayerId));
+    }
+
+    [Fact]
+    public void ConcurrentReservationsNeverGrantMoreThanTheBudget()
+    {
+        var totals = new AdventureExperienceTotals();
+        int granted = 0;
+
+        Parallel.For(0, 200, _ => Interlocked.Add(ref granted, totals.ReserveKillExperience("instance-a", PlayerId, 100)));
+
+        Assert.Equal(AdventureExperienceTotals.MaxKillExperiencePerInstance, granted);
+        Assert.Equal(0, totals.RemainingKillExperience("instance-a", PlayerId));
+    }
+
+    [Fact]
+    public async Task ConcurrentKillReportsTogetherStayWithinTheBudget()
+    {
+        var totals = new AdventureExperienceTotals();
+        var staticData = _data.Load();
+
+        int[] awards = await Task.WhenAll(Enumerable.Range(0, 6).Select(async _ =>
+        {
+            int reserved = 0;
+            int points = await AdventureExperience.AwardKillsAsync(_earthDB, staticData, BuildplateInstancesManager.InstanceType.ENCOUNTER, PlayerId, "kill_zombie", 100, 1_000, requested => reserved = totals.ReserveKillExperience("instance-a", PlayerId, requested));
+            totals.SettleKillExperience("instance-a", PlayerId, reserved, points);
+            return points;
+        }));
+
+        Assert.Equal(AdventureExperienceTotals.MaxKillExperiencePerInstance, awards.Sum());
+        Assert.Equal(AdventureExperienceTotals.MaxKillExperiencePerInstance, totals.Get("instance-a", PlayerId));
+        Assert.Equal(AdventureExperienceTotals.MaxKillExperiencePerInstance, (await GetProfileAsync()).Experience);
     }
 
     [Fact]

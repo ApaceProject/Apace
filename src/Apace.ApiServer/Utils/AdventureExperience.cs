@@ -21,7 +21,7 @@ public static class AdventureExperience
         return await AwardAsync(earthDB, staticData, playerId, itemId, newlyCollected, currentTime);
     }
 
-    public static async Task<int> AwardKillsAsync(EarthDB earthDB, StaticData.StaticData staticData, BuildplateInstancesManager.InstanceType? type, string playerId, string stat, int kills, long currentTime, int maxPoints = int.MaxValue)
+    public static async Task<int> AwardKillsAsync(EarthDB earthDB, StaticData.StaticData staticData, BuildplateInstancesManager.InstanceType? type, string playerId, string stat, int kills, long currentTime, Func<int, int>? limit = null)
     {
         if (type is null || !AppliesTo(type.Value) || kills <= 0 || !AdventureMobs.TryGetSpawnEggAux(stat, out int aux))
         {
@@ -29,7 +29,7 @@ public static class AdventureExperience
         }
 
         Catalog.ItemsCatalogR.Item? spawnEgg = staticData.Catalog.ItemsCatalog.Items.FirstOrDefault(item => item.Type is Catalog.ItemsCatalogR.Item.TypeE.MOB && item.Name == "spawn_egg" && item.Aux == aux);
-        return spawnEgg is null ? 0 : await AwardAsync(earthDB, staticData, playerId, spawnEgg.Id, Math.Min(kills, AdventureMobs.MaxKillsPerReport), currentTime, "killed", maxPoints);
+        return spawnEgg is null ? 0 : await AwardAsync(earthDB, staticData, playerId, spawnEgg.Id, Math.Min(kills, AdventureMobs.MaxKillsPerReport), currentTime, "killed", limit);
     }
 
     public static int Calculate(Catalog.ItemsCatalogR.Item item, int count, Boosts boosts, long currentTime, Catalog.ItemsCatalogR itemsCatalog)
@@ -62,7 +62,7 @@ public static class AdventureExperience
         return perItem * count;
     }
 
-    public static async Task<int> AwardAsync(EarthDB earthDB, StaticData.StaticData staticData, string playerId, string itemId, int count, long currentTime, string action = "collected", int maxPoints = int.MaxValue)
+    public static async Task<int> AwardAsync(EarthDB earthDB, StaticData.StaticData staticData, string playerId, string itemId, int count, long currentTime, string action = "collected", Func<int, int>? limit = null)
     {
         try
         {
@@ -76,7 +76,7 @@ public static class AdventureExperience
                 .Get("boosts", playerId, typeof(Boosts))
                 .ExecuteAsync(earthDB);
             int experiencePoints = Calculate(item, count, results.Get<Boosts>("boosts"), currentTime, staticData.Catalog.ItemsCatalog);
-            experiencePoints = Math.Min(experiencePoints, maxPoints);
+            experiencePoints = limit?.Invoke(experiencePoints) ?? experiencePoints;
             if (experiencePoints <= 0)
             {
                 return 0;
