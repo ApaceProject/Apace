@@ -39,24 +39,7 @@ internal sealed class ChallengeActionsController : ApaceControllerBase
         ApiRewards? apiRewards = ChallengesController.GetSeasonChallengeRewards(challengeId);
         RedeemRewards rewards = ToRedeemRewards(apiRewards);
 
-        EarthDB.Results results = await new EarthDB.Query(true)
-            .Get("challenges", playerId, typeof(ChallengeProgressVersion))
-            .Then(queryResults =>
-            {
-                ChallengeProgressVersion progress = queryResults.Get<ChallengeProgressVersion>("challenges");
-                ModifyStateOutcome outcome = ApplyModifyState(progress, challengeId, now);
-
-                var query = new EarthDB.Query(true)
-                    .Update("challenges", playerId, progress)
-                    .Extra("claimAllowed", outcome.ClaimAllowed);
-
-                if (outcome.FirstClaim && apiRewards is not null)
-                {
-                    query.Then(rewards.ToRedeemQuery(playerId, now, Program.staticData), false);
-                }
-
-                return query;
-            })
+        EarthDB.Results results = await ModifyStateQuery(playerId, challengeId, now, Program.staticData)
             .ExecuteAsync(Program.DB, cancellationToken);
 
         bool claimAllowed = (bool)results.GetExtra("claimAllowed");
@@ -70,6 +53,36 @@ internal sealed class ChallengeActionsController : ApaceControllerBase
             ["rewards"] = claimAllowed ? apiRewards ?? rewards.ToApiResponse() : new RedeemRewards().ToApiResponse(),
             ["updates"] = new Dictionary<string, object>()
         }, updates);
+    }
+
+    internal static EarthDB.Query ModifyStateQuery(string playerId, string challengeId, long now, StaticData.StaticData staticData)
+    {
+        ApiRewards? apiRewards = ChallengesController.GetSeasonChallengeRewards(challengeId);
+        RedeemRewards rewards = ToRedeemRewards(apiRewards);
+
+        return new EarthDB.Query(true)
+            .Get("challenges", playerId, typeof(ChallengeProgressVersion))
+            .Then(queryResults =>
+            {
+                ChallengeProgressVersion progress = queryResults.Get<ChallengeProgressVersion>("challenges");
+                ModifyStateOutcome outcome = ApplyModifyState(progress, challengeId, now);
+
+                var query = new EarthDB.Query(true)
+                    .Update("challenges", playerId, progress)
+                    .Extra("claimAllowed", outcome.ClaimAllowed);
+
+                if (outcome.FirstClaim && apiRewards is not null)
+                {
+                    query.Then(rewards.ToRedeemQuery(playerId, now, staticData), false);
+                }
+
+                if (outcome.FirstClaim)
+                {
+                    query.Then(TokenUtils.AddChallengeCompletedEntry(playerId, challengeId, rewards.ToDBRewardsModel(), now));
+                }
+
+                return query;
+            });
     }
 
     internal sealed record ModifyStateOutcome(bool ClaimAllowed, bool FirstClaim);

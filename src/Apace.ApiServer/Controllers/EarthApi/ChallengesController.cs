@@ -601,6 +601,37 @@ internal sealed class ChallengesController : ControllerBase
         return GetChallengeProgress(challengeId, challenge, progress) >= threshold;
     }
 
+    internal static (string ReferenceId, string Duration, int Order, bool IsFinalSeasonChallenge)? GetActivityLogChallengeInfo(string? challengeId)
+    {
+        if (string.IsNullOrWhiteSpace(challengeId))
+        {
+            return null;
+        }
+
+        int signInIndex = Array.IndexOf(DailyLoginChallengeIds, challengeId);
+        if (signInIndex >= 0)
+        {
+            return (challengeId, "SignIn", signInIndex + 1, false);
+        }
+
+        DailyChallengeDefinition? daily = DailyChallengePool.FirstOrDefault(challenge => challenge.Key == challengeId);
+        if (daily is not null)
+        {
+            return (daily.ReferenceId, "PersonalTimed", 0, false);
+        }
+
+        DailyChallengeDefinition? continuous = ContinuousChallengePool.FirstOrDefault(challenge => challenge.Key == challengeId);
+        if (continuous is not null)
+        {
+            return (continuous.ReferenceId, "PersonalContinuous", 0, false);
+        }
+
+        var templates = Json.Deserialize<Dictionary<string, ChallengeRecord>>(Season17ChallengesJson) ?? [];
+        return templates.TryGetValue(challengeId, out ChallengeRecord? challenge)
+            ? (challenge.ReferenceId, challenge.Duration, challenge.Order, challenge.ReferenceId == FinalSeasonChallengeReferenceId)
+            : null;
+    }
+
     internal static string? GetSeasonChallengeReferenceId(string? challengeId)
     {
         if (string.IsNullOrWhiteSpace(challengeId))

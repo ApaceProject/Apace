@@ -230,9 +230,15 @@ public static class TokenUtils
                         var updateQuery = new EarthDB.Query(true)
                             .Update("tokenClaims", playerId, tokenClaims);
 
-                        return firstClaim
-                            ? updateQuery.Then(Rewards.FromDBRewardsModel(dailyLoginToken.Rewards).ToRedeemQuery(playerId, currentTime, staticData), false)
-                            : updateQuery;
+                        if (firstClaim)
+                        {
+                            updateQuery.Then(Rewards.FromDBRewardsModel(dailyLoginToken.Rewards).ToRedeemQuery(playerId, currentTime, staticData), false);
+
+                            string signInDayId = dailyLoginToken.ChallengeId ?? ChallengesController.DailyLoginChallengeIds[GetDailyLoginCycleDay(tokenClaims, dailyLoginToken.Date) - 1];
+                            updateQuery.Then(AddChallengeCompletedEntry(playerId, signInDayId, dailyLoginToken.Rewards, currentTime));
+                        }
+
+                        return updateQuery;
                     }, false);
                 }
 
@@ -272,6 +278,8 @@ public static class TokenUtils
                             {
                                 updateQuery.Then(ToRedeemRewards(apiRewards).ToRedeemQuery(playerId, currentTime, staticData), false);
                             }
+
+                            updateQuery.Then(AddChallengeCompletedEntry(playerId, completedToken.ChallengeId, apiRewards is null ? new Rewards().ToDBRewardsModel() : ToRedeemRewards(apiRewards).ToDBRewardsModel(), currentTime));
                         }
 
                         return updateQuery;
@@ -285,6 +293,11 @@ public static class TokenUtils
 
         return getQuery;
     }
+
+    internal static EarthDB.Query AddChallengeCompletedEntry(string playerId, string challengeId, DB.Models.Common.Rewards rewards, long currentTime)
+        => ChallengesController.GetActivityLogChallengeInfo(challengeId) is { } info
+            ? ActivityLogUtils.AddEntry(playerId, new ActivityLog.ChallengeCompletedEntry(currentTime, info.ReferenceId, info.Duration, info.Order, info.IsFinalSeasonChallenge, rewards))
+            : EarthDB.Query.Empty;
 
     internal static bool ClaimCompletedChallenge(ChallengeProgressVersion progress, string challengeId, long currentTime)
     {

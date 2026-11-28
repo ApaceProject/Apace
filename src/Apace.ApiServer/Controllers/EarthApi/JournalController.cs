@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using System.Globalization;
 using System.Security.Claims;
 using Serilog;
 using Apace.ApiServer.Exceptions;
@@ -72,6 +73,9 @@ internal sealed class JournalController : ControllerBase
             ActivityLog.CraftingCompletedEntry craftingCompleted => Rewards.FromDBRewardsModel(craftingCompleted.Rewards),
             ActivityLog.SmeltingCompletedEntry smeltingCompleted => Rewards.FromDBRewardsModel(smeltingCompleted.Rewards),
             ActivityLog.BoostActivatedEntry => new Rewards(),
+            ActivityLog.ChallengeCompletedEntry challengeCompleted => Rewards.FromDBRewardsModel(challengeCompleted.Rewards),
+            ActivityLog.AdventurePlayedEntry adventurePlayed => Rewards.FromDBRewardsModel(adventurePlayed.Rewards),
+            ActivityLog.PlayerDiedEntry => new Rewards(),
             _ => null,
         };
 
@@ -87,6 +91,27 @@ internal sealed class JournalController : ControllerBase
             case ActivityLog.BoostActivatedEntry boostActivated:
                 {
                     properties["boostId"] = boostActivated.ItemId;
+                }
+
+                break;
+            case ActivityLog.ChallengeCompletedEntry challengeCompleted:
+                {
+                    properties["duration"] = challengeCompleted.Duration;
+                    properties["referenceId"] = challengeCompleted.ReferenceId;
+                    if (challengeCompleted.Duration == "Season")
+                    {
+                        properties["order"] = challengeCompleted.Order.ToString(CultureInfo.InvariantCulture);
+                        if (challengeCompleted.IsFinalSeasonChallenge)
+                        {
+                            properties["isFinalSeasonChallenge"] = "true";
+                        }
+                    }
+                }
+
+                break;
+            case ActivityLog.AdventurePlayedEntry adventurePlayed:
+                {
+                    properties["gameplayMode"] = adventurePlayed.GameplayMode;
                 }
 
                 break;

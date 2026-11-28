@@ -744,9 +744,7 @@ public sealed class BuildplateInstanceRequestHandler
         return new PlayerDisconnectedResponse();
     }
 
-#pragma warning disable IDE0060 // Remove unused parameter
     private async Task<bool?> HandlePlayerDead(string instanceId, string playerId, long currentTime)
-#pragma warning restore IDE0060 // Remove unused parameter
     {
         BuildplateInstancesManager.InstanceInfo? instanceInfo = BuildplateInstancesManager.GetInstanceInfo(instanceId);
         if (instanceInfo is null)
@@ -756,7 +754,13 @@ public sealed class BuildplateInstanceRequestHandler
 
         await PlayerStatsUtils.AddAsync(playerId, stats => stats.Deaths++, _earthDB);
 
-        return instanceInfo.Type is BuildplateInstancesManager.InstanceType.BUILD or BuildplateInstancesManager.InstanceType.SHARED_BUILD;
+        bool respawn = instanceInfo.Type is BuildplateInstancesManager.InstanceType.BUILD or BuildplateInstancesManager.InstanceType.SHARED_BUILD;
+        if (!respawn)
+        {
+            await RecordPlayerDiedAsync(playerId, currentTime);
+        }
+
+        return respawn;
     }
 
     private sealed record EffectInfo(
@@ -1092,7 +1096,34 @@ public sealed class BuildplateInstanceRequestHandler
             await PublishAdventureChestLoot(instanceId, AdventureChestLootMessage.Create(playerId, rarity.Value.ToString().ToLowerInvariant(), items));
         }
 
+        await RecordAdventurePlayedAsync(playerId, instanceId, instanceInfo.Type, timestamp, items);
+
         return true;
+    }
+
+    private async Task RecordAdventurePlayedAsync(string playerId, string instanceId, BuildplateInstancesManager.InstanceType instanceType, long timestamp, IReadOnlyDictionary<string, int>? items)
+    {
+        string gameplayMode = instanceType == BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE ? ActivityLogUtils.PlayerAdventureGameplayMode : "Encounter";
+        try
+        {
+            await ActivityLogUtils.AddAdventurePlayed(playerId, timestamp, instanceId, gameplayMode, items).ExecuteAsync(_earthDB);
+        }
+        catch (Exception exception)
+        {
+            Log.Warning(exception, "Could not add the adventure of instance {InstanceId} to the activity log of {PlayerId}", instanceId, playerId);
+        }
+    }
+
+    private async Task RecordPlayerDiedAsync(string playerId, long timestamp)
+    {
+        try
+        {
+            await ActivityLogUtils.AddEntry(playerId, new ActivityLog.PlayerDiedEntry(timestamp)).ExecuteAsync(_earthDB);
+        }
+        catch (Exception exception)
+        {
+            Log.Warning(exception, "Could not add a death to the activity log of {PlayerId}", playerId);
+        }
     }
 
     private async Task PublishAdventureChestLoot(string instanceId, AdventureChestLootMessage message)

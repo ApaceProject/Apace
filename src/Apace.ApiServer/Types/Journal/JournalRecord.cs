@@ -32,6 +32,9 @@ public sealed record JournalRecord(
             [JsonStringEnumMemberName("CraftingJobCompleted")] CRAFTING_COMPLETED,
             [JsonStringEnumMemberName("SmeltingJobCompleted")] SMELTING_COMPLETED,
             [JsonStringEnumMemberName("BoostActivated")] BOOST_ACTIVATED,
+            [JsonStringEnumMemberName("ChallengeCompleted")] CHALLENGE_COMPLETED,
+            [JsonStringEnumMemberName("AdventurePlayed")] ADVENTURE_PLAYED,
+            [JsonStringEnumMemberName("PlayerDied")] PLAYER_DIED,
 #pragma warning restore CA1707 // Identifiers should not contain underscores
         }
     }

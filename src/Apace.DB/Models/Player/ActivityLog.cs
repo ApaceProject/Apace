@@ -27,6 +27,18 @@ public sealed class ActivityLog
     public void AddEntry(Entry entry)
         => _entries.AddLast(entry);
 
+    public bool ReplaceEntry(Entry existing, Entry replacement)
+    {
+        LinkedListNode<Entry>? node = _entries.Find(existing);
+        if (node is null)
+        {
+            return false;
+        }
+
+        node.Value = replacement;
+        return true;
+    }
+
     public void Prune()
     {
         for (LinkedListNode<Entry>? node = _entries.First; node is not null;)
@@ -54,6 +66,9 @@ public sealed class ActivityLog
     [JsonDerivedType(typeof(CraftingCompletedEntry), "CRAFTING_COMPLETED")]
     [JsonDerivedType(typeof(SmeltingCompletedEntry), "SMELTING_COMPLETED")]
     [JsonDerivedType(typeof(BoostActivatedEntry), "BOOST_ACTIVATED")]
+    [JsonDerivedType(typeof(ChallengeCompletedEntry), "CHALLENGE_COMPLETED")]
+    [JsonDerivedType(typeof(AdventurePlayedEntry), "ADVENTURE_PLAYED")]
+    [JsonDerivedType(typeof(PlayerDiedEntry), "PLAYER_DIED")]
     public class Entry
     {
         public long Timestamp { get; init; }
@@ -83,6 +98,9 @@ public sealed class ActivityLog
             CRAFTING_COMPLETED,
             SMELTING_COMPLETED,
             BOOST_ACTIVATED,
+            CHALLENGE_COMPLETED,
+            ADVENTURE_PLAYED,
+            PLAYER_DIED,
             UNKNOWN,
 #pragma warning restore CA1707 // Identifiers should not contain underscores
         }
@@ -151,6 +169,48 @@ public sealed class ActivityLog
             : base(timestamp, TypeE.BOOST_ACTIVATED)
         {
             ItemId = itemId;
+        }
+    }
+
+    public sealed class ChallengeCompletedEntry : Entry
+    {
+        public string ReferenceId { get; init; }
+        public string Duration { get; init; }
+        public int Order { get; init; }
+        public bool IsFinalSeasonChallenge { get; init; }
+        public Rewards Rewards { get; init; }
+
+        public ChallengeCompletedEntry(long timestamp, string referenceId, string duration, int order, bool isFinalSeasonChallenge, Rewards rewards)
+            : base(timestamp, TypeE.CHALLENGE_COMPLETED)
+        {
+            ReferenceId = referenceId;
+            Duration = duration;
+            Order = order;
+            IsFinalSeasonChallenge = isFinalSeasonChallenge;
+            Rewards = rewards;
+        }
+    }
+
+    public sealed class AdventurePlayedEntry : Entry
+    {
+        public string InstanceId { get; init; }
+        public string GameplayMode { get; init; }
+        public Rewards Rewards { get; init; }
+
+        public AdventurePlayedEntry(long timestamp, string instanceId, string gameplayMode, Rewards rewards)
+            : base(timestamp, TypeE.ADVENTURE_PLAYED)
+        {
+            InstanceId = instanceId;
+            GameplayMode = gameplayMode;
+            Rewards = rewards;
+        }
+    }
+
+    public sealed class PlayerDiedEntry : Entry
+    {
+        public PlayerDiedEntry(long timestamp)
+            : base(timestamp, TypeE.PLAYER_DIED)
+        {
         }
     }
 }
