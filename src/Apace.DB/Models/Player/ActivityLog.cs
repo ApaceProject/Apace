@@ -29,6 +29,17 @@ public sealed class ActivityLog
 
     public void Prune()
     {
+        for (LinkedListNode<Entry>? node = _entries.First; node is not null;)
+        {
+            LinkedListNode<Entry>? next = node.Next;
+            if (node.Value.Type == Entry.TypeE.UNKNOWN)
+            {
+                _entries.Remove(node);
+            }
+
+            node = next;
+        }
+
         // it is widely known that the activity log is length limited but there is only ONE person who has stated how long it was limited to and apparently it is 40 entries
         while (_entries.Count > 40)
         {
@@ -36,19 +47,25 @@ public sealed class ActivityLog
         }
     }
 
-    [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
+    [JsonPolymorphic(TypeDiscriminatorPropertyName = "type", IgnoreUnrecognizedTypeDiscriminators = true)]
     [JsonDerivedType(typeof(LevelUpEntry), "LEVEL_UP")]
     [JsonDerivedType(typeof(TappableEntry), "TAPPABLE")]
     [JsonDerivedType(typeof(JournalItemUnlockedEntry), "JOURNAL_ITEM_UNLOCKED")]
     [JsonDerivedType(typeof(CraftingCompletedEntry), "CRAFTING_COMPLETED")]
     [JsonDerivedType(typeof(SmeltingCompletedEntry), "SMELTING_COMPLETED")]
     [JsonDerivedType(typeof(BoostActivatedEntry), "BOOST_ACTIVATED")]
-    public abstract class Entry
+    public class Entry
     {
         public long Timestamp { get; init; }
 
         [JsonIgnore]
         public TypeE Type { get; init; }
+
+        [JsonConstructor]
+        public Entry(long timestamp)
+            : this(timestamp, TypeE.UNKNOWN)
+        {
+        }
 
         protected Entry(long timestamp, TypeE type)
         {
@@ -66,6 +83,7 @@ public sealed class ActivityLog
             CRAFTING_COMPLETED,
             SMELTING_COMPLETED,
             BOOST_ACTIVATED,
+            UNKNOWN,
 #pragma warning restore CA1707 // Identifiers should not contain underscores
         }
     }
