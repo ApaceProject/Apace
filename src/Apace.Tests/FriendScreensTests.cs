@@ -147,6 +147,60 @@ public sealed class FriendScreensTests : IDisposable
     }
 
     [Fact]
+    public async Task OrderIsTheRowIndexAndLastUpdatedStrictlyDescends()
+    {
+        (FriendsService friends, FriendRows rows) = await Populated();
+        await Befriend(friends, Alice, Carol);
+
+        OwnedBuildplate[] page = await WithScreens(friends, rows, true, () => BuildplatesController.BuildFriendScreenAsync(Alice, online: false, CancellationToken.None));
+        OwnedBuildplate[] online = await WithScreens(friends, rows, true, () => BuildplatesController.BuildFriendScreenAsync(Alice, online: true, CancellationToken.None, (_, _) => Task.FromResult<FriendPlate?>(new FriendPlate("m", 8, 0, 33))));
+
+        foreach (OwnedBuildplate[] list in new[] { page, online })
+        {
+            Assert.Equal(Enumerable.Range(0, list.Length), list.Select(plate => plate.Order));
+            DateTime[] times = [.. list.Select(plate => DateTime.Parse(plate.LastUpdated, null, System.Globalization.DateTimeStyles.RoundtripKind))];
+            for (int i = 1; i < times.Length; i++)
+            {
+                Assert.True(times[i] < times[i - 1]);
+            }
+        }
+
+        Assert.True(page.Length > 1);
+    }
+
+    [Fact]
+    public async Task EveryOnlineCardHasAModelAndThePageKeepsItEmpty()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        await Befriend(friends, Alice, Bob);
+        await Befriend(friends, Alice, Carol);
+        _sessions.Add(Bob, Instance("i-1", InstanceType.BUILD, Bob));
+        _sessions.Add(Carol, Instance("i-2", InstanceType.PLAYER_ADVENTURE, Carol));
+
+        OwnedBuildplate[] online = await WithScreens(friends, rows, true, () => BuildplatesController.BuildFriendScreenAsync(
+            Alice,
+            online: true,
+            CancellationToken.None,
+            (row, _) => Task.FromResult<FriendPlate?>(row.TargetId == Bob ? new FriendPlate("", 16, 2, 20) : null),
+            (_, _, _) => Task.FromResult<FriendPlate?>(new FriendPlate("generic", 8, 0, 33))));
+        OwnedBuildplate[] page = await WithScreens(friends, rows, true, () => BuildplatesController.BuildFriendScreenAsync(Alice, online: false, CancellationToken.None));
+
+        Assert.Equal(2, online.Length);
+        Assert.All(online, plate => Assert.Equal("generic", plate.Model));
+        Assert.Equal(new Dimension(16, 16), online.Single(plate => plate.TemplateId == "bob").Dimension);
+        Assert.All(page, plate => Assert.Equal("", plate.Model));
+    }
+
+    [Fact]
+    public void TheEnvelopeHasResultAndUpdates()
+    {
+        string json = Apace.Common.Json.Serialize(new Apace.ApiServer.Utils.EarthApiResponse(new[] { Plate("a") }));
+
+        Assert.StartsWith("{\"result\":[", json);
+        Assert.EndsWith("\"updates\":{}}", json);
+    }
+
+    [Fact]
     public async Task APresentAdventureHostIsListedByName()
     {
         (FriendsService friends, FriendRows rows) = Create();

@@ -212,7 +212,7 @@ public sealed class FriendRows
         => [.. rows.Select((row, index) =>
         {
             FriendPlate? plate = plateOf(row);
-            OwnedBuildplate card = ToOwnedBuildplate(row, index, plate?.Model ?? "", now, IsLockedOnScreen(row.Kind));
+            OwnedBuildplate card = ToOwnedBuildplate(row, index, plate?.Model ?? "", now - index * 1000L, IsLockedOnScreen(row.Kind));
             if (row.Kind != FriendRowKind.FriendSession)
             {
                 int size = KindCode(row.Kind);

@@ -133,7 +133,7 @@ internal sealed class BuildplatesController : ApaceControllerBase
         return EarthJson(await BuildFriendScreenAsync(playerId, online, cancellationToken));
     }
 
-    internal static async Task<OwnedBuildplate[]> BuildFriendScreenAsync(string playerId, bool online, CancellationToken cancellationToken, Func<FriendRow, CancellationToken, Task<FriendPlate?>>? plateLoader = null)
+    internal static async Task<OwnedBuildplate[]> BuildFriendScreenAsync(string playerId, bool online, CancellationToken cancellationToken, Func<FriendRow, CancellationToken, Task<FriendPlate?>>? plateLoader = null, Func<string, FriendRow, CancellationToken, Task<FriendPlate?>>? fallbackLoader = null)
     {
         if (Program.FriendRows is not { } friendRows || Program.Friends is not { } friends)
         {
@@ -151,7 +151,7 @@ internal sealed class BuildplatesController : ApaceControllerBase
             var plates = new Dictionary<string, FriendPlate?>();
             foreach (FriendRow row in rows)
             {
-                plates[row.Id] = online ? await plateLoader(row, cancellationToken) : null;
+                plates[row.Id] = online ? await WithFallbackModelAsync(playerId, row, await plateLoader(row, cancellationToken), fallbackLoader ?? LoadFallbackPlateAsync, cancellationToken) : null;
             }
 
             return FriendRows.ComposeScreen(rows, row => plates[row.Id], DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
@@ -192,6 +192,55 @@ internal sealed class BuildplatesController : ApaceControllerBase
         {
             Log.Warning(exception, $"Could not add friend rows to the buildplate list of player {playerId}");
             return ownedBuildplates;
+        }
+    }
+
+    private static FriendPlate? lastGoodPlate;
+
+    internal static async Task<FriendPlate?> WithFallbackModelAsync(string viewerId, FriendRow row, FriendPlate? plate, Func<string, FriendRow, CancellationToken, Task<FriendPlate?>> fallbackLoader, CancellationToken cancellationToken)
+    {
+        if (plate is { Model.Length: > 0 })
+        {
+            lastGoodPlate = plate;
+            return plate;
+        }
+
+        FriendPlate? fallback = await fallbackLoader(viewerId, row, cancellationToken) ?? lastGoodPlate;
+        if (fallback is null)
+        {
+            Log.Warning($"No preview available for friend row {row.Id}");
+            return plate;
+        }
+
+        return plate is null ? fallback : plate with { Model = fallback.Model };
+    }
+
+    private static async Task<FriendPlate?> LoadFallbackPlateAsync(string viewerId, FriendRow row, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var objectStoreClient = await Program.GetObjectStoreClient();
+            foreach (string ownerId in new[] { viewerId, row.TargetId })
+            {
+                Buildplates owned = (await new EarthDB.Query(false)
+                    .Get("buildplates", ownerId, typeof(Buildplates))
+                    .ExecuteAsync(earthDB, cancellationToken)).Get<Buildplates>("buildplates");
+                foreach (var entry in owned.GetBuildplates().Take(5))
+                {
+                    byte[]? previewData = await objectStoreClient.GetAsync(entry.Buildplate.PreviewObjectId);
+                    if (previewData is { Length: > 0 })
+                    {
+                        return new FriendPlate(Encoding.ASCII.GetString(previewData), entry.Buildplate.Size, entry.Buildplate.Offset, entry.Buildplate.Scale);
+                    }
+                }
+            }
+
+            return null;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            Log.Warning(exception, $"Could not load a fallback preview for friend row {row.Id}");
+            return null;
         }
     }
 
