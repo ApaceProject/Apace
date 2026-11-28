@@ -317,17 +317,28 @@ public sealed class ServerManager : IDisposable
                 // Abort when the component was stopped on purpose (Stop/KillAll
                 // clear AutoRestart), when it is disabled now, when somebody
                 // else brought it back up, while the panel is shutting down, or
-                // while a start/patch lock forbids starting things.
+                // while a start/patch lock forbids starting things. Buildplate
+                // Launcher additionally waits for the Minecraft EULA: it spawns
+                // the persistent Fabric java server, so it must never be
+                // (re)started before the EULA is accepted.
                 launch = comp.AutoRestart
                     && comp.IsEnabled(settings)
                     && Status is not (ServerStatus.Stopping or ServerStatus.Offline)
                     && !StartLocked
                     && !PatchLocked
-                    && comp.Status is ServerStatus.Offline;
+                    && comp.Status is ServerStatus.Offline
+                    && (comp.ExeName != BuildplateLauncher.ExeName || PersistentServerEula.IsAccepted);
             }
 
             if (!launch || ProcessUtils.GetProgramProcesses(comp.ExeName).Any())
             {
+                if (!launch && comp.ExeName == BuildplateLauncher.ExeName && !PersistentServerEula.IsAccepted)
+                {
+                    logger.Error("Not restarting {Name}: Minecraft EULA is not accepted ({Path}). Accept the Minecraft EULA in the panel dialog first.",
+                        BuildplateLauncher.DispName, PersistentServerEula.EulaFilePath);
+                    PersistentServerEula.ShowDialog();
+                }
+
                 logger.Debug($"Skipping automatic restart of {comp.Name}");
                 return;
             }
@@ -489,6 +500,21 @@ public sealed class ServerManager : IDisposable
         if (exeNames is null || exeNames.Length == 0)
         {
             return true;
+        }
+
+        // Minecraft EULA gate: Buildplate Launcher spawns the persistent Fabric
+        // java server, so any start that pulls it in (full start, per component
+        // start button, page-level "wake the shared server" flows) waits for
+        // the EULA to be accepted first — the whole stack, not just the java
+        // process itself. Cheap no-op once accepted: a file read. The shared
+        // EULA dialog (EulaGateModal) is shown so the user can accept now.
+        if (exeNames.Contains(BuildplateLauncher.ExeName, StringComparer.OrdinalIgnoreCase)
+            && !PersistentServerEula.IsAccepted)
+        {
+            Log.Logger.Error("Minecraft EULA is not accepted ({Path}) — {Name} will not be launched, so the Minecraft java server cannot start. Accept the Minecraft EULA in the panel dialog first.",
+                PersistentServerEula.EulaFilePath, BuildplateLauncher.DispName);
+            PersistentServerEula.ShowDialog();
+            return false;
         }
 
         List<ServerComponent> targets;
@@ -781,6 +807,21 @@ public sealed class ServerManager : IDisposable
                 Status = ServerStatus.Offline;
                 return;
             }
+        }
+
+        // Minecraft EULA gate: the persistent Fabric server (a child of Buildplate
+        // Launcher) must never boot before the Minecraft EULA is accepted, so the
+        // whole stack start waits here. The panel UI shows the shared EULA dialog
+        // (EulaGateModal); nothing is spawned until the EULA file contains
+        // "eula=true" — normally written by the dialog before a start is allowed
+        // to reach this point. Defense in depth for the APACE_AUTOSTART boot and
+        // any direct Start() calls.
+        if (!PersistentServerEula.IsAccepted)
+        {
+            logger.Error("Minecraft EULA is not accepted ({Path}) — server start aborted. Accept the Minecraft EULA in the panel dialog to start the server.", PersistentServerEula.EulaFilePath);
+            PersistentServerEula.ShowDialog();
+            Status = ServerStatus.Offline;
+            return;
         }
 
         bool packWasMissing = !FileChecker.ResourcePackValid;

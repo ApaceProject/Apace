@@ -231,6 +231,17 @@ public partial class Program
                 {
                     try
                     {
+                        // Minecraft EULA gate: the panel must show the EULA dialog
+                        // FIRST (EulaGateModal is rendered app-wide, so it appears
+                        // no matter which page is open) and hold every component
+                        // start until the EULA is accepted. Declining aborts the
+                        // automatic start — nothing is spawned.
+                        if (!await PersistentServerEula.EnsureAcceptedAsync())
+                        {
+                            Log.Warning("Automatic start aborted — Minecraft EULA not accepted");
+                            return;
+                        }
+
                         await serverManager.Start();
                     }
                     catch (Exception ex)

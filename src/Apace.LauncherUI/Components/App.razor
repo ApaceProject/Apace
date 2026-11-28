@@ -16,6 +16,10 @@
 
 <body>
     <Routes />
+    @* Minecraft EULA dialog — interactive island so the dialog works on every
+       page (static ones included) and in the Android WebView panel. Start
+       paths open it via PersistentServerEula.ShowDialog() before spawning. *@
+    <EulaGateModal @rendermode="InteractiveServer" />
     <ReconnectModal />
     <script src="@Assets["_framework/blazor.web.js"]"></script>
     <script src="@Assets["Components/Account/Shared/PasskeySubmit.razor.js"]" type="module"></script>

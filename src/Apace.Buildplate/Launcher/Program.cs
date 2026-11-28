@@ -132,6 +132,23 @@ internal static class Program
 
         Log.Information($"Public bridge port: {options.BridgePort}");
 
+        // Minecraft EULA gate: the persistent Fabric server (and the bridge
+        // that tunnels it) is NEVER started before the EULA is accepted —
+        // normally the Apace panel writes 'eula=true' (its EULA dialog) before
+        // this launcher even runs; this wait is the defense in depth for
+        // manual/edge launches. Holds here (cheap file poll) until the EULA is
+        // accepted, then continues as usual.
+        if (!persistentProcessManager.IsEulaAccepted())
+        {
+            Log.Warning("Minecraft EULA is not accepted — the persistent Fabric server and bridge will NOT be started until 'eula=true' is written to the server's eula.txt (accept the EULA in the Apace panel's EULA dialog). Waiting...");
+            while (!persistentProcessManager.IsEulaAccepted())
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2));
+            }
+
+            Log.Information("Minecraft EULA accepted, starting the persistent Fabric server");
+        }
+
         Log.Information("Starting persistent Fabric server");
         await persistentProcessManager.StartFabricAsync();
 

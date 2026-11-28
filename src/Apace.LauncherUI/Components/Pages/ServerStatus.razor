@@ -145,6 +145,19 @@
     </div>
 }
 
+@if (!string.IsNullOrEmpty(_startBlockedMessage))
+{
+    <div class="alert alert-danger">
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <div>
+                <strong>@_startBlockedMessage</strong><br />
+                <small>Press Start again and accept the Minecraft EULA in the popup to start the server.</small>
+            </div>
+            <button type="button" class="btn btn-link btn-sm" @onclick="ClearStartBlockedMessage">Not now</button>
+        </div>
+    </div>
+}
+
 <div class="section-title">Components</div>
 <div class="comp-grid mb-4">
     @foreach (var comp in ServerManager.Components)
@@ -393,6 +406,14 @@
     private bool _popupRightsConfirmed;
     private Func<Task>? _pendingConsentStartAction;
 
+    // Minecraft EULA guard (OUTERMOST start guard): the persistent Fabric
+    // server — and with it the whole component stack — must never start before
+    // the Minecraft EULA is accepted. A start parked here is continued (or
+    // aborted with a status message) when the shared EULA dialog closes; see
+    // HandleEulaDialogClosed / RunWithEulaGate below.
+    private Func<Task>? _pendingEulaStartAction;
+    private string? _startBlockedMessage;
+
     // "Resource pack downloaded" success banner (two-phase start: download,
     // then the user presses Start again). Cleared by a real start attempt,
     // the dismiss link, or a new download; _prevDownloadRunning lets the 2 s
@@ -413,6 +434,7 @@
 
         LogService.OnLogReceived += HandleUpdate;
         ServerManager.OnStatusChanged += HandleUpdate;
+        PersistentServerEula.DialogClosed += HandleEulaDialogClosed;
 
         // Poll EULA + resource pack prompt status every 2 seconds during server startup
         _eulaCheckTimer = new Timer(async _ =>
@@ -539,6 +561,7 @@
     {
         LogService.OnLogReceived -= HandleUpdate;
         ServerManager.OnStatusChanged -= HandleUpdate;
+        PersistentServerEula.DialogClosed -= HandleEulaDialogClosed;
         _eulaCheckTimer?.Dispose();
         _statusRefreshTimer?.Dispose();
     }
@@ -558,7 +581,7 @@
             return;
         }
 
-        await RunWithResourcePackConsent(() => RunWithMapKeyGuard(() => ServerManager.Start()));
+        await RunWithEulaGate(() => RunWithResourcePackConsent(() => RunWithMapKeyGuard(() => ServerManager.Start())));
     }
 
     private void GoToMarketplace()
@@ -572,14 +595,81 @@
         Settings.Instance.PersonaNoPacksPopupSuppressed = true;
         Settings.Instance.Save(Settings.DefaultPath);
         _showNoPacksPopup = false;
-        await RunWithResourcePackConsent(() => RunWithMapKeyGuard(() => ServerManager.Start()));
+        await RunWithEulaGate(() => RunWithResourcePackConsent(() => RunWithMapKeyGuard(() => ServerManager.Start())));
     }
 
     private async Task CloseNoPacksPopupAndStart()
     {
         _showNoPacksPopup = false;
-        await RunWithResourcePackConsent(() => RunWithMapKeyGuard(() => ServerManager.Start()));
+        await RunWithEulaGate(() => RunWithResourcePackConsent(() => RunWithMapKeyGuard(() => ServerManager.Start())));
     }
+
+    // ── Minecraft EULA guard (OUTERMOST start guard, wraps the resource pack
+    //    and map-key guards below) ──
+    //
+    // The persistent Fabric server (a child of Buildplate Launcher) — and with
+    // it the whole component stack the panel starts — must never run before the
+    // Minecraft EULA is accepted. While the acceptance file (eula.txt in the
+    // persistent server working directory) is missing, every start parks here
+    // and the shared EULA dialog (EulaGateModal, rendered app-wide so it also
+    // covers APACE_AUTOSTART and the Android WebView panel) is shown:
+    // "Accept" persists eula=true and runs the parked start; "Decline" or
+    // closing the dialog aborts it with a status message. Once accepted the
+    // check is a cheap file read and the dialog never appears again until the
+    // file disappears.
+    private async Task RunWithEulaGate(Func<Task> startAction)
+    {
+        if (PersistentServerEula.IsAccepted)
+        {
+            _startBlockedMessage = null; // a real start attempt clears the banner
+            await startAction();
+            return;
+        }
+
+        _pendingEulaStartAction = startAction;
+        PersistentServerEula.ShowDialog();
+    }
+
+    // Dialog result fan-in (also fires for dialogs opened by the APACE_AUTOSTART
+    // boot or a ServerManager gate while this page is open): on "Accept" the
+    // start parked by THIS page runs; on "Decline" it is dropped and reported.
+    private async void HandleEulaDialogClosed(bool accepted)
+    {
+        try
+        {
+            await HandleEulaDialogClosedAsync(accepted);
+        }
+        catch (Exception exception)
+        {
+            Log.Error(exception, "Continuing the start after the Minecraft EULA dialog failed");
+        }
+    }
+
+    private async Task HandleEulaDialogClosedAsync(bool accepted)
+    {
+        if (!accepted)
+        {
+            if (_pendingEulaStartAction is not null)
+            {
+                _pendingEulaStartAction = null;
+                _startBlockedMessage = "Server not started — Minecraft EULA not accepted.";
+            }
+
+            await InvokeAsync(StateHasChanged);
+            return;
+        }
+
+        _startBlockedMessage = null;
+        var startAction = _pendingEulaStartAction;
+        _pendingEulaStartAction = null;
+        if (startAction is not null)
+        {
+            await startAction();
+        }
+    }
+
+    private void ClearStartBlockedMessage()
+        => _startBlockedMessage = null;
 
     // ── Resource pack consent guard (OUTER, wraps the map-key guard below) ──
     //
@@ -684,7 +774,7 @@
         => await ServerManager.Stop();
 
     private async Task RestartServer()
-        => await RunWithResourcePackConsent(() => RunWithMapKeyGuard(() => ServerManager.Restart()));
+        => await RunWithEulaGate(() => RunWithResourcePackConsent(() => RunWithMapKeyGuard(() => ServerManager.Restart())));
 
     private async Task KillAll()
     {
@@ -780,7 +870,7 @@
         => _resourcePackDownloadJustFinished = false;
 
     private async Task StartComponent(string exeName)
-        => await RunWithResourcePackConsent(() => RunWithMapKeyGuard(() => ServerManager.StartComponents(exeName)));
+        => await RunWithEulaGate(() => RunWithResourcePackConsent(() => RunWithMapKeyGuard(() => ServerManager.StartComponents(exeName))));
 
     private bool HasPermission(string permission)
         => _user?.HasPermission(permission) ?? false;

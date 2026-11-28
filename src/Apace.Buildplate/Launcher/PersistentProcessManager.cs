@@ -55,6 +55,28 @@ public sealed class PersistentProcessManager
     public bool IsFabricRunning => _fabricProcess is not null && _fabricProcess.ExitCode is null;
     public bool IsBridgeRunning => _bridgeProcess is not null && _bridgeProcess.ExitCode is null;
 
+    /// <summary>
+    /// Whether the Minecraft EULA is accepted for the persistent server's
+    /// working directory: <c>eula.txt</c> exists there and contains
+    /// <c>eula=true</c>. The java server must never be launched without it —
+    /// the file is normally written by the Apace panel's EULA dialog before
+    /// the launcher is even started (the launcher no longer auto-accepts).
+    /// </summary>
+    public bool IsEulaAccepted()
+    {
+        string eulaPath = Path.Combine(_fabricWorkDir, "eula.txt");
+        try
+        {
+            return File.Exists(eulaPath)
+                && File.ReadAllText(eulaPath).Contains("eula=true", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _logger.Error(exception, "Could not read the persistent server EULA file {EulaPath}", eulaPath);
+            return false;
+        }
+    }
+
     public PersistentProcessManager(
         string javaCmd,
         string fabricJarName,
@@ -127,6 +149,17 @@ public sealed class PersistentProcessManager
                 return;
             }
 
+            // Minecraft EULA gate (defense in depth — the Apace panel normally
+            // gates this before the launcher is even started): the java server
+            // is NEVER started when the EULA is not accepted. The eula.txt file
+            // is deliberately NOT auto-accepted here; the panel's EULA dialog
+            // (or a manual edit) has to write 'eula=true' into it first.
+            if (!IsEulaAccepted())
+            {
+                _logger.Error("Minecraft EULA is not accepted ({EulaPath}) — the persistent Fabric server was NOT started. Accept the Minecraft EULA in the Apace panel (it writes 'eula=true' into that file) and start again.", Path.Combine(_fabricWorkDir, "eula.txt"));
+                return;
+            }
+
             if (!CopyServerFile(new FileInfo(Path.Combine(_serverTemplateDir.FullName, _fabricJarName)), new FileInfo(Path.Combine(workDir.FullName, _fabricJarName)), false))
             {
                 _logger.Error("Fabric JAR {} does not exist in server template directory", _fabricJarName);
@@ -167,8 +200,6 @@ public sealed class PersistentProcessManager
             {
                 _logger.Error("Mods directory was not present in server template directory, the persistent buildplate server instance will not function correctly without the Fountain and Vienna Fabric mods installed");
             }
-
-            await File.WriteAllTextAsync(Path.Combine(workDir.FullName, "eula.txt"), "eula=true");
 
             string serverProperties = new StringBuilder()
                 .Append("online-mode=false\n")
