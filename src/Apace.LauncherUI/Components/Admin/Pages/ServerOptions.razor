@@ -184,6 +184,14 @@ else
                     </div>
                     <ValidationMessage For="@(() => SettingsModel.PlayableScale)" />
                 </div>
+                <div class="mb-3">
+                    <label class="form-label">SkinPackCacheBudgetMb</label>
+                    <InputNumber @bind-Value="SettingsModel.SkinPackCacheBudgetMb" class="form-control" />
+                    <div class="form-text text-white fw-bold">
+                        Disk budget in MB for the downloaded skin packs. Above it the least recently used packs are deleted and fetched again when a player asks for them. 0 keeps everything.
+                    </div>
+                    <ValidationMessage For="@(() => SettingsModel.SkinPackCacheBudgetMb)" />
+                </div>
             </div>
 
             @* --- Data Tab --- *@
@@ -481,6 +489,7 @@ else
         SettingsModel.StaticDataPath = source.StaticDataPath;
         SettingsModel.LauncherBuildplatePreview = source.LauncherBuildplatePreview ?? false;
         SettingsModel.PlayableScale = source.PlayableScale ?? Settings.Default.PlayableScale;
+        SettingsModel.SkinPackCacheBudgetMb = source.SkinPackCacheBudgetMb ?? Settings.Default.SkinPackCacheBudgetMb;
         SettingsModel.LogLines = source.LogLines ?? Settings.Default.LogLines;
         SettingsModel.OnlyAllowLocalLogin = source.OnlyAllowLocalLogin ?? false;
     }
@@ -512,6 +521,7 @@ else
         settings.StaticDataPath = SettingsModel.StaticDataPath;
         settings.LauncherBuildplatePreview = SettingsModel.LauncherBuildplatePreview;
         settings.PlayableScale = SettingsModel.PlayableScale;
+        settings.SkinPackCacheBudgetMb = SettingsModel.SkinPackCacheBudgetMb;
         settings.LogLines = SettingsModel.LogLines;
         settings.OnlyAllowLocalLogin = SettingsModel.OnlyAllowLocalLogin;
 
@@ -590,6 +600,9 @@ else
 
         [Required, Range(1, 32, ErrorMessage = "PlayableScale must be between 1 and 32 blocks per meter.")]
         public int? PlayableScale { get; set; }
+
+        [Required, Range(0, 10000000, ErrorMessage = "Skin pack cache budget must be between 0 and 10000000 MB.")]
+        public int? SkinPackCacheBudgetMb { get; set; }
 
         [Required, Range(100, 10000, ErrorMessage = "Log lines must be between 100 and 10000.")]
         public int? LogLines { get; set; }

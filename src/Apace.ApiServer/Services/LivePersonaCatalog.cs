@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Serilog;
 using System.Globalization;
 using System.IO.Compression;
@@ -1029,6 +1030,8 @@ public static class LivePersonaCatalog
             .Where(pack => !FileExistsNonEmpty(SkinPackZipPath(pack.Id)))
             .Select(pack => pack.Id)];
 
+        await SkinPacks.EnforceAsync(SkinPackEvictable(index), id => CanRefetchSkinPackAsync(id, logger)).ConfigureAwait(false);
+
         if (candidates.Count == 0 && packCandidates.Count == 0)
         {
             // distinct from the loop's "no stamp change" skip: the pass RAN and
@@ -1105,7 +1108,14 @@ public static class LivePersonaCatalog
         int packLive = 0, packDead = 0;
         foreach (string offerId in packCandidates)
         {
-            bool ok = await TryEnsureSkinPackZipAsync(offerId, logger, CancellationToken.None).ConfigureAwait(false);
+            if (!SkinPacks.HasRoom())
+            {
+                logger.Information("Live skin pack warm-up stopped at the cache budget ({Budget} MB): {Left} pack(s) left for on-demand requests",
+                    SkinPacks.BudgetBytes / (1024 * 1024), packCandidates.Count - packLive - packDead);
+                break;
+            }
+
+            bool ok = await TryEnsureSkinPackZipAsync(offerId, logger, CancellationToken.None, allowEviction: false).ConfigureAwait(false);
             if (ok)
             {
                 live++;
@@ -2020,7 +2030,7 @@ public static class LivePersonaCatalog
     /// retries, paced like every remote call here, and self-heals when Mojang
     /// re-hosts the pack.
     /// </summary>
-    public static async Task<bool> TryEnsureSkinPackZipAsync(string offerId, ILogger logger, CancellationToken cancellationToken)
+    public static async Task<bool> TryEnsureSkinPackZipAsync(string offerId, ILogger logger, CancellationToken cancellationToken, bool allowEviction = true)
     {
         var index = Index;
         LiveSkinPack? pack = index?.SkinPacks.FirstOrDefault(entry => string.Equals(entry.Id, offerId, StringComparison.OrdinalIgnoreCase));
@@ -2029,69 +2039,127 @@ public static class LivePersonaCatalog
             return false; // not a live catalog skin pack (the committed packs are files already)
         }
 
-        var gate = GetItemLock($"skinpack:{offerId}");
-        await gate.WaitAsync(cancellationToken);
+        return await SkinPacks.EnsureAsync(offerId, path => FetchSkinPackZipAsync(pack, path, logger, cancellationToken), SkinPackEvictable(index!), id => CanRefetchSkinPackAsync(id, logger), allowEviction, cancellationToken);
+    }
+
+    private static async Task<bool> FetchSkinPackZipAsync(LiveSkinPack pack, string path, ILogger logger, CancellationToken cancellationToken)
+    {
+        string offerId = pack.Id;
+
+        // 1. resolve the real URL (Search never returns Contents; GetItem does)
+        string? url = await ResolveBinaryUrlAsync(offerId, logger, cancellationToken);
+        if (url is null)
+        {
+            // per-item verdicts at Debug (see the probed-dead branch below) —
+            // the tally feeds the Information pass/between-pass aggregates
+            TallyDeadVerdict("skinpack-no-contents");
+            logger.Debug("Live skin pack {Pack} ({Title}) has no downloadable content upstream — the client cannot import it", offerId, pack.Title);
+            return false;
+        }
+
+        // 2. probe: primary first, then the same GUID on the new content CDN
+        int? status = await ProbeUrlAsync(url, cancellationToken);
+        string resolved = url;
+        if (status is not (200 or 206))
+        {
+            foreach (string alternate in AlternateCdnUrls(url))
+            {
+                int? alternateStatus = await ProbeUrlAsync(alternate, cancellationToken);
+                if (alternateStatus is 200 or 206)
+                {
+                    resolved = alternate;
+                    status = alternateStatus;
+                    break;
+                }
+            }
+        }
+
+        if (status is not (200 or 206))
+        {
+            // per-item verdict at Debug: a dead pack stays in the offer (no
+            // probe-state entry) so the client re-probes it every couple of
+            // seconds and one Information line per probe flooded the log —
+            // the tally surfaces as the Information aggregate (pass report /
+            // ReportAndResetLazyDeadVerdicts), prefixed so the shape breakdown
+            // separates pack deads from piece deads
+            TallyDeadVerdict($"skinpack-probe-{status ?? 0}");
+            logger.Debug("Live skin pack {Pack} ({Title}) probed dead (primary {Primary}, alternates tried) — the client cannot import it until a source revives",
+                offerId, pack.Title, status ?? 0);
+            return false;
+        }
+
+        // 3. download into the servable volume dir (retry/backoff like the persona binaries)
+        await DownloadBinaryAsync(resolved, path, logger, cancellationToken);
+        logger.Information("Live skin pack {Pack} ({Title}) downloaded from {Source} into the volume cache",
+            offerId, pack.Title, resolved.Split('/')[2]);
+        return true;
+    }
+
+    private static SkinPackCache? _skinPacks;
+
+    /// <summary>
+    /// The skin pack zip cache and its disk budget (<c>--skinpack-cache-budget-mb</c>).
+    /// </summary>
+    public static SkinPackCache SkinPacks => LazyInitializer.EnsureInitialized(ref _skinPacks, () =>
+        new SkinPackCache(Path.GetDirectoryName(SkinPackZipPath("x"))!, Program.SkinPackCacheBudgetBytes, Log.Logger));
+
+    private static Func<string, bool> SkinPackEvictable(LiveIndex index)
+    {
+        var ids = new Lazy<HashSet<string>>(() => new HashSet<string>(index.SkinPacks.Select(pack => pack.Id), StringComparer.OrdinalIgnoreCase));
+        return id => ids.Value.Contains(id);
+    }
+
+    private static bool IsLiveSkinPack(string packId)
+        => Index?.SkinPacks.Any(pack => string.Equals(pack.Id, packId, StringComparison.OrdinalIgnoreCase)) == true;
+
+    /// <summary>
+    /// Pins the requested skin pack file against eviction while it is being served.
+    /// Only GUID names are pinned, and only live catalog packs count as used.
+    /// </summary>
+    public static IDisposable? LeaseSkinPack(string fileName)
+    {
+        string id = fileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ? fileName[..^4] : fileName;
+        return Guid.TryParse(id, out _) ? SkinPacks.Lease(fileName, touch: IsLiveSkinPack(id)) : null;
+    }
+
+    private static readonly ConcurrentDictionary<string, DateTime> SkinPackRefetchFailures = new(StringComparer.OrdinalIgnoreCase);
+
+    private static async Task<bool> CanRefetchSkinPackAsync(string packId, ILogger logger)
+    {
+        if (SkinPackRefetchFailures.TryGetValue(packId, out DateTime failedAt) && DateTime.UtcNow - failedAt < TimeSpan.FromMinutes(30))
+        {
+            return false;
+        }
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         try
         {
-            string path = SkinPackZipPath(offerId);
-            if (FileExistsNonEmpty(path))
+            string? url = await ResolveBinaryUrlAsync(packId, logger, timeout.Token);
+            if (url is not null)
             {
-                return true; // cached from an earlier request
-            }
+                if (await ProbeUrlAsync(url, timeout.Token) is 200 or 206)
+                {
+                    SkinPackRefetchFailures.TryRemove(packId, out _);
+                    return true;
+                }
 
-            // 1. resolve the real URL (Search never returns Contents; GetItem does)
-            string? url = await ResolveBinaryUrlAsync(offerId, logger, cancellationToken);
-            if (url is null)
-            {
-                // per-item verdicts at Debug (see the probed-dead branch below) —
-                // the tally feeds the Information pass/between-pass aggregates
-                TallyDeadVerdict("skinpack-no-contents");
-                logger.Debug("Live skin pack {Pack} ({Title}) has no downloadable content upstream — the client cannot import it", offerId, pack.Title);
-                return false;
-            }
-
-            // 2. probe: primary first, then the same GUID on the new content CDN
-            int? status = await ProbeUrlAsync(url, cancellationToken);
-            string resolved = url;
-            if (status is not (200 or 206))
-            {
                 foreach (string alternate in AlternateCdnUrls(url))
                 {
-                    int? alternateStatus = await ProbeUrlAsync(alternate, cancellationToken);
-                    if (alternateStatus is 200 or 206)
+                    if (await ProbeUrlAsync(alternate, timeout.Token) is 200 or 206)
                     {
-                        resolved = alternate;
-                        status = alternateStatus;
-                        break;
+                        SkinPackRefetchFailures.TryRemove(packId, out _);
+                        return true;
                     }
                 }
             }
-
-            if (status is not (200 or 206))
-            {
-                // per-item verdict at Debug: a dead pack stays in the offer (no
-                // probe-state entry) so the client re-probes it every couple of
-                // seconds and one Information line per probe flooded the log —
-                // the tally surfaces as the Information aggregate (pass report /
-                // ReportAndResetLazyDeadVerdicts), prefixed so the shape breakdown
-                // separates pack deads from piece deads
-                TallyDeadVerdict($"skinpack-probe-{status ?? 0}");
-                logger.Debug("Live skin pack {Pack} ({Title}) probed dead (primary {Primary}, alternates tried) — the client cannot import it until a source revives",
-                    offerId, pack.Title, status ?? 0);
-                return false;
-            }
-
-            // 3. download into the servable volume dir (retry/backoff like the persona binaries)
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            await DownloadBinaryAsync(resolved, path, logger, cancellationToken);
-            logger.Information("Live skin pack {Pack} ({Title}) downloaded from {Source} into the volume cache",
-                offerId, pack.Title, resolved.Split('/')[2]);
-            return true;
         }
-        finally
+        catch (Exception ex)
         {
-            gate.Release();
+            logger.Debug(ex, "Live skin pack {Pack} could not be checked before eviction", packId);
         }
+
+        SkinPackRefetchFailures[packId] = DateTime.UtcNow;
+        return false;
     }
 
     // ---------------------------------------------------------------------------

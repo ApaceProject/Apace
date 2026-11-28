@@ -41,6 +41,8 @@ public static class Program
     /// </summary>
     internal static string MojangAssetsDir { get; private set; } = "";
 
+    internal static long SkinPackCacheBudgetBytes { get; private set; }
+
 #pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider declaring as nullable.
     private sealed class Options
 #pragma warning disable CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider declaring as nullable.
@@ -77,6 +79,9 @@ public static class Program
 
         [Option("live-persona-catalog", Default = false, Required = false, HelpText = "Serve the live persona marketplace catalog synced by the panel into <mojang-assets>/persona-catalog (unlock-all offer, lazy binary probe)")]
         public bool LivePersonaCatalog { get; set; }
+
+        [Option("skinpack-cache-budget-mb", Default = 0, Required = false, HelpText = "Disk budget in MB for the live skin pack zips under <mojang-assets>/playfab/skinpacks; least recently used packs that can be fetched again are deleted above it (0 = unlimited)")]
+        public long SkinPackCacheBudgetMb { get; set; }
     }
 #pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider declaring as nullable.
 
@@ -138,6 +143,7 @@ public static class Program
         PlayableScale = Math.Clamp(options.PlayableScale, 1, 32);
         LocalLoginOnly = options.LocalLoginOnly;
         MojangAssetsDir = Path.GetFullPath(options.MojangAssetsDir ?? Path.Combine("..", "data", "mojang-assets"));
+        SkinPackCacheBudgetBytes = Math.Max(0, options.SkinPackCacheBudgetMb) * 1024 * 1024;
         Services.LivePersonaCatalog.Enabled = options.LivePersonaCatalog;
 
         var loggerConfig = new LoggerConfiguration()

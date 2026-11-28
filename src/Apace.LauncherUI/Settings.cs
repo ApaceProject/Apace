@@ -38,6 +38,7 @@ public sealed class Settings
         StaticDataPath = "../staticdata",
         LauncherBuildplatePreview = false,
         PlayableScale = 4,
+        SkinPackCacheBudgetMb = 0,
         OnlyAllowLocalLogin = false,
         BridgePort = 19132,
         LivePersonaCatalog = true,
@@ -73,6 +74,7 @@ public sealed class Settings
 
     public bool? LauncherBuildplatePreview { get; set; }
     public int? PlayableScale { get; set; }
+    public int? SkinPackCacheBudgetMb { get; set; }
 
     public bool? OnlyAllowLocalLogin { get; set; }
 
@@ -408,6 +410,16 @@ public sealed class Settings
         {
             Log.Warning($"Playable scale is invalid, using default: '{Default.PlayableScale}'");
             settings.PlayableScale = Default.PlayableScale;
+        }
+
+        if (settings.SkinPackCacheBudgetMb is not (>= 0 and <= 10_000_000))
+        {
+            if (settings.SkinPackCacheBudgetMb is not null)
+            {
+                Log.Warning($"Skin pack cache budget is invalid, using default: '{Default.SkinPackCacheBudgetMb}'");
+            }
+
+            settings.SkinPackCacheBudgetMb = Default.SkinPackCacheBudgetMb;
         }
 
         if (settings.OnlyAllowLocalLogin is null)

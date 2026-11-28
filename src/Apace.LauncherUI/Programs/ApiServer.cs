@@ -38,6 +38,7 @@ internal static class ApiServer
             $"--logger-url={Program.LoggerAddress}",
             $"--dir={Program.StaticDataDir}",
             $"--playable-scale={settings.PlayableScale}",
+            $"--skinpack-cache-budget-mb={settings.SkinPackCacheBudgetMb ?? 0}",
         };
 
         if (settings.OnlyAllowLocalLogin is true)
