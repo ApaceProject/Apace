@@ -13,21 +13,57 @@ namespace Apace.ApiServer.Controllers.EarthApi;
 //Wheres the resource pack?
 [ApiVersion("1.1")]
 [Route("api/v{version:apiVersion}/resourcepacks/2020.1217.02/default")]
+[Route("1/api/v{version:apiVersion}/resourcepacks/2020.1217.02/default")]
 internal sealed class ResourcePackController : ControllerBase
 {
+    internal const string DefaultVersion = "2020.1214.04";
+
     [HttpGet]
     public ContentResult Get()
     {
         string resp = Json.Serialize(new EarthApiResponse(new ResourcePackResponse[]{
-            new ResourcePackResponse(
-                0,
-                [2020, 1214, 4],
-                "availableresourcepack/resourcepacks/dba38e59-091a-4826-b76a-a08d7de5a9e2-1301b0c257a311678123b9e7325d0d6c61db3c35",
-                "2020.1214.04",
-                "dba38e59-091a-4826-b76a-a08d7de5a9e2"
-            )
+            Describe(Program.ResourcePackVersion)
         }));
         return Content(resp, "application/json");
+    }
+
+    internal static ResourcePackResponse Describe(string version)
+    {
+        if (!TryParseVersion(version, out int[] parsed))
+        {
+            version = DefaultVersion;
+            parsed = [2020, 1214, 4];
+        }
+
+        return new ResourcePackResponse(
+            0,
+            parsed,
+            "availableresourcepack/resourcepacks/dba38e59-091a-4826-b76a-a08d7de5a9e2-1301b0c257a311678123b9e7325d0d6c61db3c35",
+            version,
+            "dba38e59-091a-4826-b76a-a08d7de5a9e2"
+        );
+    }
+
+    internal static bool TryParseVersion(string? version, out int[] parsed)
+    {
+        parsed = [];
+        string[] parts = (version ?? "").Split('.');
+        if (parts.Length != 3)
+        {
+            return false;
+        }
+
+        int[] numbers = new int[3];
+        for (int i = 0; i < 3; i++)
+        {
+            if (!int.TryParse(parts[i], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out numbers[i]))
+            {
+                return false;
+            }
+        }
+
+        parsed = numbers;
+        return true;
     }
 }
 

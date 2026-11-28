@@ -38,6 +38,7 @@ public static class Program
     internal static bool FriendsEnabled { get; private set; }
     internal static bool FriendsOwnPlateTitles { get; set; }
     internal static bool FriendsScreens { get; set; }
+    internal static string ResourcePackVersion { get; set; } = Controllers.EarthApi.ResourcePackController.DefaultVersion;
     internal static bool LivePersonaCatalogEnabled { get; private set; }
 
     /// <summary>
@@ -82,6 +83,9 @@ public static class Program
 
         [Option("friends-screens", Default = false, Required = false, HelpText = "With friends enabled: keep friend rows out of the buildplate list and serve them on the separate friends and friends-online lists")]
         public bool FriendsScreens { get; set; }
+
+        [Option("resource-pack-version", Default = null, Required = false, HelpText = "Version the resource pack endpoint announces, as year.monthday.build (default 2020.1214.04)")]
+        public string? ResourcePackVersion { get; set; }
 
         [Option("health-resets-each-session", Default = false, Required = false, HelpText = "Start every session at full health and leave the stored health at full, so damage never carries over to the map")]
         public bool HealthResetsEachSession { get; set; }
@@ -164,6 +168,14 @@ public static class Program
         FriendsEnabled = options.FriendsEnabled;
         FriendsOwnPlateTitles = options.FriendsOwnPlateTitles;
         FriendsScreens = options.FriendsEnabled && options.FriendsScreens;
+        if (Controllers.EarthApi.ResourcePackController.TryParseVersion(options.ResourcePackVersion, out _))
+        {
+            ResourcePackVersion = options.ResourcePackVersion!;
+        }
+        else if (options.ResourcePackVersion is not null)
+        {
+            Log.Warning($"Ignoring resource pack version '{options.ResourcePackVersion}', using {ResourcePackVersion}");
+        }
         MojangAssetsDir = Path.GetFullPath(options.MojangAssetsDir ?? Path.Combine("..", "data", "mojang-assets"));
         SkinPackCacheBudgetBytes = Math.Max(0, options.SkinPackCacheBudgetMb) * 1024 * 1024;
         Services.LivePersonaCatalog.Enabled = options.LivePersonaCatalog;
