@@ -28,6 +28,7 @@ public sealed class BuildplateInstanceRequestHandler
     private readonly Publisher? _publisher;
     private readonly BrokenAdventureChests _brokenAdventureChests = new(TimeSpan.FromHours(2));
     private readonly AdventureBackpacks _adventureBackpacks = new();
+    private readonly AdventureExperienceTotals _adventureExperienceTotals = new();
     private readonly PlayerStatsSessions _statsSessions = new();
     private static BuildplateInstancesManager BuildplateInstancesManager => Program.buildplateInstancesManager;
 
@@ -45,6 +46,8 @@ public sealed class BuildplateInstanceRequestHandler
         var buildplateInstanceRequestHandler = new BuildplateInstanceRequestHandler(earthDB, objectStoreClient, catalog, LoadAdventureChestBlocks(), await eventBusClient.AddPublisherAsync());
         Program.buildplateInstancesManager.InstanceStopped += buildplateInstanceRequestHandler._statsSessions.CloseInstance;
         Program.buildplateInstancesManager.InstanceStopped += buildplateInstanceRequestHandler._adventureBackpacks.CloseInstance;
+        Program.buildplateInstancesManager.InstanceStopped += buildplateInstanceRequestHandler._adventureExperienceTotals.CloseInstance;
+        Program.buildplateInstancesManager.MobKilledByPlayer += (playerId, stat, kills) => buildplateInstanceRequestHandler.OnMobKilled(playerId, stat, kills).Forget();
 
         RequestHandler requestHandler = await eventBusClient.AddRequestHandlerAsync("buildplates", new RequestHandlerLister(
            async request =>
@@ -546,6 +549,7 @@ public sealed class BuildplateInstanceRequestHandler
                     if (instanceInfo.Type is BuildplateInstancesManager.InstanceType.ENCOUNTER or BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE)
                     {
                         _adventureBackpacks.Open(instanceId, playerConnectedRequest.Uuid, hotbar);
+                        await PublishAdventureExperience(_adventureExperienceTotals.Announcement(instanceId, playerConnectedRequest.Uuid));
                     }
 
                     initialInventoryContents = new InventoryResponse(
@@ -911,7 +915,8 @@ public sealed class BuildplateInstanceRequestHandler
 
         int newlyCollected = _adventureBackpacks.Add(instanceId, inventoryAddItemMessage.PlayerId, inventoryAddItemMessage.ItemId, inventoryAddItemMessage.Count, inventoryAddItemMessage.InstanceId);
 
-        await AdventureExperience.AwardCollectedAsync(_earthDB, Program.staticData, BuildplateInstancesManager.GetInstanceInfo(instanceId)?.Type, inventoryAddItemMessage.PlayerId, inventoryAddItemMessage.ItemId, newlyCollected, timestamp);
+        int collectedExperience = await AdventureExperience.AwardCollectedAsync(_earthDB, Program.staticData, BuildplateInstancesManager.GetInstanceInfo(instanceId)?.Type, inventoryAddItemMessage.PlayerId, inventoryAddItemMessage.ItemId, newlyCollected, timestamp);
+        await PublishAdventureExperience(_adventureExperienceTotals.Record(instanceId, inventoryAddItemMessage.PlayerId, collectedExperience, false));
 
         return true;
     }
@@ -1119,25 +1124,47 @@ public sealed class BuildplateInstanceRequestHandler
     }
 
     private async Task PublishAdventureChestLoot(string instanceId, AdventureChestLootMessage message)
+        => await PublishToInstanceQueues(instanceId, AdventureChestLootMessage.QueueNames(instanceId), AdventureChestLootMessage.EventType, Json.Serialize(message));
+
+    private async Task PublishAdventureExperience(AdventureExperienceMessage? message)
+    {
+        if (message is not null)
+        {
+            await PublishToInstanceQueues(message.InstanceId, AdventureExperienceMessage.QueueNames(message.InstanceId), AdventureExperienceMessage.EventType, Json.Serialize(message));
+        }
+    }
+
+    private async Task OnMobKilled(string playerId, string stat, int kills)
+    {
+        string? instanceId = _adventureBackpacks.FindInstanceId(playerId);
+        if (instanceId is null || !_statsSessions.IsOpen(instanceId, playerId))
+        {
+            return;
+        }
+
+        int points = await AdventureExperience.AwardKillsAsync(_earthDB, Program.staticData, BuildplateInstancesManager.GetInstanceInfo(instanceId)?.Type, playerId, stat, kills, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), _adventureExperienceTotals.RemainingKillExperience(instanceId, playerId));
+        await PublishAdventureExperience(_adventureExperienceTotals.Record(instanceId, playerId, points, true));
+    }
+
+    private async Task PublishToInstanceQueues(string instanceId, IEnumerable<string> queueNames, string eventType, string json)
     {
         if (_publisher is null)
         {
             return;
         }
 
-        string json = Json.Serialize(message);
-        foreach (string queueName in AdventureChestLootMessage.QueueNames(instanceId))
+        foreach (string queueName in queueNames)
         {
             try
             {
-                if (!await _publisher.PublishAsync(queueName, AdventureChestLootMessage.EventType, json))
+                if (!await _publisher.PublishAsync(queueName, eventType, json))
                 {
-                    Log.Warning("Could not publish the adventure chest loot of instance {InstanceId} on {QueueName}", instanceId, queueName);
+                    Log.Warning("Could not publish {EventType} of instance {InstanceId} on {QueueName}", eventType, instanceId, queueName);
                 }
             }
             catch (Exception exception)
             {
-                Log.Warning(exception, "Could not publish the adventure chest loot of instance {InstanceId} on {QueueName}", instanceId, queueName);
+                Log.Warning(exception, "Could not publish {EventType} of instance {InstanceId} on {QueueName}", eventType, instanceId, queueName);
             }
         }
     }

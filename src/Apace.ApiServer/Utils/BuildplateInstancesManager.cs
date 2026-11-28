@@ -12,6 +12,7 @@ public sealed class BuildplateInstancesManager
     private readonly SemaphoreSlim _requestSenderLock = new(1, 1);
     private readonly SemaphoreSlim _startLock = new(1, 1);
     public event Action<string>? InstanceStopped;
+    public event Action<string, string, int>? MobKilledByPlayer;
 
     private Subscriber _subscriber = null!;
     private RequestSender _requestSender = null!;
@@ -696,6 +697,10 @@ public sealed class BuildplateInstancesManager
                         if (notification is not null && !string.IsNullOrEmpty(notification.PlayerId) && PlayerStatsUtils.IsReportedStat(notification.Stat))
                         {
                             PlayerStatsUtils.AddAsync(notification.PlayerId, stats => PlayerStatsUtils.ApplyReported(stats, notification.Stat, notification.Amount), Program.DB).Forget();
+                        }
+                        else if (notification is not null && !string.IsNullOrEmpty(notification.PlayerId) && AdventureMobs.IsKillStat(notification.Stat))
+                        {
+                            MobKilledByPlayer?.Invoke(notification.PlayerId, notification.Stat, notification.Amount);
                         }
                     }
                     catch (Exception ex)

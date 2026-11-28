@@ -15,6 +15,14 @@ internal sealed class PlayerStatsSessions
         }
     }
 
+    public bool IsOpen(string instanceId, string playerId)
+    {
+        lock (_openSessions)
+        {
+            return _openSessions.Keys.Any(key => key.InstanceId == instanceId && string.Equals(key.PlayerId, playerId, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
     public int Close(string instanceId, string playerId, long nowMilliseconds)
     {
         long started;
