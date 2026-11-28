@@ -17,6 +17,12 @@ public sealed class Buildplates
     public IEnumerable<StaticBuidplate> ShopBuildplates => Directory.EnumerateFiles(Path.Combine(_directory, ShopDirectory))
         .Select(path => new StaticBuidplate(path));
 
+    public bool HasShopBuildplate(Guid id)
+    {
+        string name = id.ToString();
+        return ShopBuildplates.Any(buildplate => string.Equals(buildplate.Id, name, StringComparison.OrdinalIgnoreCase));
+    }
+
     public IEnumerable<StaticBuidplate> AdventureBuildplates
     {
         get

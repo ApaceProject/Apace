@@ -42,4 +42,10 @@ public sealed class StaticData
     public Buildplates Buildplates => _buildplates ??= new Buildplates(Path.Combine(Directory, "buildplates"));
 
     public Playfab Playfab => _playfab ??= new Playfab(Path.Combine(Directory, "playfab"));
+
+    public bool IsStocked(Playfab.Item item)
+        => item.Data is not Playfab.Item.BuildplateData data || Buildplates.HasShopBuildplate(data.Id);
+
+    public IEnumerable<string> StockedProductIds(IEnumerable<string> productIds)
+        => productIds.Where(id => !Guid.TryParse(id, out var guid) || !Playfab.Items.TryGetValue(guid, out var item) || IsStocked(item));
 }

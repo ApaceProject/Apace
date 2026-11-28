@@ -86,7 +86,7 @@ internal sealed class CatalogController : ApaceControllerBase
                     "persona_feet"
                 )
             ),
-            .. StaticData.Playfab.Items.Select(item => CIItemToItem(item.Value)),
+            .. StaticData.Playfab.Items.Values.Where(IsStocked).Select(CIItemToItem),
         ];
 
         // Bold Rabbit Feet item id — hardcoded above and required for the shop to
@@ -95,6 +95,17 @@ internal sealed class CatalogController : ApaceControllerBase
     }
 
     private static Guid BoldRabbitFeetItemId { get; }
+
+    private static bool IsStocked(CItem item)
+    {
+        if (StaticData.IsStocked(item))
+        {
+            return true;
+        }
+
+        Log.Warning($"Shop item {item.Id} ({item.Title}) has no buildplate world and is left out of the catalog");
+        return false;
+    }
 
     // ---------------------------------------------------------------------------
     // Built-in skin pack offers (code-defined fallback for missing staticdata)
@@ -1694,7 +1705,7 @@ internal sealed class CatalogController : ApaceControllerBase
                     layoutQuery.ColumnType is Apace.StaticData.Playfab.Tab.ColumnType.Square ? new object() : null,
                     layoutQuery.ColumnType is Apace.StaticData.Playfab.Tab.ColumnType.Grid ? new object() : null,
                     layoutQuery.Queries.Select(query => new Item.DisplayPropertiesR.Tab.ScreenLayoutQuery.Query(
-                        query.ProductIds,
+                        StaticData.StockedProductIds(query.ProductIds),
                         query.QueryContentTypes.Select(type => type.ToString()),
                         query.TopCount
                     )),

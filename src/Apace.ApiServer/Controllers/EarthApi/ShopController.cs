@@ -179,6 +179,12 @@ internal sealed class ShopController : ApaceControllerBase
             return null;
         }
 
+        if (!staticData.IsStocked(itemToPurchase))
+        {
+            Log.Warning($"Player {playerId} tried to purchase item '{itemId}' which has no buildplate world");
+            return null;
+        }
+
         int? playfabPrice = itemToPurchase.Data switch
         {
             Playfab.Item.BuildplateData data => data.Cost,
