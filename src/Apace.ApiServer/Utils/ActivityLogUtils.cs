@@ -9,12 +9,20 @@ public static class ActivityLogUtils
     {
         var getQuery = new EarthDB.Query(true);
         getQuery.Get("activityLog", playerId, typeof(ActivityLog));
+        getQuery.Get("playerStats", playerId, typeof(PlayerStats));
         getQuery.Then(results =>
         {
             ActivityLog activityLog = results.Get<ActivityLog>("activityLog");
+            PlayerStats playerStats = results.Get<PlayerStats>("playerStats");
+            var updateQuery = new EarthDB.Query(true);
+            if (!playerStats.LogSeeded)
+            {
+                PlayerStatsUtils.SeedFromActivityLog(playerStats, activityLog);
+                updateQuery.Update("playerStats", playerId, playerStats);
+            }
+
             activityLog.AddEntry(entry);
             activityLog.Prune();
-            var updateQuery = new EarthDB.Query(true);
             updateQuery.Update("activityLog", playerId, activityLog);
             return updateQuery;
         });

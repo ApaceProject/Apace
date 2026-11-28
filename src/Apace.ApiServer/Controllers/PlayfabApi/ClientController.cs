@@ -9,6 +9,7 @@ using Apace.DB;
 using ActivityLog = Apace.DB.Models.Player.ActivityLog;
 using ChallengeProgressVersion = Apace.ApiServer.Utils.ChallengeProgressVersion;
 using Journal = Apace.DB.Models.Player.Journal;
+using PlayerStats = Apace.DB.Models.Player.PlayerStats;
 
 namespace Apace.ApiServer.Controllers.PlayfabApi;
 
@@ -136,13 +137,23 @@ internal sealed partial class ClientController : ApaceControllerBase
             .Get("activityLog", token.Data.UserId, typeof(ActivityLog))
             .Get("challenges", token.Data.UserId, typeof(ChallengeProgressVersion))
             .Get("journal", token.Data.UserId, typeof(Journal))
+            .Get("playerStats", token.Data.UserId, typeof(PlayerStats))
             .ExecuteAsync(Program.DB, cancellationToken);
 
         ActivityLog activityLog = playerResults.Get<ActivityLog>("activityLog");
         ChallengeProgressVersion challengeProgress = playerResults.Get<ChallengeProgressVersion>("challenges");
         Journal journal = playerResults.Get<Journal>("journal");
 
-        var statistics = BuildPlayerStatistics(activityLog, challengeProgress, journal);
+        PlayerStats playerStats = playerResults.Get<PlayerStats>("playerStats");
+        if (!playerStats.LogSeeded)
+        {
+            await PlayerStatsUtils.SeedQuery(token.Data.UserId).ExecuteAsync(Program.DB, cancellationToken);
+            playerStats = (await new EarthDB.Query(false)
+                .Get("playerStats", token.Data.UserId, typeof(PlayerStats))
+                .ExecuteAsync(Program.DB, cancellationToken)).Get<PlayerStats>("playerStats");
+        }
+
+        var statistics = BuildPlayerStatistics(activityLog, challengeProgress, journal, playerStats);
 
         string[] requestedStatistics = request.StatisticNames is { Length: > 0 }
             ? request.StatisticNames
@@ -167,15 +178,14 @@ internal sealed partial class ClientController : ApaceControllerBase
     private static Dictionary<string, int> BuildPlayerStatistics(
         ActivityLog activityLog,
         ChallengeProgressVersion challengeProgress,
-        Journal journal)
+        Journal journal,
+        PlayerStats playerStats)
     {
         const string MobReferenceId = "1d981b84-a03a-451d-82a6-9bfe0fc885fb";
         const string BestDefenseReferenceId = "06eb0e50-b18d-43e8-9aad-422203ffdf28";
         const string PettingZooReferenceId = "6d01c0d0-2ac9-4549-be82-acd7f5631950";
         const string Season17CommonMobPettingZooReferenceId = "ccc1836f-ccda-4f33-8a4d-c42d8d366255";
 
-        int itemsCrafted = 0;
-        int itemsSmelted = 0;
         int tappablesFromLog = 0;
 
         foreach (ActivityLog.Entry entry in activityLog.Entries)
@@ -184,12 +194,6 @@ internal sealed partial class ClientController : ApaceControllerBase
             {
                 case ActivityLog.TappableEntry:
                     tappablesFromLog++;
-                    break;
-                case ActivityLog.CraftingCompletedEntry crafting:
-                    itemsCrafted += CountRewardItems(crafting.Rewards);
-                    break;
-                case ActivityLog.SmeltingCompletedEntry smelting:
-                    itemsSmelted += CountRewardItems(smelting.Rewards);
                     break;
             }
         }
@@ -204,18 +208,20 @@ internal sealed partial class ClientController : ApaceControllerBase
             challengeProgress.GetObjectiveProgress(Season17CommonMobPettingZooReferenceId),
         }.Max();
 
+        var counted = PlayerStatsUtils.ToStatistics(playerStats);
+
         var statistics = new Dictionary<string, int>()
         {
-            ["BlocksPlaced"] = 0,
+            ["BlocksPlaced"] = counted["BlocksPlaced"],
             ["BlocksCollected"] = blocksCollected,
-            ["Deaths"] = 0,
-            ["ItemsCrafted"] = itemsCrafted,
-            ["ItemsSmelted"] = itemsSmelted,
-            ["ToolsBroken"] = 0,
-            ["MobsKilled"] = 0,
-            ["BuildplateSeconds"] = 0,
-            ["SharedBuildplateViews"] = 0,
-            ["AdventuresPlayed"] = 0,
+            ["Deaths"] = counted["Deaths"],
+            ["ItemsCrafted"] = counted["ItemsCrafted"],
+            ["ItemsSmelted"] = counted["ItemsSmelted"],
+            ["ToolsBroken"] = counted["ToolsBroken"],
+            ["MobsKilled"] = counted["MobsKilled"],
+            ["BuildplateSeconds"] = counted["BuildplateSeconds"],
+            ["SharedBuildplateViews"] = counted["SharedBuildplateViews"],
+            ["AdventuresPlayed"] = counted["AdventuresPlayed"],
             ["TappablesCollected"] = tappablesCollected,
             ["MobsCollected"] = mobsCollected,
             ["ChallengesCompleted"] = challengeProgress.ClaimedChallengeIds?.Count ?? 0,
@@ -223,9 +229,6 @@ internal sealed partial class ClientController : ApaceControllerBase
 
         return statistics;
     }
-
-    private static int CountRewardItems(Apace.DB.Models.Common.Rewards rewards)
-        => rewards.Items.Values.Sum(count => Math.Max(0, count ?? 0));
 
     [HttpPost("WritePlayerEvent")]
     public ContentHttpResult WritePlayerEvent()

@@ -28,6 +28,7 @@ public sealed class BuildplateInstanceRequestHandler
     private readonly Publisher? _publisher;
     private readonly BrokenAdventureChests _brokenAdventureChests = new(TimeSpan.FromHours(2));
     private readonly AdventureBackpacks _adventureBackpacks = new();
+    private readonly PlayerStatsSessions _statsSessions = new();
     private static BuildplateInstancesManager BuildplateInstancesManager => Program.buildplateInstancesManager;
 
     private BuildplateInstanceRequestHandler(EarthDB earthDB, ObjectStoreClient objectStoreClient, Catalog catalog, AdventureChestBlocks? adventureChestBlocks, Publisher? publisher)
@@ -42,6 +43,7 @@ public sealed class BuildplateInstanceRequestHandler
     public static async Task<BuildplateInstanceRequestHandler> CreateAsync(EarthDB earthDB, EventBusClient eventBusClient, ObjectStoreClient objectStoreClient, Catalog catalog)
     {
         var buildplateInstanceRequestHandler = new BuildplateInstanceRequestHandler(earthDB, objectStoreClient, catalog, LoadAdventureChestBlocks(), await eventBusClient.AddPublisherAsync());
+        Program.buildplateInstancesManager.InstanceStopped += buildplateInstanceRequestHandler._statsSessions.CloseInstance;
 
         RequestHandler requestHandler = await eventBusClient.AddRequestHandlerAsync("buildplates", new RequestHandlerLister(
            async request =>
@@ -100,7 +102,7 @@ public sealed class BuildplateInstanceRequestHandler
                                    return null;
                                }
 
-                               PlayerConnectedResponse? playerConnectedResponse = await buildplateInstanceRequestHandler.HandlePlayerConnected(requestWithInstanceId.InstanceId, requestWithInstanceId.Request);
+                               PlayerConnectedResponse? playerConnectedResponse = await buildplateInstanceRequestHandler.HandlePlayerConnected(requestWithInstanceId.InstanceId, requestWithInstanceId.Request, request.Timestamp);
                                return playerConnectedResponse is not null ? Json.Serialize(playerConnectedResponse) : null;
                            }
                        case "playerDisconnected":
@@ -122,7 +124,7 @@ public sealed class BuildplateInstanceRequestHandler
                                    return null;
                                }
 
-                               bool? respawn = HandlePlayerDead(requestWithInstanceId.InstanceId, requestWithInstanceId.Request, request.Timestamp);
+                               bool? respawn = await buildplateInstanceRequestHandler.HandlePlayerDead(requestWithInstanceId.InstanceId, requestWithInstanceId.Request, request.Timestamp);
                                return respawn is not null ? Json.Serialize(respawn.Value) : null;
                            }
                        case "getInitialPlayerState":
@@ -500,7 +502,7 @@ public sealed class BuildplateInstanceRequestHandler
         }
     }
 
-    private async Task<PlayerConnectedResponse?> HandlePlayerConnected(string instanceId, PlayerConnectedRequest playerConnectedRequest)
+    private async Task<PlayerConnectedResponse?> HandlePlayerConnected(string instanceId, PlayerConnectedRequest playerConnectedRequest, long timestamp)
     {
         // TODO: check join code etc.
 
@@ -509,6 +511,14 @@ public sealed class BuildplateInstanceRequestHandler
         if (instanceInfo is null)
         {
             return null;
+        }
+
+        _statsSessions.Open(instanceId, playerConnectedRequest.Uuid, timestamp);
+
+        if (instanceInfo.Type is BuildplateInstancesManager.InstanceType.ENCOUNTER or BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE &&
+            _statsSessions.FirstAdventureVisit(instanceId, playerConnectedRequest.Uuid))
+        {
+            await PlayerStatsUtils.AddAsync(playerConnectedRequest.Uuid, stats => stats.AdventuresPlayed++, _earthDB);
         }
 
         InventoryResponse? initialInventoryContents;
@@ -605,6 +615,12 @@ public sealed class BuildplateInstanceRequestHandler
         if (instanceInfo is null)
         {
             return null;
+        }
+
+        int playedSeconds = _statsSessions.Close(instanceId, playerDisconnectedRequest.PlayerId, timestamp);
+        if (playedSeconds > 0)
+        {
+            await PlayerStatsUtils.AddAsync(playerDisconnectedRequest.PlayerId, stats => stats.BuildplateSeconds += playedSeconds, _earthDB);
         }
 
         // Persist the player's health for instance types that use health
@@ -729,13 +745,18 @@ public sealed class BuildplateInstanceRequestHandler
     }
 
 #pragma warning disable IDE0060 // Remove unused parameter
-    private static bool? HandlePlayerDead(string instanceId, string playerId, long currentTime)
+    private async Task<bool?> HandlePlayerDead(string instanceId, string playerId, long currentTime)
 #pragma warning restore IDE0060 // Remove unused parameter
     {
         BuildplateInstancesManager.InstanceInfo? instanceInfo = BuildplateInstancesManager.GetInstanceInfo(instanceId);
-        return instanceInfo is null
-            ? null
-            : instanceInfo.Type is BuildplateInstancesManager.InstanceType.BUILD or BuildplateInstancesManager.InstanceType.SHARED_BUILD;
+        if (instanceInfo is null)
+        {
+            return null;
+        }
+
+        await PlayerStatsUtils.AddAsync(playerId, stats => stats.Deaths++, _earthDB);
+
+        return instanceInfo.Type is BuildplateInstancesManager.InstanceType.BUILD or BuildplateInstancesManager.InstanceType.SHARED_BUILD;
     }
 
     private sealed record EffectInfo(

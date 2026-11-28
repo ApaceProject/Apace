@@ -536,6 +536,7 @@ internal sealed class WorkshopRouter : ApaceControllerBase
                     return new EarthDB.Query(true)
                         .Update("crafting", playerId, craftingSlots)
                         .Then(ActivityLogUtils.AddEntry(playerId, new ActivityLog.CraftingCompletedEntry(requestStartedOn, rewards.ToDBRewardsModel())))
+                        .Then(PlayerStatsUtils.AddQuery(playerId, stats => stats.ItemsCrafted += PlayerStatsUtils.CountRewardItems(rewards.ToDBRewardsModel())))
                         .Then(rewards.ToRedeemQuery(playerId, requestStartedOn, staticData));
                 })
                 .ExecuteAsync(earthDB, cancellationToken);
@@ -608,6 +609,7 @@ internal sealed class WorkshopRouter : ApaceControllerBase
                     return new EarthDB.Query(true)
                         .Update("smelting", playerId, smeltingSlots)
                         .Then(ActivityLogUtils.AddEntry(playerId, new ActivityLog.SmeltingCompletedEntry(requestStartedOn, rewards.ToDBRewardsModel())))
+                        .Then(PlayerStatsUtils.AddQuery(playerId, stats => stats.ItemsSmelted += PlayerStatsUtils.CountRewardItems(rewards.ToDBRewardsModel())))
                         .Then(rewards.ToRedeemQuery(playerId, requestStartedOn, staticData));
                 })
                 .ExecuteAsync(earthDB, cancellationToken);
@@ -683,6 +685,7 @@ internal sealed class WorkshopRouter : ApaceControllerBase
 
                     query.Update("crafting", playerId, craftingSlots).Update("inventory", playerId, inventory).Update("journal", playerId, journal);
                     query.Then(ActivityLogUtils.AddEntry(playerId, new ActivityLog.CraftingCompletedEntry(requestStartedOn, rewards.ToDBRewardsModel())), false);
+                    query.Then(PlayerStatsUtils.AddQuery(playerId, stats => stats.ItemsCrafted += PlayerStatsUtils.CountRewardItems(rewards.ToDBRewardsModel())), false);
                     query.Then(rewards.ToRedeemQuery(playerId, requestStartedOn, staticData), false);
 
                     return query;
@@ -778,6 +781,7 @@ internal sealed class WorkshopRouter : ApaceControllerBase
 
                     query.Update("smelting", playerId, smeltingSlots).Update("inventory", playerId, inventory).Update("journal", playerId, journal);
                     query.Then(ActivityLogUtils.AddEntry(playerId, new ActivityLog.SmeltingCompletedEntry(requestStartedOn, rewards.ToDBRewardsModel())), false);
+                    query.Then(PlayerStatsUtils.AddQuery(playerId, stats => stats.ItemsSmelted += PlayerStatsUtils.CountRewardItems(rewards.ToDBRewardsModel())), false);
                     query.Then(rewards.ToRedeemQuery(playerId, requestStartedOn, staticData), false);
 
                     return query;

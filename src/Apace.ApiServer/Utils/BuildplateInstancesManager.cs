@@ -11,6 +11,8 @@ public sealed class BuildplateInstancesManager
     private readonly EventBusClient _eventBusClient;
     private readonly SemaphoreSlim _requestSenderLock = new(1, 1);
     private readonly SemaphoreSlim _startLock = new(1, 1);
+    public event Action<string>? InstanceStopped;
+
     private Subscriber _subscriber = null!;
     private RequestSender _requestSender = null!;
 
@@ -622,6 +624,15 @@ public sealed class BuildplateInstancesManager
                         {
                             _guests.Remove(guest.Key);
                         }
+                    }
+
+                    try
+                    {
+                        InstanceStopped?.Invoke(instanceId);
+                    }
+                    catch (Exception exception)
+                    {
+                        Log.Warning(exception, "Instance stop listener failed for {InstanceId}", instanceId);
                     }
                 }
 
