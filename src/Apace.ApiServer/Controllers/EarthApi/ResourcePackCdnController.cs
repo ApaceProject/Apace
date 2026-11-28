@@ -52,39 +52,77 @@ internal sealed class ResourcePackController : ControllerBase
     internal static bool TryReadManifestVersion(string packPath, out string version)
     {
         version = "";
+        string sidecar = packPath + ".version";
         try
         {
-            using var outer = System.IO.Compression.ZipFile.OpenRead(packPath);
-            var inner = outer.GetEntry("genoa.mcpack");
-            if (inner is null)
+            var info = new FileInfo(packPath);
+            if (!info.Exists)
             {
                 return false;
             }
 
-            using var innerStream = inner.Open();
-            using var buffered = new MemoryStream();
-            innerStream.CopyTo(buffered);
-            buffered.Position = 0;
-            using var archive = new System.IO.Compression.ZipArchive(buffered);
-            var manifest = archive.GetEntry("manifest.json");
-            if (manifest is null)
+            string key = $"{info.Length}|{info.LastWriteTimeUtc.Ticks}";
+            if (System.IO.File.Exists(sidecar))
             {
-                return false;
+                string[] cached = System.IO.File.ReadAllLines(sidecar);
+                if (cached.Length == 2 && cached[0] == key && TryParseVersion(cached[1], out _))
+                {
+                    version = cached[1];
+                    return true;
+                }
             }
 
-            using var manifestStream = manifest.Open();
-            using var document = System.Text.Json.JsonDocument.Parse(manifestStream);
-            var numbers = document.RootElement.GetProperty("header").GetProperty("version").EnumerateArray().Select(element => element.GetInt32()).ToArray();
-            if (numbers.Length != 3)
+            string temp = Path.GetTempFileName();
+            try
             {
-                return false;
+                using (var outer = System.IO.Compression.ZipFile.OpenRead(packPath))
+                {
+                    var inner = outer.GetEntry("genoa.mcpack");
+                    if (inner is null)
+                    {
+                        return false;
+                    }
+
+                    using var innerStream = inner.Open();
+                    using var target = new FileStream(temp, FileMode.Create, FileAccess.Write);
+                    innerStream.CopyTo(target);
+                }
+
+                using var archive = System.IO.Compression.ZipFile.OpenRead(temp);
+                var manifest = archive.GetEntry("manifest.json");
+                if (manifest is null)
+                {
+                    return false;
+                }
+
+                using var manifestStream = manifest.Open();
+                using var document = System.Text.Json.JsonDocument.Parse(manifestStream);
+                var numbers = document.RootElement.GetProperty("header").GetProperty("version").EnumerateArray().Select(element => element.GetInt32()).ToArray();
+                if (numbers.Length != 3)
+                {
+                    return false;
+                }
+
+                version = $"{numbers[0]}.{numbers[1]}.{numbers[2]:00}";
+            }
+            finally
+            {
+                System.IO.File.Delete(temp);
             }
 
-            version = $"{numbers[0]}.{numbers[1]}.{numbers[2]:00}";
+            try
+            {
+                System.IO.File.WriteAllLines(sidecar, [key, version]);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+            }
+
             return true;
         }
-        catch (Exception exception) when (exception is IOException or InvalidDataException or System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
+            version = "";
             return false;
         }
     }

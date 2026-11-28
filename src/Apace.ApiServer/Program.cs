@@ -411,9 +411,13 @@ public static class Program
         }
 
         string packPath = Path.GetFullPath(Path.Combine(staticData.Directory, "resourcepacks/vanilla.zip"));
-        if (Controllers.EarthApi.ResourcePackController.TryReadManifestVersion(packPath, out string manifestVersion))
+        if (!Controllers.EarthApi.ResourcePackController.TryReadManifestVersion(packPath, out string manifestVersion))
         {
-            if (options.ResourcePackVersion is null)
+            Log.Warning($"Could not read the resource pack manifest at {packPath}, announcing version {ResourcePackVersion}");
+        }
+        else
+        {
+            if (!Controllers.EarthApi.ResourcePackController.TryParseVersion(options.ResourcePackVersion, out _))
             {
                 ResourcePackVersion = manifestVersion;
             }

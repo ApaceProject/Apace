@@ -224,32 +224,7 @@ internal sealed class BuildplatesController : ApaceControllerBase
     }
 
     private static async Task<string> GetFriendRowPreviewAsync(FriendRow row, CancellationToken cancellationToken)
-    {
-        if (row.Session is not { InstanceType: BuildplateInstancesManager.InstanceType.BUILD or BuildplateInstancesManager.InstanceType.PLAY } session)
-        {
-            return "";
-        }
-
-        try
-        {
-            Buildplates.Buildplate? buildplate = (await new EarthDB.Query(false)
-                .Get("buildplates", row.TargetId, typeof(Buildplates))
-                .ExecuteAsync(earthDB, cancellationToken)).Get<Buildplates>("buildplates").GetBuildplate(session.BuildplateId);
-            if (buildplate is null)
-            {
-                return "";
-            }
-
-            await using var objectStoreClient = await Program.GetObjectStoreClient();
-            byte[]? previewData = await objectStoreClient.GetAsync(buildplate.PreviewObjectId);
-            return previewData is null ? "" : Encoding.ASCII.GetString(previewData);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            Log.Warning(exception, $"Could not load the preview for friend row {row.Id}");
-            return "";
-        }
-    }
+        => (await LoadFriendPlateAsync(row, cancellationToken))?.Model ?? "";
 
     internal const string ActionDoneBody = "{\"namespace\":\"genoa\",\"code\":\"DistanceTooFar\",\"message\":\"\",\"customData\":{}}";
 

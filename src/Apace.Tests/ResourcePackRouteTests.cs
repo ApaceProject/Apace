@@ -53,11 +53,15 @@ public sealed class ResourcePackRouteTests
 
             Assert.True(ResourcePackController.TryReadManifestVersion(path, out string version));
             Assert.Equal("2026.1128.07", version);
+            Assert.True(File.Exists(path + ".version"));
+            Assert.True(ResourcePackController.TryReadManifestVersion(path, out string cached));
+            Assert.Equal("2026.1128.07", cached);
             Assert.False(ResourcePackController.TryReadManifestVersion(path + ".missing", out _));
         }
         finally
         {
             File.Delete(path);
+            File.Delete(path + ".version");
         }
     }
 
