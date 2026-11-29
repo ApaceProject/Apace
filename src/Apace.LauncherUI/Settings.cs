@@ -208,11 +208,11 @@ public sealed class Settings
     public bool? PersonaNoPacksPopupSuppressed { get; set; }
 
     /// <summary>
-    /// Suppresses the "no map provider key" popup at server start (the
-    /// ServerStatus page's "Never show again" button). Null/false = the popup
-    /// shows whenever tile rendering is enabled but the selected tile data
-    /// source's credential (MapTiler key / tile database connection string)
-    /// is missing.
+    /// Legacy no-op (kept only so old config files still parse): the map
+    /// provider key step at server start is REQUIRED now — the ServerStatus
+    /// popup can no longer be suppressed, it can only be satisfied by setting
+    /// the MapTiler API key / tile database connection string (or disabling
+    /// tile rendering) in Server Options → Map.
     /// </summary>
     public bool? MapKeyPopupSuppressed { get; set; }
 

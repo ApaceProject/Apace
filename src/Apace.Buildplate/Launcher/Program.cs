@@ -37,6 +37,9 @@ internal static class Program
 
         [Option("logger-url", Default = null, Required = false, HelpText = "Url to send logs to")]
         public string? LoggerUrl { get; set; }
+
+        [Option("javaLastSignal", Default = null, Required = false, HelpText = "Java-last start coordination (panel Start-All flow only): wait for this file to appear before starting the persistent Fabric server and bridge — the Apace panel writes it once every other component is up, so the java server always boots last. Without the argument the previous behavior applies (start right after the EULA gate).")]
+        public string? JavaLastSignalFile { get; set; }
     }
 #pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider declaring as nullable.
 
@@ -146,7 +149,63 @@ internal static class Program
                 await Task.Delay(TimeSpan.FromSeconds(2));
             }
 
-            Log.Information("Minecraft EULA accepted, starting the persistent Fabric server");
+            Log.Information("Minecraft EULA accepted");
+        }
+
+        var starter = new Starter(eventBusClient, options.EventBusConnectionString, options.PublicAddress, options.BridgePort);
+        var instanceManager = await InstanceManager.CreateAsync(eventBusClient, starter, options.PublicAddress, persistentProcessManager);
+
+        // Java-last start coordination (panel whole-stack start flow only,
+        // --javaLastSignal passed by the panel's ServerManager): hold the
+        // persistent Fabric server and bridge back until the panel signals
+        // that EVERY other component (event bus, object store, buildplate
+        // launcher, api server, tappables generator, tile renderer) is up, so
+        // the java server always boots LAST. Direct/manual launcher runs keep
+        // the previous behavior (start right after the EULA gate). Fail-open
+        // after a generous fallback timeout, so a panel that died mid-start
+        // cannot leave the java server down forever.
+        if (!string.IsNullOrWhiteSpace(options.JavaLastSignalFile))
+        {
+            const int fallbackTimeoutSeconds = 300;
+            const int progressLogSeconds = 30;
+
+            Log.Information("Java-last start coordination active — waiting for the panel start signal ({File})", options.JavaLastSignalFile);
+
+            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+            var lastProgressLog = TimeSpan.Zero;
+
+            while (!File.Exists(options.JavaLastSignalFile))
+            {
+                if (stopwatch.Elapsed >= TimeSpan.FromSeconds(fallbackTimeoutSeconds))
+                {
+                    Log.Error("Java-last start signal did not arrive within {Seconds}s — starting the persistent Fabric server anyway (the panel may have died mid-start)", fallbackTimeoutSeconds);
+                    break;
+                }
+
+                if (stopwatch.Elapsed - lastProgressLog >= TimeSpan.FromSeconds(progressLogSeconds))
+                {
+                    Log.Information("Still waiting for the panel start signal before starting the persistent Fabric server ({Elapsed:F0}s)", stopwatch.Elapsed.TotalSeconds);
+                    lastProgressLog = stopwatch.Elapsed;
+                }
+
+                await Task.Delay(TimeSpan.FromSeconds(1));
+            }
+
+            if (File.Exists(options.JavaLastSignalFile))
+            {
+                // Consume the signal so a later (re)started launcher never
+                // mistakes it for a fresh one.
+                try
+                {
+                    File.Delete(options.JavaLastSignalFile);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    Log.Warning(exception, "Could not delete the consumed java-last start signal {File}", options.JavaLastSignalFile);
+                }
+
+                Log.Information("Panel start signal received, starting the persistent Fabric server (java last)");
+            }
         }
 
         Log.Information("Starting persistent Fabric server");
@@ -154,9 +213,6 @@ internal static class Program
 
         Log.Information("Starting persistent bridge");
         await persistentProcessManager.StartBridgeAsync();
-
-        var starter = new Starter(eventBusClient, options.EventBusConnectionString, options.PublicAddress, options.BridgePort);
-        var instanceManager = await InstanceManager.CreateAsync(eventBusClient, starter, options.PublicAddress, persistentProcessManager);
 
         Console.CancelKeyPress += (sender, e) =>
         {

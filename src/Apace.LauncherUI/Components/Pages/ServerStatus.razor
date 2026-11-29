@@ -1,5 +1,7 @@
 @page "/ServerStatus"
 @rendermode InteractiveServer
+@using System.Net
+@using System.Net.Http
 @using System.Security.Claims
 @using Serilog
 @using Apace.LauncherUI.Utils
@@ -201,7 +203,7 @@
     <div class="row gap-2 mb-4">
         <div class="col">
             <button class="btn btn-success btn-lg w-100 d-flex flex-column align-items-center justify-content-center"
-                    disabled="@(IsButtonDisabled(Permissions.StartServer) || !ServerManager.CanStart)"
+                    disabled="@(IsButtonDisabled(Permissions.StartServer) || !ServerManager.CanStart || ServerManager.AnyComponentBusy || ServerManager.Status is not Apace.LauncherUI.ServerStatus.Offline || PersistentServerEula.DialogPending)"
                     @onclick="() => StartServer()">
                 <span style="font-size: 1.5rem;">▶</span>
                 <span style="font-size: 0.8rem;">Start All</span>
@@ -266,14 +268,28 @@
     <div class="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center"
          style="background: rgba(0,0,0,.55); z-index: 2000;">
         <div class="card shadow" style="max-width: 30rem; width: calc(100% - 2rem);">
-            <div class="card-header fw-bold">No map provider key</div>
+            <div class="card-header fw-bold">Map provider key required</div>
             <div class="card-body">
-                <p class="mb-0">@MapKeyPopupBody</p>
+                <p class="mb-2">@MapKeyPopupBody</p>
+                <p class="mb-0">This step is required and cannot be skipped: the start only proceeds once the selected tile data source is configured@(IsMapTilerSource ? " and the key passes the MapTiler check" : "").</p>
+                @if (_mapKeyCheckResult == MapKeyCheck.Rejected)
+                {
+                    <p class="mb-0 text-danger mt-2">MapTiler rejected the saved API key (HTTP error) — set a working key in Server Options → Map.</p>
+                }
+                @if (_mapKeyChecking)
+                {
+                    <p class="mb-0 text-muted mt-2">Checking the MapTiler API key…</p>
+                }
             </div>
             <div class="card-footer d-flex flex-wrap gap-2 justify-content-end">
+                @if (IsMapTilerSource)
+                {
+                    <button class="btn btn-outline-primary btn-sm" @onclick="CheckMapKeyFromPopup"
+                            disabled="@(_mapKeyChecking || string.IsNullOrWhiteSpace(Settings.Instance.MapTilerApiKey))">
+                        Check key
+                    </button>
+                }
                 <button class="btn btn-primary btn-sm" @onclick="GoToMapOptions">Take me there</button>
-                <button class="btn btn-outline-secondary btn-sm" @onclick="StartAnywayWithMapKey">Start anyway</button>
-                <button class="btn btn-outline-secondary btn-sm" @onclick="NeverShowMapKeyPopupAgainAndStart">Never show again</button>
             </div>
         </div>
     </div>
@@ -404,12 +420,37 @@
     // bar animates no matter who started the download.
     private bool _resourcePackDownloadRunning;
 
-    // "No map provider key" popup (mirrors the no-packs popup): set when a
-    // start action was requested but the tile renderer would crash on start
-    // because the selected provider's credential is missing. The pending
-    // action runs on "Start anyway" / "Never show again".
+    // "No map provider key" popup — the REQUIRED map-key step of the first
+    // start (order: EULA → map key → resource pack → skins/bundles). Set when
+    // a start action was requested but the selected tile data source has no
+    // usable credential; there is no skip/defer path any more — the start is
+    // parked until the key is set (and, for MapTiler, passes the API check on
+    // the next start or via the popup's "Check key" button).
     private bool _showMapKeyPopup;
     private Func<Task>? _pendingMapKeyStartAction;
+
+    // MapTiler key verification (same endpoint + semantics the Tile Renderer
+    // applies on boot: 2xx = key works, 408/429/5xx = transient/unreachable,
+    // any other 4xx = definitively rejected). The outcome is cached PER KEY
+    // VALUE for this page session, so a start is not re-verified on every
+    // click and a changed key is re-checked.
+    private enum MapKeyCheck
+    {
+        NotChecked,
+        Accepted,
+        Rejected,
+        Unreachable,
+    }
+
+    private static readonly HttpClient MapKeyHttpClient = new();
+    private string? _mapKeyCheckedKey;
+    private MapKeyCheck _mapKeyCheckResult = MapKeyCheck.NotChecked;
+    private bool _mapKeyChecking;
+
+    // "No packs enabled" popup — the LAST first-start prompt (after the map
+    // key and the resource pack). Informational only: "Take me there" drops
+    // the parked start, "Close" / "Never show again" continue it.
+    private Func<Task>? _pendingNoPacksStartAction;
 
     // Resource pack consent popup (outer start guard): set when a start was
     // requested while the pack is missing and not downloading — it asks for
@@ -450,6 +491,9 @@
         LogService.OnLogReceived += HandleUpdate;
         ServerManager.OnStatusChanged += HandleUpdate;
         PersistentServerEula.DialogClosed += HandleEulaDialogClosed;
+        // The EULA dialog open/close must also recompute the Start All button
+        // gating (the button is disabled while the dialog holds a start).
+        PersistentServerEula.StateChanged += HandleUpdate;
 
         // Poll EULA + resource pack prompt status every 2 seconds during server startup
         _eulaCheckTimer = new Timer(async _ =>
@@ -577,6 +621,7 @@
         LogService.OnLogReceived -= HandleUpdate;
         ServerManager.OnStatusChanged -= HandleUpdate;
         PersistentServerEula.DialogClosed -= HandleEulaDialogClosed;
+        PersistentServerEula.StateChanged -= HandleUpdate;
         _eulaCheckTimer?.Dispose();
         _statusRefreshTimer?.Dispose();
     }
@@ -592,27 +637,39 @@
         Log.Information("Component autostart on panel launch {State}", _autostartComponents ? "enabled" : "disabled");
     }
 
-    private async Task StartServer()
+    // First-start prompt order (each guard only shows when its condition
+    // holds, so on later starts everything passes through silently):
+    //   1. Minecraft EULA (app-wide EulaGateModal, OUTERMOST)
+    //   2. Map provider key — REQUIRED, cannot be skipped or deferred
+    //   3. Resource pack consent (two-phase download; a real Start is a
+    //      separate click once the pack is in place)
+    //   4. No skins/bundles selected — informational, LAST
+    private Task StartServer()
+        => RunWithEulaGate(() => RunWithMapKeyGuard(() => RunWithResourcePackConsent(() => RunWithNoPacksPopup(() => ServerManager.Start()))));
+
+    private Task RunWithNoPacksPopup(Func<Task> startAction)
     {
         // Nothing selected in the Marketplace Management pack picker (live
         // marketplace on): warn before starting — the offer would carry no
         // player-selected cosmetics. "Never show again" remembers the choice
-        // and starts; "Take me there" opens the pack picker; "Close" just
-        // dismisses (Start stays a conscious click).
+        // and starts; "Take me there" opens the pack picker (start dropped);
+        // "Close" just dismisses and starts (Start stays a conscious click).
         if ((Settings.Instance.LivePersonaCatalog ?? true)
             && Settings.Instance.PersonaDefaultPacks is not { Count: > 0 }
             && Settings.Instance.PersonaNoPacksPopupSuppressed != true)
         {
+            _pendingNoPacksStartAction = startAction;
             _showNoPacksPopup = true;
-            return;
+            return Task.CompletedTask;
         }
 
-        await RunWithEulaGate(() => RunWithResourcePackConsent(() => RunWithMapKeyGuard(() => ServerManager.Start())));
+        return startAction();
     }
 
     private void GoToMarketplace()
     {
         _showNoPacksPopup = false;
+        _pendingNoPacksStartAction = null;
         Navigation.NavigateTo("/Admin/PersonaPacks");
     }
 
@@ -621,13 +678,23 @@
         Settings.Instance.PersonaNoPacksPopupSuppressed = true;
         Settings.Instance.Save(Settings.DefaultPath);
         _showNoPacksPopup = false;
-        await RunWithEulaGate(() => RunWithResourcePackConsent(() => RunWithMapKeyGuard(() => ServerManager.Start())));
+        var startAction = _pendingNoPacksStartAction;
+        _pendingNoPacksStartAction = null;
+        if (startAction is not null)
+        {
+            await startAction();
+        }
     }
 
     private async Task CloseNoPacksPopupAndStart()
     {
         _showNoPacksPopup = false;
-        await RunWithEulaGate(() => RunWithResourcePackConsent(() => RunWithMapKeyGuard(() => ServerManager.Start())));
+        var startAction = _pendingNoPacksStartAction;
+        _pendingNoPacksStartAction = null;
+        if (startAction is not null)
+        {
+            await startAction();
+        }
     }
 
     // ── Minecraft EULA guard (OUTERMOST start guard, wraps the resource pack
@@ -722,37 +789,72 @@
         await startAction();
     }
 
-    // ── Map provider key guard (shared by every start entry point) ──
+    // ── Map provider key guard (REQUIRED step, shared by every start entry point) ──
     //
-    // When tile rendering is enabled and the selected tile data source's
-    // credential is missing, the Tile Renderer would crash right after start
-    // — so ask first. "Take me there" opens the map options tab (no start),
-    // "Start anyway" dismisses and runs the pending start action, "Never show
-    // again" remembers the choice and runs it.
-
+    // When tile rendering is enabled, the start only proceeds once the
+    // selected tile data source has a usable credential:
+    //   - MapTiler: the key must be set AND must pass the MapTiler API check
+    //     (same endpoint and status-code semantics the Tile Renderer itself
+    //     applies on boot — a rejected key would make it exit fatally). The
+    //     check runs once per key value; an unreachable API cannot verify the
+    //     key, so the start continues in that case (the Tile Renderer behaves
+    //     the same way: tiles fail to render until the API is reachable).
+    //   - PostgreSQL: the connection string must be non-empty.
+    //
+    // There is no "Start anyway" / "Never show again" any more: the popup can
+    // only be left via "Take me there" (Server Options → Map; the parked start
+    // is dropped, pressing Start again continues) or, for MapTiler, via
+    // "Check key" once the saved key verifies — which continues the parked
+    // start. Disabling tile rendering is the explicit way out of the step.
     private async Task RunWithMapKeyGuard(Func<Task> startAction)
     {
-        if (ShouldShowMapKeyPopup())
+        var settings = Settings.Instance;
+        string? mapTilerKey = (settings.TileDataSource ?? Settings.TileDataSourceE.MapTiler) == Settings.TileDataSourceE.MapTiler
+            ? settings.MapTilerApiKey
+            : null;
+
+        // Invalidate the cached check outcome when the key changed.
+        if (_mapKeyCheckedKey != mapTilerKey)
         {
-            _pendingMapKeyStartAction = startAction;
-            _showMapKeyPopup = true;
+            _mapKeyCheckedKey = mapTilerKey;
+            _mapKeyCheckResult = MapKeyCheck.NotChecked;
+        }
+
+        if (settings.EnableTileRenderingLabel != false
+            && !string.IsNullOrWhiteSpace(mapTilerKey)
+            && _mapKeyCheckResult is MapKeyCheck.NotChecked)
+        {
+            _mapKeyChecking = true;
+            StateHasChanged();
+            try
+            {
+                _mapKeyCheckResult = await CheckMapTilerKeyAsync(mapTilerKey);
+            }
+            finally
+            {
+                _mapKeyChecking = false;
+            }
+        }
+
+        if (!ShouldShowMapKeyPopup())
+        {
+            await startAction();
             return;
         }
 
-        await startAction();
+        _pendingMapKeyStartAction = startAction;
+        _showMapKeyPopup = true;
     }
 
-    private static bool ShouldShowMapKeyPopup()
+    private bool ShouldShowMapKeyPopup()
     {
         var settings = Settings.Instance;
 
-        if (settings.MapKeyPopupSuppressed == true)
-        {
-            return false;
-        }
-
         // Same condition the ServerManager uses to decide whether the Tile
-        // Renderer component starts at all (null = enabled by default).
+        // Renderer component starts at all (null = enabled by default) — with
+        // tile rendering disabled no map key is needed. Note: the old
+        // MapKeyPopupSuppressed flag is intentionally NOT honored any more —
+        // the map key step is required.
         if (settings.EnableTileRenderingLabel == false)
         {
             return false;
@@ -760,16 +862,93 @@
 
         return (settings.TileDataSource ?? Settings.TileDataSourceE.MapTiler) switch
         {
-            Settings.TileDataSourceE.MapTiler => string.IsNullOrWhiteSpace(settings.MapTilerApiKey),
+            Settings.TileDataSourceE.MapTiler => string.IsNullOrWhiteSpace(settings.MapTilerApiKey)
+                || _mapKeyCheckResult is MapKeyCheck.Rejected,
             Settings.TileDataSourceE.PostgreSQL => string.IsNullOrWhiteSpace(settings.TileDatabaseConnectionString),
             _ => false,
         };
     }
 
+    private bool IsMapTilerSource
+        => (Settings.Instance.TileDataSource ?? Settings.TileDataSourceE.MapTiler) == Settings.TileDataSourceE.MapTiler;
+
     private string MapKeyPopupBody
-        => (Settings.Instance.TileDataSource ?? Settings.TileDataSourceE.MapTiler) == Settings.TileDataSourceE.MapTiler
-            ? "Map tiles need a MapTiler API key (free at maptiler.com). Without it the tile renderer will crash on start."
-            : "Map tiles need a PostgreSQL tile database. Without a connection string the tile renderer will crash on start.";
+        => IsMapTilerSource
+            ? "Map tiles need a MapTiler API key (free at maptiler.com). Without a working key the tile renderer will exit on start."
+            : "Map tiles need a PostgreSQL tile database. Without a connection string the tile renderer will exit on start.";
+
+    // One MapTiler API probe with a 10 s timeout. 2xx = the key works;
+    // 408/429/5xx (and unreachable) are transient; any other 4xx is a
+    // definitive rejection.
+    private static async Task<MapKeyCheck> CheckMapTilerKeyAsync(string key)
+    {
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var response = await MapKeyHttpClient.GetAsync(
+                $"https://api.maptiler.com/tiles/v3/tiles.json?key={Uri.EscapeDataString(key)}", timeout.Token);
+
+            if (response.IsSuccessStatusCode)
+            {
+                Log.Information("MapTiler API key check passed");
+                return MapKeyCheck.Accepted;
+            }
+
+            if (response.StatusCode is HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests
+                || (int)response.StatusCode >= 500)
+            {
+                Log.Warning("MapTiler API key check could not run (transient HTTP {StatusCode}) — continuing", (int)response.StatusCode);
+                return MapKeyCheck.Unreachable;
+            }
+
+            Log.Warning("MapTiler API key check failed: the key was rejected (HTTP {StatusCode})", (int)response.StatusCode);
+            return MapKeyCheck.Rejected;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        {
+            Log.Warning(exception, "Could not reach the MapTiler API to verify the map key — continuing (the tile renderer treats this the same way)");
+            return MapKeyCheck.Unreachable;
+        }
+    }
+
+    // Popup "Check key": re-runs the MapTiler probe against the SAVED key.
+    // When it passes, the guard is satisfied and the parked start continues.
+    private async Task CheckMapKeyFromPopup()
+    {
+        var key = Settings.Instance.MapTilerApiKey;
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return;
+        }
+
+        _mapKeyCheckedKey = key;
+        _mapKeyChecking = true;
+        StateHasChanged();
+        MapKeyCheck result;
+        try
+        {
+            result = await CheckMapTilerKeyAsync(key);
+            _mapKeyCheckResult = result;
+        }
+        finally
+        {
+            _mapKeyChecking = false;
+        }
+
+        if (result is MapKeyCheck.Accepted && _showMapKeyPopup)
+        {
+            _showMapKeyPopup = false;
+            var startAction = _pendingMapKeyStartAction;
+            _pendingMapKeyStartAction = null;
+            if (startAction is not null)
+            {
+                await startAction();
+                return;
+            }
+        }
+
+        StateHasChanged();
+    }
 
     private void GoToMapOptions()
     {
@@ -778,29 +957,11 @@
         Navigation.NavigateTo("/Admin/ServerOptions?tab=map");
     }
 
-    private async Task StartAnywayWithMapKey()
-    {
-        _showMapKeyPopup = false;
-        var startAction = _pendingMapKeyStartAction;
-        _pendingMapKeyStartAction = null;
-        if (startAction is not null)
-        {
-            await startAction();
-        }
-    }
-
-    private async Task NeverShowMapKeyPopupAgainAndStart()
-    {
-        Settings.Instance.MapKeyPopupSuppressed = true;
-        Settings.Instance.Save(Settings.DefaultPath);
-        await StartAnywayWithMapKey();
-    }
-
     private async Task StopServer()
         => await ServerManager.Stop();
 
     private async Task RestartServer()
-        => await RunWithEulaGate(() => RunWithResourcePackConsent(() => RunWithMapKeyGuard(() => ServerManager.Restart())));
+        => await RunWithEulaGate(() => RunWithMapKeyGuard(() => RunWithResourcePackConsent(() => ServerManager.Restart())));
 
     private async Task KillAll()
     {
@@ -896,7 +1057,7 @@
         => _resourcePackDownloadJustFinished = false;
 
     private async Task StartComponent(string exeName)
-        => await RunWithEulaGate(() => RunWithResourcePackConsent(() => RunWithMapKeyGuard(() => ServerManager.StartComponents(exeName))));
+        => await RunWithEulaGate(() => RunWithMapKeyGuard(() => RunWithResourcePackConsent(() => ServerManager.StartComponents(exeName))));
 
     private bool HasPermission(string permission)
         => _user?.HasPermission(permission) ?? false;

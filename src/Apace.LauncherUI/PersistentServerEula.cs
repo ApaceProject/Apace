@@ -20,7 +20,11 @@ namespace Apace.LauncherUI;
 ///  - Accepting writes "eula=true" into the file (directory is created when
 ///    missing), so the state persists across panel restarts and the check
 ///    becomes a cheap file read — the dialog is never shown again until the
-///    file disappears.
+///    file disappears. ONE acceptance must satisfy EVERY gate, so
+///    <see cref="Accept"/> also syncs "eula=true" into the legacy
+///    <see cref="TemplateEulaFilePath"/> (the old FileChecker gate) when that
+///    file already exists — otherwise the old "Server eula not accepted"
+///    prompt and its yellow banner would re-arm on every start.
 ///  - Declining (and closing the dialog) aborts the start: nothing is spawned.
 ///
 /// The dialog is rendered app-wide (App.razor), so it also covers the Android
@@ -42,6 +46,19 @@ internal static class PersistentServerEula
     /// </summary>
     public static string EulaFilePath { get; } =
         Path.GetFullPath(Path.Combine(Program.PersistentFabricDir, "eula.txt"));
+
+    /// <summary>
+    /// The eula.txt of the legacy server template directory
+    /// (<c>staticdata/server_template_dir</c>) — the file the old
+    /// <c>FileChecker</c> first-run bootstrap flow waits on. ONE acceptance
+    /// must satisfy EVERY gate, so <see cref="Accept"/> syncs "eula=true" into
+    /// it whenever it already exists. On a pristine install it does not exist
+    /// yet and is deliberately NOT created here: FileChecker's bootstrap run
+    /// (which pre-downloads the server files into the template) has to create
+    /// it first, and FileChecker itself then syncs the acceptance into it.
+    /// </summary>
+    public static string TemplateEulaFilePath { get; } =
+        Path.GetFullPath(Path.Combine(Program.StaticDataDir, "server_template_dir", "eula.txt"));
 
     /// <summary>
     /// Cheap stat + read check (safe for polling): true only when eula.txt
@@ -111,8 +128,9 @@ internal static class PersistentServerEula
     }
 
     /// <summary>
-    /// Persists the acceptance ("eula=true", directory created when missing)
-    /// and closes the dialog as accepted.
+    /// Persists the acceptance ("eula=true", directory created when missing),
+    /// syncs it into the legacy FileChecker template gate (see
+    /// <see cref="TemplateEulaFilePath"/>) and closes the dialog as accepted.
     /// </summary>
     public static void Accept()
     {
@@ -130,7 +148,33 @@ internal static class PersistentServerEula
             Log.Logger.Error(exception, "Could not write the Minecraft EULA acceptance to {Path}", EulaFilePath);
         }
 
+        SyncTemplateEula();
+
         CompleteDialog(true);
+    }
+
+    /// <summary>
+    /// Writes "eula=true" into the legacy template eula.txt when it already
+    /// exists, so the old FileChecker gate never re-arms after the panel
+    /// acceptance ("Server eula not accepted" + its yellow banner used to come
+    /// back on every start because accepting the dialog only wrote the
+    /// persistent file). Best effort: FileChecker's own gate re-syncs the file
+    /// during its start flow when the write fails here.
+    /// </summary>
+    private static void SyncTemplateEula()
+    {
+        try
+        {
+            if (File.Exists(TemplateEulaFilePath))
+            {
+                File.WriteAllText(TemplateEulaFilePath, "eula=true\n");
+                Log.Logger.Information("Minecraft EULA acceptance synced into the server template ({Path})", TemplateEulaFilePath);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Log.Logger.Warning(exception, "Could not sync the Minecraft EULA acceptance into {Path} — FileChecker will retry during the next start", TemplateEulaFilePath);
+        }
     }
 
     /// <summary>Closes the dialog as declined — the caller aborts the start.</summary>

@@ -72,6 +72,15 @@ public sealed class ServerManager : IDisposable
     public bool CanRestart => Status is not (ServerStatus.Stopping or ServerStatus.Offline);
     public bool CanStop => Status is not (ServerStatus.Stopping or ServerStatus.Offline);
 
+    /// <summary>
+    /// True while ANY component is starting, online or stopping — the whole
+    /// start flow is busy then. The panel's "Start All" button is disabled in
+    /// that state (a start is only allowed from a fully Offline stack), and
+    /// the property is recomputed on every component state change because the
+    /// UI re-renders on <see cref="OnStatusChanged"/> and the page timers.
+    /// </summary>
+    public bool AnyComponentBusy => Components.Any(c => c.Status is ServerStatus.Starting or ServerStatus.Online or ServerStatus.Stopping);
+
     public IReadOnlyList<ServerComponent> Components { get; }
 
     private readonly Lock _statusLock = new Lock();
@@ -863,6 +872,10 @@ public sealed class ServerManager : IDisposable
 
         RefreshComponentStatuses(preserveCurrentStatus: true);
 
+        // Java-last coordination: clear a stale start signal so a (re)starting
+        // Buildplate Launcher never sees one left over from a previous flow.
+        TryDeleteJavaStartSignal(logger);
+
         foreach (var comp in Components)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -889,7 +902,16 @@ public sealed class ServerManager : IDisposable
             comp.Status = ServerStatus.Starting;
             OnStatusChanged?.Invoke();
 
-            var process = comp.StartAction(settings, logger);
+            // Java-last coordination: in this whole-stack start flow (Start
+            // All / Restart / autostart) the Buildplate Launcher is told to
+            // defer spawning the persistent Fabric java server and its bridge
+            // until the signal file below is written, so the java server
+            // always boots LAST. Per-component starts, page-level wake flows
+            // and crash restarts launch it without the flag (previous
+            // behavior) — the java-last rule applies to the full stack start.
+            var process = comp.ExeName == BuildplateLauncher.ExeName
+                ? BuildplateLauncher.Run(settings, logger, waitForStartAllSignal: true)
+                : comp.StartAction(settings, logger);
             if (comp.StartupDelayMs > 0)
             {
                 await Task.Delay(comp.StartupDelayMs, cancellationToken);
@@ -917,6 +939,13 @@ public sealed class ServerManager : IDisposable
 
             OnStatusChanged?.Invoke();
         }
+
+        // Every component is up (the process-level readiness check the manager
+        // already uses waited between the sequential steps above) — signal the
+        // deferred Buildplate Launcher to start the java server, so it always
+        // boots LAST: Event bus → Object store → Buildplate launcher → API
+        // server → Tappables generator → Tile renderer → Java server.
+        SignalJavaServerStart(logger);
 
         await WaitForJavaServerReadyAsync(logger, cancellationToken);
         logger.Information("Waiting for programs to stabilize");
@@ -1117,6 +1146,53 @@ public sealed class ServerManager : IDisposable
             }
 
             await Task.Delay(1000, cancellationToken);
+        }
+    }
+
+    // ── Java-last signal (Start-All java server ordering) ──
+    //
+    // In the whole-stack start flow the Buildplate Launcher is started with
+    // --javaLastSignal (see BuildplateLauncher.Run) and holds its persistent
+    // Fabric java server (and bridge) back until this file appears. The file
+    // is written here once every component has been started and passed the
+    // existing process-up readiness wait, so the boot order is strictly
+    // Event bus → Object store → Buildplate launcher → API server → Tappables
+    // generator → Tile renderer → Java server (last). The launcher deletes the
+    // file when it consumes it, and the flow deletes a stale one up front.
+
+    private static void TryDeleteJavaStartSignal(Serilog.ILogger logger)
+    {
+        try
+        {
+            if (File.Exists(BuildplateLauncher.JavaStartSignalPath))
+            {
+                File.Delete(BuildplateLauncher.JavaStartSignalPath);
+                logger.Debug("Deleted the stale java-last start signal {Path}", BuildplateLauncher.JavaStartSignalPath);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Best effort: the launcher's fallback timeout (5 min) covers a
+            // signal that can never arrive because the file could not be
+            // cleared or written.
+            logger.Warning(exception, "Could not delete the stale java-last start signal {Path}", BuildplateLauncher.JavaStartSignalPath);
+        }
+    }
+
+    private static void SignalJavaServerStart(Serilog.ILogger logger)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(BuildplateLauncher.JavaStartSignalPath)!);
+            File.WriteAllText(BuildplateLauncher.JavaStartSignalPath, DateTime.UtcNow.ToString("O"));
+            logger.Information("All components are up — signaling the Buildplate Launcher to start the java server last ({Path})", BuildplateLauncher.JavaStartSignalPath);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Fail-open: the launcher stops waiting after its fallback timeout
+            // and boots the java server anyway (the stack start itself is not
+            // blocked by the ordering signal).
+            logger.Warning(exception, "Could not write the java-last start signal {Path} — the Buildplate Launcher will start the java server after its fallback timeout", BuildplateLauncher.JavaStartSignalPath);
         }
     }
 

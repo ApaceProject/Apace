@@ -13,7 +13,15 @@ internal static class FileChecker
 {
     private static readonly HttpClient httpClient = new();
 
-    // EULA acceptance mechanism — exposed to panel UI
+    // EULA acceptance mechanism — exposed to panel UI.
+    //
+    // The panel's Minecraft EULA gate (PersistentServerEula, the app-wide
+    // dialog) is THE acceptance state: Accept() writes the persistent server's
+    // eula.txt and syncs the template file below, and the wait loop in
+    // CheckAsync treats PersistentServerEula.IsAccepted as satisfied. This
+    // banner (armed only by the legacy template flow) is therefore a fallback
+    // that effectively never re-arms once the panel dialog was accepted —
+    // ONE acceptance satisfies BOTH files.
     private static TaskCompletionSource? _eulaTcs;
     private static string? _eulaPath;
     public static bool EulaPending => _eulaTcs is not null && !_eulaTcs.Task.IsCompleted;
@@ -21,11 +29,11 @@ internal static class FileChecker
 
     public static void AcceptEula()
     {
-        if (_eulaPath is not null && File.Exists(_eulaPath))
-        {
-            File.WriteAllText(_eulaPath, "eula=true");
-            _eulaTcs?.TrySetResult();
-        }
+        // Route through the shared gate so this button persists the acceptance
+        // everywhere (persistent_fabric/eula.txt + the template file when it
+        // exists), not just into the template file.
+        PersistentServerEula.Accept();
+        _eulaTcs?.TrySetResult();
     }
 
     // Resource pack prompt mechanism — exposed to panel UI.
@@ -296,22 +304,60 @@ internal static class FileChecker
 
             if (File.Exists(eulaPath) && !(await File.ReadAllTextAsync(eulaPath, cancellationToken)).Contains("eula=true", StringComparison.OrdinalIgnoreCase))
             {
-                logger.Information($"Server eula not accepted, use the panel button or open '{eulaPath}' and set 'eula=true'");
-                logger.Information("Waiting for EULA acceptance...");
-
-                _eulaPath = eulaPath;
-                _eulaTcs = new TaskCompletionSource();
-
-                while (!(await File.ReadAllTextAsync(eulaPath, cancellationToken)).Contains("eula=true", StringComparison.OrdinalIgnoreCase))
+                // ONE acceptance satisfies EVERY gate: the panel's Minecraft
+                // EULA dialog (PersistentServerEula) also covers this legacy
+                // template gate — sync "eula=true" into the file and skip the
+                // old wait (previously the "Server eula not accepted" log line
+                // and the yellow banner re-armed on EVERY start because the
+                // dialog only wrote the persistent server's eula.txt).
+                if (PersistentServerEula.IsAccepted)
                 {
-                    var delay = Task.Delay(1000, cancellationToken);
-                    await Task.WhenAny(delay, _eulaTcs.Task);
-                    if (_eulaTcs.Task.IsCompleted)
-                        break;
+                    logger.Information("Server template eula not accepted ({Path}) — the Minecraft EULA was accepted in the panel, syncing 'eula=true'", eulaPath);
+                    try
+                    {
+                        File.WriteAllText(eulaPath, "eula=true");
+                    }
+                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                    {
+                        logger.Warning(exception, "Could not sync the Minecraft EULA acceptance into {Path} — continuing, the panel acceptance still covers this gate", eulaPath);
+                    }
                 }
+                else
+                {
+                    logger.Information($"Server eula not accepted, use the panel button or open '{eulaPath}' and set 'eula=true'");
+                    logger.Information("Waiting for EULA acceptance...");
 
-                _eulaTcs = null;
-                _eulaPath = null;
+                    _eulaPath = eulaPath;
+                    _eulaTcs = new TaskCompletionSource();
+
+                    while (!(await File.ReadAllTextAsync(eulaPath, cancellationToken)).Contains("eula=true", StringComparison.OrdinalIgnoreCase))
+                    {
+                        // Acceptance through the panel's Minecraft EULA dialog
+                        // (which can open at any moment, app-wide) satisfies
+                        // this gate as well.
+                        if (PersistentServerEula.IsAccepted)
+                        {
+                            try
+                            {
+                                File.WriteAllText(eulaPath, "eula=true");
+                            }
+                            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                            {
+                                logger.Warning(exception, "Could not sync the Minecraft EULA acceptance into {Path}", eulaPath);
+                            }
+
+                            break;
+                        }
+
+                        var delay = Task.Delay(1000, cancellationToken);
+                        await Task.WhenAny(delay, _eulaTcs.Task);
+                        if (_eulaTcs.Task.IsCompleted)
+                            break;
+                    }
+
+                    _eulaTcs = null;
+                    _eulaPath = null;
+                }
 
                 logger.Information("Running server to download/generate rest of the files, close it after it starts up");
 
