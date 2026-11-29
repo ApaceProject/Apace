@@ -537,7 +537,7 @@ public static class Program
                 {
                     string name = adventuresConfig.GetBuildplateName(buildplate.Id) ?? buildplate.Id;
                     using var buildplateData = buildplate.OpenRead();
-                    return await importer.ImportTemplateAsync(buildplate.Id, $"[ADVENTURE] {name}", buildplateData, requirePreview: true);
+                    return (await importer.ImportTemplateAsync(buildplate.Id, $"[ADVENTURE] {name}", buildplateData, requirePreview: true)).Stored;
                 },
                 12,
                 TimeSpan.FromSeconds(5));

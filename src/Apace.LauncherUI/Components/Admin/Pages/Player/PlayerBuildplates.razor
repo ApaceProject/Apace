@@ -513,7 +513,7 @@ _playerPageSize));
             string? searchFilter = string.IsNullOrWhiteSpace(_searchTerm) ? null : _searchTerm;
 
             var results = await new EarthDB.ObjectQuery(false)
-                .SearchBuildplates(out var searchArguments, true, true, skip: skip, take: _pageSize, name: searchFilter?.Trim())
+                .SearchBuildplates(out var searchArguments, true, true, skip: skip, take: _pageSize, name: searchFilter?.Trim(), newestFirst: true)
                 .ExecuteAsync(earthDB, default);
 
             var (buildplates, buildplatesCount, totalCount) = results.GetBuildplates(searchArguments);

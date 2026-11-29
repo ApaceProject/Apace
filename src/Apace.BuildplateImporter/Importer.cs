@@ -14,6 +14,15 @@ using Apace.ObjectStore.Client;
 
 namespace Apace.BuildplateImporter;
 
+// Outcome of one template import: whether the row was stored and whether the
+// event-bus preview generation produced a preview. Preview failure is not a
+// storage failure — the row is stored with an empty preview object and the UI
+// surfaces the missing preview so it can be regenerated from the panel.
+public readonly record struct ImportResult(bool Stored, bool PreviewGenerated)
+{
+    public static implicit operator bool(ImportResult result) => result.Stored;
+}
+
 public sealed class Importer : IAsyncDisposable
 {
     public readonly EarthDB EarthDB;
@@ -29,23 +38,25 @@ public sealed class Importer : IAsyncDisposable
         Logger = logger;
     }
 
-    public async Task<bool> ImportTemplateAsync(string templateId, string name, Stream stream, bool requirePreview = false, CancellationToken cancellationToken = default)
+    public async Task<ImportResult> ImportTemplateAsync(string templateId, string name, Stream stream, bool requirePreview = false, CancellationToken cancellationToken = default)
     {
         var worldData = await WorldData.LoadFromZipAsync(stream, Logger, cancellationToken);
 
         if (worldData is null)
         {
-            return false;
+            return new ImportResult(false, false);
         }
 
         byte[] preview = await GeneratePreview(worldData);
 
         if (requirePreview && preview.Length == 0)
         {
-            return false;
+            return new ImportResult(false, false);
         }
 
-        return await StoreTemplate(templateId, name, preview, worldData, cancellationToken);
+        bool stored = await StoreTemplate(templateId, name, preview, worldData, cancellationToken);
+
+        return new ImportResult(stored, preview.Length > 0);
     }
 
     public async Task<byte[]?> RegenerateTemplatePreviewAsync(string templateId, CancellationToken cancellationToken = default)
@@ -99,6 +110,15 @@ public sealed class Importer : IAsyncDisposable
         worldData = worldData with { Size = template.Size, Offset = template.Offset, Night = template.Night, };
 
         byte[] preview = await GeneratePreview(worldData);
+
+        if (preview.Length == 0)
+        {
+            // Preview generation failed (preview generator not answering on the
+            // event bus). Fail the regeneration instead of overwriting whatever
+            // preview the template still has with an empty object.
+            Logger.Error($"Could not generate preview for template '{templateId}' — keeping the existing preview");
+            return null;
+        }
 
         string? newPreviewObjectId = await ObjectStoreClient.StoreAsync(preview);
         if (newPreviewObjectId is null)
@@ -258,7 +278,7 @@ public sealed class Importer : IAsyncDisposable
 
         byte[]? preview = await ObjectStoreClient.GetAsync(template.PreviewObjectId);
 
-        if (preview is null)
+        if (preview is null || preview.Length == 0)
         {
             Logger.Warning($"Could not get preview for template buildplate {templateId}");
             preview = await GeneratePreview(new WorldData(serverData, template.Size, template.Offset, template.Night));
@@ -328,6 +348,15 @@ public sealed class Importer : IAsyncDisposable
         worldData = worldData with { Size = buildplate.Size, Offset = buildplate.Offset, Night = buildplate.Night, };
 
         byte[] preview = await GeneratePreview(worldData);
+
+        if (preview.Length == 0)
+        {
+            // Preview generation failed (preview generator not answering on the
+            // event bus). Fail the regeneration instead of overwriting whatever
+            // preview the buildplate still has with an empty object.
+            Logger.Error($"Could not generate preview for player buildplate '{buildplateId}' — keeping the existing preview");
+            return false;
+        }
 
         string? newPreviewObjectId = await ObjectStoreClient.StoreAsync(preview);
         if (newPreviewObjectId is null)
@@ -551,7 +580,7 @@ public sealed class Importer : IAsyncDisposable
                 _ => 33,
             };
 
-            template = new TemplateBuildplate(name, worldData.Size, worldData.Offset, scale, worldData.Night, serverDataObjectId, previewObjectId);
+            template = new TemplateBuildplate(name, worldData.Size, worldData.Offset, scale, worldData.Night, serverDataObjectId, previewObjectId, LastModified: DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
 
             try
             {

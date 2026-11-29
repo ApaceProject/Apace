@@ -494,7 +494,7 @@ public sealed class EarthDB : IDisposable
 
         private sealed record ThenFunctionEntry(Func<ObjectResults, ObjectQuery> Function, bool ReplaceResults);
 
-        public readonly record struct SearchArguments(bool IncludeValues, bool GetTotalCount, int? Skip = null, int? Take = null, Dictionary<string, MatchValue>? MatchJson = null);
+        public readonly record struct SearchArguments(bool IncludeValues, bool GetTotalCount, int? Skip = null, int? Take = null, Dictionary<string, MatchValue>? MatchJson = null, bool NewestFirst = false);
 
         public readonly record struct MatchValue(string Value, MatchType Type);
 
@@ -566,7 +566,7 @@ public sealed class EarthDB : IDisposable
             return this;
         }
 
-        public ObjectQuery SearchBuildplates(out SearchArguments arguments, bool includeValues, bool getTotalCount, int? skip = null, int? take = null, string? name = null)
+        public ObjectQuery SearchBuildplates(out SearchArguments arguments, bool includeValues, bool getTotalCount, int? skip = null, int? take = null, string? name = null, bool newestFirst = false)
         {
             Dictionary<string, MatchValue>? matchJson = null;
             if (!string.IsNullOrWhiteSpace(name))
@@ -575,7 +575,7 @@ public sealed class EarthDB : IDisposable
                 matchJson.Add("$.name", new MatchValue($"%{name}%", MatchType.Like));
             }
 
-            arguments = new SearchArguments(includeValues, getTotalCount, skip, take, matchJson);
+            arguments = new SearchArguments(includeValues, getTotalCount, skip, take, matchJson, newestFirst);
 
             return SearchBuildplatesInternal(arguments);
         }
@@ -748,7 +748,20 @@ public sealed class EarthDB : IDisposable
                     }
 
                     sqlBuilder.AppendLine(CultureInfo.InvariantCulture, $"SELECT {columns} FROM {entry.Table} {whereSql}");
-                    sqlBuilder.AppendLine("ORDER BY id");
+
+                    // NewestFirst sorts templates by their JSON lastModified (newest first,
+                    // NULL/absent rows last so pre-existing rows keep their id order), so a
+                    // freshly imported buildplate is visible on the first page instead of
+                    // landing wherever its random GUID id sorts.
+                    if (args.NewestFirst)
+                    {
+                        sqlBuilder.AppendLine("ORDER BY json_extract(value, '$.lastModified') DESC, id ASC");
+                    }
+                    else
+                    {
+                        sqlBuilder.AppendLine("ORDER BY id");
+                    }
+
                     sqlBuilder.AppendLine(limitSql + ";");
 
 #pragma warning disable CA2100 // Review SQL queries for security vulnerabilities

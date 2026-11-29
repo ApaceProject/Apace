@@ -144,6 +144,16 @@
                                 <span>@bp.Offset</span>
                             </div>
                         </div>
+
+                        @if (bp.HasPreview == false)
+                        {
+                            // The game-facing preview object is missing or empty (e.g. the
+                            // Buildplate Launcher did not answer during import) — say so
+                            // instead of silently showing a plate game clients cannot render.
+                            <div class="alert alert-warning py-1 px-2 small mt-2 mb-0" style="font-size: 0.8rem;">
+                                <i class="bi bi-image me-1"></i> No preview stored — use Regenerate to create one
+                            </div>
+                        }
                     </div>
 
                     @if (HasPermission(Permissions.ManageBuildplates))
@@ -169,7 +179,9 @@
                             </div>
 
                             <div class="d-flex gap-2">
-                                <button class="btn btn-secondary btn-sm w-100" @onclick="() => RegeneratePreview(bp)"
+                                <button class="btn btn-sm w-100 @(bp.HasPreview == false ? "btn-warning" : "btn-secondary")"
+                                        title="@(bp.HasPreview == false ? "No preview is stored for this buildplate — generate one" : "Regenerate the stored preview")"
+                                        @onclick="() => RegeneratePreview(bp)"
                                         disabled="@bp.IsBusy">
                                     @if (bp.IsRegeneratingPreview)
                                     {
@@ -407,7 +419,7 @@
             string? searchFilter = string.IsNullOrWhiteSpace(_searchTerm) ? null : _searchTerm;
 
             var results = await new EarthDB.ObjectQuery(false)
-                .SearchBuildplates(out var searchArguments, true, true, skip: skip, take: _pageSize, name: searchFilter?.Trim())
+                .SearchBuildplates(out var searchArguments, true, true, skip: skip, take: _pageSize, name: searchFilter?.Trim(), newestFirst: true)
                 .ExecuteAsync(earthDB, default);
 
             var (buildplates, buildplatesCount, totalCount) = results.GetBuildplates(searchArguments);
@@ -424,7 +436,7 @@
             foreach (var (buildplateId, dbBuildplate) in buildplates)
             {
                 Debug.Assert(dbBuildplate is not null);
-        
+
                 var buildplate = new Buildplate()
                 {
                     Id = buildplateId,
@@ -442,10 +454,64 @@
 
                 _buildplates.Add(buildplate);
             }
+
+            // Detect cards whose stored (game-facing) preview is missing or empty
+            // off the render path, so the page paints first and the badges appear
+            // once the object store has answered.
+            _ = CheckPreviewsExistAsync();
         }
         catch (Exception ex)
         {
             Log.Error($"Could not connect to earth db: {ex}");
+        }
+    }
+
+    // The panel renders card previews locally, so the only way to know the
+    // game-facing preview object (PreviewObjectId) is missing or empty — e.g.
+    // the Buildplate Launcher did not answer during import — is to look it up
+    // in the object store. HasPreview stays null (unknown) when the store
+    // cannot be reached; BuildplatePreview already shows its own failure state
+    // there. Generation-guarded so a stale check never writes into a newer
+    // page's cards.
+    private int _previewCheckGeneration;
+
+    private async Task CheckPreviewsExistAsync()
+    {
+        int generation = ++_previewCheckGeneration;
+        List<Buildplate> snapshot = _buildplates.ToList();
+
+        try
+        {
+            await using var importer = await Importer.CreateFromSettings(Settings.Instance, Log.Logger, createEventBus: false);
+
+            foreach (Buildplate bp in snapshot)
+            {
+                if (generation != _previewCheckGeneration)
+                {
+                    return;
+                }
+
+                if (!string.IsNullOrEmpty(bp.PreviewObjectId))
+                {
+                    byte[]? preview = await importer.ObjectStoreClient.GetAsync(bp.PreviewObjectId);
+                    bp.HasPreview = preview is not null && preview.Length > 0;
+                }
+                else
+                {
+                    bp.HasPreview = false;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Debug($"Could not check stored previews: {ex.Message}");
+        }
+        finally
+        {
+            if (generation == _previewCheckGeneration)
+            {
+                await InvokeAsync(StateHasChanged);
+            }
         }
     }
 
@@ -511,6 +577,7 @@ BuildplateLauncher.ExeName))
                 return;
             }
 
+            bp.HasPreview = true;
             Log.Information($"Successfully regenerated preview for buildplate {bp.Id}");
         }
         catch (Exception ex)
@@ -549,7 +616,7 @@ BuildplateLauncher.ExeName))
 
             await new EarthDB.ObjectQuery(true)
                 .UpdateBuildplate(bp.Id, new DB.Models.Global.TemplateBuildplate(bp.Name, bp.Size, bp.Offset, bp.BlocksPerMeter,
-        bp.IsNight, bp.ServerDataObjectId, bp.PreviewObjectId, bp.ShopPrice))
+        bp.IsNight, bp.ServerDataObjectId, bp.PreviewObjectId, bp.ShopPrice, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()))
                 .ExecuteAsync(earthDB, default);
 
             await Task.Delay(250);
@@ -798,6 +865,11 @@ BuildplateLauncher.ExeName))
 
         public required string ServerDataObjectId { get; set; }
         public required string PreviewObjectId { get; set; }
+
+        // Whether the stored game-facing preview object exists and is non-empty
+        // (checked against the object store after the page loads). Null = not
+        // checked yet or the object store was unreachable — no badge is shown.
+        public bool? HasPreview { get; set; }
 
         // Change Tracking
         private string? _originalName;

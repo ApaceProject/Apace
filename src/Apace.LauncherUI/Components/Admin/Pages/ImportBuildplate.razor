@@ -24,6 +24,14 @@
 
     <div class="section-title" style="margin-top: 8px;">Import Buildplate</div>
     <p class="text-muted">Upload your buildplates here.</p>
+    @if (!PreviewGeneratorOnline)
+    {
+        <div class="alert alert-warning py-2" style="font-size: 0.85rem;">
+            <i class="bi bi-exclamation-triangle me-1"></i>
+            The Buildplate Launcher (preview generator) is not running. Imports still work, but
+            they will come in without a preview until it is started.
+        </div>
+    }
 
     <div class="drop-zone @(isHovering ? "hovering" : "")" @ondragenter="@(() => isHovering = true)"
          @ondragleave="@(() => isHovering = false)" @ondrop="@(() => isHovering = false)">
@@ -66,7 +74,14 @@
                     }
                     else if (file.IsComplete)
                     {
-                        <span class="text-success file-status">Import Complete</span>
+                        @if (file.PreviewGenerated)
+                        {
+                            <span class="text-success file-status">Import Complete</span>
+                        }
+                        else
+                        {
+                            <span class="file-status" style="color: #ffb74d;">Imported without preview — use Regenerate on the Buildplates page</span>
+                        }
                     }
                     else if (file.IsProcessing)
                     {
@@ -126,6 +141,21 @@
     private const long MaxFileSize = 1024 * 1024 * 100; // 100MB
     private List<FileUploadState> selectedFiles = new();
 
+    protected override void OnInitialized()
+    {
+        // Fresh component statuses so the preview-generator hint reflects reality
+        // instead of whenever the ServerManager last refreshed.
+        ServerManager.RefreshComponentStatuses();
+    }
+
+    // The Buildplate Launcher answers the event-bus "preview" request during
+    // import (Apace.Buildplate InstanceManager), so when it is not running the
+    // row still imports but without a preview — tell the admin up front instead
+    // of letting them discover the missing preview on the Buildplates page.
+    private bool PreviewGeneratorOnline
+        => ServerManager.Components.FirstOrDefault(c => c.ExeName == BuildplateLauncher.ExeName)?.Status
+           == Apace.LauncherUI.ServerStatus.Online;
+
     private class FileUploadState
     {
         public IBrowserFile File { get; set; } = default!;
@@ -136,6 +166,7 @@
         public bool IsUploadedToTemp { get; set; }
         public bool IsProcessing { get; set; }
         public bool IsComplete { get; set; }
+        public bool PreviewGenerated { get; set; }
         
         public bool HasError { get; set; }
         public string ErrorMessage { get; set; } = string.Empty;
@@ -149,6 +180,7 @@
             IsUploadedToTemp = false;
             IsProcessing = false;
             IsComplete = false;
+            PreviewGenerated = false;
             Cts = new CancellationTokenSource();
             
             if (!string.IsNullOrEmpty(TempFilePath) && System.IO.File.Exists(TempFilePath))
@@ -291,6 +323,7 @@ BuildplateLauncher.ExeName))
                     await tempFileStream.CopyToAsync(memoryStream, fileState.Cts.Token);
                     memoryStream.Position = 0;
 
+                    Apace.BuildplateImporter.ImportResult result;
                     if (Path.GetExtension(fileState.File.Name).Equals(".json", StringComparison.OrdinalIgnoreCase))
                     {
                         MCeToJava.Converter.InitRegistry(Log.Logger);
@@ -322,14 +355,22 @@ BuildplateLauncher.ExeName))
                         }
 
                         zipStream.Position = 0;
-                        await importer.ImportTemplateAsync(Guid.NewGuid().ToString(), displayName, zipStream);
+                        result = await importer.ImportTemplateAsync(Guid.NewGuid().ToString(), displayName, zipStream);
                     }
                     else
                     {
-                        await importer.ImportTemplateAsync(Guid.NewGuid().ToString(), displayName, memoryStream);
+                        result = await importer.ImportTemplateAsync(Guid.NewGuid().ToString(), displayName, memoryStream);
+                    }
+
+                    if (!result.Stored)
+                    {
+                        // the row was not written (bad world data, object store or database
+                        // failure) — report it instead of claiming success with no card to show
+                        throw new Exception("The import failed — check the Launcher logs for details.");
                     }
 
                     fileState.IsComplete = true;
+                    fileState.PreviewGenerated = result.PreviewGenerated;
                     successCount++;
                 }
                 catch (Exception ex)

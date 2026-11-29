@@ -11,5 +11,11 @@ public sealed record TemplateBuildplate(
     // Ruby price that puts the template on the in-game shop as a purchasable
     // buildplate offer (null = not a shop plate — the default, so existing rows
     // and every non-shop template stay untouched). Panel-editable.
-    int? ShopPrice = null
+    int? ShopPrice = null,
+    // Unix time in milliseconds of when the template row was written (import or
+    // panel save). Null on rows stored before the field existed — they keep
+    // sorting by id. Drives the panel's newest-first buildplate ordering so a
+    // freshly imported template shows up immediately instead of landing
+    // wherever its random GUID id sorts.
+    long? LastModified = null
 );
