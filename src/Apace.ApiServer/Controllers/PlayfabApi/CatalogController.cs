@@ -728,14 +728,14 @@ internal sealed class CatalogController : ApaceControllerBase
         // every group fills completely. Nothing fills when the limit is 0.
         if (PersonaPackGate.FillBlankSlots && PersonaPackGate.CategoryLimit > 0)
         {
-            RefreshFiller();
+            Item[] fillerCandidates = RefreshFiller().Candidates;
             var seen = new HashSet<Guid>();
             foreach (Item item in filtered)
             {
                 seen.Add(item.Id);
             }
 
-            foreach (Item candidate in _fillerCandidates!)
+            foreach (Item candidate in fillerCandidates)
             {
                 if (seen.Add(candidate.Id))
                 {
@@ -770,9 +770,9 @@ internal sealed class CatalogController : ApaceControllerBase
     // pieces and customs count first, then pack-selected live pieces, then
     // filler): every group fills up to the limit, pack pieces are never
     // displaced. Refreshed per (index stamp, packs.json stamp, hidden-set size).
-    private static long _fillerStamp;
-    private static Item[]? _fillerCandidates;
-    private static IReadOnlySet<string> _fillerItemIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    private sealed record FillerPool(long Stamp, Item[] Candidates, IReadOnlySet<string> ItemIds);
+
+    private static volatile FillerPool? _fillerPool;
 
     /// <summary>Every live piece id the filler pool can offer — the CDN proxy
     /// and GetPublishedItem allow these ids so filler pieces download like any
@@ -781,17 +781,16 @@ internal sealed class CatalogController : ApaceControllerBase
     {
         get
         {
-            RefreshFiller();
-            return _fillerItemIds;
+            return RefreshFiller().ItemIds;
         }
     }
 
-    private static void RefreshFiller()
+    private static FillerPool RefreshFiller()
     {
         long stamp = HashCode.Combine(LivePersonaCatalog.IndexStamp, PersonaPackGate.ConfigStamp, LivePersonaCatalog.GetHiddenItemIds().Count);
-        if (_fillerStamp == stamp && _fillerCandidates is not null)
+        if (_fillerPool is { } current && current.Stamp == stamp)
         {
-            return;
+            return current;
         }
 
         bool onlySupported = PersonaPackGate.OnlySupported;
@@ -841,22 +840,22 @@ internal sealed class CatalogController : ApaceControllerBase
         }
 
         candidates.Sort((a, b) => string.CompareOrdinal(a.Id.ToString(), b.Id.ToString()));
-        _fillerCandidates = [.. candidates];
-        _fillerItemIds = ids;
-        _fillerStamp = stamp;
+        var pool = new FillerPool(stamp, [.. candidates], ids);
+        _fillerPool = pool;
         // mirror the pool into the binary-fetch pipeline's exemption set — the
         // CDN proxy and GetPublishedItem allow these ids, and with this the lazy
         // fetch does too (previously filler pieces outside the selected packs
         // were gate-refused there and always stubbed)
-        PersonaPackGate.FillerExemptItemIds.Clear();
-        PersonaPackGate.FillerExemptItemIds.UnionWith(ids);
+        PersonaPackGate.FillerExemptItemIds = ids;
         Log.Information("Blank-slot filler pool rebuilt: {Count} candidate piece(s) (filler {FillState}, index stamp {IndexStamp}, config stamp {ConfigStamp})",
-            _fillerCandidates.Length, fillEnabled ? "ON" : "OFF", LivePersonaCatalog.IndexStamp, PersonaPackGate.ConfigStamp);
-        string fillerHistogram = FormatPieceTypeHistogram(_fillerCandidates);
+            pool.Candidates.Length, fillEnabled ? "ON" : "OFF", LivePersonaCatalog.IndexStamp, PersonaPackGate.ConfigStamp);
+        string fillerHistogram = FormatPieceTypeHistogram(pool.Candidates);
         if (fillerHistogram.Length > 0)
         {
             Log.Information("Blank-slot filler pool per piece type: {Histogram}", fillerHistogram);
         }
+
+        return pool;
     }
 
     // Per-piece-type histogram for the rebuild diagnostics ("persona_skin=37,
