@@ -234,9 +234,7 @@ internal sealed class BuildplatesController : ApaceControllerBase
     {
         try
         {
-            PersonaProfiles profiles = (await new EarthDB.Query(false)
-                .Get("personaProfile", playerId, typeof(PersonaProfiles))
-                .ExecuteAsync(earthDB, cancellationToken)).Get<PersonaProfiles>("personaProfile");
+            PersonaProfiles profiles = await Controllers.PlayfabApi.ObjectController.GetEffectiveProfilesAsync(playerId);
             string? model = FriendFaces.ModelFor(playerId, profiles);
             return model is null ? null : new FriendPlate(model, FriendRows.PageCardWidth, FriendFaces.OffsetY, FriendFaces.BlocksPerMeter);
         }

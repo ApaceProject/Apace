@@ -23,7 +23,7 @@ public sealed class FriendScreensTests : IDisposable
     private readonly FriendsTests.FakeDirectory _directory = new();
     private readonly FriendsTests.FakeSessions _sessions = new();
     private readonly byte[] _secret = [1, 2, 3, 4, 5, 6, 7, 8];
-    private readonly long _now = 100 * Day;
+    private long _now = 100 * Day;
     private EarthDB? _earthDB;
 
     public FriendScreensTests()
@@ -56,9 +56,9 @@ public sealed class FriendScreensTests : IDisposable
                 _data.Dispose();
                 return;
             }
-            catch (IOException) when (attempt < 20)
+            catch (IOException) when (attempt < 50)
             {
-                Thread.Sleep(50);
+                Thread.Sleep(100);
                 SqliteConnection.ClearAllPools();
             }
         }
@@ -473,6 +473,12 @@ public sealed class FriendScreensTests : IDisposable
         Assert.Equal([5, 6, 7], page.Select(plate => plate.Dimension.Z));
 
         page = await Tap(friends, rows, Alice, play: false, 1);
+        Assert.Equal([5, 8], page.Select(plate => plate.Dimension.Z));
+        page = await Tap(friends, rows, Alice, play: false, 1);
+        Assert.Equal([5, 8], page.Select(plate => plate.Dimension.Z));
+        Assert.Equal(2, (await friends.GetOverviewAsync(Alice)).Friends.Count);
+
+        _now += 2000;
         page = await Tap(friends, rows, Alice, play: false, 1);
         Assert.Equal(["carol"], page.Select(plate => plate.TemplateId));
         Assert.Equal(Carol, Assert.Single((await friends.GetOverviewAsync(Alice)).Friends).PlayerId);
@@ -560,5 +566,71 @@ public sealed class FriendScreensTests : IDisposable
         var controller = new BuildplatesController();
 
         Assert.IsType<NotFound>((await WithScreens(friends, rows, false, async () => await controller.TapFriendsPage("paaa", CancellationToken.None))).Result);
+    }
+
+    [Theory]
+    [InlineData("paab", true)]
+    [InlineData("bppp", true)]
+    [InlineData("ates", false)]
+    [InlineData("atef", false)]
+    [InlineData("ateo", false)]
+    [InlineData("paabx", false)]
+    public void TheTapRouteTemplateParsesAndMatchesOnlyTapCodes(string suffix, bool matches)
+    {
+        System.Reflection.MethodInfo action = typeof(BuildplatesController).GetMethod(nameof(BuildplatesController.TapFriendsPage))!;
+        string template = Assert.Single(action.GetCustomAttributes(typeof(Microsoft.AspNetCore.Mvc.HttpGetAttribute), false).Cast<Microsoft.AspNetCore.Mvc.HttpGetAttribute>()).Template!;
+        string unescaped = Microsoft.AspNetCore.Mvc.ApplicationModels.AttributeRouteModel.ReplaceTokens(template, new Dictionary<string, string?>());
+
+        Microsoft.AspNetCore.Routing.Patterns.RoutePattern pattern = Microsoft.AspNetCore.Routing.Patterns.RoutePatternFactory.Parse(unescaped);
+        Microsoft.AspNetCore.Routing.Patterns.RoutePatternParameterPart code = Assert.Single(pattern.Parameters);
+        string policy = Assert.Single(code.ParameterPolicies).Content!;
+        Assert.StartsWith("regex(", policy);
+        var constraint = new Microsoft.AspNetCore.Routing.Constraints.RegexRouteConstraint(policy["regex(".Length..^1]);
+        Assert.Equal("buildpl", Assert.IsType<Microsoft.AspNetCore.Routing.Patterns.RoutePatternLiteralPart>(Assert.Single(pattern.PathSegments).Parts[0]).Content);
+        bool matched = constraint.Match(null, null, "code", new Microsoft.AspNetCore.Routing.RouteValueDictionary { ["code"] = suffix }, Microsoft.AspNetCore.Routing.RouteDirection.IncomingRequest);
+
+        Assert.Equal(matches, matched);
+    }
+
+    [Fact]
+    public async Task ARepeatedTapRightAfterAChangeOnlyRedraws()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        await friends.SendRequestAsync(Bob, Alice);
+        await friends.SendRequestAsync(Carol, Alice);
+        await Open(friends, rows, Alice);
+
+        await Tap(friends, rows, Alice, play: true, 0);
+        await Tap(friends, rows, Alice, play: true, 0);
+
+        Assert.Single((await friends.GetOverviewAsync(Alice)).Friends);
+        Assert.Single((await friends.GetOverviewAsync(Alice)).Incoming);
+
+        _now += 2000;
+        await Tap(friends, rows, Alice, play: true, 0);
+        Assert.Equal(2, (await friends.GetOverviewAsync(Alice)).Friends.Count);
+    }
+
+    [Fact]
+    public async Task OnlyTapsThatChangeFriendshipsAreRateLimited()
+    {
+        Assert.True(FriendRows.ChangesFriends(FriendRowKind.InviteIn, true));
+        Assert.True(FriendRows.ChangesFriends(FriendRowKind.InviteIn, false));
+        Assert.True(FriendRows.ChangesFriends(FriendRowKind.Player, true));
+        Assert.True(FriendRows.ChangesFriends(FriendRowKind.InviteOut, false));
+        Assert.True(FriendRows.ChangesFriends(FriendRowKind.ConfirmRemove, false));
+        Assert.False(FriendRows.ChangesFriends(FriendRowKind.Friend, true));
+        Assert.False(FriendRows.ChangesFriends(FriendRowKind.RemoveFriend, false));
+        Assert.False(FriendRows.ChangesFriends(FriendRowKind.BackToFriends, true));
+        Assert.False(FriendRows.ChangesFriends(FriendRowKind.ConfirmRemove, true));
+
+        FriendsService friends = Create().Friends;
+        await Befriend(friends, Alice, Bob);
+        var limited = new FriendRows(friends, _secret, () => _now, allowAction: _ => false, screens: true);
+        await Open(friends, limited, Alice);
+
+        OwnedBuildplate[] page = await Tap(friends, limited, Alice, play: true, 0);
+
+        Assert.Equal([5, 6, 7], page.Select(plate => plate.Dimension.Z));
     }
 }

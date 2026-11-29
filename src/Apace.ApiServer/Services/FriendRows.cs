@@ -50,13 +50,14 @@ public sealed class FriendRows
     public const int MaxScreenTitleLength = 24;
 
     private const long RemoveConfirmWindowMs = 30_000;
+    private const long RepeatedTapWindowMs = 1500;
     private const long ListCacheMs = 30_000;
     private const long ResolveCacheMs = 10 * 60_000;
     private const int MaxCachedViewers = 1000;
 
     private sealed record CacheEntry(long At, IReadOnlyList<FriendRow> Rows, bool Stale = false);
 
-    private sealed record PageState(long At, PageMode Mode, string? TargetId, IReadOnlyList<FriendRow> Rows);
+    private sealed record PageState(long At, PageMode Mode, string? TargetId, IReadOnlyList<FriendRow> Rows, string? LastTap = null);
 
     private readonly FriendsService _friends;
     private readonly byte[] _secret;
@@ -128,8 +129,10 @@ public sealed class FriendRows
             return await ShowPageAsync(viewerId, PageMode.List, null, cancellationToken);
         }
 
+        string tap = $"{play}:{index}";
         FriendRow? row = index >= 0 && index < page.Rows.Count ? page.Rows[index] : null;
-        if (row is null || !_allowAction(viewerId))
+        bool repeated = page.LastTap == tap && _clock() - page.At <= RepeatedTapWindowMs;
+        if (row is null || repeated || (ChangesFriends(row.Kind, play) && !_allowAction(viewerId)))
         {
             return await ShowPageAsync(viewerId, page.Mode, page.TargetId, cancellationToken);
         }
@@ -167,10 +170,13 @@ public sealed class FriendRows
                 break;
         }
 
-        return await ShowPageAsync(viewerId, mode, target, cancellationToken);
+        return await ShowPageAsync(viewerId, mode, target, cancellationToken, tap);
     }
 
-    private async Task<IReadOnlyList<FriendRow>> ShowPageAsync(string viewerId, PageMode mode, string? targetId, CancellationToken cancellationToken)
+    internal static bool ChangesFriends(FriendRowKind kind, bool play)
+        => (kind, play) is (FriendRowKind.InviteIn, _) or (FriendRowKind.Player, true) or (FriendRowKind.InviteOut, false) or (FriendRowKind.ConfirmRemove, false);
+
+    private async Task<IReadOnlyList<FriendRow>> ShowPageAsync(string viewerId, PageMode mode, string? targetId, CancellationToken cancellationToken, string? tap = null)
     {
         IReadOnlyList<FriendRow> rows = await ListAsync(viewerId, cancellationToken);
         FriendRow? friend = mode == PageMode.List ? null : rows.FirstOrDefault(row => row.Kind == FriendRowKind.Friend && row.TargetId == targetId);
@@ -205,7 +211,7 @@ public sealed class FriendRows
             }
         }
 
-        _pages[viewerId] = new PageState(now, mode, targetId, page);
+        _pages[viewerId] = new PageState(now, mode, targetId, page, tap);
         return page;
     }
 

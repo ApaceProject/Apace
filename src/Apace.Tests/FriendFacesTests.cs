@@ -71,6 +71,18 @@ public sealed class FriendFacesTests
         Assert.Null(FriendFaces.ReadColors(new PersonaProfiles(), TypeOf));
     }
 
+    [Fact]
+    public void APlayerWithoutAStoredPersonaGetsTheFaceOfTheDefaultPersona()
+    {
+        FaceColors? colors = FriendFaces.ReadColors(Apace.ApiServer.Controllers.PlayfabApi.ObjectController.DefaultProfiles(), TypeOf);
+
+        Assert.NotNull(colors);
+        Assert.Equal(0xB37B62, colors.Skin);
+        Assert.Equal(0x523D89, colors.Eyes);
+        Assert.Equal(0x2F1F0F, colors.Hair);
+        Assert.Equal(0x774235, colors.Mouth);
+    }
+
     [Theory]
     [InlineData("#ffb37b62", 0xB37B62)]
     [InlineData("#FF000000", 0x000000)]

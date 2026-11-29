@@ -240,6 +240,31 @@ internal sealed class ObjectController : ApaceControllerBase
     // the client-unresolvable-piece drop apply to them too (the default
     // personaProfile2 references vanilla pieces that ship no catalog item —
     // the "even flat things don't equip" persona build failure).
+    internal static async Task<PersonaProfiles> GetEffectiveProfilesAsync(string playerId)
+    {
+        PersonaProfiles profiles = DefaultProfiles();
+        foreach (KeyValuePair<string, JsonElement> entry in (await GetStoredProfilesAsync(playerId)).Objects)
+        {
+            profiles.Objects[entry.Key] = entry.Value;
+        }
+
+        return profiles;
+    }
+
+    internal static PersonaProfiles DefaultProfiles()
+    {
+        var profiles = new PersonaProfiles();
+        foreach ((string name, object value) in DefaultPersonaObjects())
+        {
+            if (value is Dictionary<string, object> wrapper && wrapper.TryGetValue("DataObject", out object? dataObject))
+            {
+                profiles.Objects[name] = JsonSerializer.SerializeToElement(dataObject);
+            }
+        }
+
+        return profiles;
+    }
+
     private static async Task<Dictionary<string, object>> GetPersonaObjectsAsync(string playerId)
     {
         Dictionary<string, object> objects = DefaultPersonaObjects();
