@@ -14,6 +14,17 @@ public enum FriendRowKind
     Friend,
     InviteOut,
     Player,
+    Profile,
+    RemoveFriend,
+    BackToFriends,
+    ConfirmRemove,
+}
+
+public enum PageMode
+{
+    List,
+    Profile,
+    ConfirmRemove,
 }
 
 public sealed record FriendPlate(string Model, int Size, int Offset, int Scale);
@@ -45,6 +56,8 @@ public sealed class FriendRows
 
     private sealed record CacheEntry(long At, IReadOnlyList<FriendRow> Rows, bool Stale = false);
 
+    private sealed record PageState(long At, PageMode Mode, string? TargetId, IReadOnlyList<FriendRow> Rows);
+
     private readonly FriendsService _friends;
     private readonly byte[] _secret;
     private readonly Func<long> _clock;
@@ -54,6 +67,7 @@ public sealed class FriendRows
     private readonly ConcurrentDictionary<string, long> _pendingRemovals = [];
     private readonly ConcurrentDictionary<string, CacheEntry> _cache = [];
     private readonly ConcurrentDictionary<string, int> _generations = [];
+    private readonly ConcurrentDictionary<string, PageState> _pages = [];
 
     public FriendRows(FriendsService friends, byte[]? secret = null, Func<long>? clock = null, Func<string, bool>? allowInvite = null, Func<string, bool>? allowAction = null, bool screens = false)
     {
@@ -63,6 +77,20 @@ public sealed class FriendRows
         _clock = clock ?? (() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         _allowInvite = allowInvite ?? (_ => true);
         _allowAction = allowAction ?? (_ => true);
+    }
+
+    public static bool TryParsePageTap(string? code, out bool play, out int index)
+    {
+        play = false;
+        index = -1;
+        if (code is not { Length: 4 } || code[0] is not ('p' or 'b') || code.Skip(1).Any(c => c is < 'a' or > 'p'))
+        {
+            return false;
+        }
+
+        play = code[0] == 'p';
+        index = (code[1] - 'a') * 256 + (code[2] - 'a') * 16 + (code[3] - 'a');
+        return true;
     }
 
     public static bool IsRowId(string? id)
@@ -91,7 +119,95 @@ public sealed class FriendRows
     }
 
     public async Task<IReadOnlyList<FriendRow>> ListPageAsync(string viewerId, CancellationToken cancellationToken = default)
-        => PageRows(await ListAsync(viewerId, cancellationToken));
+        => await ShowPageAsync(viewerId, PageMode.List, null, cancellationToken);
+
+    public async Task<IReadOnlyList<FriendRow>> TapPageAsync(string viewerId, bool play, int index, CancellationToken cancellationToken = default)
+    {
+        if (!_pages.TryGetValue(viewerId, out PageState? page) || _clock() - page.At > ResolveCacheMs)
+        {
+            return await ShowPageAsync(viewerId, PageMode.List, null, cancellationToken);
+        }
+
+        FriendRow? row = index >= 0 && index < page.Rows.Count ? page.Rows[index] : null;
+        if (row is null || !_allowAction(viewerId))
+        {
+            return await ShowPageAsync(viewerId, page.Mode, page.TargetId, cancellationToken);
+        }
+
+        (PageMode mode, string? target) = (page.Mode, page.TargetId);
+        switch (row.Kind, play)
+        {
+            case (FriendRowKind.InviteIn, true):
+                await DoneAsync(viewerId, row, _friends.AcceptAsync(viewerId, row.TargetId, cancellationToken));
+                break;
+            case (FriendRowKind.InviteIn, false):
+                await DoneAsync(viewerId, row, _friends.DeclineAsync(viewerId, row.TargetId, cancellationToken));
+                break;
+            case (FriendRowKind.Player, true) when _allowInvite(viewerId):
+                await DoneAsync(viewerId, row, _friends.SendRequestAsync(viewerId, row.TargetId, cancellationToken));
+                break;
+            case (FriendRowKind.InviteOut, false):
+                await DoneAsync(viewerId, row, _friends.CancelAsync(viewerId, row.TargetId, cancellationToken));
+                break;
+            case (FriendRowKind.Friend, true):
+                (mode, target) = (PageMode.Profile, row.TargetId);
+                break;
+            case (FriendRowKind.RemoveFriend, false):
+                (mode, target) = (PageMode.ConfirmRemove, row.TargetId);
+                break;
+            case (FriendRowKind.BackToFriends, true):
+                (mode, target) = (PageMode.List, null);
+                break;
+            case (FriendRowKind.ConfirmRemove, false):
+                await DoneAsync(viewerId, row, _friends.RemoveAsync(viewerId, row.TargetId, cancellationToken));
+                (mode, target) = (PageMode.List, null);
+                break;
+            case (FriendRowKind.ConfirmRemove, true):
+                (mode, target) = (PageMode.Profile, row.TargetId);
+                break;
+        }
+
+        return await ShowPageAsync(viewerId, mode, target, cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<FriendRow>> ShowPageAsync(string viewerId, PageMode mode, string? targetId, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<FriendRow> rows = await ListAsync(viewerId, cancellationToken);
+        FriendRow? friend = mode == PageMode.List ? null : rows.FirstOrDefault(row => row.Kind == FriendRowKind.Friend && row.TargetId == targetId);
+        IReadOnlyList<FriendRow> page;
+        if (friend is null)
+        {
+            (mode, targetId) = (PageMode.List, null);
+            page = PageRows(rows);
+        }
+        else
+        {
+            FriendRowKind action = mode == PageMode.Profile ? FriendRowKind.RemoveFriend : FriendRowKind.ConfirmRemove;
+            List<FriendRow> detail =
+            [
+                Row(viewerId, FriendRowKind.Profile, friend.TargetId, friend.DisplayName, friend.Title),
+                Row(viewerId, action, friend.TargetId, friend.DisplayName, friend.Title),
+            ];
+            if (mode == PageMode.Profile)
+            {
+                detail.Add(Row(viewerId, FriendRowKind.BackToFriends, friend.TargetId, friend.DisplayName, friend.Title));
+            }
+
+            page = detail;
+        }
+
+        long now = _clock();
+        if (_pages.Count >= MaxCachedViewers)
+        {
+            foreach (var stale in _pages.Where(entry => now - entry.Value.At > ResolveCacheMs).ToList())
+            {
+                _pages.TryRemove(stale.Key, out _);
+            }
+        }
+
+        _pages[viewerId] = new PageState(now, mode, targetId, page);
+        return page;
+    }
 
     public async Task<IReadOnlyList<FriendRow>> ListOnlineAsync(string viewerId, CancellationToken cancellationToken = default)
         => OnlineRows(await ListAsync(viewerId, cancellationToken));
@@ -155,7 +271,7 @@ public sealed class FriendRows
             case FriendRowKind.InviteOut:
                 return await DoneAsync(viewerId, row, _friends.CancelAsync(viewerId, row.TargetId, cancellationToken));
             case FriendRowKind.Friend when _screens:
-                return await DoneAsync(viewerId, row, _friends.RemoveAsync(viewerId, row.TargetId, cancellationToken));
+                return new RowActionResult(RowActionKind.NoChange);
             case FriendRowKind.Friend:
                 string key = RemovalKey(viewerId, row.TargetId);
                 long now = _clock();
@@ -208,15 +324,17 @@ public sealed class FriendRows
         return [.. result];
     }
 
+    public const int PageCardWidth = 8;
+
     internal static OwnedBuildplate[] ComposeScreen(IReadOnlyList<FriendRow> rows, Func<FriendRow, FriendPlate?> plateOf, long now)
         => [.. rows.Select((row, index) =>
         {
             FriendPlate? plate = plateOf(row);
-            OwnedBuildplate card = ToOwnedBuildplate(row, index, plate?.Model ?? "", now - index * 1000L, IsLockedOnScreen(row.Kind));
+            OwnedBuildplate card = ToOwnedBuildplate(row, index, plate?.Model ?? "", now - index * 1000L);
             if (row.Kind != FriendRowKind.FriendSession)
             {
-                int size = KindCode(row.Kind);
-                return card with { Dimension = new Dimension(size, size) };
+                card = card with { Dimension = new Dimension(PageCardWidth, KindCode(row.Kind)) };
+                return plate is null ? card : card with { Offset = new Offset(0, plate.Offset, 0), BlocksPerMeter = plate.Scale };
             }
 
             return plate is null
@@ -231,11 +349,15 @@ public sealed class FriendRows
             FriendRowKind.Friend => 2,
             FriendRowKind.Player => 3,
             FriendRowKind.InviteOut => 4,
-            _ => 8,
+            FriendRowKind.Profile => 5,
+            FriendRowKind.RemoveFriend => 6,
+            FriendRowKind.BackToFriends => 7,
+            FriendRowKind.ConfirmRemove => 8,
+            _ => 0,
         };
 
-    internal static bool IsLockedOnScreen(FriendRowKind kind)
-        => kind is FriendRowKind.Friend or FriendRowKind.InviteOut;
+    internal static bool ShowsFace(FriendRowKind kind)
+        => kind is FriendRowKind.InviteIn or FriendRowKind.Friend or FriendRowKind.Player or FriendRowKind.InviteOut or FriendRowKind.Profile or FriendRowKind.ConfirmRemove;
 
     internal static string ScreenTitle(string displayName)
         => displayName.Length > MaxScreenTitleLength ? displayName[..MaxScreenTitleLength].TrimEnd() : displayName;

@@ -117,7 +117,18 @@ internal sealed class BuildplatesController : ApaceControllerBase
     public async Task<Results<ContentHttpResult, BadRequest, NotFound>> GetFriendsOnline(CancellationToken cancellationToken)
         => await GetFriendScreenAsync(online: true, cancellationToken);
 
-    private async Task<Results<ContentHttpResult, BadRequest, NotFound>> GetFriendScreenAsync(bool online, CancellationToken cancellationToken)
+    [HttpGet("buildpl{code:regex(^[[pb]][[a-p]]{{3}}$)}")]
+    public async Task<Results<ContentHttpResult, BadRequest, NotFound>> TapFriendsPage(string code, CancellationToken cancellationToken)
+    {
+        if (!FriendRows.TryParsePageTap(code, out bool play, out int index))
+        {
+            return TypedResults.NotFound();
+        }
+
+        return await GetFriendScreenAsync(online: false, cancellationToken, (play, index));
+    }
+
+    private async Task<Results<ContentHttpResult, BadRequest, NotFound>> GetFriendScreenAsync(bool online, CancellationToken cancellationToken, (bool Play, int Index)? tap = null)
     {
         if (!Program.FriendsScreens)
         {
@@ -130,10 +141,10 @@ internal sealed class BuildplatesController : ApaceControllerBase
             return TypedResults.BadRequest();
         }
 
-        return EarthJson(await BuildFriendScreenAsync(playerId, online, cancellationToken));
+        return EarthJson(await BuildFriendScreenAsync(playerId, online, cancellationToken, tap: tap));
     }
 
-    internal static async Task<OwnedBuildplate[]> BuildFriendScreenAsync(string playerId, bool online, CancellationToken cancellationToken, Func<FriendRow, CancellationToken, Task<FriendPlate?>>? plateLoader = null, Func<string, FriendRow, CancellationToken, Task<FriendPlate?>>? fallbackLoader = null)
+    internal static async Task<OwnedBuildplate[]> BuildFriendScreenAsync(string playerId, bool online, CancellationToken cancellationToken, Func<FriendRow, CancellationToken, Task<FriendPlate?>>? plateLoader = null, Func<string, FriendRow, CancellationToken, Task<FriendPlate?>>? fallbackLoader = null, (bool Play, int Index)? tap = null, Func<string, CancellationToken, Task<FriendPlate?>>? faceLoader = null)
     {
         if (Program.FriendRows is not { } friendRows || Program.Friends is not { } friends)
         {
@@ -145,13 +156,17 @@ internal sealed class BuildplatesController : ApaceControllerBase
             friends.QueueTouch(playerId);
             IReadOnlyList<FriendRow> rows = online
                 ? await friendRows.ListOnlineAsync(playerId, cancellationToken)
-                : await friendRows.ListPageAsync(playerId, cancellationToken);
+                : tap is { } pageTap
+                    ? await friendRows.TapPageAsync(playerId, pageTap.Play, pageTap.Index, cancellationToken)
+                    : await friendRows.ListPageAsync(playerId, cancellationToken);
 
             plateLoader ??= LoadFriendPlateAsync;
             var plates = new Dictionary<string, FriendPlate?>();
             foreach (FriendRow row in rows)
             {
-                plates[row.Id] = online ? await WithFallbackModelAsync(playerId, row, await plateLoader(row, cancellationToken), fallbackLoader ?? LoadFallbackPlateAsync, cancellationToken) : null;
+                plates[row.Id] = online
+                    ? await WithFallbackModelAsync(playerId, row, await plateLoader(row, cancellationToken), fallbackLoader ?? LoadFallbackPlateAsync, cancellationToken)
+                    : FriendRows.ShowsFace(row.Kind) ? await (faceLoader ?? LoadFaceAsync)(row.TargetId, cancellationToken) : null;
             }
 
             return FriendRows.ComposeScreen(rows, row => plates[row.Id], DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
@@ -213,6 +228,23 @@ internal sealed class BuildplatesController : ApaceControllerBase
         }
 
         return plate is null ? fallback : plate with { Model = fallback.Model };
+    }
+
+    private static async Task<FriendPlate?> LoadFaceAsync(string playerId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            PersonaProfiles profiles = (await new EarthDB.Query(false)
+                .Get("personaProfile", playerId, typeof(PersonaProfiles))
+                .ExecuteAsync(earthDB, cancellationToken)).Get<PersonaProfiles>("personaProfile");
+            string? model = FriendFaces.ModelFor(playerId, profiles);
+            return model is null ? null : new FriendPlate(model, FriendRows.PageCardWidth, FriendFaces.OffsetY, FriendFaces.BlocksPerMeter);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            Log.Debug($"No face for player {playerId}: {exception.Message}");
+            return null;
+        }
     }
 
     private static async Task<FriendPlate?> LoadFallbackPlateAsync(string viewerId, FriendRow row, CancellationToken cancellationToken)

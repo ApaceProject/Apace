@@ -37,6 +37,7 @@ public sealed class FriendScreensTests : IDisposable
 
     public void Dispose()
     {
+        Thread.Sleep(200);
         try
         {
             _earthDB?.Dispose();
@@ -48,12 +49,18 @@ public sealed class FriendScreensTests : IDisposable
         GC.Collect();
         GC.WaitForPendingFinalizers();
         SqliteConnection.ClearAllPools();
-        try
+        for (int attempt = 1; ; attempt++)
         {
-            _data.Dispose();
-        }
-        catch (IOException)
-        {
+            try
+            {
+                _data.Dispose();
+                return;
+            }
+            catch (IOException) when (attempt < 20)
+            {
+                Thread.Sleep(50);
+                SqliteConnection.ClearAllPools();
+            }
         }
     }
 
@@ -104,6 +111,12 @@ public sealed class FriendScreensTests : IDisposable
         }
     }
 
+    private static Task<FriendPlate?> NoFace(string playerId, CancellationToken cancellationToken)
+        => Task.FromResult<FriendPlate?>(null);
+
+    private static Task<FriendPlate?> FaceOf(string playerId, CancellationToken cancellationToken)
+        => Task.FromResult<FriendPlate?>(new FriendPlate($"face-{playerId}", FriendRows.PageCardWidth, 2, 40));
+
     private static OwnedBuildplate Plate(string id)
         => new(id, "00000000-0000-0000-0000-000000000000", new Dimension(8, 8), new Offset(0, 0, 0), 33, OwnedBuildplate.TypeE.SURVIVAL, SurfaceOrientation.HORIZONTAL, "model", 0, false, 0, false, "2020-01-01T00:00:00.000Z", 0, "");
 
@@ -112,12 +125,12 @@ public sealed class FriendScreensTests : IDisposable
     {
         (FriendsService friends, FriendRows rows) = await Populated();
 
-        OwnedBuildplate[] page = await WithScreens(friends, rows, true, () => BuildplatesController.BuildFriendScreenAsync(Alice, online: false, CancellationToken.None));
+        OwnedBuildplate[] page = await WithScreens(friends, rows, true, () => BuildplatesController.BuildFriendScreenAsync(Alice, online: false, CancellationToken.None, faceLoader: NoFace));
 
         Assert.Equal(["carol", "bob", "dave", "erin"], page.Select(plate => plate.TemplateId));
-        Assert.Equal([1, 2, 3, 4], page.Select(plate => plate.Dimension.X));
-        Assert.All(page, plate => Assert.Equal(plate.Dimension.X, plate.Dimension.Z));
-        Assert.Equal([false, true, false, true], page.Select(plate => plate.Locked));
+        Assert.All(page, plate => Assert.Equal(FriendRows.PageCardWidth, plate.Dimension.X));
+        Assert.Equal([1, 2, 3, 4], page.Select(plate => plate.Dimension.Z));
+        Assert.All(page, plate => Assert.False(plate.Locked));
         Assert.Equal([0, 1, 2, 3], page.Select(plate => plate.Order));
         Assert.All(page, plate => Assert.Equal("", plate.Model));
         Assert.All(page, plate => Assert.True(FriendRows.IsRowId(plate.Id)));
@@ -165,7 +178,7 @@ public sealed class FriendScreensTests : IDisposable
         (FriendsService friends, FriendRows rows) = await Populated();
         await Befriend(friends, Alice, Carol);
 
-        OwnedBuildplate[] page = await WithScreens(friends, rows, true, () => BuildplatesController.BuildFriendScreenAsync(Alice, online: false, CancellationToken.None));
+        OwnedBuildplate[] page = await WithScreens(friends, rows, true, () => BuildplatesController.BuildFriendScreenAsync(Alice, online: false, CancellationToken.None, faceLoader: NoFace));
         OwnedBuildplate[] online = await WithScreens(friends, rows, true, () => BuildplatesController.BuildFriendScreenAsync(Alice, online: true, CancellationToken.None, (_, _) => Task.FromResult<FriendPlate?>(new FriendPlate("m", 8, 0, 33))));
 
         foreach (OwnedBuildplate[] list in new[] { page, online })
@@ -182,7 +195,7 @@ public sealed class FriendScreensTests : IDisposable
     }
 
     [Fact]
-    public async Task EveryOnlineCardHasAModelAndThePageKeepsItEmpty()
+    public async Task EveryOnlineCardHasAModelAndThePageHasNoneWithoutAFace()
     {
         (FriendsService friends, FriendRows rows) = Create();
         await Befriend(friends, Alice, Bob);
@@ -196,7 +209,7 @@ public sealed class FriendScreensTests : IDisposable
             CancellationToken.None,
             (row, _) => Task.FromResult<FriendPlate?>(row.TargetId == Bob ? new FriendPlate("", 16, 2, 20) : null),
             (_, _, _) => Task.FromResult<FriendPlate?>(new FriendPlate("generic", 8, 0, 33))));
-        OwnedBuildplate[] page = await WithScreens(friends, rows, true, () => BuildplatesController.BuildFriendScreenAsync(Alice, online: false, CancellationToken.None));
+        OwnedBuildplate[] page = await WithScreens(friends, rows, true, () => BuildplatesController.BuildFriendScreenAsync(Alice, online: false, CancellationToken.None, faceLoader: NoFace));
 
         Assert.Equal(2, online.Length);
         Assert.All(online, plate => Assert.Equal("generic", plate.Model));
@@ -248,7 +261,7 @@ public sealed class FriendScreensTests : IDisposable
     }
 
     [Fact]
-    public async Task AcceptDeclineRemoveAndCancelWorkWithOneTap()
+    public async Task AcceptDeclineAndCancelWorkWithOneTapButRemoveNeverDoes()
     {
         (FriendsService friends, FriendRows rows) = Create();
         await friends.SendRequestAsync(Bob, Alice);
@@ -263,11 +276,11 @@ public sealed class FriendScreensTests : IDisposable
 
         Assert.Equal(RowActionKind.Done, (await rows.PlayAsync(Alice, Id(Bob))).Kind);
         Assert.Equal(RowActionKind.Done, (await rows.TapBuildAsync(Alice, Id(Carol))).Kind);
-        Assert.Equal(RowActionKind.Done, (await rows.TapBuildAsync(Alice, Id(Dave))).Kind);
+        Assert.Equal(RowActionKind.NoChange, (await rows.TapBuildAsync(Alice, Id(Dave))).Kind);
         Assert.Equal(RowActionKind.Done, (await rows.TapBuildAsync(Alice, Id(Erin))).Kind);
 
         FriendsOverview overview = await friends.GetOverviewAsync(Alice);
-        Assert.Equal(Bob, Assert.Single(overview.Friends).PlayerId);
+        Assert.Equal([Bob, Dave], overview.Friends.Select(friend => friend.PlayerId).Order());
         Assert.Empty(overview.Incoming);
         Assert.Empty(overview.Outgoing);
     }
@@ -377,5 +390,175 @@ public sealed class FriendScreensTests : IDisposable
         var result = await WithScreens(friends, rows, true, () => BuildplatesController.HandleFriendRowAsync(Alice, "f1f1f1f1-f1f1-5000-8000-000000000000", play: false, CancellationToken.None));
 
         Assert.IsType<NotFound>(result.Result);
+    }
+
+    private static async Task<OwnedBuildplate[]> Tap(FriendsService friends, FriendRows rows, string viewer, bool play, int index)
+        => await WithScreens(friends, rows, true, () => BuildplatesController.BuildFriendScreenAsync(viewer, online: false, CancellationToken.None, tap: (play, index), faceLoader: FaceOf));
+
+    private static async Task<OwnedBuildplate[]> Open(FriendsService friends, FriendRows rows, string viewer)
+        => await WithScreens(friends, rows, true, () => BuildplatesController.BuildFriendScreenAsync(viewer, online: false, CancellationToken.None, faceLoader: FaceOf));
+
+    private static int IndexOf(OwnedBuildplate[] page, string title, int kind)
+        => Array.FindIndex(page, plate => plate.TemplateId == title && plate.Dimension.Z == kind);
+
+    [Theory]
+    [InlineData("paaa", true, 0)]
+    [InlineData("baab", false, 1)]
+    [InlineData("pabc", true, 0x012)]
+    [InlineData("bppp", false, 0xfff)]
+    public void APageTapCodeCarriesTheSlotAndTheRowIndex(string code, bool play, int index)
+    {
+        Assert.True(FriendRows.TryParsePageTap(code, out bool parsedPlay, out int parsedIndex));
+        Assert.Equal(play, parsedPlay);
+        Assert.Equal(index, parsedIndex);
+    }
+
+    [Theory]
+    [InlineData("ates")]
+    [InlineData("atef")]
+    [InlineData("xaaa")]
+    [InlineData("paaq")]
+    [InlineData("paa")]
+    [InlineData(null)]
+    public void OtherSuffixesAreNoPageTaps(string? code)
+        => Assert.False(FriendRows.TryParsePageTap(code, out _, out _));
+
+    [Fact]
+    public async Task TapsAnswerInvitesAndTheAnswerIsTheUpdatedList()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        await friends.SendRequestAsync(Bob, Alice);
+        await friends.SendRequestAsync(Carol, Alice);
+        await friends.SendRequestAsync(Alice, Erin);
+        await friends.TouchAsync(Dave);
+        OwnedBuildplate[] page = await Open(friends, rows, Alice);
+
+        page = await Tap(friends, rows, Alice, play: true, IndexOf(page, "bob", 1));
+        Assert.Equal(2, page[IndexOf(page, "bob", 2)].Dimension.Z);
+        page = await Tap(friends, rows, Alice, play: false, IndexOf(page, "carol", 1));
+        Assert.Equal(-1, IndexOf(page, "carol", 1));
+        page = await Tap(friends, rows, Alice, play: false, IndexOf(page, "erin", 4));
+        Assert.Equal(-1, IndexOf(page, "erin", 4));
+        page = await Tap(friends, rows, Alice, play: true, IndexOf(page, "dave", 3));
+        Assert.True(IndexOf(page, "dave", 4) >= 0);
+
+        FriendsOverview overview = await friends.GetOverviewAsync(Alice);
+        Assert.Equal(Bob, Assert.Single(overview.Friends).PlayerId);
+        Assert.Empty(overview.Incoming);
+        Assert.Equal(Dave, Assert.Single(overview.Outgoing).PlayerId);
+    }
+
+    [Fact]
+    public async Task AFriendIsRemovedOnlyThroughTheProfileAndTheConfirmStep()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        await Befriend(friends, Alice, Bob);
+        await Befriend(friends, Alice, Carol);
+        OwnedBuildplate[] page = await Open(friends, rows, Alice);
+
+        page = await Tap(friends, rows, Alice, play: false, IndexOf(page, "bob", 2));
+        Assert.Equal(2, (await friends.GetOverviewAsync(Alice)).Friends.Count);
+
+        page = await Tap(friends, rows, Alice, play: true, IndexOf(page, "bob", 2));
+        Assert.Equal([5, 6, 7], page.Select(plate => plate.Dimension.Z));
+        Assert.All(page, plate => Assert.Equal("bob", plate.TemplateId));
+        Assert.Equal("face-" + Bob, page[0].Model);
+        Assert.Equal("", page[1].Model);
+
+        page = await Tap(friends, rows, Alice, play: false, 1);
+        Assert.Equal([5, 8], page.Select(plate => plate.Dimension.Z));
+        Assert.Equal(2, (await friends.GetOverviewAsync(Alice)).Friends.Count);
+
+        page = await Tap(friends, rows, Alice, play: true, 1);
+        Assert.Equal([5, 6, 7], page.Select(plate => plate.Dimension.Z));
+
+        page = await Tap(friends, rows, Alice, play: false, 1);
+        page = await Tap(friends, rows, Alice, play: false, 1);
+        Assert.Equal(["carol"], page.Select(plate => plate.TemplateId));
+        Assert.Equal(Carol, Assert.Single((await friends.GetOverviewAsync(Alice)).Friends).PlayerId);
+        Assert.Empty((await friends.GetOverviewAsync(Bob)).Friends);
+    }
+
+    [Fact]
+    public async Task BackLeavesTheProfileWithoutChangingAnything()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        await Befriend(friends, Alice, Bob);
+        await Open(friends, rows, Alice);
+
+        await Tap(friends, rows, Alice, play: true, 0);
+        OwnedBuildplate[] page = await Tap(friends, rows, Alice, play: true, 2);
+
+        Assert.Equal(["bob"], page.Select(plate => plate.TemplateId));
+        Assert.Equal(2, page[0].Dimension.Z);
+        Assert.Single((await friends.GetOverviewAsync(Alice)).Friends);
+    }
+
+    [Fact]
+    public async Task ATapThatFitsNoRowOnlyRedrawsTheCurrentView()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        await Befriend(friends, Alice, Bob);
+        await Open(friends, rows, Alice);
+        await Tap(friends, rows, Alice, play: true, 0);
+
+        OwnedBuildplate[] page = await Tap(friends, rows, Alice, play: false, 40);
+        Assert.Equal([5, 6, 7], page.Select(plate => plate.Dimension.Z));
+        page = await Tap(friends, rows, Alice, play: true, 0);
+        Assert.Equal([5, 6, 7], page.Select(plate => plate.Dimension.Z));
+        Assert.Single((await friends.GetOverviewAsync(Alice)).Friends);
+    }
+
+    [Fact]
+    public async Task OpeningThePageAgainStartsAtTheList()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        await Befriend(friends, Alice, Bob);
+        await Open(friends, rows, Alice);
+        await Tap(friends, rows, Alice, play: true, 0);
+
+        OwnedBuildplate[] page = await Open(friends, rows, Alice);
+
+        Assert.Equal(2, Assert.Single(page).Dimension.Z);
+    }
+
+    [Fact]
+    public async Task AProfileOfSomeoneNoLongerAFriendFallsBackToTheList()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        await Befriend(friends, Alice, Bob);
+        await friends.SendRequestAsync(Carol, Alice);
+        OwnedBuildplate[] page = await Open(friends, rows, Alice);
+        await Tap(friends, rows, Alice, play: true, IndexOf(page, "bob", 2));
+        await friends.RemoveAsync(Bob, Alice);
+        await rows.InvalidateFriendsOfAsync(Bob);
+        rows.Invalidate(Alice);
+
+        page = await Tap(friends, rows, Alice, play: false, 1);
+
+        Assert.Equal(["carol"], page.Select(plate => plate.TemplateId));
+    }
+
+    [Fact]
+    public async Task PageRowsCarryTheFaceAndItsFraming()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        await friends.SendRequestAsync(Bob, Alice);
+
+        OwnedBuildplate row = Assert.Single(await Open(friends, rows, Alice));
+
+        Assert.Equal("face-" + Bob, row.Model);
+        Assert.Equal(new Dimension(FriendRows.PageCardWidth, 1), row.Dimension);
+        Assert.Equal(2, row.Offset.Y);
+        Assert.Equal(40, row.BlocksPerMeter);
+    }
+
+    [Fact]
+    public async Task TheTapRouteAnswers404WhenTheSettingIsOff()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        var controller = new BuildplatesController();
+
+        Assert.IsType<NotFound>((await WithScreens(friends, rows, false, async () => await controller.TapFriendsPage("paaa", CancellationToken.None))).Result);
     }
 }
