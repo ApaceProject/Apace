@@ -1753,7 +1753,13 @@ public static class LivePersonaCatalog
             }
 
             string path = BinaryPath(itemId);
-            if (ProbeStates.TryGetValue(itemId, out var state))
+            ProbeEntry? state;
+            lock (StateLock)
+            {
+                ProbeStates.TryGetValue(itemId, out state);
+            }
+
+            if (state is not null)
             {
                 if (state.State == "live" && FileExistsNonEmpty(path))
                 {

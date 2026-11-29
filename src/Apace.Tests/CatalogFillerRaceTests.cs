@@ -10,6 +10,7 @@ namespace Apace.Tests;
 public sealed class CatalogFillerRaceTests : IDisposable
 {
     private const int PieceCount = 400;
+    private const string SkinId = "6f1c0a52-8d0b-4a5e-9a52-3a0c1f6d7e11";
 
     private readonly TempStaticData _data = new();
     private readonly string _assets = Path.Combine(Path.GetTempPath(), $"apace-livecat-{Guid.NewGuid():N}");
@@ -40,6 +41,12 @@ public sealed class CatalogFillerRaceTests : IDisposable
                 Guid.NewGuid(), "1.0.0", "common", "Someone", null, null, [], null, null,
                 DateTime.UtcNow, DateTime.UtcNow, null, false));
         }
+
+        File.WriteAllBytes(LivePersonaCatalog.BinaryPath(SkinId), [1]);
+        items.Add(new LivePersonaCatalog.LiveIndexItem(
+            SkinId, "Skin", "", null, ["tag"], "persona_skin",
+            Guid.NewGuid(), "1.0.0", "common", "Someone", null, null, [], null, null,
+            DateTime.UtcNow, DateTime.UtcNow, null, false));
 
         var index = new LivePersonaCatalog.LiveIndex(DateTimeOffset.UtcNow, items.Count, 0, items, []);
         File.WriteAllText(LivePersonaCatalog.IndexPath, JsonSerializer.Serialize(index, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
@@ -129,5 +136,40 @@ public sealed class CatalogFillerRaceTests : IDisposable
         cts.Cancel();
         await reader;
         Assert.NotNull(exempt);
+    }
+
+    [Fact]
+    public async Task ProbeStateReadsStayCorrectWhileProbesAreRecorded()
+    {
+        MethodInfo recordProbe = typeof(LivePersonaCatalog).GetMethod("RecordProbe", BindingFlags.Static | BindingFlags.NonPublic)!;
+        void Record(string id) => recordProbe.Invoke(null, [id, "live", null, "test", Serilog.Log.Logger]);
+
+        Record(SkinId);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var stop = new CancellationTokenSource();
+        Task writer = Task.Run(() =>
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                Record(Guid.NewGuid().ToString());
+            }
+        });
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(async () =>
+        {
+            for (int i = 0; i < 2000; i++)
+            {
+                if (!await LivePersonaCatalog.TryEnsureBinaryAsync(SkinId, Serilog.Log.Logger, cts.Token))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        })));
+
+        stop.Cancel();
+        await writer;
+        Assert.All(results, Assert.True);
     }
 }
