@@ -1,6 +1,7 @@
 ﻿using Microsoft.Data.Sqlite;
 using Serilog;
 using System.Buffers;
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -13,6 +14,7 @@ using System.Globalization;
 [assembly: InternalsVisibleTo("Launcher")]
 [assembly: InternalsVisibleTo("Apace.BuildplateImporter")]
 [assembly: InternalsVisibleTo("ApiServer")]
+[assembly: InternalsVisibleTo("Apace.Tests")]
 
 namespace Apace.DB;
 
@@ -33,8 +35,9 @@ public sealed class EarthDB : IDisposable
         => new EarthDB(connectionString);
 
     private readonly string connectionString;
-    // TODO: remove when executed, why a hashset?
-    private readonly HashSet<SqliteTransaction> transactions = [];
+    private readonly ConcurrentDictionary<SqliteTransaction, SqliteConnection> transactions = new();
+
+    internal int OpenTransactionCount => transactions.Count;
 
     private EarthDB(string _connectionString)
     {
@@ -93,21 +96,51 @@ public sealed class EarthDB : IDisposable
     {
         try
         {
-            var csb = new SqliteConnectionStringBuilder
-            {
-                DataSource = connectionString,
-                Mode = write ? SqliteOpenMode.ReadWriteCreate : SqliteOpenMode.ReadOnly
-            };
-            var connection = new SqliteConnection(csb.ConnectionString);
-            connection.Open();
-            ApplyPragmas(connection, readOnly: !write);
-            var transaction = connection.BeginTransaction(/*!write*//*false*/);
-            transactions.Add(transaction);
-            return transaction;
+            return BeginTransaction(write);
         }
         catch (SqliteException ex)
         {
             throw new DatabaseException(ex);
+        }
+    }
+
+    private SqliteTransaction BeginTransaction(bool write)
+    {
+        var csb = new SqliteConnectionStringBuilder
+        {
+            DataSource = connectionString,
+            Mode = write ? SqliteOpenMode.ReadWriteCreate : SqliteOpenMode.ReadOnly
+        };
+        var connection = new SqliteConnection(csb.ConnectionString);
+        try
+        {
+            connection.Open();
+            ApplyPragmas(connection, readOnly: !write);
+            var transaction = connection.BeginTransaction(deferred: !write);
+            transactions[transaction] = connection;
+            return transaction;
+        }
+        catch
+        {
+            connection.Dispose();
+            throw;
+        }
+    }
+
+    internal void ReleaseTransaction(SqliteTransaction transaction)
+    {
+        if (!transactions.TryRemove(transaction, out var connection))
+        {
+            return;
+        }
+
+        try
+        {
+            transaction.Dispose();
+        }
+        finally
+        {
+            connection.Dispose();
         }
     }
 
@@ -126,20 +159,26 @@ public sealed class EarthDB : IDisposable
 
     internal void ExecuteCommand(bool write, Action<SqliteCommand> action)
     {
-        using SqliteTransaction transaction = CreateTransaction(write);
+        var transaction = CreateTransaction(write);
 
-        using (var command = transaction.Connection!.CreateCommand())
+        try
         {
-            action(command);
-        }
+            using (var command = transaction.Connection!.CreateCommand())
+            {
+                action(command);
+            }
 
-        transaction.Commit();
-        transaction.Connection?.Close();
+            transaction.Commit();
+        }
+        finally
+        {
+            ReleaseTransaction(transaction);
+        }
     }
 
     internal async Task ExecuteCommandAsync(bool write, Action<SqliteCommand> action, CancellationToken cancellationToken = default)
     {
-        using SqliteTransaction transaction = CreateTransaction(write);
+        var transaction = CreateTransaction(write);
 
         try
         {
@@ -152,20 +191,17 @@ public sealed class EarthDB : IDisposable
         }
         finally
         {
-            if (transaction.Connection is not null)
-            {
-                await transaction.Connection.CloseAsync();
-            }
+            ReleaseTransaction(transaction);
         }
     }
 
     public void Dispose()
     {
-        foreach (var transaction in transactions)
+        foreach (var transaction in transactions.Keys)
         {
             try
             {
-                transaction.Dispose();
+                ReleaseTransaction(transaction);
             }
             catch { }
         }
@@ -315,17 +351,19 @@ public sealed class EarthDB : IDisposable
         {
             try
             {
-                using SqliteTransaction transaction = earthDB.CreateTransaction(_write);
-                Dictionary<string, int?> updates = [];
-                Results results = await ExecuteInternalAsync(transaction, _write, updates, cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
-                if (transaction.Connection is not null)
+                var transaction = earthDB.CreateTransaction(_write);
+                try
                 {
-                    await transaction.Connection.CloseAsync();
+                    Dictionary<string, int?> updates = [];
+                    Results results = await ExecuteInternalAsync(transaction, _write, updates, cancellationToken);
+                    await transaction.CommitAsync(cancellationToken);
+                    results.updates.AddRange(updates);
+                    return results;
                 }
-
-                results.updates.AddRange(updates);
-                return results;
+                finally
+                {
+                    earthDB.ReleaseTransaction(transaction);
+                }
             }
             catch (SqliteException ex)
             {
@@ -628,15 +666,17 @@ public sealed class EarthDB : IDisposable
         {
             try
             {
-                using SqliteTransaction transaction = earthDB.CreateTransaction(_write);
-                ObjectResults results = await ExecuteInternalAsync(transaction, _write, cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
-                if (transaction.Connection is not null)
+                var transaction = earthDB.CreateTransaction(_write);
+                try
                 {
-                    await transaction.Connection.CloseAsync();
+                    ObjectResults results = await ExecuteInternalAsync(transaction, _write, cancellationToken);
+                    await transaction.CommitAsync(cancellationToken);
+                    return results;
                 }
-
-                return results;
+                finally
+                {
+                    earthDB.ReleaseTransaction(transaction);
+                }
             }
             catch (SqliteException ex)
             {
