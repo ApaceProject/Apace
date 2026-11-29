@@ -20,10 +20,12 @@ public static partial class AccountConstants
     public const int NameLengthMin = 2;
     public const int NameLengthMax = 100;
 
-    public const string UsernameAllowedCharacters = "lowercase letters, numbers, underscore and colon";
+    public const string UsernameAllowedCharacters = "letters (upper and lower case), numbers, spaces, underscores and dashes";
 
+    // Applied to the trimmed username, only on registration; login resolves usernames case-insensitively
+    // (SQLite COLLATE NOCASE) so existing accounts keep working with any casing the user types.
     // keep in sync with Apace.ApiServer.Controllers.Live.LoginController.Register()
-    [GeneratedRegex("^[a-z0-9_:]+$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("^[A-Za-z0-9 _-]+$", RegexOptions.CultureInvariant)]
     public static partial Regex GetUsernameRegex();
 
     public static byte[] HashPassword(string password, byte[] salt)

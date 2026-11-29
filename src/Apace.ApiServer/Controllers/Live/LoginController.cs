@@ -154,8 +154,10 @@ internal sealed partial class LoginController : ApaceControllerBase
 
         Log.Debug($"Login attempt: Username: {username}");
 
+        // resolve the username case-insensitively (SQLite NOCASE collation) so "PLAYER99" logs into the "Player99" account;
+        // the response/token always carry the stored casing, identity itself is by account Id
         var account = await _dbContext.Accounts
-            .FirstOrDefaultAsync(account => account.Username == username, cancellationToken);
+            .FirstOrDefaultAsync(account => EF.Functions.Collate(account.Username, "NOCASE") == username, cancellationToken);
 
         if (account is null)
         {
@@ -217,8 +219,10 @@ internal sealed partial class LoginController : ApaceControllerBase
             return TypedResults.BadRequest($"Username must contain only: {UsernameAllowedCharacters}"); // keep in sync with GetUsernameRegex
         }
 
+        // reserve the name case-insensitively, otherwise "PLAYER99" could be registered next to "Player99"
+        // and the case-insensitive login lookup below could no longer tell them apart
         var account = await _dbContext.Accounts
-            .FirstOrDefaultAsync(account => account.Username == username, cancellationToken);
+            .FirstOrDefaultAsync(account => EF.Functions.Collate(account.Username, "NOCASE") == username, cancellationToken);
 
         if (account is not null)
         {
