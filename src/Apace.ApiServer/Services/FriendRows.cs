@@ -18,6 +18,10 @@ public enum FriendRowKind
     RemoveFriend,
     BackToFriends,
     ConfirmRemove,
+    SearchCard,
+    NoResults,
+    SearchLimited,
+    Found,
 }
 
 public enum PageMode
@@ -25,6 +29,7 @@ public enum PageMode
     List,
     Profile,
     ConfirmRemove,
+    Search,
 }
 
 public sealed record FriendPlate(string Model, int Size, int Offset, int Scale);
@@ -57,20 +62,25 @@ public sealed class FriendRows
 
     private sealed record CacheEntry(long At, IReadOnlyList<FriendRow> Rows, bool Stale = false);
 
-    private sealed record PageState(long At, PageMode Mode, string? TargetId, IReadOnlyList<FriendRow> Rows, string? LastTap, long LastTapAt);
+    private sealed record SearchState(string Query, IReadOnlyList<PlayerName> Found, bool Limited);
+
+    private sealed record PageState(long At, PageMode Mode, string? TargetId, IReadOnlyList<FriendRow> Rows, string? LastTap, long LastTapAt, bool Rich, SearchState? Search);
+
+    public const int MaxSearchRows = 10;
 
     private readonly FriendsService _friends;
     private readonly byte[] _secret;
     private readonly Func<long> _clock;
     private readonly Func<string, bool> _allowInvite;
     private readonly Func<string, bool> _allowAction;
+    private readonly Func<string, bool> _allowSearch;
     private readonly bool _screens;
     private readonly ConcurrentDictionary<string, long> _pendingRemovals = [];
     private readonly ConcurrentDictionary<string, CacheEntry> _cache = [];
     private readonly ConcurrentDictionary<string, int> _generations = [];
     private readonly ConcurrentDictionary<string, PageState> _pages = [];
 
-    public FriendRows(FriendsService friends, byte[]? secret = null, Func<long>? clock = null, Func<string, bool>? allowInvite = null, Func<string, bool>? allowAction = null, bool screens = false)
+    public FriendRows(FriendsService friends, byte[]? secret = null, Func<long>? clock = null, Func<string, bool>? allowInvite = null, Func<string, bool>? allowAction = null, bool screens = false, Func<string, bool>? allowSearch = null)
     {
         _screens = screens;
         _friends = friends;
@@ -78,6 +88,7 @@ public sealed class FriendRows
         _clock = clock ?? (() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         _allowInvite = allowInvite ?? (_ => true);
         _allowAction = allowAction ?? (_ => true);
+        _allowSearch = allowSearch ?? (_ => true);
     }
 
     public static bool TryParsePageTap(string? code, out bool play, out int index)
@@ -119,8 +130,27 @@ public sealed class FriendRows
         return rows;
     }
 
-    public async Task<IReadOnlyList<FriendRow>> ListPageAsync(string viewerId, CancellationToken cancellationToken = default)
-        => await ShowPageAsync(viewerId, PageMode.List, null, cancellationToken);
+    public async Task<IReadOnlyList<FriendRow>> ListPageAsync(string viewerId, CancellationToken cancellationToken = default, bool rich = false)
+        => await ShowPageAsync(viewerId, PageMode.List, null, cancellationToken, rich: rich);
+
+    public async Task<IReadOnlyList<FriendRow>> SearchPageAsync(string viewerId, string query, CancellationToken cancellationToken = default)
+    {
+        string fragment = NormalizeSearch(query);
+        bool limited = !_allowSearch(viewerId);
+        IReadOnlyList<PlayerName> found = limited ? [] : await _friends.SearchFragmentAsync(viewerId, fragment, MaxSearchRows, cancellationToken);
+        return await ShowPageAsync(viewerId, PageMode.Search, null, cancellationToken, rich: true, search: new SearchState(fragment, found, limited));
+    }
+
+    public static string NormalizeSearch(string? query)
+    {
+        var text = new StringBuilder();
+        foreach (char c in (query ?? "").ToLowerInvariant())
+        {
+            text.Append(c is >= 'a' and <= 'z' or >= '0' and <= '9' ? c : '-');
+        }
+
+        return text.ToString().Trim('-');
+    }
 
     public async Task<IReadOnlyList<FriendRow>> TapPageAsync(string viewerId, bool play, int index, CancellationToken cancellationToken = default)
     {
@@ -134,7 +164,7 @@ public sealed class FriendRows
         bool repeated = page.LastTap == tap && _clock() - page.LastTapAt <= RepeatedTapWindowMs;
         if (row is null || repeated || (ChangesFriends(row.Kind, play) && !_allowAction(viewerId)))
         {
-            return await ShowPageAsync(viewerId, page.Mode, page.TargetId, cancellationToken, page.LastTap, page.LastTapAt);
+            return await ShowPageAsync(viewerId, page.Mode, page.TargetId, cancellationToken, page.LastTap, page.LastTapAt, page.Rich, page.Search);
         }
 
         (PageMode mode, string? target) = (page.Mode, page.TargetId);
@@ -146,7 +176,7 @@ public sealed class FriendRows
             case (FriendRowKind.InviteIn, false):
                 await DoneAsync(viewerId, row, _friends.DeclineAsync(viewerId, row.TargetId, cancellationToken));
                 break;
-            case (FriendRowKind.Player, true) when _allowInvite(viewerId):
+            case (FriendRowKind.Player or FriendRowKind.Found, true) when _allowInvite(viewerId):
                 await DoneAsync(viewerId, row, _friends.SendRequestAsync(viewerId, row.TargetId, cancellationToken));
                 break;
             case (FriendRowKind.InviteOut, false):
@@ -170,31 +200,37 @@ public sealed class FriendRows
                 break;
         }
 
-        return await ShowPageAsync(viewerId, mode, target, cancellationToken, tap, _clock());
+        return await ShowPageAsync(viewerId, mode, target, cancellationToken, tap, _clock(), page.Rich, mode == PageMode.Search ? page.Search : null);
     }
 
     internal static bool ChangesFriends(FriendRowKind kind, bool play)
-        => (kind, play) is (FriendRowKind.InviteIn, _) or (FriendRowKind.Player, true) or (FriendRowKind.InviteOut, false) or (FriendRowKind.ConfirmRemove, false);
+        => (kind, play) is (FriendRowKind.InviteIn, _) or (FriendRowKind.Player or FriendRowKind.Found, true) or (FriendRowKind.InviteOut, false) or (FriendRowKind.ConfirmRemove, false);
 
-    private async Task<IReadOnlyList<FriendRow>> ShowPageAsync(string viewerId, PageMode mode, string? targetId, CancellationToken cancellationToken, string? tap = null, long tapAt = 0)
+    private async Task<IReadOnlyList<FriendRow>> ShowPageAsync(string viewerId, PageMode mode, string? targetId, CancellationToken cancellationToken, string? tap = null, long tapAt = 0, bool rich = false, SearchState? search = null)
     {
         IReadOnlyList<FriendRow> rows = await ListAsync(viewerId, cancellationToken);
-        FriendRow? friend = mode == PageMode.List ? null : rows.FirstOrDefault(row => row.Kind == FriendRowKind.Friend && row.TargetId == targetId);
+        FriendRow? friend = mode is PageMode.Profile or PageMode.ConfirmRemove ? rows.FirstOrDefault(row => row.Kind == FriendRowKind.Friend && row.TargetId == targetId) : null;
         IReadOnlyList<FriendRow> page;
-        if (friend is null)
+        if (mode == PageMode.Search && search is not null)
         {
-            (mode, targetId) = (PageMode.List, null);
-            page = PageRows(rows);
+            targetId = null;
+            page = await SearchRowsAsync(viewerId, search, cancellationToken);
+        }
+        else if (friend is null)
+        {
+            (mode, targetId, search) = (PageMode.List, null, null);
+            page = rich ? [Row(viewerId, FriendRowKind.SearchCard, "", "", ""), .. PageRows(rows)] : PageRows(rows);
         }
         else
         {
+            search = null;
             FriendRow Detail(FriendRowKind kind)
             {
                 return Row(viewerId, kind, friend.TargetId, friend.DisplayName, friend.Title);
             }
 
             page = mode == PageMode.Profile
-                ? [Detail(FriendRowKind.Profile), Detail(FriendRowKind.RemoveFriend), Detail(FriendRowKind.BackToFriends)]
+                ? [Detail(FriendRowKind.Profile), Detail(FriendRowKind.RemoveFriend), .. SessionsOf(rows, friend.TargetId).Where(_ => rich), Detail(FriendRowKind.BackToFriends)]
                 : [Detail(FriendRowKind.Profile), Detail(FriendRowKind.BackToFriends), Detail(FriendRowKind.ConfirmRemove)];
         }
 
@@ -207,7 +243,35 @@ public sealed class FriendRows
             }
         }
 
-        _pages[viewerId] = new PageState(now, mode, targetId, page, tap, tapAt);
+        _pages[viewerId] = new PageState(now, mode, targetId, page, tap, tapAt, rich, search);
+        return page;
+    }
+
+    private async Task<IReadOnlyList<FriendRow>> SearchRowsAsync(string viewerId, SearchState search, CancellationToken cancellationToken)
+    {
+        List<FriendRow> page = [Row(viewerId, FriendRowKind.SearchCard, "", "", search.Query)];
+        if (search.Limited)
+        {
+            page.Add(Row(viewerId, FriendRowKind.SearchLimited, "", "", ""));
+        }
+        else if (search.Found.Count == 0)
+        {
+            page.Add(Row(viewerId, FriendRowKind.NoResults, "", "", ""));
+        }
+        else
+        {
+            FriendsOverview overview = await _friends.GetOverviewAsync(viewerId, cancellationToken);
+            foreach (PlayerName player in search.Found)
+            {
+                FriendRowKind kind = overview.Friends.Any(friend => friend.PlayerId == player.PlayerId) ? FriendRowKind.Friend
+                    : overview.Incoming.Any(request => request.PlayerId == player.PlayerId) ? FriendRowKind.InviteIn
+                    : overview.Outgoing.Any(request => request.PlayerId == player.PlayerId) ? FriendRowKind.InviteOut
+                    : FriendRowKind.Found;
+                page.Add(Row(viewerId, kind, player.PlayerId, player.DisplayName, ScreenTitle(player.DisplayName)));
+            }
+        }
+
+        page.Add(Row(viewerId, FriendRowKind.BackToFriends, "", "", ""));
         return page;
     }
 
@@ -219,6 +283,9 @@ public sealed class FriendRows
 
     internal static IReadOnlyList<FriendRow> OnlineRows(IEnumerable<FriendRow> rows)
         => [.. rows.Where(row => row.Kind == FriendRowKind.FriendSession)];
+
+    private static IEnumerable<FriendRow> SessionsOf(IEnumerable<FriendRow> rows, string friendId)
+        => rows.Where(row => row.Kind == FriendRowKind.FriendSession && row.TargetId == friendId);
 
     public async Task<RowActionResult> PlayAsync(string viewerId, string rowId, CancellationToken cancellationToken = default)
     {
@@ -328,11 +395,16 @@ public sealed class FriendRows
 
     public const int PageCardWidth = 8;
 
-    internal static OwnedBuildplate[] ComposeScreen(IReadOnlyList<FriendRow> rows, Func<FriendRow, FriendPlate?> plateOf, long now)
+    internal static OwnedBuildplate[] ComposeScreen(IReadOnlyList<FriendRow> rows, Func<FriendRow, FriendPlate?> plateOf, long now, bool page = false)
         => [.. rows.Select((row, index) =>
         {
             FriendPlate? plate = plateOf(row);
             OwnedBuildplate card = ToOwnedBuildplate(row, index, plate?.Model ?? "", now - index * 1000L);
+            if (page && row.Kind == FriendRowKind.FriendSession)
+            {
+                return card with { Model = "", Dimension = new Dimension(PageCardWidth, SessionKindCode(row.Session)) };
+            }
+
             if (row.Kind != FriendRowKind.FriendSession)
             {
                 card = card with { Dimension = new Dimension(PageCardWidth, KindCode(row.Kind)) };
@@ -355,11 +427,21 @@ public sealed class FriendRows
             FriendRowKind.RemoveFriend => 6,
             FriendRowKind.BackToFriends => 7,
             FriendRowKind.ConfirmRemove => 8,
+            FriendRowKind.SearchCard => 11,
+            FriendRowKind.NoResults => 12,
+            FriendRowKind.SearchLimited => 13,
+            FriendRowKind.Found => 14,
             _ => 0,
         };
 
+    internal static int SessionKindCode(FriendSession? session)
+        => session?.Kind == FriendSessionKind.Adventure ? AdventureSessionKind : BuildplateSessionKind;
+
+    public const int BuildplateSessionKind = 9;
+    public const int AdventureSessionKind = 10;
+
     internal static bool ShowsFace(FriendRowKind kind)
-        => kind is FriendRowKind.InviteIn or FriendRowKind.Friend or FriendRowKind.Player or FriendRowKind.InviteOut or FriendRowKind.Profile or FriendRowKind.ConfirmRemove;
+        => kind is FriendRowKind.InviteIn or FriendRowKind.Friend or FriendRowKind.Player or FriendRowKind.Found or FriendRowKind.InviteOut or FriendRowKind.Profile or FriendRowKind.ConfirmRemove;
 
     internal static string ScreenTitle(string displayName)
         => displayName.Length > MaxScreenTitleLength ? displayName[..MaxScreenTitleLength].TrimEnd() : displayName;

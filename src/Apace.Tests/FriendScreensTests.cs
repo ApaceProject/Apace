@@ -615,6 +615,7 @@ public sealed class FriendScreensTests : IDisposable
         Assert.True(FriendRows.ChangesFriends(FriendRowKind.InviteIn, true));
         Assert.True(FriendRows.ChangesFriends(FriendRowKind.InviteIn, false));
         Assert.True(FriendRows.ChangesFriends(FriendRowKind.Player, true));
+        Assert.True(FriendRows.ChangesFriends(FriendRowKind.Found, true));
         Assert.True(FriendRows.ChangesFriends(FriendRowKind.InviteOut, false));
         Assert.True(FriendRows.ChangesFriends(FriendRowKind.ConfirmRemove, false));
         Assert.False(FriendRows.ChangesFriends(FriendRowKind.Friend, true));
@@ -674,6 +675,329 @@ public sealed class FriendScreensTests : IDisposable
         _now += 1400;
         await Tap(friends, rows, Alice, play: true, 0);
         Assert.Equal(2, (await friends.GetOverviewAsync(Alice)).Friends.Count);
+    }
+
+    private static async Task<OwnedBuildplate[]> OpenRich(FriendsService friends, FriendRows rows, string viewer)
+        => await WithScreens(friends, rows, true, () => BuildplatesController.BuildFriendScreenAsync(viewer, online: false, CancellationToken.None, faceLoader: FaceOf, rich: true));
+
+    private static async Task<OwnedBuildplate[]> Search(FriendsService friends, FriendRows rows, string viewer, string query)
+        => await WithScreens(friends, rows, true, () => BuildplatesController.BuildFriendScreenAsync(viewer, online: false, CancellationToken.None, faceLoader: FaceOf, search: query));
+
+    private static async Task<OwnedBuildplate[]> OpenRichProfile(FriendsService friends, FriendRows rows, string viewer, string name)
+    {
+        OwnedBuildplate[] page = await OpenRich(friends, rows, viewer);
+        return await Tap(friends, rows, viewer, play: true, IndexOf(page, name, 2));
+    }
+
+    [Theory]
+    [InlineData(InstanceType.BUILD, FriendRows.BuildplateSessionKind)]
+    [InlineData(InstanceType.PLAY, FriendRows.BuildplateSessionKind)]
+    [InlineData(InstanceType.PLAYER_ADVENTURE, FriendRows.AdventureSessionKind)]
+    [InlineData(InstanceType.ENCOUNTER, FriendRows.AdventureSessionKind)]
+    public async Task ARichProfileShowsTheFriendsLiveSessionBetweenRemoveAndBack(InstanceType type, int kind)
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        await Befriend(friends, Alice, Bob);
+        await Befriend(friends, Alice, Carol);
+        _sessions.Add(Bob, Instance("i-1", type, Bob));
+        _sessions.Add(Carol, Instance("i-2", InstanceType.BUILD, Carol));
+
+        OwnedBuildplate[] page = await OpenRichProfile(friends, rows, Alice, "bob");
+
+        Assert.Equal([5, 6, kind, 7], page.Select(plate => plate.Dimension.Z));
+        Assert.All(page, plate => Assert.Equal(FriendRows.PageCardWidth, plate.Dimension.X));
+        Assert.All(page, plate => Assert.Equal("bob", plate.TemplateId));
+        Assert.Equal("", page[2].Model);
+        Assert.Equal(page[2].Id, (await rows.ListOnlineAsync(Alice)).Single(row => row.TargetId == Bob).Id);
+    }
+
+    [Fact]
+    public async Task ALegacyProfileNeverShowsTheSessionCard()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        await Befriend(friends, Alice, Bob);
+        _sessions.Add(Bob, Instance("i-1", InstanceType.BUILD, Bob));
+
+        OwnedBuildplate[] list = await Open(friends, rows, Alice);
+        OwnedBuildplate[] profile = await Tap(friends, rows, Alice, play: true, IndexOf(list, "bob", 2));
+        OwnedBuildplate[] confirm = await Tap(friends, rows, Alice, play: false, 1);
+
+        Assert.Equal([2], list.Select(plate => plate.Dimension.Z));
+        Assert.Equal([5, 6, 7], profile.Select(plate => plate.Dimension.Z));
+        Assert.Equal([5, 7, 8], confirm.Select(plate => plate.Dimension.Z));
+    }
+
+    [Fact]
+    public async Task ALegacyListHasNoSearchCardAndTheRichListStartsWithOne()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        await Befriend(friends, Alice, Bob);
+
+        Assert.Equal([2], (await Open(friends, rows, Alice)).Select(plate => plate.Dimension.Z));
+        Assert.Equal([11, 2], (await OpenRich(friends, rows, Alice)).Select(plate => plate.Dimension.Z));
+    }
+
+    [Fact]
+    public async Task TapsAfterALegacyOpenStayLegacyAndAfterARichOpenStayRich()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        await Befriend(friends, Alice, Bob);
+        _sessions.Add(Bob, Instance("i-1", InstanceType.BUILD, Bob));
+
+        OwnedBuildplate[] rich = await OpenRichProfile(friends, rows, Alice, "bob");
+        OwnedBuildplate[] richBack = await Tap(friends, rows, Alice, play: true, 3);
+        await Open(friends, rows, Alice);
+        OwnedBuildplate[] legacy = await Tap(friends, rows, Alice, play: true, 0);
+
+        Assert.Equal([5, 6, 9, 7], rich.Select(plate => plate.Dimension.Z));
+        Assert.Equal([11, 2], richBack.Select(plate => plate.Dimension.Z));
+        Assert.Equal([5, 6, 7], legacy.Select(plate => plate.Dimension.Z));
+    }
+
+    [Fact]
+    public async Task JoinOnTheProfileSessionJoinsLikeFriendsOnline()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        await Befriend(friends, Alice, Bob);
+        _sessions.Add(Bob, Instance("i-1", InstanceType.BUILD, Bob));
+        OwnedBuildplate[] profile = await OpenRichProfile(friends, rows, Alice, "bob");
+
+        RowActionResult join = await rows.TapBuildAsync(Alice, profile[2].Id);
+
+        Assert.Equal(RowActionKind.Join, join.Kind);
+        Assert.Equal("i-1", join.Instance?.InstanceId);
+    }
+
+    [Fact]
+    public async Task APageTapOnTheSessionCardDoesNothing()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        await Befriend(friends, Alice, Bob);
+        _sessions.Add(Bob, Instance("i-1", InstanceType.BUILD, Bob));
+        await OpenRichProfile(friends, rows, Alice, "bob");
+
+        OwnedBuildplate[] page = await Tap(friends, rows, Alice, play: false, 2);
+        Assert.Equal([5, 6, 9, 7], page.Select(plate => plate.Dimension.Z));
+        _now += 2000;
+        page = await Tap(friends, rows, Alice, play: true, 2);
+        Assert.Equal([5, 6, 9, 7], page.Select(plate => plate.Dimension.Z));
+
+        Assert.Single((await friends.GetOverviewAsync(Alice)).Friends);
+    }
+
+    [Fact]
+    public async Task BackStillResolvesAfterTheSessionEnds()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        await Befriend(friends, Alice, Bob);
+        _sessions.Add(Bob, Instance("i-1", InstanceType.BUILD, Bob));
+        OwnedBuildplate[] profile = await OpenRichProfile(friends, rows, Alice, "bob");
+        Assert.Equal([5, 6, 9, 7], profile.Select(plate => plate.Dimension.Z));
+
+        _sessions.Disconnect("i-1", Bob);
+        rows.Invalidate(Alice);
+        OwnedBuildplate[] page = await Tap(friends, rows, Alice, play: true, 3);
+
+        Assert.Equal([11, 2], page.Select(plate => plate.Dimension.Z));
+    }
+
+    [Fact]
+    public async Task TheProfileDropsTheSessionCardOnceTheSessionEnds()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        await Befriend(friends, Alice, Bob);
+        _sessions.Add(Bob, Instance("i-1", InstanceType.BUILD, Bob));
+        await OpenRichProfile(friends, rows, Alice, "bob");
+
+        _sessions.Disconnect("i-1", Bob);
+        rows.Invalidate(Alice);
+        OwnedBuildplate[] page = await Tap(friends, rows, Alice, play: false, 40);
+
+        Assert.Equal([5, 6, 7], page.Select(plate => plate.Dimension.Z));
+    }
+
+    [Fact]
+    public async Task ALateConfirmTapOnAProfileWithASessionRemovesNobody()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        await Befriend(friends, Alice, Bob);
+        _sessions.Add(Bob, Instance("i-1", InstanceType.BUILD, Bob));
+        await OpenRichProfile(friends, rows, Alice, "bob");
+        OwnedBuildplate[] confirm = await Tap(friends, rows, Alice, play: false, 1);
+        int confirmIndex = Array.FindIndex(confirm, plate => plate.Dimension.Z == 8);
+        await Tap(friends, rows, Alice, play: true, confirmIndex);
+
+        _now += 2000;
+        OwnedBuildplate[] page = await Tap(friends, rows, Alice, play: false, confirmIndex);
+
+        Assert.Equal([5, 6, 9, 7], page.Select(plate => plate.Dimension.Z));
+        Assert.Single((await friends.GetOverviewAsync(Alice)).Friends);
+    }
+
+    [Fact]
+    public async Task TheOnlineListKeepsThePlateFramingForSessions()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        await Befriend(friends, Alice, Bob);
+        _sessions.Add(Bob, Instance("i-1", InstanceType.BUILD, Bob));
+
+        OwnedBuildplate[] online = await WithScreens(friends, rows, true, () => BuildplatesController.BuildFriendScreenAsync(Alice, online: true, CancellationToken.None, (_, _) => Task.FromResult<FriendPlate?>(new FriendPlate("preview", 16, 3, 20))));
+
+        Assert.Equal(new Dimension(16, 16), Assert.Single(online).Dimension);
+    }
+
+    [Theory]
+    [InlineData("Bob", "bob")]
+    [InlineData("  b o b ", "b-o-b")]
+    [InlineData("ÅLB", "lb")]
+    [InlineData("a_b.c", "a-b-c")]
+    [InlineData("--x--", "x")]
+    [InlineData(null, "")]
+    public void SearchTextIsNormalizedToTheUrlAlphabet(string? text, string expected)
+        => Assert.Equal(expected, FriendRows.NormalizeSearch(text));
+
+    [Fact]
+    public async Task SearchFindsPartialNamesWithPrefixMatchesFirst()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        _directory.Add("f000000000000006", "Kabob");
+        _directory.Add("f000000000000007", "Bobby");
+        _directory.Add("f000000000000008", "hidden_bob", listed: false);
+
+        OwnedBuildplate[] page = await Search(friends, rows, Alice, "bob");
+
+        Assert.Equal(11, page[0].Dimension.Z);
+        Assert.Equal("bob", page[0].TemplateId);
+        Assert.Equal(["bob", "Bobby", "Kabob"], page[1..^1].Select(plate => plate.TemplateId));
+        Assert.All(page[1..^1], plate => Assert.Equal(14, plate.Dimension.Z));
+        Assert.Equal(7, page[^1].Dimension.Z);
+    }
+
+    [Fact]
+    public async Task ADashMatchesAnyOneCharacter()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        _directory.Add("f000000000000006", "Ålborg");
+
+        OwnedBuildplate[] page = await Search(friends, rows, Alice, "-lb");
+
+        Assert.Equal(["Ålborg"], page[1..^1].Select(plate => plate.TemplateId));
+    }
+
+    [Fact]
+    public async Task SearchNeverMatchesLoginNamesOrTheViewer()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+
+        Assert.Equal([11, 12, 7], (await Search(friends, rows, Alice, "alice")).Select(plate => plate.Dimension.Z));
+        Assert.Equal([11, 12, 7], (await Search(friends, rows, Alice, "a")).Select(plate => plate.Dimension.Z));
+        Assert.Equal([11, 12, 7], (await Search(friends, rows, Alice, "zz")).Select(plate => plate.Dimension.Z));
+    }
+
+    [Fact]
+    public async Task SearchHidesBlockedPlayersBothWays()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        await friends.BlockAsync(Bob, Alice);
+
+        Assert.Equal([11, 12, 7], (await Search(friends, rows, Alice, "bob")).Select(plate => plate.Dimension.Z));
+        Assert.Equal([11, 12, 7], (await Search(friends, rows, Bob, "alice")).Select(plate => plate.Dimension.Z));
+    }
+
+    [Fact]
+    public async Task SearchResultsAreCapped()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        for (int i = 0; i < 30; i++)
+        {
+            _directory.Add($"f0000000000001{i:D2}", $"player{i:D2}");
+        }
+
+        OwnedBuildplate[] page = await Search(friends, rows, Alice, "player");
+
+        Assert.Equal(FriendRows.MaxSearchRows + 2, page.Length);
+    }
+
+    [Fact]
+    public async Task SearchesAreRateLimited()
+    {
+        FriendsService friends = Create().Friends;
+        int allowed = 2;
+        var rows = new FriendRows(friends, _secret, () => _now, screens: true, allowSearch: _ => allowed-- > 0);
+
+        await Search(friends, rows, Alice, "bob");
+        await Search(friends, rows, Alice, "bob");
+        OwnedBuildplate[] page = await Search(friends, rows, Alice, "bob");
+
+        Assert.Equal([11, 13, 7], page.Select(plate => plate.Dimension.Z));
+    }
+
+    [Fact]
+    public async Task AResultShowsTheRelationAndAnInviteTapStaysOnTheResults()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        _directory.Add("f000000000000006", "carla");
+        await Befriend(friends, Alice, Carol);
+
+        OwnedBuildplate[] page = await Search(friends, rows, Alice, "car");
+        Assert.Equal(["carla", "carol"], page[1..^1].Select(plate => plate.TemplateId));
+        Assert.Equal([14, 2], page[1..^1].Select(plate => plate.Dimension.Z));
+        Assert.Equal("face-f000000000000006", page[1].Model);
+
+        page = await Tap(friends, rows, Alice, play: true, 1);
+
+        Assert.Equal([11, 4, 2, 7], page.Select(plate => plate.Dimension.Z));
+        Assert.Equal("f000000000000006", Assert.Single((await friends.GetOverviewAsync(Alice)).Outgoing).PlayerId);
+    }
+
+    [Fact]
+    public async Task AFriendResultOpensTheProfileAndBackLeavesTheResults()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        await Befriend(friends, Alice, Bob);
+
+        await Search(friends, rows, Alice, "bob");
+        OwnedBuildplate[] profile = await Tap(friends, rows, Alice, play: true, 1);
+        Assert.Equal([5, 6, 7], profile.Select(plate => plate.Dimension.Z));
+
+        await Search(friends, rows, Alice, "bob");
+        OwnedBuildplate[] list = await Tap(friends, rows, Alice, play: true, 2);
+        Assert.Equal([11, 2], list.Select(plate => plate.Dimension.Z));
+    }
+
+    [Fact]
+    public async Task AStaleTapOnTheResultsRedrawsWithoutSearchingAgain()
+    {
+        FriendsService friends = Create().Friends;
+        int searches = 0;
+        var rows = new FriendRows(friends, _secret, () => _now, screens: true, allowSearch: _ => ++searches > 0);
+
+        await Search(friends, rows, Alice, "bob");
+        OwnedBuildplate[] page = await Tap(friends, rows, Alice, play: false, 40);
+
+        Assert.Equal(1, searches);
+        Assert.Equal(["bob"], page[1..^1].Select(plate => plate.TemplateId));
+    }
+
+    [Theory]
+    [InlineData("bob", true)]
+    [InlineData("b-b", true)]
+    [InlineData("abcdefghij", true)]
+    [InlineData("abcdefghijk", false)]
+    [InlineData("Bob", true)]
+    [InlineData("b_b", false)]
+    [InlineData("", false)]
+    public void TheSearchRouteAcceptsOnlyTheUrlAlphabet(string query, bool matches)
+    {
+        System.Reflection.MethodInfo action = typeof(BuildplatesController).GetMethod(nameof(BuildplatesController.SearchFriendsPage))!;
+        string template = Assert.Single(action.GetCustomAttributes(typeof(Microsoft.AspNetCore.Mvc.HttpGetAttribute), false).Cast<Microsoft.AspNetCore.Mvc.HttpGetAttribute>()).Template!;
+        string unescaped = Microsoft.AspNetCore.Mvc.ApplicationModels.AttributeRouteModel.ReplaceTokens(template, new Dictionary<string, string?>());
+        Microsoft.AspNetCore.Routing.Patterns.RoutePattern pattern = Microsoft.AspNetCore.Routing.Patterns.RoutePatternFactory.Parse(unescaped);
+        string policy = Assert.Single(Assert.Single(pattern.Parameters).ParameterPolicies).Content!;
+        var constraint = new Microsoft.AspNetCore.Routing.Constraints.RegexRouteConstraint(policy["regex(".Length..^1]);
+
+        Assert.Equal("buildplfind", Assert.IsType<Microsoft.AspNetCore.Routing.Patterns.RoutePatternLiteralPart>(Assert.Single(pattern.PathSegments).Parts[0]).Content);
+        Assert.Equal(matches, constraint.Match(null, null, "query", new Microsoft.AspNetCore.Routing.RouteValueDictionary { ["query"] = query }, Microsoft.AspNetCore.Routing.RouteDirection.IncomingRequest));
     }
 
     [Fact]

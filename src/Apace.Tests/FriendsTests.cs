@@ -651,6 +651,11 @@ public sealed class FriendsTests : IDisposable
                 .Take(limit)
                 .Select(entry => new PlayerName(entry.Key, entry.Value))]);
 
+        public Task<IReadOnlyList<PlayerName>> SearchByFragmentAsync(string fragment, int limit, string? excludePlayerId, CancellationToken cancellationToken = default)
+            => Task.FromResult(AccountPlayerDirectory.RankByFragment(_names
+                .Where(entry => entry.Key != excludePlayerId && !_unlisted.Contains(entry.Key))
+                .Select(entry => new PlayerName(entry.Key, entry.Value)), fragment, limit));
+
         public Task<IReadOnlyDictionary<string, string>> GetNamesAsync(IEnumerable<string> playerIds, CancellationToken cancellationToken = default)
             => Task.FromResult<IReadOnlyDictionary<string, string>>(playerIds.Distinct().Where(_names.ContainsKey).ToDictionary(id => id, id => _names[id]));
 

@@ -515,7 +515,8 @@ public static class Program
                 Friends,
                 screens: FriendsScreens,
                 allowInvite: playerId => Utils.RateLimiter.IsAllowed($"friend_invite:{playerId}", 20, TimeSpan.FromHours(1)),
-                allowAction: playerId => Utils.RateLimiter.IsAllowed($"friend_row:{playerId}", 30, TimeSpan.FromMinutes(1)));
+                allowAction: playerId => Utils.RateLimiter.IsAllowed($"friend_row:{playerId}", 30, TimeSpan.FromMinutes(1)),
+                allowSearch: playerId => Utils.RateLimiter.IsAllowed($"friend_search:{playerId}", 10, TimeSpan.FromMinutes(1)));
             buildplateInstancesManager.PlayerPresenceChanged += (instanceId, playerId) => _ = Task.Run(async () =>
             {
                 try

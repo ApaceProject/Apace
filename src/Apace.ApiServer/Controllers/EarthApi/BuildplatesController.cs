@@ -113,6 +113,10 @@ internal sealed class BuildplatesController : ApaceControllerBase
     public async Task<Results<ContentHttpResult, BadRequest, NotFound>> GetFriendsPage(CancellationToken cancellationToken)
         => await GetFriendScreenAsync(online: false, cancellationToken);
 
+    [HttpGet("buildplateg")]
+    public async Task<Results<ContentHttpResult, BadRequest, NotFound>> GetFriendsPageWithSearch(CancellationToken cancellationToken)
+        => await GetFriendScreenAsync(online: false, cancellationToken, rich: true);
+
     [HttpGet("buildplateo")]
     public async Task<Results<ContentHttpResult, BadRequest, NotFound>> GetFriendsOnline(CancellationToken cancellationToken)
         => await GetFriendScreenAsync(online: true, cancellationToken);
@@ -128,7 +132,11 @@ internal sealed class BuildplatesController : ApaceControllerBase
         return await GetFriendScreenAsync(online: false, cancellationToken, (play, index));
     }
 
-    private async Task<Results<ContentHttpResult, BadRequest, NotFound>> GetFriendScreenAsync(bool online, CancellationToken cancellationToken, (bool Play, int Index)? tap = null)
+    [HttpGet("buildplfind{query:regex(^[[a-z0-9-]]{{1,10}}$)}")]
+    public async Task<Results<ContentHttpResult, BadRequest, NotFound>> SearchFriendsPage(string query, CancellationToken cancellationToken)
+        => await GetFriendScreenAsync(online: false, cancellationToken, search: query);
+
+    private async Task<Results<ContentHttpResult, BadRequest, NotFound>> GetFriendScreenAsync(bool online, CancellationToken cancellationToken, (bool Play, int Index)? tap = null, bool rich = false, string? search = null)
     {
         if (!Program.FriendsScreens)
         {
@@ -142,10 +150,10 @@ internal sealed class BuildplatesController : ApaceControllerBase
         }
 
         Response.Headers.CacheControl = "no-store";
-        return EarthJson(await BuildFriendScreenAsync(playerId, online, cancellationToken, tap: tap));
+        return EarthJson(await BuildFriendScreenAsync(playerId, online, cancellationToken, tap: tap, rich: rich, search: search));
     }
 
-    internal static async Task<OwnedBuildplate[]> BuildFriendScreenAsync(string playerId, bool online, CancellationToken cancellationToken, Func<FriendRow, CancellationToken, Task<FriendPlate?>>? plateLoader = null, Func<string, FriendRow, CancellationToken, Task<FriendPlate?>>? fallbackLoader = null, (bool Play, int Index)? tap = null, Func<string, CancellationToken, Task<FriendPlate?>>? faceLoader = null)
+    internal static async Task<OwnedBuildplate[]> BuildFriendScreenAsync(string playerId, bool online, CancellationToken cancellationToken, Func<FriendRow, CancellationToken, Task<FriendPlate?>>? plateLoader = null, Func<string, FriendRow, CancellationToken, Task<FriendPlate?>>? fallbackLoader = null, (bool Play, int Index)? tap = null, Func<string, CancellationToken, Task<FriendPlate?>>? faceLoader = null, bool rich = false, string? search = null)
     {
         if (Program.FriendRows is not { } friendRows || Program.Friends is not { } friends)
         {
@@ -159,7 +167,9 @@ internal sealed class BuildplatesController : ApaceControllerBase
                 ? await friendRows.ListOnlineAsync(playerId, cancellationToken)
                 : tap is { } pageTap
                     ? await friendRows.TapPageAsync(playerId, pageTap.Play, pageTap.Index, cancellationToken)
-                    : await friendRows.ListPageAsync(playerId, cancellationToken);
+                    : search is not null
+                        ? await friendRows.SearchPageAsync(playerId, search, cancellationToken)
+                        : await friendRows.ListPageAsync(playerId, cancellationToken, rich);
 
             plateLoader ??= LoadFriendPlateAsync;
             var plates = new Dictionary<string, FriendPlate?>();
@@ -170,7 +180,7 @@ internal sealed class BuildplatesController : ApaceControllerBase
                     : FriendRows.ShowsFace(row.Kind) ? await (faceLoader ?? LoadFaceAsync)(row.TargetId, cancellationToken) : null;
             }
 
-            return FriendRows.ComposeScreen(rows, row => plates[row.Id], DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            return FriendRows.ComposeScreen(rows, row => plates[row.Id], DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), page: !online);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

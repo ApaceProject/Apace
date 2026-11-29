@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -8,6 +9,8 @@ public sealed record PlayerName(string PlayerId, string DisplayName);
 public interface IPlayerDirectory
 {
     Task<IReadOnlyList<PlayerName>> SearchByPrefixAsync(string prefix, int limit, string? excludePlayerId, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<PlayerName>> SearchByFragmentAsync(string fragment, int limit, string? excludePlayerId, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyDictionary<string, string>> GetNamesAsync(IEnumerable<string> playerIds, CancellationToken cancellationToken = default);
 
@@ -42,6 +45,45 @@ public sealed class AccountPlayerDirectory : IPlayerDirectory
             .OrderBy(player => player.DisplayName, StringComparer.InvariantCultureIgnoreCase)
             .ThenBy(player => player.PlayerId, StringComparer.Ordinal)
             .Take(limit)];
+    }
+
+    public const int MaxFragmentScan = 500;
+
+    public static Regex FragmentPattern(string fragment)
+        => new(string.Concat(fragment.Select(c => c == '-' ? "." : Regex.Escape(c.ToString()))), RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    public static IReadOnlyList<PlayerName> RankByFragment(IEnumerable<PlayerName> players, string fragment, int limit)
+    {
+        Regex pattern = FragmentPattern(fragment);
+        return [.. players
+            .Select(player => (Player: player, Match: pattern.Match(player.DisplayName)))
+            .Where(entry => entry.Match.Success)
+            .OrderBy(entry => entry.Match.Index == 0 ? 0 : 1)
+            .ThenBy(entry => entry.Player.DisplayName, StringComparer.InvariantCultureIgnoreCase)
+            .ThenBy(entry => entry.Player.PlayerId, StringComparer.Ordinal)
+            .Take(limit)
+            .Select(entry => entry.Player)];
+    }
+
+    public async Task<IReadOnlyList<PlayerName>> SearchByFragmentAsync(string fragment, int limit, string? excludePlayerId, CancellationToken cancellationToken = default)
+    {
+        if (fragment.Length == 0 || fragment.Any(c => c is not (>= 'a' and <= 'z' or >= '0' and <= '9' or '-')))
+        {
+            return [];
+        }
+
+        string like = "%" + fragment.Replace('-', '_') + "%";
+        using IServiceScope scope = _scopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<LiveDbContext>();
+        var accounts = await db.Accounts.AsNoTracking()
+            .Where(account => account.FirstName != null && account.Id != excludePlayerId && EF.Functions.Like(account.FirstName, like))
+            .Select(account => new { account.Id, account.FirstName })
+            .Take(MaxFragmentScan)
+            .ToListAsync(cancellationToken);
+
+        return RankByFragment(accounts
+            .Select(account => new PlayerName(account.Id, ListedName(account.FirstName) ?? ""))
+            .Where(player => player.DisplayName.Length > 0), fragment, limit);
     }
 
     public async Task<IReadOnlyDictionary<string, string>> GetNamesAsync(IEnumerable<string> playerIds, CancellationToken cancellationToken = default)

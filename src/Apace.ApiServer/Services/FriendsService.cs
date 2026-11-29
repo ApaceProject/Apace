@@ -161,6 +161,33 @@ public sealed class FriendsService : IDisposable
                     : FriendRelation.None))];
     }
 
+    public async Task<IReadOnlyList<PlayerName>> SearchFragmentAsync(string playerId, string fragment, int limit, CancellationToken cancellationToken = default)
+    {
+        if (fragment.Count(c => c != '-') < _limits.MinSearchLength)
+        {
+            return [];
+        }
+
+        int take = Math.Clamp(limit, 1, _limits.MaxSearchResults);
+        IReadOnlyList<PlayerName> found = await _directory.SearchByFragmentAsync(fragment, take * 2, playerId, cancellationToken);
+        FriendsData mine = await ReadAsync(playerId, cancellationToken);
+
+        List<PlayerName> visible = [];
+        foreach (PlayerName player in found.Where(player => player.PlayerId != playerId))
+        {
+            if (!mine.HasBlocked(player.PlayerId) && !(await ReadAsync(player.PlayerId, cancellationToken)).HasBlocked(playerId))
+            {
+                visible.Add(player);
+                if (visible.Count == take)
+                {
+                    break;
+                }
+            }
+        }
+
+        return visible;
+    }
+
     public async Task<FriendOutcome> SendRequestAsync(string playerId, string targetId, CancellationToken cancellationToken = default)
     {
         if (playerId == targetId)

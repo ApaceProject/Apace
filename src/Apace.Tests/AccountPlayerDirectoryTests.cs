@@ -60,6 +60,26 @@ public sealed class AccountPlayerDirectoryTests : IDisposable
     }
 
     [Fact]
+    public async Task FragmentSearchMatchesInsideTheNameWithPrefixesFirst()
+    {
+        Assert.Equal(["alfred", "Alice"], (await Create().SearchByFragmentAsync("al", 10, null)).Select(player => player.DisplayName));
+        Assert.Equal(["Alice"], (await Create().SearchByFragmentAsync("lic", 10, null)).Select(player => player.DisplayName));
+        Assert.Equal(["Ålborg"], (await Create().SearchByFragmentAsync("-lb", 10, null)).Select(player => player.DisplayName));
+        Assert.Equal(["Ålborg", "alfred"], (await Create().SearchByFragmentAsync("l", 10, "a1")).Select(player => player.DisplayName).OrderDescending(StringComparer.Ordinal));
+        Assert.Single(await Create().SearchByFragmentAsync("al", 1, null));
+    }
+
+    [Fact]
+    public async Task FragmentSearchNeverMatchesLoginNamesOrUnsafeText()
+    {
+        Assert.Empty(await Create().SearchByFragmentAsync("login", 10, null));
+        Assert.Empty(await Create().SearchByFragmentAsync("bobby", 10, null));
+        Assert.Empty(await Create().SearchByFragmentAsync("%", 10, null));
+        Assert.Empty(await Create().SearchByFragmentAsync("a_", 10, null));
+        Assert.Empty(await Create().SearchByFragmentAsync("", 10, null));
+    }
+
+    [Fact]
     public async Task LoginNamesAreNeverSearchable()
     {
         Assert.Empty(await Create().SearchByPrefixAsync("login", 10, null));
