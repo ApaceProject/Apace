@@ -415,6 +415,153 @@ internal sealed class CatalogController : ApaceControllerBase
         }
     }
 
+    // ---------------------------------------------------------------------------
+    // Panel-priced shop buildplates (TemplateBuildplate.ShopPrice — the panel's
+    // Buildplates page) — Services/ShopBuildplates
+    //
+    // The shop's buildplate offers otherwise come exclusively from the staticdata
+    // playfab item JSONs (frozen at startup, referenced by product id in the
+    // Home L1 query manifest's buildplate tab), so a panel-imported template had
+    // no offer, no price and no shop presence. When the panel prices templates,
+    // each joins the offer as a BuildplateOffer item and the static Home L1
+    // manifest is REPLACED by a rebuilt one whose buildplate tab lists their ids
+    // (with TopCount raised so the appended items fit under the client's page
+    // size) — appending alone would never surface them, the tab is the client's
+    // product list for the shop.
+    // ---------------------------------------------------------------------------
+
+    // the Home L1 query manifest item id (constructed in StaticData.Playfab from
+    // staticdata/playfab/shop_tabs — the tabs the client parses to lay out the store)
+    private static readonly Guid HomeL1ItemId = Guid.Parse("06e44b91-e7f5-46b6-9986-ca755890f3bf");
+    private const string BuildplateTabId = "buildplate";
+
+    private static readonly object ShopBuildplateCacheLock = new();
+    private static IReadOnlyList<ShopBuildplateOffer>? _shopBuildplateOfferGeneration;
+    private static Item[]? _shopBuildplateOfferItems;
+
+    // mapped catalog items for the current offer generation (empty when no template
+    // is priced or the Home L1 manifest is missing — then the static offer serves
+    // unchanged); generation identity = reference identity of the service's cached list
+    private static Item[] CustomShopBuildplateOfferItems()
+    {
+        IReadOnlyList<ShopBuildplateOffer> offers = ShopBuildplates.Offers;
+        lock (ShopBuildplateCacheLock)
+        {
+            if (_shopBuildplateOfferItems is not null && ReferenceEquals(_shopBuildplateOfferGeneration, offers))
+            {
+                return _shopBuildplateOfferItems;
+            }
+        }
+
+        // an id the staticdata catalog already carries (an auto-seeded [SHOP]
+        // template priced from the panel) keeps its staticdata offer — the panel
+        // price must not duplicate or override it
+        List<ShopBuildplateOffer> customOffers = [.. offers.Where(offer =>
+            Guid.TryParse(offer.Id, out Guid offerId)
+            && !StaticData.Playfab.Items.ContainsKey(offerId))];
+
+        List<Item> items = [];
+        if (customOffers.Count > 0 && StaticData.Playfab.Items.TryGetValue(HomeL1ItemId, out CItem? homeL1)
+            && homeL1.Data is CItem.QueryManifestData manifest)
+        {
+            items.Add(CIItemToItem(RebuildHomeL1Manifest(homeL1, manifest, offers)));
+
+            foreach (ShopBuildplateOffer offer in customOffers)
+            {
+                items.Add(CIItemToItem(new CItem(
+                    true, // Purchasable — the panel prices it; commerce/purchase validates the price
+                    new CItem.BuildplateData(
+                        Guid.Parse(offer.Id),
+                        offer.Price,
+                        offer.Size switch
+                        {
+                            8 => CItem.BuidplateSize.Small,
+                            32 => CItem.BuidplateSize.Large,
+                            _ => CItem.BuidplateSize.Medium,
+                        },
+                        1, // UnlockLevel — every staticdata buildplate offer unlocks at level 1
+                        CItem.Rarity.Common,
+                        "1.0.0"
+                    ),
+                    offer.Name,
+                    "§", // built-in items' fallback description
+                    null, // ThumbnailImageId — the shop tile shows the 3D model from commerce/storeItemInfo
+                    DateTime.UtcNow,
+                    DateTime.UtcNow,
+                    DateTime.UtcNow,
+                    Guid.Parse(offer.Id),
+                    Guid.Parse(offer.Id),
+                    "B63A0803D3653643",
+                    "301F442C3B63DC20",
+                    [offer.Id, "1P"],
+                    new Dictionary<string, CItem.KeywordValues>(),
+                    [],
+                    [],
+                    new Dictionary<string, string>(),
+                    new Dictionary<string, string>()
+                )));
+            }
+
+            Log.Information("Panel-priced shop buildplate offer rebuilt: {Count} item(s) + rebuilt Home L1 manifest", items.Count - 1);
+        }
+
+        lock (ShopBuildplateCacheLock)
+        {
+            _shopBuildplateOfferGeneration = offers;
+            _shopBuildplateOfferItems = [.. items];
+        }
+
+        return _shopBuildplateOfferItems;
+    }
+
+    // the Home L1 item verbatim, with the panel-priced template ids appended to
+    // every buildplate-tab query that can match a BuildplateOffer
+    private static CItem RebuildHomeL1Manifest(CItem homeL1, CItem.QueryManifestData manifest, IReadOnlyList<ShopBuildplateOffer> offers)
+    {
+        var tabs = new List<StaticData.Playfab.Tab>();
+        foreach (StaticData.Playfab.Tab tab in manifest.Tabs)
+        {
+            if (!tab.TabId.Equals(BuildplateTabId, StringComparison.OrdinalIgnoreCase))
+            {
+                tabs.Add(tab);
+                continue;
+            }
+
+            var screenLayoutQueries = new List<StaticData.Playfab.Tab.ScreenLayoutQuery>();
+            foreach (StaticData.Playfab.Tab.ScreenLayoutQuery layoutQuery in tab.ScreenLayoutQueries)
+            {
+                var queries = new List<StaticData.Playfab.Tab.Query>();
+                foreach (StaticData.Playfab.Tab.Query query in layoutQuery.Queries)
+                {
+                    List<string> productIds = [.. query.ProductIds];
+                    int topCount = query.TopCount;
+                    if (query.QueryContentTypes.Contains(Apace.StaticData.Playfab.ContentType.BuildplateOffer))
+                    {
+                        foreach (ShopBuildplateOffer offer in offers)
+                        {
+                            if (!productIds.Contains(offer.Id, StringComparer.OrdinalIgnoreCase))
+                            {
+                                productIds.Add(offer.Id);
+                                topCount++; // keep every appended item under the client's page size
+                            }
+                        }
+                    }
+
+                    queries.Add(new StaticData.Playfab.Tab.Query(productIds, query.QueryContentTypes, topCount));
+                }
+
+                screenLayoutQueries.Add(new StaticData.Playfab.Tab.ScreenLayoutQuery(layoutQuery.ColumnType, queries, layoutQuery.ComponentId));
+            }
+
+            tabs.Add(new StaticData.Playfab.Tab(tab.TabId, tab.TabTitle, tab.TabIcon, screenLayoutQueries));
+        }
+
+        return homeL1 with
+        {
+            Data = new CItem.QueryManifestData(manifest.MinClientVersion, manifest.MaxClientVersion, tabs, manifest.GlobalNotSearchQueryTags),
+        };
+    }
+
     private sealed record LiveOfferCache(
         Item[] Items,
         string[][] ThemeTags,
@@ -960,6 +1107,15 @@ internal sealed class CatalogController : ApaceControllerBase
                     .Concat(await LiveOfferItemsFor(callerId, cancellationToken))
                     .Concat(livePacks);
 
+                // panel-priced shop buildplates: when any exist, the rebuilt Home L1
+                // manifest (buildplate tab listing them) replaces the static one and
+                // each template joins the offer — see CustomShopBuildplateOfferItems
+                Item[] customShopBuildplateItems = CustomShopBuildplateOfferItems();
+                if (customShopBuildplateItems.Length > 0)
+                {
+                    source = source.Where(item => item.Id != HomeL1ItemId).Concat(customShopBuildplateItems);
+                }
+
                 int categoryLimit = PersonaPackGate.CategoryLimit;
                 if (categoryLimit > 0)
                 {
@@ -1165,6 +1321,23 @@ internal sealed class CatalogController : ApaceControllerBase
                 "OK",
                 new GetPublishedItemResponse(
                     ToResponse(customItem, Request)
+                )
+            ), jsonOptions), "application/json");
+        }
+
+        // panel-priced shop buildplates + the rebuilt Home L1 manifest resolve by id
+        // here too — the static lookup below would serve the un-rebuilt manifest,
+        // and a priced template id resolves nowhere else (the store's 3D preview
+        // path is commerce/storeItemInfo, which reads the DB template directly)
+        Item[] shopBuildplateItems = CustomShopBuildplateOfferItems();
+        Item? shopBuildplateItem = shopBuildplateItems.FirstOrDefault(candidate => candidate.Id == itemId);
+        if (shopBuildplateItem is not null)
+        {
+            return TypedResults.Content(JsonSerializer.Serialize(new PlayfabOkResponse(
+                200,
+                "OK",
+                new GetPublishedItemResponse(
+                    ToResponse(shopBuildplateItem, Request)
                 )
             ), jsonOptions), "application/json");
         }

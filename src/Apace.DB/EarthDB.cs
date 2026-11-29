@@ -12,6 +12,7 @@ using System.Globalization;
 
 [assembly: InternalsVisibleTo("Launcher")]
 [assembly: InternalsVisibleTo("Apace.BuildplateImporter")]
+[assembly: InternalsVisibleTo("ApiServer")]
 
 namespace Apace.DB;
 

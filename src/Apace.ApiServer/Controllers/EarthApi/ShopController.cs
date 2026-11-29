@@ -7,6 +7,7 @@ using System.Diagnostics;
 using System.Security.Claims;
 using System.Text;
 using Apace.ApiServer.Exceptions;
+using Apace.ApiServer.Services;
 using Apace.ApiServer.Types.Buildplates;
 using Apace.ApiServer.Types.Shop;
 using Apace.BuildplateImporter;
@@ -166,6 +167,14 @@ internal sealed class ShopController : ApaceControllerBase
     {
         if (!staticData.Playfab.Items.TryGetValue(itemId, out var itemToPurchase))
         {
+            // panel-priced shop buildplate: not a staticdata playfab item — the
+            // offer comes from the TemplateBuildplate row's ShopPrice
+            // (Services/ShopBuildplates; CatalogController serves the offer)
+            if (ShopBuildplates.TryGet(itemId, out ShopBuildplateOffer? shopBuildplate))
+            {
+                return await PurchaseShopBuildplate(playerId, shopBuildplate, expectedPurchasePrice, cancellationToken);
+            }
+
             Log.Debug($"Player {playerId} tried to purchase unknown item '{itemId}' (playfab)");
             return null;
         }
@@ -279,6 +288,54 @@ internal sealed class ShopController : ApaceControllerBase
             }
 
             return (rubies.Purchased, rubies.Earned);
+        }
+        catch (EarthDB.DatabaseException ex)
+        {
+            throw new ServerErrorException(ex);
+        }
+    }
+
+    // the panel-priced twin of the staticdata BuildplateData purchase above:
+    // charge ShopPrice rubies and copy the template to the player via the importer
+    private static async Task<(int Purchased, int Earned)?> PurchaseShopBuildplate(string playerId, ShopBuildplateOffer offer, int expectedPurchasePrice, CancellationToken cancellationToken)
+    {
+        if (expectedPurchasePrice != offer.Price)
+        {
+            Log.Debug($"Player {playerId} tried to purchase shop buildplate '{offer.Id}' for {expectedPurchasePrice} rubies (current price {offer.Price})");
+            return null;
+        }
+
+        try
+        {
+            // same two-step as the staticdata buildplate purchase: AddBuidplateToPlayer
+            // also writes, so it cannot run inside the same rw query as the profile update
+            var profile = (await new EarthDB.Query(false)
+               .Get("profile", playerId, typeof(Profile))
+               .ExecuteAsync(earthDB, cancellationToken))
+               .Get<Profile>("profile");
+
+            if (profile.Rubies.Total < expectedPurchasePrice)
+            {
+                Log.Debug($"Player {playerId} tried to purchase shop buildplate '{offer.Id}' but does not have enough rubies");
+                return null;
+            }
+
+            string? buidplateId = await importer.AddBuidplateToPlayer(offer.Id, playerId, cancellationToken);
+
+            if (string.IsNullOrEmpty(buidplateId))
+            {
+                Log.Warning($"Failed to add shop buildplate {offer.Id} to player {playerId}");
+                return null;
+            }
+
+            bool spent = profile.Rubies.Spend(expectedPurchasePrice);
+            Debug.Assert(spent);
+
+            await new EarthDB.Query(true)
+               .Update("profile", playerId, profile)
+               .ExecuteAsync(earthDB, cancellationToken);
+
+            return (profile.Rubies.Purchased, profile.Rubies.Earned);
         }
         catch (EarthDB.DatabaseException ex)
         {

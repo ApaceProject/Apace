@@ -7,5 +7,9 @@ public sealed record TemplateBuildplate(
     int Scale, // blocks per meter
     bool Night,
     string ServerDataObjectId,
-    string PreviewObjectId
+    string PreviewObjectId,
+    // Ruby price that puts the template on the in-game shop as a purchasable
+    // buildplate offer (null = not a shop plate — the default, so existing rows
+    // and every non-shop template stay untouched). Panel-editable.
+    int? ShopPrice = null
 );

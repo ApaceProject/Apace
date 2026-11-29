@@ -132,7 +132,14 @@
                                        @bind:event="oninput"
                                        disabled="@(!HasPermission(Permissions.ManageBuildplates) || bp.IsBusy)" />
                             </div>
-                            <div class="col-12">
+                            <div class="col-6 mb-2">
+                                <span class="d-block fw-bold text-uppercase" style="font-size: 0.6rem; letter-spacing: 1px;">Shop price (rubies)</span>
+                                <input type="number" min="0" class="form-control" style="padding: 4px 8px;"
+                                       placeholder="Not in shop" title="Ruby price that puts this buildplate on the in-game shop — empty keeps it off the shop"
+                                       @bind="bp.ShopPrice" @bind:event="oninput"
+                                       disabled="@(!HasPermission(Permissions.ManageBuildplates) || bp.IsBusy)" />
+                            </div>
+                            <div class="col-6">
                                 <span class="d-block fw-bold text-uppercase" style="font-size: 0.6rem; letter-spacing: 1px;">Offset</span>
                                 <span>@bp.Offset</span>
                             </div>
@@ -428,6 +435,7 @@
                     IsNight = dbBuildplate.Night,
                     ServerDataObjectId = dbBuildplate.ServerDataObjectId,
                     PreviewObjectId = dbBuildplate.PreviewObjectId,
+                    ShopPrice = dbBuildplate.ShopPrice,
                 };
 
                 buildplate.AcceptChanges();
@@ -538,10 +546,10 @@ BuildplateLauncher.ExeName))
         try
         {
             var earthDB = EarthDB.Open(Settings.Instance.EarthDatabaseConnectionString ?? "");
-        
+
             await new EarthDB.ObjectQuery(true)
                 .UpdateBuildplate(bp.Id, new DB.Models.Global.TemplateBuildplate(bp.Name, bp.Size, bp.Offset, bp.BlocksPerMeter,
-        bp.IsNight, bp.ServerDataObjectId, bp.PreviewObjectId))
+        bp.IsNight, bp.ServerDataObjectId, bp.PreviewObjectId, bp.ShopPrice))
                 .ExecuteAsync(earthDB, default);
 
             await Task.Delay(250);
@@ -778,12 +786,15 @@ BuildplateLauncher.ExeName))
     public sealed class Buildplate
     {
         public required string Id { get; set; }
-    
+
         public required string Name { get; set; }
         public int BlocksPerMeter { get; set; }
         public int Size { get; set; }
         public int Offset { get; set; }
         public bool IsNight { get; set; }
+
+        // null = not on the in-game shop; a number = ruby price of the shop offer
+        public int? ShopPrice { get; set; }
 
         public required string ServerDataObjectId { get; set; }
         public required string PreviewObjectId { get; set; }
@@ -791,13 +802,14 @@ BuildplateLauncher.ExeName))
         // Change Tracking
         private string? _originalName;
         private int _originalBlocksPerMeter = -1;
+        private int? _originalShopPrice;
 
-        public bool IsDirty => Name != _originalName || BlocksPerMeter != _originalBlocksPerMeter;
+        public bool IsDirty => Name != _originalName || BlocksPerMeter != _originalBlocksPerMeter || ShopPrice != _originalShopPrice;
 
         // UI State
         public bool IsSaving { get; set; }
         public bool IsRegeneratingPreview { get; set; }
-    
+
         public bool IsBusy => IsSaving || IsRegeneratingPreview;
 
         public string? ErrorMessage { get; set; }
@@ -806,6 +818,7 @@ BuildplateLauncher.ExeName))
         {
             _originalName = Name;
             _originalBlocksPerMeter = BlocksPerMeter;
+            _originalShopPrice = ShopPrice;
         }
     }
 }
