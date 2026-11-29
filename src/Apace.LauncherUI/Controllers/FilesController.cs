@@ -9,9 +9,9 @@ namespace Apace.LauncherUI.Controllers;
 
 /// <summary>
 /// File access to the server's data directories: browse, download, in-place editing of
-/// text files (a small extension whitelist plus a legacy exact-path allow-list) and
-/// uploads into browsed directories. Every path is resolved against a fixed root with a
-/// traversal and symlink-escape guard.
+/// text files (a small extension whitelist plus a legacy exact-path allow-list), uploads
+/// into browsed directories and deletion of single files (or empty directories). Every
+/// path is resolved against a fixed root with a traversal and symlink-escape guard.
 /// </summary>
 [ApiController]
 [Authorize(Policy = Permissions.ViewFiles)]
@@ -382,6 +382,64 @@ internal sealed class FilesController : ControllerBase
     }
 
     /// <summary>
+    /// Deletes a single file, or an empty directory, under a browsed root. The root
+    /// itself can never be deleted; non-empty directories are refused (deletion stays
+    /// limited to individual files, an empty directory may go too). No allow-list on
+    /// purpose - the EditFiles permission is the gate, the path guard is the same as
+    /// everywhere else in this controller.
+    /// </summary>
+    [HttpPost("delete")]
+    [Authorize(Policy = Permissions.EditFiles)]
+    public IActionResult Delete([FromQuery] string? root, [FromQuery] string? path)
+    {
+        if (!TryResolvePath(root, path, out var fullPath, out var error))
+        {
+            return BadRequest(error);
+        }
+
+        // "", "." and friends all resolve onto the root itself - the one entry that must
+        // always survive.
+        if (RootDirectories.TryGetValue(root!, out var rootDirectory) &&
+            string.Equals(fullPath, rootDirectory, StringComparison.OrdinalIgnoreCase))
+        {
+            return BadRequest("The selected root itself cannot be deleted.");
+        }
+
+        if (!System.IO.File.Exists(fullPath) && !Directory.Exists(fullPath))
+        {
+            return NotFound("File does not exist.");
+        }
+
+        var isDirectory = !System.IO.File.Exists(fullPath);
+
+        try
+        {
+            if (isDirectory)
+            {
+                if (Directory.EnumerateFileSystemEntries(fullPath).Any())
+                {
+                    return BadRequest("The directory is not empty - only single files (and empty directories) can be deleted through the panel.");
+                }
+
+                Directory.Delete(fullPath, recursive: false);
+            }
+            else
+            {
+                System.IO.File.Delete(fullPath);
+            }
+
+            Log.Information("File deleted through the panel: {File} (directory: {IsDirectory})", fullPath, isDirectory);
+
+            return Ok(new DeleteResultDto(Path.GetFileName(fullPath), isDirectory));
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Deleting file failed: {File}", fullPath);
+            return Problem($"Could not delete the file: {ex.Message}");
+        }
+    }
+
+    /// <summary>
     /// Copies the current file to "&lt;name&gt;.bak-yyyyMMddHHmmss" next to it and prunes
     /// older backups so only the newest <see cref="MaxBackupsPerFile"/> remain.
     /// Returns the backup file name, or null when the file does not exist yet.
@@ -556,4 +614,6 @@ internal sealed class FilesController : ControllerBase
     internal sealed record SaveResultDto(string? BackupName, long Size);
 
     internal sealed record UploadResultDto(string FileName, long Size, bool Overwritten);
+
+    internal sealed record DeleteResultDto(string FileName, bool WasDirectory);
 }

@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.2.6 — 2026-11-29
+
+> Scope: **the panel Files tab** — edit text files in place, drag & drop upload. No other functional changes since v0.2.5.
+
+### 🗂️ Files tab
+
+- **Edit text files in place** — click Edit on a text file (`txt`, `json`, `yml`, `yaml`, `properties`, `log`, `md`, `xml`, `csv`, `mcmeta`, `toml`, `ini`, `cfg`, `conf`; up to 1 MB) to open the in-panel editor: unsaved-changes guard on close/revert, a best-effort JSON validity check before saving `.json` files, `.bak` backups kept as before.
+- **Drag & drop upload** — drop files onto the listing (or use the ⬆ Upload button) to upload into the browsed directory; streamed straight from the browser (up to 3 GB), filenames sanitized, overwrites are reported.
+- **Delete** — per-file 🗑 Delete with a confirmation dialog; empty directories can be deleted too, non-empty ones are refused; same path and permission guards.
+- **Download** — unchanged per-file download.
+- Permissions unchanged: `files.view` to browse/view, `files.edit` to edit and upload; the same path and symlink guards as the rest of the controller apply to every new endpoint.
+
+### 🧹 Branding / docs (no functional impact)
+
+- User-facing "Solace" mentions removed (README, panel About, docs); the README positions Apace as the easiest and fastest way to play again — the whole server on your phone.
+
+---
+
 ## v0.2.5 — 2026-11-28
 
 > Scope: installers and stability — **the Windows installer no longer closes PowerShell**, the quick-launchers are actually downloaded, mobile-launcher requirements are stated. Plus the multiplayer routing and diagnostics from dev.

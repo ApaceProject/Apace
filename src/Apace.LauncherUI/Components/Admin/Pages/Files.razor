@@ -200,6 +200,10 @@
                                             <button class="btn btn-sm btn-primary" title="Edit this file" @onclick="() => EditFileAsync(entry)">✎ Edit</button>
                                         }
                                         <a class="btn btn-sm btn-secondary" title="Download" href="@DownloadUrl(entry.Name)">⬇ Download</a>
+                                        if (CanEdit)
+                                        {
+                                            <button class="btn btn-sm btn-danger" title="Delete this file" @onclick="() => DeleteFileAsync(entry)">🗑 Delete</button>
+                                        }
                                     }
                                 </td>
                             </tr>
@@ -666,6 +670,42 @@
         [property: JsonPropertyName("status")] int Status,
         [property: JsonPropertyName("error")] string? Error,
         [property: JsonPropertyName("overwritten")] bool? Overwritten);
+
+    private async Task DeleteFileAsync(FilesController.FileEntry entry)
+    {
+        _uploadNotice = null;
+        _uploadError = null;
+
+        if (!await JS.InvokeAsync<bool>("confirm", $"Delete {entry.Name}? This cannot be undone."))
+        {
+            return;
+        }
+
+        var (ok, error, payload) = await RequestAsync<FilesController.DeleteResultDto>(
+            $"/api/files/delete?root={Uri.EscapeDataString(_root)}&path={Uri.EscapeDataString(EntryPath(entry.Name))}",
+            "{}");
+
+        if (ok && payload is not null)
+        {
+            // The viewer / editor cards above would now show a dead file - close them.
+            var deletedPath = EntryPath(entry.Name);
+            if (_viewOpen && string.Equals(_viewPath, deletedPath, StringComparison.Ordinal))
+            {
+                CloseView();
+            }
+            if (_editOpen && string.Equals(_editPath, deletedPath, StringComparison.Ordinal))
+            {
+                CloseEdit();
+            }
+
+            _entries = _entries.Where(e => e.Name != entry.Name).ToList();
+            _uploadNotice = $"Deleted {payload.FileName}.";
+        }
+        else
+        {
+            _uploadError = error;
+        }
+    }
 
     private string EntryPath(string name)
         => _path.Length == 0 ? name : $"{_path}/{name}";
