@@ -93,3 +93,16 @@
         display: none;
     }
 }
+
+/* Phone-width: give the Name column the width the fixed Action/Size columns steal
+   — Actions shrink and their buttons wrap onto multiple lines. */
+@media (max-width: 640px) {
+    th.files-actions, td.files-actions {
+        width: 120px !important;
+        white-space: normal !important;
+    }
+    td.files-actions .btn {
+        padding-left: .35rem;
+        padding-right: .35rem;
+    }
+}

@@ -172,7 +172,7 @@
                             <th>Name</th>
                             <th style="width: 110px;">Size</th>
                             <th style="width: 170px;" class="files-lastmod">Modified</th>
-                            <th style="width: 280px;" class="text-end">Actions</th>
+                            <th style="width: 280px;" class="text-end files-actions">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -191,7 +191,7 @@
                                 </td>
                                 <td>@(entry.IsDir ? "—" : FormatSize(entry.Size))</td>
                                 <td class="text-nowrap files-lastmod">@entry.Mtime</td>
-                                <td class="text-end text-nowrap">
+                                <td class="text-end text-nowrap files-actions">
                                     @if (!entry.IsDir)
                                     {
                                         <button class="btn btn-sm btn-secondary" title="View as text" @onclick="() => ViewFileAsync(entry)">👁 View</button>
