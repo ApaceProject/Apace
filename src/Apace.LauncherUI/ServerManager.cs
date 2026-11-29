@@ -213,6 +213,13 @@ public sealed class ServerManager : IDisposable
         }
 
         AnyOnline = anyOnline;
+
+        // The Buildplate Launcher is the only event-bus "preview" request
+        // handler: whenever it is online, apply (drain) any buildplate
+        // templates that were imported while it was not running. The drain
+        // never starts anything itself.
+        Services.PendingPreviews.DrainIfNeeded(
+            Components.FirstOrDefault(c => c.ExeName == BuildplateLauncher.ExeName)?.Status == ServerStatus.Online);
         var newStatus = ComputeGlobalStatus();
         if (preserveCurrentStatus && Status is ServerStatus.Starting && newStatus is ServerStatus.Offline)
         {
