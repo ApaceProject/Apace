@@ -84,6 +84,34 @@ public sealed class FriendFacesTests
     }
 
     [Theory]
+    [InlineData("2bb1473b-9a5c-4eae-9fd5-82302a6aa3da/d")]
+    [InlineData("2bb1473b-9a5c-4eae-9fd5-82302a6aa3da/l/d")]
+    [InlineData("2bb1473b-9a5c-4eae-9fd5-82302a6aa3da/r/d")]
+    [InlineData("2bb1473b-9a5c-4eae-9fd5-82302a6aa3da")]
+    [InlineData("not-a-piece/d")]
+    public void PieceIdsWithAnySuffixResolveWithoutThrowing(string id)
+    {
+        Exception? thrown = Record.Exception(() => PersonaPieceTypes.TryResolvePiece(id, out _));
+
+        Assert.Null(thrown);
+    }
+
+    [Fact]
+    public void AFaceIsReusedForTenMinutesOrUntilThePersonaIsSaved()
+    {
+        string player = $"face-cache-{Guid.NewGuid():N}";
+        Assert.False(FriendFaces.TryGetFresh(player, 1000, out _));
+
+        string? model = FriendFaces.ModelFor(player, Apace.ApiServer.Controllers.PlayfabApi.ObjectController.DefaultProfiles(), 1000);
+
+        Assert.True(FriendFaces.TryGetFresh(player, 1000 + 9 * 60_000, out string? cached));
+        Assert.Equal(model, cached);
+        Assert.False(FriendFaces.TryGetFresh(player, 1000 + 10 * 60_000, out _));
+        FriendFaces.Forget(player);
+        Assert.False(FriendFaces.TryGetFresh(player, 1000, out _));
+    }
+
+    [Theory]
     [InlineData("#ffb37b62", 0xB37B62)]
     [InlineData("#FF000000", 0x000000)]
     public void ColorsParseFromArgb(string value, int rgb)

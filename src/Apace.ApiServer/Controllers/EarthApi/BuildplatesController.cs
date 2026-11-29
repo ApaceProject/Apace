@@ -141,6 +141,7 @@ internal sealed class BuildplatesController : ApaceControllerBase
             return TypedResults.BadRequest();
         }
 
+        Response.Headers.CacheControl = "no-store";
         return EarthJson(await BuildFriendScreenAsync(playerId, online, cancellationToken, tap: tap));
     }
 
@@ -234,8 +235,12 @@ internal sealed class BuildplatesController : ApaceControllerBase
     {
         try
         {
-            PersonaProfiles profiles = await Controllers.PlayfabApi.ObjectController.GetEffectiveProfilesAsync(playerId);
-            string? model = FriendFaces.ModelFor(playerId, profiles);
+            long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            if (!FriendFaces.TryGetFresh(playerId, now, out string? model))
+            {
+                model = FriendFaces.ModelFor(playerId, await Controllers.PlayfabApi.ObjectController.GetEffectiveProfilesAsync(playerId), now);
+            }
+
             return model is null ? null : new FriendPlate(model, FriendRows.PageCardWidth, FriendFaces.OffsetY, FriendFaces.BlocksPerMeter);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)

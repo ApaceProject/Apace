@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Globalization;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Apace.DB.Models.Player;
@@ -20,6 +19,7 @@ public static class FriendFaces
     private const int DefaultHair = 0x4A2F1C;
     private const int DefaultEyes = 0x3B5BA5;
     private const int MaxCached = 2000;
+    private const long FreshMs = 10 * 60_000;
     private const string DefaultSkinPrefix = "00000000-0000-0000-0000-000000000000";
 
     private static readonly (string Name, int Data, int Rgb)[] Blocks =
@@ -31,26 +31,38 @@ public static class FriendFaces
         ("minecraft:sandstone", 3, 0xE0D6AA),
     ];
 
-    private static readonly ConcurrentDictionary<string, (string Key, string? Model)> Cache = [];
+    private static readonly ConcurrentDictionary<string, (long At, string? Model)> Cache = [];
 
-    public static string? ModelFor(string playerId, PersonaProfiles profiles)
+    public static bool TryGetFresh(string playerId, long now, out string? model)
     {
-        string key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(profiles.Objects))));
-        if (Cache.TryGetValue(playerId, out var hit) && hit.Key == key)
+        if (Cache.TryGetValue(playerId, out var hit) && now - hit.At < FreshMs)
         {
-            return hit.Model;
+            model = hit.Model;
+            return true;
         }
 
+        model = null;
+        return false;
+    }
+
+    public static string? ModelFor(string playerId, PersonaProfiles profiles, long now)
+    {
         FaceColors? colors = ReadColors(profiles, PieceTypeOf);
         string? model = colors is null ? null : BuildModel(colors);
         if (Cache.Count >= MaxCached)
         {
-            Cache.Clear();
+            foreach (var stale in Cache.Where(entry => now - entry.Value.At >= FreshMs).ToList())
+            {
+                Cache.TryRemove(stale.Key, out _);
+            }
         }
 
-        Cache[playerId] = (key, model);
+        Cache[playerId] = (now, model);
         return model;
     }
+
+    public static void Forget(string playerId)
+        => Cache.TryRemove(playerId, out _);
 
     internal static FaceColors? ReadColors(PersonaProfiles profiles, Func<string, string?> pieceTypeOf)
     {
