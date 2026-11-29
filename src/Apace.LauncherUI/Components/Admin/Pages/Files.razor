@@ -33,8 +33,8 @@
             <span>▸ Editing @(_editRoot)/@(_editPath)</span>
             <div>
                 <button class="btn btn-sm btn-primary" @onclick="SaveEditAsync" disabled="@(!CanSave)">💾 Save</button>
-                <button class="btn btn-sm btn-secondary ms-2" @onclick="ReloadEditAsync" title="Discard changes and reload from disk">↺ Revert</button>
-                <button class="btn btn-sm btn-secondary ms-2" @onclick="CloseEdit" title="Close without saving">✕ Close</button>
+                <button class="btn btn-sm btn-secondary ms-2" @onclick="RevertEditAsync" title="Discard changes and reload from disk">↺ Revert</button>
+                <button class="btn btn-sm btn-secondary ms-2" @onclick="CloseEditorAsync" title="Close without saving">✕ Close</button>
             </div>
         </div>
         <div class="card-body">
@@ -94,9 +94,13 @@
         <div>
             <button class="btn btn-sm btn-secondary" @onclick="UpAsync" disabled="@(_segments.Count == 0)" title="Go one level up">↰ Up</button>
             <button class="btn btn-sm btn-secondary ms-2" @onclick="() => LoadAsync()" title="Reload directory">↺ Refresh</button>
+            @if (CanEdit)
+            {
+                <button class="btn btn-sm btn-primary ms-2" @onclick="StartUploadAsync" title="Upload files into this directory (or drop them anywhere in the list below)">⬆ Upload</button>
+            }
         </div>
     </div>
-    <div class="card-body">
+    <div class="card-body files-dropzone" id="files-dropzone">
         @if (_tab.Roots.Length > 1)
         {
             @* Tabs group logical areas; where one tab spans two controller roots this
@@ -121,6 +125,20 @@
                 }
             </ol>
         </nav>
+
+        @if (_uploadNotice is not null)
+        {
+            <div class="alert alert-success py-2">@_uploadNotice</div>
+        }
+        @if (_uploadError is not null)
+        {
+            <div class="alert alert-danger py-2">@_uploadError</div>
+        }
+
+        @if (CanEdit)
+        {
+            <div class="form-text mb-2">Drag &amp; drop files anywhere in this list to upload them into the current directory. Existing files with the same name are overwritten.</div>
+        }
 
         @if (string.Equals(_root, "data", StringComparison.OrdinalIgnoreCase))
         {
@@ -177,11 +195,15 @@
                                     @if (!entry.IsDir)
                                     {
                                         <button class="btn btn-sm btn-secondary" title="View as text" @onclick="() => ViewFileAsync(entry)">👁 View</button>
-                                        if (CanEdit && FilesController.IsEditable(_root, EntryPath(entry.Name)))
+                                        if (CanEdit && (FilesController.IsEditable(_root, EntryPath(entry.Name)) || FilesController.IsTextFile(entry.Name)))
                                         {
                                             <button class="btn btn-sm btn-primary" title="Edit this file" @onclick="() => EditFileAsync(entry)">✎ Edit</button>
                                         }
                                         <a class="btn btn-sm btn-secondary" title="Download" href="@DownloadUrl(entry.Name)">⬇ Download</a>
+                                        if (CanEdit)
+                                        {
+                                            <button class="btn btn-sm btn-danger" title="Delete this file" @onclick="() => DeleteFileAsync(entry)">🗑 Delete</button>
+                                        }
                                     }
                                 </td>
                             </tr>
@@ -190,12 +212,17 @@
                 </table>
             </div>
         }
+
+        @if (CanEdit)
+        {
+            <input id="files-upload-input" type="file" multiple hidden />
+        }
     </div>
 </div>
 
 @code {
-    // Must stay in sync with the allow-list in FilesController (which is the authority -
-    // this only decides whether the Edit button is offered).
+    // Root labels for the tab strip / pills; editability is decided by FilesController
+    // (IsEditable legacy allow-list + IsTextFile extension whitelist - the authority).
     private static readonly Dictionary<string, string> RootLabels = new(StringComparer.OrdinalIgnoreCase)
     {
         ["launcher"] = "Launcher (panel)",
@@ -220,6 +247,7 @@
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     private IJSObjectReference? _module;
+    private DotNetObjectReference<Files>? _dotnetRef;
     private bool _canEdit;
     private bool _loading = true;
     private FilesTab _tab = Tabs[0];
@@ -243,6 +271,9 @@
     private string? _saveMessage;
     private string? _saveError;
     private bool _requiresRestart;
+
+    private string? _uploadNotice;
+    private string? _uploadError;
 
     private List<string> _segments => [.. _path.Split('/', StringSplitOptions.RemoveEmptyEntries)];
 
@@ -281,6 +312,30 @@
         if (firstRender)
         {
             _module = await JS.InvokeAsync<IJSObjectReference>("import", "./Components/Admin/Pages/Files.razor.js");
+
+            if (CanEdit)
+            {
+                // The dropzone + file picker live in the JS module; uploads go straight
+                // from the browser to FilesController (raw body, like the patcher page).
+                // The antiforgery token is rendered during prerendering and is stable
+                // for the whole circuit, so it is captured once here. A registration
+                // failure must not break browsing, so it is swallowed on purpose.
+                try
+                {
+                    _dotnetRef = DotNetObjectReference.Create(this);
+                    var token = AntiforgeryState.GetAntiforgeryToken()?.Value;
+                    await _module.InvokeVoidAsync("registerDropzone", _dotnetRef, token);
+                }
+                catch (JSDisconnectedException)
+                {
+                    // circuit is already gone
+                }
+                catch (Exception)
+                {
+                    // uploads stay unavailable, browsing still works
+                }
+            }
+
             await LoadAsync();
             StateHasChanged();
         }
@@ -299,6 +354,8 @@
         {
             // circuit is already gone
         }
+
+        _dotnetRef?.Dispose();
     }
 
     private async Task SetTabAsync(FilesTab tab)
@@ -444,16 +501,16 @@
 
     private async Task EditFileAsync(FilesController.FileEntry entry)
     {
-        var (ok, error, payload) = await RequestAsync<FilesController.ViewResultDto>(
-            $"/api/files/view?root={Uri.EscapeDataString(_root)}&path={Uri.EscapeDataString(EntryPath(entry.Name))}");
+        var (ok, error, content) = await RequestTextAsync(
+            $"/api/files/content?root={Uri.EscapeDataString(_root)}&path={Uri.EscapeDataString(EntryPath(entry.Name))}");
 
-        if (ok && payload is not null)
+        if (ok)
         {
             CloseView();
             _editRoot = _root;
             _editPath = EntryPath(entry.Name);
-            _editContent = payload.Content;
-            _editOriginal = payload.Content;
+            _editContent = content!;
+            _editOriginal = content!;
             _saveMessage = null;
             _saveError = null;
             _requiresRestart = false;
@@ -465,15 +522,21 @@
         }
     }
 
-    private async Task ReloadEditAsync()
+    private async Task RevertEditAsync()
     {
-        var (ok, error, payload) = await RequestAsync<FilesController.ViewResultDto>(
-            $"/api/files/view?root={Uri.EscapeDataString(_editRoot)}&path={Uri.EscapeDataString(_editPath)}");
-
-        if (ok && payload is not null)
+        if (_editContent != _editOriginal &&
+            !await JS.InvokeAsync<bool>("confirm", "Discard the unsaved changes and reload the file from disk?"))
         {
-            _editContent = payload.Content;
-            _editOriginal = payload.Content;
+            return;
+        }
+
+        var (ok, error, content) = await RequestTextAsync(
+            $"/api/files/content?root={Uri.EscapeDataString(_editRoot)}&path={Uri.EscapeDataString(_editPath)}");
+
+        if (ok)
+        {
+            _editContent = content!;
+            _editOriginal = content!;
             _saveMessage = null;
             _saveError = null;
         }
@@ -483,6 +546,17 @@
         }
     }
 
+    private async Task CloseEditorAsync()
+    {
+        if (_editContent != _editOriginal &&
+            !await JS.InvokeAsync<bool>("confirm", "This file has unsaved changes. Close the editor and discard them?"))
+        {
+            return;
+        }
+
+        CloseEdit();
+    }
+
     private void CloseEdit() => _editOpen = false;
 
     private async Task SaveEditAsync()
@@ -490,6 +564,23 @@
         _saving = true;
         _saveMessage = null;
         _saveError = null;
+
+        // Best-effort JSON validity check - warn (but allow) before persisting a broken file.
+        if (_editPath.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                using var _ = JsonDocument.Parse(_editContent);
+            }
+            catch (JsonException ex)
+            {
+                if (!await JS.InvokeAsync<bool>("confirm", $"This does not look like valid JSON ({ShortJsonError(ex.Message)}). Save anyway?"))
+                {
+                    _saving = false;
+                    return;
+                }
+            }
+        }
 
         var (ok, error, payload) = await RequestAsync<FilesController.SaveResultDto>(
             $"/api/files/save?root={Uri.EscapeDataString(_editRoot)}&path={Uri.EscapeDataString(_editPath)}",
@@ -510,6 +601,110 @@
         }
 
         _saving = false;
+    }
+
+    private static string ShortJsonError(string message)
+    {
+        var cut = message.IndexOf('\n');
+        var shortMessage = cut > 0 ? message[..cut] : message;
+        return shortMessage.Length > 160 ? shortMessage[..160] + "..." : shortMessage;
+    }
+
+    private void StartUploadAsync()
+    {
+        _uploadNotice = null;
+        _uploadError = null;
+        _ = _module?.InvokeVoidAsync("openFilePicker");
+    }
+
+    // Called by the JS module right before it uploads: keeps the target directory in
+    // sync with wherever the user has browsed to at drop/pick time.
+    [JSInvokable]
+    public string GetUploadUrl()
+        => $"/api/files/upload?root={Uri.EscapeDataString(_root)}&dir={Uri.EscapeDataString(_path)}";
+
+    [JSInvokable]
+    public async Task OnUploadCompleted(string resultsJson)
+    {
+        List<UploadJsResult>? results = null;
+        try
+        {
+            results = JsonSerializer.Deserialize<List<UploadJsResult>>(resultsJson, JsonOptions);
+        }
+        catch (JsonException)
+        {
+            // handled below as a generic failure
+        }
+
+        if (results is null || results.Count == 0)
+        {
+            return;
+        }
+
+        await LoadAsync();
+
+        var uploaded = results.Where(r => r.Ok).ToList();
+        var failed = results.Where(r => !r.Ok).ToList();
+
+        _uploadError = failed.Count == 0
+            ? null
+            : $"Upload failed for {failed.Count} file(s): {string.Join("; ", failed.Select(r => $"{r.Name}: {r.Error ?? $"HTTP {r.Status}"}"))}";
+
+        if (uploaded.Count > 0)
+        {
+            var overwritten = uploaded.Where(r => r.Overwritten == true).Select(r => r.Name).ToList();
+            var overwriteNote = overwritten.Count == 0
+                ? ""
+                : $" Existing file(s) overwritten: {string.Join(", ", overwritten)}.";
+            _uploadNotice = $"Uploaded {uploaded.Count} file(s) into {_root}{(_path.Length == 0 ? "" : $"/{_path}")}.{overwriteNote}";
+        }
+        else
+        {
+            _uploadNotice = null;
+        }
+    }
+
+    private sealed record UploadJsResult(
+        [property: JsonPropertyName("name")] string Name,
+        [property: JsonPropertyName("ok")] bool Ok,
+        [property: JsonPropertyName("status")] int Status,
+        [property: JsonPropertyName("error")] string? Error,
+        [property: JsonPropertyName("overwritten")] bool? Overwritten);
+
+    private async Task DeleteFileAsync(FilesController.FileEntry entry)
+    {
+        _uploadNotice = null;
+        _uploadError = null;
+
+        if (!await JS.InvokeAsync<bool>("confirm", $"Delete {entry.Name}? This cannot be undone."))
+        {
+            return;
+        }
+
+        var (ok, error, payload) = await RequestAsync<FilesController.DeleteResultDto>(
+            $"/api/files/delete?root={Uri.EscapeDataString(_root)}&path={Uri.EscapeDataString(EntryPath(entry.Name))}",
+            "{}");
+
+        if (ok && payload is not null)
+        {
+            // The viewer / editor cards above would now show a dead file - close them.
+            var deletedPath = EntryPath(entry.Name);
+            if (_viewOpen && string.Equals(_viewPath, deletedPath, StringComparison.Ordinal))
+            {
+                CloseView();
+            }
+            if (_editOpen && string.Equals(_editPath, deletedPath, StringComparison.Ordinal))
+            {
+                CloseEdit();
+            }
+
+            _entries = _entries.Where(e => e.Name != entry.Name).ToList();
+            _uploadNotice = $"Deleted {payload.FileName}.";
+        }
+        else
+        {
+            _uploadError = error;
+        }
     }
 
     private string EntryPath(string name)
@@ -557,6 +752,32 @@
         catch (Exception ex) when (ex is not JSDisconnectedException)
         {
             return (false, ex.Message, default);
+        }
+    }
+
+    // The content endpoint returns raw text (not JSON), so the editor reads the body
+    // directly - errors still come back as short text bodies handled by Shorten().
+    private async Task<(bool ok, string? error, string? content)> RequestTextAsync(string url)
+    {
+        if (_module is null)
+        {
+            return (false, "Not connected to the server yet - reload the page.", null);
+        }
+
+        try
+        {
+            var response = await _module.InvokeAsync<FetchResponse>("request", url, "GET", null, null);
+
+            if (response.Status is >= 200 and < 300)
+            {
+                return (true, null, response.Text);
+            }
+
+            return (false, Shorten(response.Status, response.Text), null);
+        }
+        catch (Exception ex) when (ex is not JSDisconnectedException)
+        {
+            return (false, ex.Message, null);
         }
     }
 

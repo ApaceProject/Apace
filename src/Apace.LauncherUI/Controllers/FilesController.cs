@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -7,10 +8,10 @@ using Serilog;
 namespace Apace.LauncherUI.Controllers;
 
 /// <summary>
-/// Read-only file access to the server's data directories, plus editing of a tiny
-/// allow-list of text configuration files. Anything that is not on the allow-list is
-/// download-only, and every path is resolved against a fixed root with a traversal
-/// and symlink-escape guard.
+/// File access to the server's data directories: browse, download, in-place editing of
+/// text files (a small extension whitelist plus a legacy exact-path allow-list), uploads
+/// into browsed directories and deletion of single files (or empty directories). Every
+/// path is resolved against a fixed root with a traversal and symlink-escape guard.
 /// </summary>
 [ApiController]
 [Authorize(Policy = Permissions.ViewFiles)]
@@ -20,8 +21,14 @@ internal sealed class FilesController : ControllerBase
     /// <summary>Maximum number of characters returned by the view endpoint (the file is truncated beyond it).</summary>
     internal const long MaxViewBytes = 512 * 1024;
 
-    /// <summary>Matches the [RequestSizeLimit] of the save endpoint.</summary>
+    /// <summary>Matches the [RequestSizeLimit] of the save endpoint (transport ceiling; the editor itself is capped at <see cref="MaxEditBytes"/>).</summary>
     internal const int MaxSaveBytes = 2_000_000;
+
+    /// <summary>Maximum file size the editor opens or saves (larger files stay download-only).</summary>
+    internal const long MaxEditBytes = 1024 * 1024;
+
+    /// <summary>Matches the [RequestSizeLimit] of the upload endpoint (same cap as PatcherController).</summary>
+    internal const long MaxUploadBytes = 3L * 1024 * 1024 * 1024;
 
     private const int MaxBackupsPerFile = 3;
 
@@ -58,9 +65,20 @@ internal sealed class FilesController : ControllerBase
         ".jar", ".db", ".zip", ".png", ".jpg", ".jpeg", ".gif", ".so", ".dll", ".exe", ".bin", ".ico", ".pdf", ".7z", ".gz", ".woff", ".woff2", ".ttf",
     };
 
-    /// <summary>Single source of truth for which files the Files page offers an editor for.</summary>
+    // Everything on this whitelist can be opened in the editor and saved back in place,
+    // wherever it lives under a root (configs, logs, data packs' .mcmeta files, ...).
+    private static readonly HashSet<string> TextExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".txt", ".json", ".yml", ".yaml", ".properties", ".log", ".md", ".xml", ".csv", ".mcmeta", ".toml", ".ini", ".cfg", ".conf",
+    };
+
+    /// <summary>Legacy exact (root, path) allow-list - kept alongside the extension whitelist for compatibility.</summary>
     internal static bool IsEditable(string root, string relativePath)
         => EditableFiles.Contains($"{root}|{Normalize(relativePath)}");
+
+    /// <summary>True when the file name's extension is on the text whitelist (editor + save use this).</summary>
+    internal static bool IsTextFile(string fileName)
+        => TextExtensions.Contains(Path.GetExtension(fileName));
 
     [HttpGet("list")]
     public IActionResult List([FromQuery] string? root, [FromQuery] string? path)
@@ -151,6 +169,57 @@ internal sealed class FilesController : ControllerBase
         }
     }
 
+    /// <summary>
+    /// Raw text for the editor: unlike <see cref="View"/> it refuses files that are too
+    /// big to edit instead of truncating them, so a save can never silently drop content.
+    /// Read as-is (UTF-8 text, line endings and BOM untouched); written back as-is.
+    /// </summary>
+    [HttpGet("content")]
+    public IActionResult Content([FromQuery] string? root, [FromQuery] string? path)
+    {
+        if (!TryResolvePath(root, path, out var fullPath, out var error))
+        {
+            return BadRequest(error);
+        }
+
+        if (!System.IO.File.Exists(fullPath))
+        {
+            return NotFound(Directory.Exists(fullPath) ? "The requested path is a directory." : "File does not exist.");
+        }
+
+        var fileName = Path.GetFileName(fullPath);
+        if (!IsTextFile(fileName) && !IsEditable(root!, path!))
+        {
+            return BadRequest($"'{fileName}' is not a text file the editor can open (allowed: {string.Join(", ", TextExtensions.OrderBy(static e => e, StringComparer.OrdinalIgnoreCase))}) - use download instead.");
+        }
+
+        var length = new FileInfo(fullPath).Length;
+        if (length > MaxEditBytes)
+        {
+            return BadRequest($"'{fileName}' is too big to edit ({FormatSize(length)}; the editor is limited to {FormatSize(MaxEditBytes)}) - use download instead.");
+        }
+
+        try
+        {
+            // FileShare.ReadWrite: config files are written by the running services.
+            using var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var reader = new StreamReader(stream, Encoding.UTF8);
+            var content = reader.ReadToEnd();
+
+            if (content.Contains('\0'))
+            {
+                return BadRequest($"'{fileName}' does not look like a text file - use download instead.");
+            }
+
+            return Content(content, "text/plain", Encoding.UTF8);
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Reading file content failed: {File}", fullPath);
+            return Problem($"Could not read the file: {ex.Message}");
+        }
+    }
+
     [HttpGet("download")]
     public IActionResult Download([FromQuery] string? root, [FromQuery] string? path)
     {
@@ -186,14 +255,19 @@ internal sealed class FilesController : ControllerBase
             return BadRequest("A relative file path is required.");
         }
 
-        if (!IsEditable(root!, path))
+        if (!IsEditable(root!, path) && !IsTextFile(path))
         {
-            return BadRequest("This file is not editable through the panel - editing is limited to a small allow-list of configuration files.");
+            return BadRequest("This file is not editable through the panel - editing is limited to text files (txt, json, yml, yaml, properties, log, md, xml, csv, mcmeta, toml, ini, cfg, conf).");
         }
 
         if (request is null || request.Content is null)
         {
             return BadRequest("Missing 'content' in the request body.");
+        }
+
+        if (request.Content.Length > MaxEditBytes)
+        {
+            return BadRequest($"The content exceeds the {FormatSize(MaxEditBytes)} edit limit - use upload for bigger files.");
         }
 
         try
@@ -218,6 +292,150 @@ internal sealed class FilesController : ControllerBase
         {
             Log.Warning(ex, "Saving file failed: {File}", fullPath);
             return Problem($"Could not save the file: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Streams an uploaded file from the browser straight into the requested directory
+    /// (overwriting an existing file with the same name). Same raw-body + X-File-Name
+    /// pattern as PatcherController.Upload: the browser streams the body, the panel never
+    /// buffers it in memory or via the Blazor circuit.
+    /// </summary>
+    [HttpPost("upload")]
+    [Authorize(Policy = Permissions.EditFiles)]
+    [RequestSizeLimit(MaxUploadBytes)]
+    public async Task<IActionResult> Upload([FromQuery] string? root, [FromQuery] string? dir, CancellationToken cancellationToken)
+    {
+        if (!TryResolvePath(root, dir, out var fullDir, out var error))
+        {
+            return BadRequest(error);
+        }
+
+        if (!Directory.Exists(fullDir))
+        {
+            return System.IO.File.Exists(fullDir)
+                ? BadRequest("The requested path is a file, not a directory.")
+                : NotFound($"Directory does not exist: {fullDir}");
+        }
+
+        // Untrusted name: strip any directory components ("../", absolute paths, drive
+        // letters) and keep only the final segment, then reject the leftovers that are
+        // not plain file names.
+        var fileName = Path.GetFileName(WebUtility.UrlDecode(
+            Request.Headers.TryGetValue("X-File-Name", out var headerValues) ? headerValues.ToString() : "").Replace('\\', '/'));
+
+        if (fileName.Length == 0 || fileName is "." or "..")
+        {
+            return BadRequest("A valid file name (X-File-Name header) is required.");
+        }
+
+        if (!TryResolvePath(root, $"{Normalize(dir!)}/{fileName}", out var targetPath, out var targetError))
+        {
+            return BadRequest(targetError);
+        }
+
+        try
+        {
+            var overwritten = System.IO.File.Exists(targetPath);
+            long totalBytes;
+
+            await using (var stream = new FileStream(targetPath, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                var buffer = new byte[81920];
+                long total = 0;
+
+                int bytesRead;
+                while ((bytesRead = await Request.Body.ReadAsync(buffer, cancellationToken)) > 0)
+                {
+                    total += bytesRead;
+
+                    if (total > MaxUploadBytes)
+                    {
+                        throw new InvalidOperationException($"The file exceeds the {FormatSize(MaxUploadBytes)} upload limit.");
+                    }
+
+                    await stream.WriteAsync(buffer.AsMemory(0, bytesRead), cancellationToken);
+                }
+            }
+
+            totalBytes = new FileInfo(targetPath).Length;
+            Log.Information("File uploaded through the panel: {File} ({Bytes} bytes, overwrite: {Overwritten})", targetPath, totalBytes, overwritten);
+
+            return Ok(new UploadResultDto(fileName, totalBytes, overwritten));
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException)
+        {
+            // the client aborted mid-body (or the file was too large) - like the patcher
+            // upload, the partial result stays on disk and the error goes back as text
+            Log.Warning(ex, "Uploading file failed: {Directory}", fullDir);
+            return BadRequest(ex.Message);
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Uploading file failed: {Directory}", fullDir);
+            return Problem($"Could not upload the file: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Deletes a single file, or an empty directory, under a browsed root. The root
+    /// itself can never be deleted; non-empty directories are refused (deletion stays
+    /// limited to individual files, an empty directory may go too). No allow-list on
+    /// purpose - the EditFiles permission is the gate, the path guard is the same as
+    /// everywhere else in this controller.
+    /// </summary>
+    [HttpPost("delete")]
+    [Authorize(Policy = Permissions.EditFiles)]
+    public IActionResult Delete([FromQuery] string? root, [FromQuery] string? path)
+    {
+        if (!TryResolvePath(root, path, out var fullPath, out var error))
+        {
+            return BadRequest(error);
+        }
+
+        // "", "." and friends all resolve onto the root itself - the one entry that must
+        // always survive.
+        if (RootDirectories.TryGetValue(root!, out var rootDirectory) &&
+            string.Equals(fullPath, rootDirectory, StringComparison.OrdinalIgnoreCase))
+        {
+            return BadRequest("The selected root itself cannot be deleted.");
+        }
+
+        if (!System.IO.File.Exists(fullPath) && !Directory.Exists(fullPath))
+        {
+            return NotFound("File does not exist.");
+        }
+
+        var isDirectory = !System.IO.File.Exists(fullPath);
+
+        try
+        {
+            if (isDirectory)
+            {
+                if (Directory.EnumerateFileSystemEntries(fullPath).Any())
+                {
+                    return BadRequest("The directory is not empty - only single files (and empty directories) can be deleted through the panel.");
+                }
+
+                Directory.Delete(fullPath, recursive: false);
+            }
+            else
+            {
+                System.IO.File.Delete(fullPath);
+            }
+
+            Log.Information("File deleted through the panel: {File} (directory: {IsDirectory})", fullPath, isDirectory);
+
+            return Ok(new DeleteResultDto(Path.GetFileName(fullPath), isDirectory));
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Deleting file failed: {File}", fullPath);
+            return Problem($"Could not delete the file: {ex.Message}");
         }
     }
 
@@ -378,6 +596,15 @@ internal sealed class FilesController : ControllerBase
     private static string Normalize(string relativePath)
         => relativePath.Replace('\\', '/');
 
+    private static string FormatSize(long bytes)
+        => bytes switch
+        {
+            >= 1L << 30 => $"{bytes / (double)(1L << 30):F1} GB",
+            >= 1L << 20 => $"{bytes / (double)(1L << 20):F1} MB",
+            >= 1L << 10 => $"{bytes / (double)(1L << 10):F1} KB",
+            _ => $"{bytes} B"
+        };
+
     internal sealed record FileEntry(string Name, bool IsDir, long Size, string Mtime);
 
     internal sealed record ViewResultDto(string Content, bool Truncated, long Size, string FullPath);
@@ -385,4 +612,8 @@ internal sealed class FilesController : ControllerBase
     internal sealed record SaveRequestDto(string? Content);
 
     internal sealed record SaveResultDto(string? BackupName, long Size);
+
+    internal sealed record UploadResultDto(string FileName, long Size, bool Overwritten);
+
+    internal sealed record DeleteResultDto(string FileName, bool WasDirectory);
 }
