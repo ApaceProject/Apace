@@ -153,7 +153,7 @@
                         <tr>
                             <th>Name</th>
                             <th style="width: 110px;">Size</th>
-                            <th style="width: 170px;">Modified</th>
+                            <th style="width: 170px;" class="files-lastmod">Modified</th>
                             <th style="width: 280px;" class="text-end">Actions</th>
                         </tr>
                     </thead>
@@ -172,7 +172,7 @@
                                     }
                                 </td>
                                 <td>@(entry.IsDir ? "—" : FormatSize(entry.Size))</td>
-                                <td class="text-nowrap">@entry.Mtime</td>
+                                <td class="text-nowrap files-lastmod">@entry.Mtime</td>
                                 <td class="text-end text-nowrap">
                                     @if (!entry.IsDir)
                                     {
