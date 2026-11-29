@@ -16,4 +16,8 @@
     <ProjectReference Include="..\Apace.Common\Apace.Common.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Apace.Tests" />
+  </ItemGroup>
+
 </Project>

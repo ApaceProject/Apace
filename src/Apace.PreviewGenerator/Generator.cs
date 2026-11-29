@@ -1,4 +1,5 @@
 ﻿using Serilog;
+using SharpNBT;
 using Apace.Common;
 using Apace.Common.Utils;
 using Apace.PreviewGenerator.Registry;
@@ -20,7 +21,19 @@ public static class Generator
         {
             for (int chunkZ = -CHUNK_RADIUS; chunkZ < CHUNK_RADIUS; chunkZ++)
             {
-                var chunk = Chunk.Read(serverDataZip.GetChunkNBT(chunkX, chunkZ));
+                CompoundTag? chunkTag = serverDataZip.GetChunkNBT(chunkX, chunkZ);
+
+                if (chunkTag is null)
+                {
+                    // The chunk is not stored in the server data. Original
+                    // fountain data contains the whole radius-2 area, but
+                    // Creator Mod exports only the plate's chunks (the world
+                    // around the plate is void) — the missing chunk is simply
+                    // empty, not an error.
+                    continue;
+                }
+
+                var chunk = Chunk.Read(chunkTag);
                 if (chunk is null)
                 {
                     Log.Error($"Could not convert chunk {chunkX}, {chunkZ}");
