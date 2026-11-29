@@ -77,3 +77,12 @@
 .file-name-link:hover {
     text-decoration: underline !important;
 }
+
+/* Upload dropzone: the whole card body accepts dropped files; while dragging the
+   outline + tint highlight the target (colors reuse the breadcrumb/link blue). */
+.files-dropzone.files-drop-hover {
+    outline: 2px dashed #64b5f6 !important;
+    outline-offset: -8px !important;
+    background: rgba(100, 181, 246, 0.08) !important;
+    border-radius: 0 !important;
+}
