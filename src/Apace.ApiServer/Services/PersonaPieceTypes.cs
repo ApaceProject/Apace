@@ -673,7 +673,7 @@ public static class PersonaPieceTypes
         {
             if (rawPieceId.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
             {
-                return (rawPieceId[..^suffix.Length], suffix[1..^2]);
+                return (rawPieceId[..^suffix.Length], suffix.Length > 2 ? suffix[1..^2] : "d");
             }
         }
 
