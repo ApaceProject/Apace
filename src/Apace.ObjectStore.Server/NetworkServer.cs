@@ -95,34 +95,55 @@ public sealed partial class NetworkServer : IDisposable
                 switch (cmd)
                 {
                     case "STORE":
-                        if (int.TryParse(arg, out int length) && length >= 0)
+                    {
+                        // A malformed length must still answer, or the client hangs to its
+                        // 60s timeout (every command below always writes a response).
+                        if (!int.TryParse(arg, out int length) || length < 0)
                         {
-                            reader.AdvanceTo(buffer.Start);
-
-                            var payloadResult = await reader.ReadAtLeastAsync(length);
-                            var payload = payloadResult.Buffer.Slice(0, length);
-
-                            string? id = await _server.StoreAsync(payload.ToArray());
-                            await WriteMessageAsync(writer, id != null ? $"OK {id}" : "ERR");
-
-                            buffer = payloadResult.Buffer.Slice(length);
+                            await WriteMessageAsync(writer, "ERR");
+                            break;
                         }
 
-                        break;
-                    case "GET":
-                        if (ValidateObjectId(arg))
+                        if (length == 0)
                         {
-                            byte[]? data = await _server.LoadAsync(arg);
-                            if (data != null)
-                            {
-                                await WriteMessageAsync(writer, $"OK {data.Length}");
-                                await writer.WriteAsync(data);
-                                await writer.FlushAsync();
-                            }
-                            else
-                            {
-                                await WriteMessageAsync(writer, "ERR");
-                            }
+                            // A zero-length payload never arrives on the wire, so there is
+                            // nothing to read here: ReadAtLeastAsync(0) throws (the minimum
+                            // must be positive) and a plain ReadAsync would suspend forever
+                            // waiting for bytes that by definition never come — the client
+                            // connection died on its 60s timeout (import-without-preview hang).
+                            string? emptyId = await _server.StoreAsync([]);
+                            await WriteMessageAsync(writer, emptyId != null ? $"OK {emptyId}" : "ERR");
+                            break;
+                        }
+
+                        reader.AdvanceTo(buffer.Start);
+
+                        var payloadResult = await reader.ReadAtLeastAsync(length);
+                        var payload = payloadResult.Buffer.Slice(0, length);
+
+                        string? id = await _server.StoreAsync(payload.ToArray());
+                        await WriteMessageAsync(writer, id != null ? $"OK {id}" : "ERR");
+
+                        buffer = payloadResult.Buffer.Slice(length);
+                        break;
+                    }
+                    case "GET":
+                        if (!ValidateObjectId(arg))
+                        {
+                            await WriteMessageAsync(writer, "ERR");
+                            break;
+                        }
+
+                        byte[]? data = await _server.LoadAsync(arg);
+                        if (data != null)
+                        {
+                            await WriteMessageAsync(writer, $"OK {data.Length}");
+                            await writer.WriteAsync(data);
+                            await writer.FlushAsync();
+                        }
+                        else
+                        {
+                            await WriteMessageAsync(writer, "ERR");
                         }
 
                         break;

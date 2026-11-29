@@ -239,7 +239,19 @@ public sealed class ObjectStoreClient : IAsyncDisposable
                     var partsLength = message.Split(parts, ' ');
                     var partsLocal = parts[..partsLength];
 
-                    reader.AdvanceTo(buffer.Start, result.Buffer.End);
+                    // For a GET the binary payload may already sit in the buffer right
+                    // after the message line (small objects over loopback arrive in one
+                    // segment). Marking it examined here would make the next ReadAsync
+                    // inside ReadBinaryPayloadAsync suspend forever waiting for "new"
+                    // data that already arrived — the classic Pipelines pitfall; the
+                    // command then died on the caller's 60s timeout. Keep the remainder
+                    // unexamined so the buffered payload is handed straight back.
+                    int getPayloadLength = type is CommandType.Get
+                        && partsLocal.Length is 2
+                        && int.TryParse(message[partsLocal[1]], out int parsedLength) ? parsedLength : -1;
+                    bool expectsPayload = getPayloadLength >= 0;
+
+                    reader.AdvanceTo(buffer.Start, expectsPayload ? buffer.Start : result.Buffer.End);
 
                     if (message[partsLocal[0]] is "ERR")
                     {
@@ -261,9 +273,9 @@ public sealed class ObjectStoreClient : IAsyncDisposable
                             return;
                         }
 
-                        if (type is CommandType.Get && partsLocal.Length is 2 && int.TryParse(message[partsLocal[1]], out int length))
+                        if (expectsPayload)
                         {
-                            await ReadBinaryPayloadAsync(reader, length, tcs, cancellationToken);
+                            await ReadBinaryPayloadAsync(reader, getPayloadLength, tcs, cancellationToken);
                             return;
                         }
                     }
