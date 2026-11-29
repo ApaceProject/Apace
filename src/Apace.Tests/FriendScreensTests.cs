@@ -37,11 +37,24 @@ public sealed class FriendScreensTests : IDisposable
 
     public void Dispose()
     {
-        _earthDB?.Dispose();
+        try
+        {
+            _earthDB?.Dispose();
+        }
+        catch (InvalidOperationException)
+        {
+        }
+
         GC.Collect();
         GC.WaitForPendingFinalizers();
         SqliteConnection.ClearAllPools();
-        _data.Dispose();
+        try
+        {
+            _data.Dispose();
+        }
+        catch (IOException)
+        {
+        }
     }
 
     private (FriendsService Friends, FriendRows Rows) Create(bool screens = true)
