@@ -26,6 +26,8 @@ public sealed class AccountPlayerDirectory : IPlayerDirectory
         _scopeFactory = scopeFactory;
     }
 
+    public const string UnnamedPlayer = "Player";
+
     public static string? ListedName(string? firstName)
         => string.IsNullOrWhiteSpace(firstName) ? null : firstName.Trim();
 
@@ -77,6 +79,8 @@ public sealed class AccountPlayerDirectory : IPlayerDirectory
         var db = scope.ServiceProvider.GetRequiredService<LiveDbContext>();
         var accounts = await db.Accounts.AsNoTracking()
             .Where(account => account.FirstName != null && account.Id != excludePlayerId && EF.Functions.Like(account.FirstName, like))
+            .OrderBy(account => account.FirstName)
+            .ThenBy(account => account.Id)
             .Select(account => new { account.Id, account.FirstName })
             .Take(MaxFragmentScan)
             .ToListAsync(cancellationToken);
@@ -89,7 +93,7 @@ public sealed class AccountPlayerDirectory : IPlayerDirectory
     public async Task<IReadOnlyDictionary<string, string>> GetNamesAsync(IEnumerable<string> playerIds, CancellationToken cancellationToken = default)
     {
         var accounts = await QueryAsync(playerIds, cancellationToken);
-        return accounts.ToDictionary(account => account.Id, account => ListedName(account.FirstName) ?? account.Username);
+        return accounts.ToDictionary(account => account.Id, account => ListedName(account.FirstName) ?? UnnamedPlayer);
     }
 
     public async Task<IReadOnlyDictionary<string, string>> GetListedNamesAsync(IEnumerable<string> playerIds, CancellationToken cancellationToken = default)

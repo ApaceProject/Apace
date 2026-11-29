@@ -136,27 +136,28 @@ public sealed class FriendRows
     public async Task<IReadOnlyList<FriendRow>> SearchPageAsync(string viewerId, string query, CancellationToken cancellationToken = default)
     {
         string fragment = NormalizeSearch(query);
-        bool limited = !_allowSearch(viewerId);
-        IReadOnlyList<PlayerName> found = limited ? [] : await _friends.SearchFragmentAsync(viewerId, fragment, MaxSearchRows, cancellationToken);
+        bool valid = fragment.Count(c => c != '-') >= _friends.MinSearchLength;
+        bool limited = valid && !_allowSearch(viewerId);
+        IReadOnlyList<PlayerName> found = limited || !valid ? [] : await _friends.SearchFragmentAsync(viewerId, fragment, MaxSearchRows, cancellationToken);
         return await ShowPageAsync(viewerId, PageMode.Search, null, cancellationToken, rich: true, search: new SearchState(fragment, found, limited));
     }
 
     public static string NormalizeSearch(string? query)
     {
         var text = new StringBuilder();
-        foreach (char c in (query ?? "").ToLowerInvariant())
+        foreach (char c in (query ?? "").Trim().ToLowerInvariant())
         {
             text.Append(c is >= 'a' and <= 'z' or >= '0' and <= '9' ? c : '-');
         }
 
-        return text.ToString().Trim('-');
+        return text.ToString().TrimEnd('-');
     }
 
     public async Task<IReadOnlyList<FriendRow>> TapPageAsync(string viewerId, bool play, int index, CancellationToken cancellationToken = default)
     {
         if (!_pages.TryGetValue(viewerId, out PageState? page) || _clock() - page.At > ResolveCacheMs)
         {
-            return await ShowPageAsync(viewerId, PageMode.List, null, cancellationToken);
+            return await ShowPageAsync(viewerId, PageMode.List, null, cancellationToken, rich: page?.Rich ?? false);
         }
 
         string tap = $"{play}:{index}";
@@ -250,18 +251,19 @@ public sealed class FriendRows
     private async Task<IReadOnlyList<FriendRow>> SearchRowsAsync(string viewerId, SearchState search, CancellationToken cancellationToken)
     {
         List<FriendRow> page = [Row(viewerId, FriendRowKind.SearchCard, "", "", search.Query)];
+        IReadOnlyList<PlayerName> found = [];
         if (search.Limited)
         {
             page.Add(Row(viewerId, FriendRowKind.SearchLimited, "", "", ""));
         }
-        else if (search.Found.Count == 0)
+        else if ((found = await _friends.RemoveBlockedAsync(viewerId, search.Found, cancellationToken)).Count == 0)
         {
             page.Add(Row(viewerId, FriendRowKind.NoResults, "", "", ""));
         }
         else
         {
             FriendsOverview overview = await _friends.GetOverviewAsync(viewerId, cancellationToken);
-            foreach (PlayerName player in search.Found)
+            foreach (PlayerName player in found)
             {
                 FriendRowKind kind = overview.Friends.Any(friend => friend.PlayerId == player.PlayerId) ? FriendRowKind.Friend
                     : overview.Incoming.Any(request => request.PlayerId == player.PlayerId) ? FriendRowKind.InviteIn

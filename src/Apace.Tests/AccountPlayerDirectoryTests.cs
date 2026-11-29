@@ -87,13 +87,13 @@ public sealed class AccountPlayerDirectoryTests : IDisposable
     }
 
     [Fact]
-    public async Task NamesFallBackToTheLoginNameOnlyForPeopleAlreadyRelated()
+    public async Task NamesNeverFallBackToTheLoginName()
     {
         IReadOnlyDictionary<string, string> names = await Create().GetNamesAsync(["a1", "b1", "zz", "b1", "c1"]);
 
         Assert.Equal("Alice", names["a1"]);
-        Assert.Equal("bobby_login", names["b1"]);
-        Assert.Equal("login_four", names["c1"]);
+        Assert.Equal(AccountPlayerDirectory.UnnamedPlayer, names["b1"]);
+        Assert.Equal(AccountPlayerDirectory.UnnamedPlayer, names["c1"]);
         Assert.False(names.ContainsKey("zz"));
         Assert.Empty(await Create().GetNamesAsync([]));
     }

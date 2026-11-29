@@ -849,9 +849,9 @@ public sealed class FriendScreensTests : IDisposable
     [Theory]
     [InlineData("Bob", "bob")]
     [InlineData("  b o b ", "b-o-b")]
-    [InlineData("ÅLB", "lb")]
+    [InlineData("ÅLB", "-lb")]
     [InlineData("a_b.c", "a-b-c")]
-    [InlineData("--x--", "x")]
+    [InlineData("--x--", "--x")]
     [InlineData(null, "")]
     public void SearchTextIsNormalizedToTheUrlAlphabet(string? text, string expected)
         => Assert.Equal(expected, FriendRows.NormalizeSearch(text));
@@ -882,6 +882,71 @@ public sealed class FriendScreensTests : IDisposable
         OwnedBuildplate[] page = await Search(friends, rows, Alice, "-lb");
 
         Assert.Equal(["Ålborg"], page[1..^1].Select(plate => plate.TemplateId));
+    }
+
+    [Fact]
+    public async Task ALeadingDashStillMatchesExactlyOneCharacterBeforeTheText()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        _directory.Add("f000000000000006", "Ålborg");
+        _directory.Add("f000000000000007", "Lbert");
+
+        OwnedBuildplate[] page = await Search(friends, rows, Alice, "-lb");
+
+        Assert.Equal(["Ålborg"], page[1..^1].Select(plate => plate.TemplateId));
+    }
+
+    [Theory]
+    [InlineData("a")]
+    [InlineData("-")]
+    [InlineData("--a")]
+    [InlineData("")]
+    public async Task AnInvalidQueryDoesNotSpendASearchToken(string query)
+    {
+        FriendsService friends = Create().Friends;
+        int searches = 0;
+        var rows = new FriendRows(friends, _secret, () => _now, screens: true, allowSearch: _ => ++searches > 0);
+
+        OwnedBuildplate[] page = await Search(friends, rows, Alice, query);
+
+        Assert.Equal(0, searches);
+        Assert.Equal([11, 12, 7], page.Select(plate => plate.Dimension.Z));
+    }
+
+    [Fact]
+    public async Task AHitBlockedAfterTheSearchIsDroppedWhenThePageRedraws()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        Assert.Equal(["bob"], (await Search(friends, rows, Alice, "bob"))[1..^1].Select(plate => plate.TemplateId));
+
+        await friends.BlockAsync(Bob, Alice);
+        OwnedBuildplate[] page = await Tap(friends, rows, Alice, play: false, 40);
+
+        Assert.Equal([11, 12, 7], page.Select(plate => plate.Dimension.Z));
+    }
+
+    [Fact]
+    public async Task AHitTheViewerBlockedAfterTheSearchIsDroppedWhenThePageRedraws()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        await Search(friends, rows, Alice, "bob");
+
+        await friends.BlockAsync(Alice, Bob);
+        OwnedBuildplate[] page = await Tap(friends, rows, Alice, play: false, 40);
+
+        Assert.Equal([11, 12, 7], page.Select(plate => plate.Dimension.Z));
+    }
+
+    [Fact]
+    public async Task AnExpiredSearchPageFallsBackToTheRichList()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        await Search(friends, rows, Alice, "bob");
+
+        _now += 11 * 60_000;
+        OwnedBuildplate[] page = await Tap(friends, rows, Alice, play: true, 1);
+
+        Assert.Equal(11, page[0].Dimension.Z);
     }
 
     [Fact]

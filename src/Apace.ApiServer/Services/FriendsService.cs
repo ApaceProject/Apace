@@ -161,6 +161,23 @@ public sealed class FriendsService : IDisposable
                     : FriendRelation.None))];
     }
 
+    public int MinSearchLength => _limits.MinSearchLength;
+
+    public async Task<IReadOnlyList<PlayerName>> RemoveBlockedAsync(string playerId, IReadOnlyList<PlayerName> players, CancellationToken cancellationToken = default)
+    {
+        FriendsData mine = await ReadAsync(playerId, cancellationToken);
+        List<PlayerName> visible = [];
+        foreach (PlayerName player in players)
+        {
+            if (!mine.HasBlocked(player.PlayerId) && !(await ReadAsync(player.PlayerId, cancellationToken)).HasBlocked(playerId))
+            {
+                visible.Add(player);
+            }
+        }
+
+        return visible;
+    }
+
     public async Task<IReadOnlyList<PlayerName>> SearchFragmentAsync(string playerId, string fragment, int limit, CancellationToken cancellationToken = default)
     {
         if (fragment.Count(c => c != '-') < _limits.MinSearchLength)
