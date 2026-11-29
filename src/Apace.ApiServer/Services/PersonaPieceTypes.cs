@@ -57,14 +57,14 @@ public static class PersonaPieceTypes
     // piece type → dressing-room group key ("dr.categories.bottom", …), parsed
     // once; empty when the layout could not be read (per-piece-type fallback)
     private static Dictionary<string, string> _categoryGroups = [];
-    private static bool _categoryGroupsLoaded;
+    private static volatile bool _categoryGroupsLoaded;
 
     // piece id → piece type + creator, from the committed staticdata persona
     // items (the legacy catalog is immutable at runtime); the creator defaults
     // to "Minecraft" like CIItemToItem, so the pack gate can classify
     // staticdata-resolved pieces too
     private static Dictionary<Guid, StaticPieceEntry> _staticPieces = [];
-    private static bool _staticPiecesLoaded;
+    private static volatile bool _staticPiecesLoaded;
 
     // piece id → live piece facts, rebuilt per (index stamp, custom-cosmetics
     // stamp) like the controllers' offer caches. Live-catalog pieces carry the
@@ -492,7 +492,6 @@ public static class PersonaPieceTypes
                 return _categoryGroups;
             }
 
-            _categoryGroupsLoaded = true;
             var groups = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             try
             {
@@ -520,6 +519,7 @@ public static class PersonaPieceTypes
             }
 
             _categoryGroups = groups;
+            _categoryGroupsLoaded = true;
             return groups;
         }
     }
@@ -636,7 +636,6 @@ public static class PersonaPieceTypes
                 return _staticPieces;
             }
 
-            _staticPiecesLoaded = true;
             var pieces = new Dictionary<Guid, StaticPieceEntry>();
             try
             {
@@ -658,6 +657,7 @@ public static class PersonaPieceTypes
             }
 
             _staticPieces = pieces;
+            _staticPiecesLoaded = true;
             return pieces;
         }
     }
