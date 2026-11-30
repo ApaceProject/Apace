@@ -291,6 +291,11 @@ internal sealed class BuildplatesController : ApaceControllerBase
 
     private static async Task<FriendPlate?> LoadFriendPlateAsync(FriendRow row, CancellationToken cancellationToken)
     {
+        if (row.Session is { Kind: FriendSessionKind.Adventure } adventure)
+        {
+            return await LoadAdventurePlateAsync(row, adventure.BuildplateId, cancellationToken);
+        }
+
         if (row.Session is not { InstanceType: BuildplateInstancesManager.InstanceType.BUILD or BuildplateInstancesManager.InstanceType.PLAY } session)
         {
             return null;
@@ -313,6 +318,29 @@ internal sealed class BuildplatesController : ApaceControllerBase
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             Log.Warning(exception, $"Could not load the plate for friend row {row.Id}");
+            return null;
+        }
+    }
+
+    private static async Task<FriendPlate?> LoadAdventurePlateAsync(FriendRow row, string buildplateId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            TemplateBuildplate? template = (await new EarthDB.ObjectQuery(false)
+                .GetBuildplate(buildplateId)
+                .ExecuteAsync(earthDB, cancellationToken)).GetBuildplate(buildplateId);
+            if (template is null)
+            {
+                return null;
+            }
+
+            await using var objectStoreClient = await Program.GetObjectStoreClient();
+            byte[]? previewData = await objectStoreClient.GetAsync(template.PreviewObjectId);
+            return new FriendPlate(previewData is null ? "" : Encoding.ASCII.GetString(previewData), template.Size, template.Offset, template.Scale);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            Log.Warning(exception, $"Could not load the adventure plate for friend row {row.Id}");
             return null;
         }
     }
