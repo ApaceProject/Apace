@@ -21,6 +21,7 @@
 @using Apace.EventBus.Client
 @using Apace.LauncherUI.Data
 @using Apace.LauncherUI.Programs
+@using Apace.LauncherUI.Services
 @using Apace.LauncherUI.Utils
 @using Apace.ObjectStore.Client
 @attribute [Authorize(Policy = Permissions.ViewBuildplates)]
@@ -384,6 +385,12 @@
 
     protected override async Task OnInitializedAsync()
     {
+        // Fresh component statuses so the "server must be running" hints
+        // reflect reality — pure detection, never a start (supervision is off
+        // on purpose: a status refresh from a page must never trigger a
+        // supervised restart of anything).
+        ServerManager.RefreshComponentStatuses(superviseComponents: false);
+
         var authState = await AuthStateProvider.GetAuthenticationStateAsync();
         _user = authState.User;
 
@@ -559,10 +566,14 @@
         bp.IsRegeneratingPreview = true;
         bp.ErrorMessage = null;
 
-        if (!await ServerManager.EnsureComponentsOnline(EventBusServer.ExeName, ObjectStoreServer.ExeName,
-BuildplateLauncher.ExeName))
+        // Passive gate only — the regeneration never starts anything itself:
+        // the event bus, object store and Buildplate Launcher (which answers
+        // the event-bus "preview" request) must already be running, the user
+        // starts them on the Server Status page.
+        if (!await AreComponentsOnlineAsync(EventBusServer.ExeName, ObjectStoreServer.ExeName,
+            BuildplateLauncher.ExeName))
         {
-            bp.ErrorMessage = "The server must be running.";
+            bp.ErrorMessage = "The Event Bus, Object Store and Buildplate Launcher must be running to regenerate previews — start them on the Server Status page. Regenerating never starts anything itself.";
             bp.IsRegeneratingPreview = false;
             return;
         }
@@ -655,12 +666,6 @@ BuildplateLauncher.ExeName))
     {
         _deleteErrorMessage = null;
 
-        if (!await ServerManager.EnsureComponentsOnline(ObjectStoreServer.ExeName))
-        {
-            _deleteErrorMessage = "The server must be running to delete buildplates.";
-            return;
-        }
-    
         if (_bpToDelete is not null && HasPermission(Permissions.ManageBuildplates))
         {
             try
@@ -668,20 +673,27 @@ BuildplateLauncher.ExeName))
                 _isDeleting = true;
                 StateHasChanged();
 
-                await using var importer = await Importer.CreateFromSettings(Settings.Instance, Log.Logger);
+                // Never starts anything: the delete works with every component
+                // offline (earth DB + volume files locally) and cleans whatever
+                // it could not confirm (object store data) up once the store is
+                // online again. The old flow called EnsureComponentsOnline here,
+                // which LAUNCHED the object store process on the delete's behalf
+                // — and then raced its own start (the store was not listening
+                // yet), so the delete failed with "Connection refused".
+                bool deleted = await BuildplateDeletion.DeleteTemplateAsync(_bpToDelete.Id, _removeTemplateFromPlayers, DbFactory, Log.Logger);
 
-                if (!await importer.RemoveTemplateAsync(_bpToDelete.Id, _removeTemplateFromPlayers, default))
+                if (!deleted)
                 {
-                    _deleteErrorMessage = "Failed to delete buildplate, check Launcher logs for details.";
+                    _deleteErrorMessage = "Failed to delete buildplate — the earth database refused the removal. Check the panel logs for details.";
                     return;
                 }
-        
+
                 await LoadBuildplates();
                 CancelDelete();
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "Failed to delete buildplate");
+                Log.Error(ex, "Failed to delete buildplate {TemplateId}", _bpToDelete.Id);
                 _deleteErrorMessage = $"Failed to delete the buildplate: {ex.Message}";
             }
             finally
@@ -732,9 +744,9 @@ BuildplateLauncher.ExeName))
         {
             StateHasChanged();
 
-            if (!await ServerManager.EnsureComponentsOnline(ObjectStoreServer.ExeName))
+            if (!await AreComponentsOnlineAsync(ObjectStoreServer.ExeName))
             {
-                _exportErrorMessage = "Export failed: The server must be running.";
+                _exportErrorMessage = "Export failed: The Object Store must be running — start it on the Server Status page. Exporting never starts anything itself.";
                 return;
             }
 
@@ -775,11 +787,11 @@ BuildplateLauncher.ExeName))
 
                 if (data is null || data.Length == 0)
                 {
-                    // try to regenerate the preview
-                    if (!await ServerManager.EnsureComponentsOnline(EventBusServer.ExeName, ObjectStoreServer.ExeName,
+                    // try to regenerate the preview (passive gate only — never a start)
+                    if (!await AreComponentsOnlineAsync(EventBusServer.ExeName, ObjectStoreServer.ExeName,
                     BuildplateLauncher.ExeName))
                     {
-                        _exportErrorMessage = "Export failed: The server must be running.";
+                        _exportErrorMessage = "Export failed: The preview is missing and the Event Bus, Object Store and Buildplate Launcher must be running to regenerate it — start them on the Server Status page.";
                         return;
                     }
 
@@ -849,6 +861,20 @@ BuildplateLauncher.ExeName))
 
     private bool HasPermission(string permission)
         => _user?.HasPermission(permission) ?? false;
+
+    // Pure detection — NEVER a start. Refreshes the component statuses the
+    // passive way (supervision off, so a page-triggered refresh can never
+    // (re)start a dead panel-started component) and checks the process-list
+    // status of the requested components. The user starts components on the
+    // Server Status page; a page only reads their state.
+    private Task<bool> AreComponentsOnlineAsync(params string[] exeNames)
+    {
+        ServerManager.RefreshComponentStatuses(superviseComponents: false);
+
+        return Task.FromResult(exeNames.All(exeName => ServerManager.Components
+            .FirstOrDefault(component => component.ExeName == exeName)?
+            .Status == Apace.LauncherUI.ServerStatus.Online));
+    }
 
     public sealed class Buildplate
     {

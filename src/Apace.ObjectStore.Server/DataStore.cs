@@ -59,10 +59,24 @@ public class DataStore
         }
     }
 
-    public async Task DeleteAsync(string id)
+    public Task DeleteAsync(string id)
     {
-        var file = new FileInfo(Path.Combine(_rootDirectory.FullName, id[..2], id));
-        file.Delete();
+        try
+        {
+            var file = new FileInfo(Path.Combine(_rootDirectory.FullName, id[..2], id));
+            file.Delete();
+        }
+        catch (Exception ex) when (ex is DirectoryNotFoundException or FileNotFoundException)
+        {
+            // The object is already gone — including an id whose shard
+            // directory was never created (an object that was never stored in
+            // this volume, e.g. cleaned up elsewhere). DEL is a cleanup
+            // request, so a missing object is a successful no-op; without this
+            // the exception killed the whole client connection and the caller
+            // could never confirm the id as cleaned up.
+        }
+
+        return Task.CompletedTask;
     }
 
     public class DataStoreException : Exception

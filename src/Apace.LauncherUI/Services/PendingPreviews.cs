@@ -24,6 +24,11 @@ public static class PendingPreviews
     public static bool Enqueue(string templateId)
         => Queue.Enqueue(templateId);
 
+    // A deleted template no longer exists, so a queued preview generation for
+    // it is moot — the delete drops it from the queue.
+    public static bool Remove(string templateId)
+        => Queue.Remove(templateId);
+
     // Called from ServerManager whenever component statuses were refreshed:
     // applies every pending template while the preview generator (the
     // Buildplate Launcher) is online. Never starts anything itself — if the

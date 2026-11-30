@@ -206,7 +206,13 @@
             return;
         }
 
-        if (!await ServerManager.EnsureComponentsOnline(ObjectStoreServer.ExeName))
+        // Passive detection only — NEVER a start: the object store backs the
+        // preview meshes, but a page/component must not launch it on the
+        // render path (it used to via EnsureComponentsOnline, so merely
+        // opening the buildplates list started the store process). The
+        // preview simply stays unavailable until the user starts the store
+        // themselves; the card's refresh button re-detects.
+        if (!IsObjectStoreOnline())
         {
             _isPreviewLoading = false;
             _isPreviewFailed = true;
@@ -256,6 +262,27 @@ getFromCache);
         {
             await _jsModule.InvokeVoidAsync("toggleFullscreen", _previewContainer);
         }
+    }
+
+    // Pure process-list detection — the cached status may predate a store the
+    // user just started outside the panel, so re-detect passively once.
+    // Supervision is off on purpose: a refresh from a component must never
+    // trigger a supervised restart of anything.
+    private bool IsObjectStoreOnline()
+    {
+        bool IsOnline()
+            => ServerManager.Components
+                .FirstOrDefault(component => component.ExeName == ObjectStoreServer.ExeName)?
+                .Status == Apace.LauncherUI.ServerStatus.Online;
+
+        if (IsOnline())
+        {
+            return true;
+        }
+
+        ServerManager.RefreshComponentStatuses(superviseComponents: false);
+
+        return IsOnline();
     }
 
     public async ValueTask DisposeAsync()

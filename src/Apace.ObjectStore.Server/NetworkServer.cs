@@ -148,6 +148,16 @@ public sealed partial class NetworkServer : IDisposable
 
                         break;
                     case "DEL":
+                        // Same validation as GET: a malformed id answers ERR —
+                        // it can never name a stored object, and an unchecked
+                        // one would throw on the sharded path and kill the
+                        // whole connection instead.
+                        if (!ValidateObjectId(arg))
+                        {
+                            await WriteMessageAsync(writer, "ERR");
+                            break;
+                        }
+
                         bool deleted = await _server.DeleteAsync(arg);
                         await WriteMessageAsync(writer, deleted ? "OK" : "ERR");
                         break;

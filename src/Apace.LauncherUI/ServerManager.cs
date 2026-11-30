@@ -231,6 +231,12 @@ public sealed class ServerManager : IDisposable
         // never starts anything itself.
         Services.PendingPreviews.DrainIfNeeded(
             Components.FirstOrDefault(c => c.ExeName == BuildplateLauncher.ExeName)?.Status == ServerStatus.Online);
+
+        // Object ids that could not be cleaned up while the object store was
+        // offline (deleted buildplates) are deleted (protocol DEL) whenever
+        // the store is online. The drain never starts anything itself.
+        Services.PendingStoreCleanups.DrainIfNeeded(
+            Components.FirstOrDefault(c => c.ExeName == ObjectStoreServer.ExeName)?.Status == ServerStatus.Online);
         var newStatus = ComputeGlobalStatus();
         if (preserveCurrentStatus && Status is ServerStatus.Starting && newStatus is ServerStatus.Offline)
         {
@@ -485,10 +491,10 @@ public sealed class ServerManager : IDisposable
     /// Per-component start for the panel's ▶ buttons: applies the same
     /// resource pack gate as a full start (the server must not come up before
     /// the pack has fully downloaded — cheap no-op once the pack is in place)
-    /// and then delegates to <see cref="EnsureComponentsOnline"/>. The
-    /// page-level initialization callers of EnsureComponentsOnline are
-    /// intentionally NOT gated: they only wake already-configured helper
-    /// components and must not trigger a 131 MB download on page open.
+    /// and then delegates to <see cref="EnsureComponentsOnline"/>. This and the
+    /// Start All button (plus the enabled autostart) are the ONLY paths that
+    /// may launch components — pages are passive (pure detection), they never
+    /// start anything on their own.
     /// Two-phase start: when the pack had to be fetched, the start stops
     /// after the download — the next start click proceeds.
     /// </summary>
@@ -615,11 +621,11 @@ public sealed class ServerManager : IDisposable
                 bool shouldStart = reservedToStart.Contains(comp);
                 if (shouldStart)
                 {
-                    logger.Debug($"Page-level initialization: Starting {comp.Name}");
+                    logger.Debug($"Selective component start: Starting {comp.Name}");
                 }
                 else
                 {
-                    logger.Debug($"Page-level initialization: Waiting for {comp.Name} to become online");
+                    logger.Debug($"Selective component start: Waiting for {comp.Name} to become online");
                 }
 
                 var process = shouldStart ? comp.StartAction(settings, logger) : null;
@@ -646,7 +652,7 @@ public sealed class ServerManager : IDisposable
                     }
                     else
                     {
-                        logger.Error($"{comp.Name} failed to start during page-level initialization.");
+                        logger.Error($"{comp.Name} failed to start during selective component startup.");
                     }
                 }
 

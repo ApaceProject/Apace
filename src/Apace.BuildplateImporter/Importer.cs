@@ -23,6 +23,12 @@ public readonly record struct ImportResult(bool Stored, bool PreviewGenerated)
     public static implicit operator bool(ImportResult result) => result.Stored;
 }
 
+// Outcome of the database half of a template removal: the object store object
+// ids that backed the removed rows (the caller cleans them out of the object
+// store) and the player instances that were removed with the template (the
+// caller cleans panel-side preview cache rows).
+public sealed record TemplateRemoval(IReadOnlyList<string> ObjectIds, IReadOnlyList<(string PlayerId, string BuildplateId)> RemovedInstances);
+
 public sealed class Importer : IAsyncDisposable
 {
     public readonly EarthDB EarthDB;
@@ -153,30 +159,42 @@ public sealed class Importer : IAsyncDisposable
         }
     }
 
-    public async Task<bool> RemoveTemplateAsync(string templateId, bool removeFromPlayers, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Removes a template buildplate (and optionally every player instance of it) from
+    /// the earth database ONLY — no object store client, no event bus, no running
+    /// component involved, so this works with everything offline. Returns what the
+    /// caller still has to clean up (the store object ids and the removed player
+    /// instances), or null when the database refused the removal (the template then
+    /// still exists and the delete is reported as failed). A template that does not
+    /// exist is a successful no-op with nothing to clean.
+    /// </summary>
+    public static async Task<TemplateRemoval?> RemoveTemplateFromDatabaseAsync(EarthDB earthDB, string templateId, bool removeFromPlayers, ILogger logger, CancellationToken cancellationToken = default)
     {
-        Logger.Information($"Starting removal of template {templateId}");
+        logger.Information($"Starting removal of template {templateId}");
 
         TemplateBuildplate? template;
         try
         {
             var results = await new EarthDB.ObjectQuery(false)
                .GetBuildplate(templateId)
-               .ExecuteAsync(EarthDB, cancellationToken);
+               .ExecuteAsync(earthDB, cancellationToken);
 
             template = results.GetBuildplate(templateId);
         }
         catch (EarthDB.DatabaseException ex)
         {
-            Logger.Error($"Failed to fetch template {templateId}: {ex}");
-            return false;
+            logger.Error($"Failed to fetch template {templateId}: {ex}");
+            return null;
         }
 
         if (template is null)
         {
-            Logger.Warning($"Template {templateId} does not exist. Skipping.");
-            return true;
+            logger.Warning($"Template {templateId} does not exist. Skipping.");
+            return new TemplateRemoval([], []);
         }
+
+        List<string> objectIds = [];
+        List<(string PlayerId, string BuildplateId)> removedInstances = [];
 
         if (removeFromPlayers)
         {
@@ -184,7 +202,7 @@ public sealed class Importer : IAsyncDisposable
 
             try
             {
-                using var connection = EarthDB.OpenConnection(false);
+                using var connection = earthDB.OpenConnection(false);
                 using var command = connection.CreateCommand();
 
                 command.CommandText = """
@@ -207,15 +225,20 @@ public sealed class Importer : IAsyncDisposable
             }
             catch (Exception ex)
             {
-                Logger.Error($"Error scanning players for template {templateId}: {ex}");
-                return false;
+                logger.Error($"Error scanning players for template {templateId}: {ex}");
+                return null;
             }
 
-            Logger.Information($"Found {instances.Count} player buildplates to remove.");
+            logger.Information($"Found {instances.Count} player buildplates to remove.");
 
             foreach (var (playerId, buildplateId) in instances)
             {
-                await RemoveBuildplateFromPlayer(buildplateId, playerId, cancellationToken);
+                IReadOnlyList<string>? instanceObjectIds = await RemoveBuildplateFromPlayerFromDatabaseAsync(earthDB, buildplateId, playerId, logger, cancellationToken);
+                if (instanceObjectIds is not null)
+                {
+                    removedInstances.Add((playerId, buildplateId));
+                    objectIds.AddRange(instanceObjectIds);
+                }
             }
         }
 
@@ -223,27 +246,29 @@ public sealed class Importer : IAsyncDisposable
         {
             await new EarthDB.ObjectQuery(true)
                 .UpdateBuildplate(templateId, null)
-                .ExecuteAsync(EarthDB, cancellationToken);
+                .ExecuteAsync(earthDB, cancellationToken);
         }
         catch (EarthDB.DatabaseException ex)
         {
-            Logger.Error($"Failed to remove template {templateId} from DB: {ex}");
-            return false;
+            logger.Error($"Failed to remove template {templateId} from DB: {ex}");
+            return null;
         }
 
         if (!string.IsNullOrEmpty(template.ServerDataObjectId))
         {
-            await ObjectStoreClient.DeleteAsync(template.ServerDataObjectId);
+            objectIds.Add(template.ServerDataObjectId);
         }
 
         if (!string.IsNullOrEmpty(template.PreviewObjectId))
         {
-            await ObjectStoreClient.DeleteAsync(template.PreviewObjectId);
+            objectIds.Add(template.PreviewObjectId);
         }
 
-        Logger.Information($"Successfully purged template {templateId} and all associated player buildplates.");
-        return true;
+        logger.Information($"Removed template {templateId} from the database ({objectIds.Count} store objects and {removedInstances.Count} player instances to clean up).");
+
+        return new TemplateRemoval(objectIds, removedInstances);
     }
+
 
     public async Task<string?> AddBuidplateToPlayer(string templateId, string playerId, CancellationToken cancellationToken = default)
     {
@@ -393,9 +418,16 @@ public sealed class Importer : IAsyncDisposable
         }
     }
 
-    public async Task<bool> RemoveBuildplateFromPlayer(string buildplateId, string playerId, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Removes one buildplate instance from a player's inventory in the earth database
+    /// ONLY — the object store is not touched, so this works with every component
+    /// offline. Returns the removed instance's object store object ids (the caller
+    /// cleans them up), an empty list when the instance does not exist (nothing was
+    /// removed), or null when the database refused the removal.
+    /// </summary>
+    public static async Task<IReadOnlyList<string>?> RemoveBuildplateFromPlayerFromDatabaseAsync(EarthDB earthDB, string buildplateId, string playerId, ILogger logger, CancellationToken cancellationToken = default)
     {
-        Logger.Information($"Removing buildplate {buildplateId} from player {playerId}");
+        logger.Information($"Removing buildplate {buildplateId} from player {playerId}");
 
         string? serverDataObjectId = null;
         string? previewObjectId = null;
@@ -411,7 +443,7 @@ public sealed class Importer : IAsyncDisposable
                     var buildplate = buildplates.GetBuildplate(buildplateId);
                     if (buildplate == null)
                     {
-                        Logger.Warning($"Buildplate {buildplateId} not found for player {playerId}. Nothing to remove.");
+                        logger.Warning($"Buildplate {buildplateId} not found for player {playerId}. Nothing to remove.");
                         return null;
                     }
 
@@ -423,32 +455,32 @@ public sealed class Importer : IAsyncDisposable
                     return new EarthDB.Query(true)
                         .Update("buildplates", playerId, buildplates);
                 })
-                .ExecuteAsync(EarthDB, cancellationToken);
-
-            if (!string.IsNullOrEmpty(serverDataObjectId))
-            {
-                Logger.Information($"Deleting server data object {serverDataObjectId}");
-                await ObjectStoreClient.DeleteAsync(serverDataObjectId);
-            }
-
-            if (!string.IsNullOrEmpty(previewObjectId))
-            {
-                Logger.Information($"Deleting preview object {previewObjectId}");
-                await ObjectStoreClient.DeleteAsync(previewObjectId);
-            }
-
-            return true;
+                .ExecuteAsync(earthDB, cancellationToken);
         }
         catch (EarthDB.DatabaseException ex)
         {
-            Logger.Error($"Failed to remove buildplate '{buildplateId}' from database for player '{playerId}': {ex}");
-            return false;
+            logger.Error($"Failed to remove buildplate '{buildplateId}' from database for player '{playerId}': {ex}");
+            return null;
         }
         catch (Exception ex)
         {
-            Logger.Error($"An unexpected error occurred while removing buildplate '{buildplateId}': {ex}");
-            return false;
+            logger.Error($"An unexpected error occurred while removing buildplate '{buildplateId}': {ex}");
+            return null;
         }
+
+        List<string> objectIds = [];
+
+        if (!string.IsNullOrEmpty(serverDataObjectId))
+        {
+            objectIds.Add(serverDataObjectId);
+        }
+
+        if (!string.IsNullOrEmpty(previewObjectId))
+        {
+            objectIds.Add(previewObjectId);
+        }
+
+        return objectIds;
     }
 
     public async ValueTask DisposeAsync()

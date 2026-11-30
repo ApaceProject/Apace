@@ -1,5 +1,6 @@
 @page "/Admin/Players/{PlayerId}/Buildplates"
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
 @using System.Security.Claims
 @using System.Diagnostics
 @using System.IO.Compression
@@ -9,7 +10,9 @@
 @using Apace.BuildplateRenderer
 @using Apace.DB
 @using Apace.EventBus.Client
+@using Apace.LauncherUI.Data
 @using Apace.LauncherUI.Programs
+@using Apace.LauncherUI.Services
 @using Apace.LauncherUI.Utils
 @using Apace.ObjectStore.Client
 @attribute [Authorize(Policy = Permissions.ManagePlayers)]
@@ -17,6 +20,7 @@
 @inject AuthenticationStateProvider AuthStateProvider
 @inject NavigationManager NavManager
 @inject ServerManager ServerManager
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
 @inject IJSRuntime JS
 
 <PageTitle>Player Buildplates - Apace</PageTitle>
@@ -410,6 +414,12 @@ _playerPageSize));
 
     protected override async Task OnInitializedAsync()
     {
+        // Fresh component statuses so the "must be running" hints reflect
+        // reality — pure detection, never a start (supervision is off on
+        // purpose: a status refresh from a page must never trigger a
+        // supervised restart of anything).
+        ServerManager.RefreshComponentStatuses(superviseComponents: false);
+
         var authState = await AuthStateProvider.GetAuthenticationStateAsync();
         _user = authState.User;
 
@@ -569,10 +579,13 @@ _playerPageSize));
         template.SuccessMessage = null;
         StateHasChanged();
 
-        if (!await ServerManager.EnsureComponentsOnline(EventBusServer.ExeName, ObjectStoreServer.ExeName,
-BuildplateLauncher.ExeName))
+        // Passive gate only — adding never starts anything itself: the event
+        // bus, object store and Buildplate Launcher must already be running,
+        // the user starts them on the Server Status page.
+        if (!await AreComponentsOnlineAsync(EventBusServer.ExeName, ObjectStoreServer.ExeName,
+            BuildplateLauncher.ExeName))
         {
-            template.ErrorMessage = "The server must be running.";
+            template.ErrorMessage = "The Event Bus, Object Store and Buildplate Launcher must be running to add buildplates — start them on the Server Status page. Adding never starts anything itself.";
             template.IsAdding = false;
             return;
         }
@@ -631,19 +644,16 @@ BuildplateLauncher.ExeName))
         }
     }
 
-    private async Task OpenRemoveBuildplateModal(string id)
+    private void OpenRemoveBuildplateModal(string id)
     {
         _errorMessage = null;
 
         var item = _playerBuildplates?.FirstOrDefault(x => x.Id == id);
         if (item is not null)
         {
-            if (!await ServerManager.EnsureComponentsOnline(ObjectStoreServer.ExeName))
-            {
-                _errorMessage = "The server must be running.";
-                return;
-            }
-
+            // No component gate here — the delete itself works with every
+            // component offline (local earth DB + volume files), so merely
+            // opening the modal must not require anything either.
             _idToDelete = id;
             _nameToDelete = item.Name;
             _showDeleteModal = true;
@@ -687,9 +697,10 @@ BuildplateLauncher.ExeName))
 
     private async Task<bool> RemoveBuildplate(string id)
     {
-        await using var importer = await Importer.CreateFromSettings(Settings.Instance, Log.Logger);
-
-        return await importer.RemoveBuildplateFromPlayer(id, PlayerId, default);
+        // Never starts anything: works with every component offline (local
+        // earth DB + volume files), cleans whatever it could not confirm up
+        // once the object store is online again.
+        return await BuildplateDeletion.DeletePlayerBuildplateAsync(PlayerId, id, DbFactory, Log.Logger);
     }
 
     private void CloseDeleteModal()
@@ -766,10 +777,11 @@ BuildplateLauncher.ExeName))
         bp.IsRegeneratingPreview = true;
         bp.ErrorMessage = null;
 
-        if (!await ServerManager.EnsureComponentsOnline(EventBusServer.ExeName, ObjectStoreServer.ExeName,
-BuildplateLauncher.ExeName))
+        // Passive gate only — the regeneration never starts anything itself.
+        if (!await AreComponentsOnlineAsync(EventBusServer.ExeName, ObjectStoreServer.ExeName,
+            BuildplateLauncher.ExeName))
         {
-            bp.ErrorMessage = "The server must be running.";
+            bp.ErrorMessage = "The Event Bus, Object Store and Buildplate Launcher must be running to regenerate previews — start them on the Server Status page. Regenerating never starts anything itself.";
             bp.IsRegeneratingPreview = false;
             return;
         }
@@ -818,9 +830,11 @@ BuildplateLauncher.ExeName))
 
         try
         {
-            if (!await ServerManager.EnsureComponentsOnline(ObjectStoreServer.ExeName))
+            // Passive gate only — the export reads the stored world data and
+            // never starts the object store itself.
+            if (!await AreComponentsOnlineAsync(ObjectStoreServer.ExeName))
             {
-                bp.ErrorMessage = "The server must be running.";
+                bp.ErrorMessage = "The Object Store must be running to export buildplates — start it on the Server Status page. Exporting never starts anything itself.";
                 return;
             }
 
@@ -874,6 +888,20 @@ BuildplateLauncher.ExeName))
 
     private bool HasPermission(string permission)
         => _user?.HasPermission(permission) ?? false;
+
+    // Pure detection — NEVER a start. Refreshes the component statuses the
+    // passive way (supervision off, so a page-triggered refresh can never
+    // (re)start a dead panel-started component) and checks the process-list
+    // status of the requested components. The user starts components on the
+    // Server Status page; a page only reads their state.
+    private Task<bool> AreComponentsOnlineAsync(params string[] exeNames)
+    {
+        ServerManager.RefreshComponentStatuses(superviseComponents: false);
+
+        return Task.FromResult(exeNames.All(exeName => ServerManager.Components
+            .FirstOrDefault(component => component.ExeName == exeName)?
+            .Status == Apace.LauncherUI.ServerStatus.Online));
+    }
 
     public class PlayerBuildplate
     {

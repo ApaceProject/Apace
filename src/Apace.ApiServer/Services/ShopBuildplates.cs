@@ -73,8 +73,8 @@ public static class ShopBuildplates
             using var connection = Program.DB.OpenConnection(false);
             using var command = connection.CreateCommand();
 
-            // same scan pattern as Importer.RemoveTemplateAsync — the templates
-            // table stores the serialized TemplateBuildplate JSON
+            // same scan pattern as Importer.RemoveTemplateFromDatabaseAsync — the
+            // templates table stores the serialized TemplateBuildplate JSON
             command.CommandText = """
                 SELECT id, value FROM buildplates
                 WHERE json_extract(value, '$.shopPrice') IS NOT NULL
