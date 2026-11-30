@@ -31,18 +31,21 @@ public sealed class AccountPlayerDirectory : IPlayerDirectory
     public static string? ListedName(string? firstName)
         => string.IsNullOrWhiteSpace(firstName) ? null : firstName.Trim();
 
+    public static string? DisplayName(string? firstName, string? username)
+        => ListedName(firstName) ?? ListedName(username);
+
     public async Task<IReadOnlyList<PlayerName>> SearchByPrefixAsync(string prefix, int limit, string? excludePlayerId, CancellationToken cancellationToken = default)
     {
         using IServiceScope scope = _scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LiveDbContext>();
         var accounts = await db.Accounts.AsNoTracking()
-            .Where(account => account.FirstName != null && account.FirstName != "")
-            .Select(account => new { account.Id, account.FirstName })
+            .Select(account => new { account.Id, account.FirstName, account.Username })
             .ToListAsync(cancellationToken);
 
         return [.. accounts
             .Where(account => account.Id != excludePlayerId)
-            .Select(account => new PlayerName(account.Id, ListedName(account.FirstName) ?? ""))
+            .Select(account => new PlayerName(account.Id, DisplayName(account.FirstName, account.Username) ?? ""))
+            .Where(player => player.DisplayName.Length > 0)
             .Where(player => player.DisplayName.StartsWith(prefix, StringComparison.InvariantCultureIgnoreCase))
             .OrderBy(player => player.DisplayName, StringComparer.InvariantCultureIgnoreCase)
             .ThenBy(player => player.PlayerId, StringComparer.Ordinal)
@@ -78,30 +81,30 @@ public sealed class AccountPlayerDirectory : IPlayerDirectory
         using IServiceScope scope = _scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LiveDbContext>();
         var accounts = await db.Accounts.AsNoTracking()
-            .Where(account => account.FirstName != null && account.Id != excludePlayerId && EF.Functions.Like(account.FirstName, like))
+            .Where(account => account.Id != excludePlayerId && ((account.FirstName != null && EF.Functions.Like(account.FirstName, like)) || EF.Functions.Like(account.Username, like)))
             .OrderBy(account => account.FirstName)
             .ThenBy(account => account.Id)
-            .Select(account => new { account.Id, account.FirstName })
+            .Select(account => new { account.Id, account.FirstName, account.Username })
             .Take(MaxFragmentScan)
             .ToListAsync(cancellationToken);
 
         return RankByFragment(accounts
-            .Select(account => new PlayerName(account.Id, ListedName(account.FirstName) ?? ""))
+            .Select(account => new PlayerName(account.Id, DisplayName(account.FirstName, account.Username) ?? ""))
             .Where(player => player.DisplayName.Length > 0), fragment, limit);
     }
 
     public async Task<IReadOnlyDictionary<string, string>> GetNamesAsync(IEnumerable<string> playerIds, CancellationToken cancellationToken = default)
     {
         var accounts = await QueryAsync(playerIds, cancellationToken);
-        return accounts.ToDictionary(account => account.Id, account => ListedName(account.FirstName) ?? UnnamedPlayer);
+        return accounts.ToDictionary(account => account.Id, account => DisplayName(account.FirstName, account.Username) ?? UnnamedPlayer);
     }
 
     public async Task<IReadOnlyDictionary<string, string>> GetListedNamesAsync(IEnumerable<string> playerIds, CancellationToken cancellationToken = default)
     {
         var accounts = await QueryAsync(playerIds, cancellationToken);
         return accounts
-            .Where(account => ListedName(account.FirstName) is not null)
-            .ToDictionary(account => account.Id, account => ListedName(account.FirstName)!);
+            .Where(account => DisplayName(account.FirstName, account.Username) is not null)
+            .ToDictionary(account => account.Id, account => DisplayName(account.FirstName, account.Username)!);
     }
 
     private async Task<List<(string Id, string Username, string? FirstName)>> QueryAsync(IEnumerable<string> playerIds, CancellationToken cancellationToken)

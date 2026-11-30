@@ -65,45 +65,52 @@ public sealed class AccountPlayerDirectoryTests : IDisposable
         Assert.Equal(["alfred", "Alice"], (await Create().SearchByFragmentAsync("al", 10, null)).Select(player => player.DisplayName));
         Assert.Equal(["Alice"], (await Create().SearchByFragmentAsync("lic", 10, null)).Select(player => player.DisplayName));
         Assert.Equal(["Ålborg"], (await Create().SearchByFragmentAsync("-lb", 10, null)).Select(player => player.DisplayName));
-        Assert.Equal(["Ålborg", "alfred"], (await Create().SearchByFragmentAsync("l", 10, "a1")).Select(player => player.DisplayName).OrderDescending(StringComparer.Ordinal));
+        Assert.Equal(["Ålborg", "login_four", "bobby_login", "alfred"], (await Create().SearchByFragmentAsync("l", 10, "a1")).Select(player => player.DisplayName).OrderDescending(StringComparer.Ordinal));
         Assert.Single(await Create().SearchByFragmentAsync("al", 1, null));
     }
 
     [Fact]
-    public async Task FragmentSearchNeverMatchesLoginNamesOrUnsafeText()
+    public async Task FragmentSearchFindsUsernamesOnlyWhenThereIsNoDisplayName()
     {
-        Assert.Empty(await Create().SearchByFragmentAsync("login", 10, null));
-        Assert.Empty(await Create().SearchByFragmentAsync("bobby", 10, null));
+        Assert.Equal(["login_four", "bobby_login"], (await Create().SearchByFragmentAsync("login", 10, null)).Select(player => player.DisplayName));
+        Assert.Equal(["bobby_login"], (await Create().SearchByFragmentAsync("bobby", 10, null)).Select(player => player.DisplayName));
+        Assert.Empty(await Create().SearchByFragmentAsync("one", 10, null));
+    }
+
+    [Fact]
+    public async Task FragmentSearchRejectsUnsafeText()
+    {
         Assert.Empty(await Create().SearchByFragmentAsync("%", 10, null));
         Assert.Empty(await Create().SearchByFragmentAsync("a_", 10, null));
         Assert.Empty(await Create().SearchByFragmentAsync("", 10, null));
     }
 
     [Fact]
-    public async Task LoginNamesAreNeverSearchable()
+    public async Task PrefixSearchFallsBackToTheUsername()
     {
-        Assert.Empty(await Create().SearchByPrefixAsync("login", 10, null));
-        Assert.Empty(await Create().SearchByPrefixAsync("bobby", 10, null));
+        Assert.Equal(["login_four"], (await Create().SearchByPrefixAsync("login", 10, null)).Select(player => player.DisplayName));
+        Assert.Equal(["bobby_login"], (await Create().SearchByPrefixAsync("bobby", 10, null)).Select(player => player.DisplayName));
     }
 
     [Fact]
-    public async Task NamesNeverFallBackToTheLoginName()
+    public async Task NamesFallBackToTheUsername()
     {
         IReadOnlyDictionary<string, string> names = await Create().GetNamesAsync(["a1", "b1", "zz", "b1", "c1"]);
 
         Assert.Equal("Alice", names["a1"]);
-        Assert.Equal(AccountPlayerDirectory.UnnamedPlayer, names["b1"]);
-        Assert.Equal(AccountPlayerDirectory.UnnamedPlayer, names["c1"]);
+        Assert.Equal("bobby_login", names["b1"]);
+        Assert.Equal("login_four", names["c1"]);
         Assert.False(names.ContainsKey("zz"));
         Assert.Empty(await Create().GetNamesAsync([]));
     }
 
     [Fact]
-    public async Task ListedNamesCoverOnlyAccountsWithADisplayName()
+    public async Task ListedNamesUseTheUsernameWhenThereIsNoDisplayName()
     {
         IReadOnlyDictionary<string, string> names = await Create().GetListedNamesAsync(["a1", "b1", "c1", "a3"]);
 
-        Assert.Equal(["a1", "a3"], names.Keys.Order());
+        Assert.Equal(["a1", "a3", "b1", "c1"], names.Keys.Order());
         Assert.Equal("Alice", names["a1"]);
+        Assert.Equal("bobby_login", names["b1"]);
     }
 }
