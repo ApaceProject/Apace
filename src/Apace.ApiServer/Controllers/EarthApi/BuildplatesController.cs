@@ -1124,7 +1124,8 @@ internal sealed class BuildplatesController : ApaceControllerBase
             encounter.EncounterBuildplateId,
             BuildplateInstancesManager.InstanceType.ENCOUNTER,
             long.Max(encounter.SpawnTime + encounter.ValidFor, U.CurrentTimeMillis() + MinEncounterInstanceLifetimeMs),
-            false);
+            false,
+            joinOthers: true);
 
         if (instanceId is null)
         {

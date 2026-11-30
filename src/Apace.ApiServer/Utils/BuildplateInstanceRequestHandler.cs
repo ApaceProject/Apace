@@ -46,6 +46,7 @@ public sealed class BuildplateInstanceRequestHandler
         var buildplateInstanceRequestHandler = new BuildplateInstanceRequestHandler(earthDB, objectStoreClient, catalog, LoadAdventureChestBlocks(), await eventBusClient.AddPublisherAsync());
         Program.buildplateInstancesManager.InstanceStopped += buildplateInstanceRequestHandler._statsSessions.CloseInstance;
         Program.buildplateInstancesManager.PlayerPresence = buildplateInstanceRequestHandler._statsSessions.IsOpen;
+        Program.buildplateInstancesManager.InstanceOpenToJoin = buildplateInstanceRequestHandler._statsSessions.IsOccupiedOrUnvisited;
         Program.buildplateInstancesManager.InstanceStopped += buildplateInstanceRequestHandler._adventureBackpacks.CloseInstance;
         Program.buildplateInstancesManager.InstanceStopped += buildplateInstanceRequestHandler._adventureExperienceTotals.CloseInstance;
         Program.buildplateInstancesManager.MobKilledByPlayer += (playerId, stat, kills) => buildplateInstanceRequestHandler.OnMobKilled(playerId, stat, kills).Forget();
