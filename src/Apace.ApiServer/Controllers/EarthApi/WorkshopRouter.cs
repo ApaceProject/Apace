@@ -1035,7 +1035,7 @@ internal sealed class WorkshopRouter : ApaceControllerBase
                     CraftingSlot craftingSlot = craftingSlots.Slots[slotIndex - 1];
                     Profile profile = results1.Get<Profile>("profile");
 
-                    if (!craftingSlot.Locked)
+                    if (!craftingSlot.Locked || (slotIndex > 1 && craftingSlots.Slots[slotIndex - 2].Locked))
                     {
                         return query;
                     }
@@ -1052,7 +1052,7 @@ internal sealed class WorkshopRouter : ApaceControllerBase
                         return query;
                     }
 
-                    craftingSlot.Locked = false;
+                    craftingSlots.Unlock(slotIndex - 1);
 
                     query.Update("crafting", playerId, craftingSlots).Update("profile", playerId, profile);
 
@@ -1096,7 +1096,7 @@ internal sealed class WorkshopRouter : ApaceControllerBase
                     SmeltingSlot smeltingSlot = smeltingSlots.Slots[slotIndex - 1];
                     Profile profile = results1.Get<Profile>("profile");
 
-                    if (!smeltingSlot.Locked)
+                    if (!smeltingSlot.Locked || (slotIndex > 1 && smeltingSlots.Slots[slotIndex - 2].Locked))
                     {
                         return query;
                     }
@@ -1113,7 +1113,7 @@ internal sealed class WorkshopRouter : ApaceControllerBase
                         return query;
                     }
 
-                    smeltingSlot.Locked = false;
+                    smeltingSlots.Unlock(slotIndex - 1);
 
                     query.Update("smelting", playerId, smeltingSlots).Update("profile", playerId, profile);
 

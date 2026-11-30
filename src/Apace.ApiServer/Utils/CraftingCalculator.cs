@@ -111,9 +111,12 @@ public static class CraftingCalculator
         int ValidFor
     );
 
-    // TODO: make this configurable
     public static int CalculateUnlockPrice(int slotIndex)
-        => slotIndex < 1 || slotIndex > 3
-        ? throw new ArgumentOutOfRangeException(nameof(slotIndex))
-        : slotIndex * 5;
+        => slotIndex switch
+        {
+            1 => 0,
+            2 => 380,
+            3 => 630,
+            _ => throw new ArgumentOutOfRangeException(nameof(slotIndex)),
+        };
 }

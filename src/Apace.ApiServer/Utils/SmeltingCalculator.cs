@@ -280,14 +280,12 @@ public static class SmeltingCalculator
         int ValidFor
     );
 
-    // TODO: make this configurable
     public static int CalculateUnlockPrice(int slotIndex)
-    {
-        if (slotIndex < 1 || slotIndex > 3)
+        => slotIndex switch
         {
-            throw new ArgumentOutOfRangeException(nameof(slotIndex));
-        }
-
-        return slotIndex * 5;
-    }
+            1 => 0,
+            2 => 260,
+            3 => 480,
+            _ => throw new ArgumentOutOfRangeException(nameof(slotIndex)),
+        };
 }
