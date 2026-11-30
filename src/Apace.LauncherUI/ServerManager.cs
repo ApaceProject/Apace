@@ -185,7 +185,15 @@ public sealed class ServerManager : IDisposable
         RefreshComponentStatuses();
     }
 
-    public void RefreshComponentStatuses(bool detectRunning = true, bool preserveCurrentStatus = false)
+    /// <summary>
+    /// Refreshes every component's status. <paramref name="superviseComponents"/>
+    /// (default) also runs the crash supervision, which (re)starts components this
+    /// panel session itself had started — pages that must never start anything
+    /// (the buildplate import) pass false so their status refresh stays a pure
+    /// detection: an import must never trigger a restart of a dead panel-started
+    /// component, the ApiServer included.
+    /// </summary>
+    public void RefreshComponentStatuses(bool detectRunning = true, bool preserveCurrentStatus = false, bool superviseComponents = true)
     {
         var settings = Settings.Instance;
         bool anyOnline = false;
@@ -203,7 +211,10 @@ public sealed class ServerManager : IDisposable
                     _ => isRunning ? ServerStatus.Online : ServerStatus.Offline,
                 };
 
-                SuperviseComponent(comp, settings);
+                if (superviseComponents)
+                {
+                    SuperviseComponent(comp, settings);
+                }
             }
 
             if (comp.Status is ServerStatus.Online && comp.IsEnabled(settings))

@@ -156,8 +156,12 @@
     protected override void OnInitialized()
     {
         // Fresh component statuses so the preview-generator hint reflects reality
-        // instead of whenever the ServerManager last refreshed.
-        ServerManager.RefreshComponentStatuses();
+        // instead of whenever the ServerManager last refreshed. Supervision is
+        // disabled on purpose: a status refresh runs the crash supervisor, which
+        // (re)starts components this panel session had started — from the import
+        // page nothing may ever be started, not even a supervised restart of a
+        // dead panel-started component (the ApiServer included).
+        ServerManager.RefreshComponentStatuses(superviseComponents: false);
     }
 
     // The Buildplate Launcher answers the event-bus "preview" request during
@@ -335,13 +339,33 @@
         isImporting = true;
         StateHasChanged();
 
-        // The import itself only needs the panel's own backend services. The
-        // Buildplate Launcher (which boots the persistent Fabric java server
-        // with it) is deliberately NOT started here — a missing preview is
-        // applied the next time the launcher is online instead.
-        if (!await ServerManager.EnsureComponentsOnline(EventBusServer.ExeName, ObjectStoreServer.ExeName))
+        // The import is a pure "store + enqueue": it never starts anything —
+        // not the Buildplate Launcher (which boots the persistent Fabric java
+        // server with it), not the event bus, not the object store, not the
+        // ApiServer. It only connects to services that are already running;
+        // everything that needs a service that is down goes to a queue instead
+        // (the pending-preview queue below).
+        if (ServerManager.PatchLocked)
         {
-            ShowDialog(false, "The panel's backend services (event bus / object store) must be running to import buildplates.");
+            // Same refusal the old EnsureComponentsOnline gate produced (the
+            // patch lock forbids starting things) — kept as a passive check:
+            // a patch job swaps the working directory, which breaks the DB and
+            // object store access the import needs.
+            ShowDialog(false, "A client patch job is running — import buildplates after it finishes.");
+            isImporting = false;
+            return;
+        }
+
+        // The only service the store step needs is the object store (the earth
+        // DB is a SQLite file). Refuse — do NOT start it — when it is not
+        // already running; pure process-list detection, never a start.
+        bool objectStoreOnline = ServerManager.Components
+            .FirstOrDefault(c => c.ExeName == ObjectStoreServer.ExeName)?
+            .Status == Apace.LauncherUI.ServerStatus.Online;
+
+        if (!objectStoreOnline)
+        {
+            ShowDialog(false, "The Object Store must be running to import buildplates — start it on the Server Status page. Importing never starts anything itself.");
             isImporting = false;
             return;
         }
@@ -353,7 +377,7 @@
 
         try
         {
-            await using var importer = await Importer.CreateFromSettings(Settings.Instance, Log.Logger, createEventBus: previewGeneratorOnline);
+            await using var importer = await CreateImporterAsync(previewGeneratorOnline);
             int successCount = 0;
 
             foreach (var fileState in filesToImport)
@@ -464,6 +488,25 @@
         {
             isImporting = false;
             StateHasChanged();
+        }
+    }
+
+    // Creates the importer by connecting to whatever is already running — it
+    // never starts anything. The event bus client (preview generation only) is
+    // created when the Buildplate Launcher is online; if that connection is
+    // refused anyway (the bus died in between), the import downgrades to "no
+    // preview" instead of failing — the preview then waits in the
+    // pending-preview queue like any other preview-less import.
+    private static async Task<Apace.BuildplateImporter.Importer> CreateImporterAsync(bool createEventBus)
+    {
+        try
+        {
+            return await Importer.CreateFromSettings(Settings.Instance, Log.Logger, createEventBus: createEventBus);
+        }
+        catch (Exception ex) when (createEventBus)
+        {
+            Log.Warning(ex, "Could not connect to the event bus — importing without a preview (it is applied once the Buildplate Launcher is online again)");
+            return await Importer.CreateFromSettings(Settings.Instance, Log.Logger, createEventBus: false);
         }
     }
 
