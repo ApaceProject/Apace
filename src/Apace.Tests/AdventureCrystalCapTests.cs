@@ -131,6 +131,58 @@ public sealed class AdventureCrystalCapTests : IDisposable
     }
 
     [Fact]
+    public void AddAndTrimReportsOnlyWhatWasKept()
+    {
+        Apace.StaticData.Catalog.ItemsCatalogR catalog = _data.Load().Catalog.ItemsCatalog;
+        var inventory = new Inventory();
+        inventory.AddItems(CommonCrystal, 2);
+
+        Assert.Equal(1, AdventureCrystals.AddAndTrim(inventory, CommonCrystal, 4, catalog));
+        Assert.Equal(0, AdventureCrystals.AddAndTrim(inventory, CommonCrystal, 1, catalog));
+        Assert.Equal(3, inventory.GetItemCount(CommonCrystal));
+        Assert.Equal(5, AdventureCrystals.AddAndTrim(inventory, Cookie, 5, catalog));
+    }
+
+    [Fact]
+    public void ADiscardedCrystalPickupDoesNotCostAnOwnedCrystalOnDeath()
+    {
+        Apace.StaticData.Catalog.ItemsCatalogR catalog = _data.Load().Catalog.ItemsCatalog;
+        const string instanceId = "c7b2e0b4-8f0e-4d2b-9f39-2d9b1f2b6a11";
+        const string playerId = "6bd8769afeba7d52";
+        var inventory = new Inventory();
+        inventory.AddItems(CommonCrystal, 3);
+        var backpacks = new AdventureBackpacks();
+        backpacks.Open(instanceId, playerId, new Hotbar());
+
+        int kept = AdventureCrystals.AddAndTrim(inventory, CommonCrystal, 1, catalog);
+        backpacks.Add(instanceId, playerId, CommonCrystal, kept, null);
+        AdventureDeathLoss.Apply(inventory, new Hotbar(), backpacks.GetContents(instanceId, playerId, inventory)!, false, false);
+
+        Assert.Equal(3, inventory.GetItemCount(CommonCrystal));
+    }
+
+    [Fact]
+    public async Task TheKeptCountSurvivesAJournalUnlockToken()
+    {
+        const string playerId = "6bd8769afeba7d52";
+
+        EarthDB.Results results = await new EarthDB.Query(true)
+            .Get("inventory", playerId, typeof(Inventory))
+            .Then(results1 =>
+            {
+                Inventory inventory = results1.Get<Inventory>("inventory");
+                int kept = AdventureCrystals.AddAndTrim(inventory, Cookie, 2, _data.Load().Catalog.ItemsCatalog);
+                return new EarthDB.Query(true)
+                    .Update("inventory", playerId, inventory)
+                    .Extra("kept", kept)
+                    .Then(TokenUtils.AddToken(playerId, new Tokens.JournalItemUnlockedToken(Cookie)), false);
+            })
+            .ExecuteAsync(_earthDB);
+
+        Assert.Equal(2, (int)results.GetExtra("kept"));
+    }
+
+    [Fact]
     public void TrimReportsNothingWhenEveryStackFits()
     {
         var inventory = new Inventory();

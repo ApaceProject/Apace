@@ -38,4 +38,12 @@ public static class AdventureCrystals
 
         return trimmed;
     }
+
+    public static int AddAndTrim(Inventory inventory, string itemId, int count, Catalog.ItemsCatalogR catalog)
+    {
+        int before = inventory.GetItemCount(itemId);
+        inventory.AddItems(itemId, count);
+        Trim(inventory, catalog);
+        return Math.Max(0, inventory.GetItemCount(itemId) - before);
+    }
 }

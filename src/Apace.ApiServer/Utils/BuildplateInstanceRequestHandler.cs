@@ -973,13 +973,15 @@ public sealed class BuildplateInstanceRequestHandler
                 Inventory inventory = results1.Get<Inventory>("inventory");
                 Journal journal = results1.Get<Journal>("journal");
 
+                int kept;
                 if (catalogItem.Stackable)
                 {
-                    inventory.AddItems(inventoryAddItemMessage.ItemId, inventoryAddItemMessage.Count);
+                    kept = AdventureCrystals.AddAndTrim(inventory, inventoryAddItemMessage.ItemId, inventoryAddItemMessage.Count, _catalog.ItemsCatalog);
                 }
                 else
                 {
                     inventory.AddItems(inventoryAddItemMessage.ItemId, [new NonStackableItemInstance(inventoryAddItemMessage.InstanceId!, inventoryAddItemMessage.Wear)]);
+                    kept = 1;
                 }
 
                 bool journalItemUnlocked = false;
@@ -995,18 +997,19 @@ public sealed class BuildplateInstanceRequestHandler
 
                 EarthDB.Query query = new EarthDB.Query(true)
                     .Update("inventory", inventoryAddItemMessage.PlayerId, inventory)
-                    .Update("journal", inventoryAddItemMessage.PlayerId, journal);
+                    .Update("journal", inventoryAddItemMessage.PlayerId, journal)
+                    .Extra("kept", kept);
 
                 if (journalItemUnlocked)
                 {
-                    query.Then(TokenUtils.AddToken(inventoryAddItemMessage.PlayerId, new Tokens.JournalItemUnlockedToken(inventoryAddItemMessage.ItemId)));
+                    query.Then(TokenUtils.AddToken(inventoryAddItemMessage.PlayerId, new Tokens.JournalItemUnlockedToken(inventoryAddItemMessage.ItemId)), false);
                 }
 
                 return query;
             })
             .ExecuteAsync(_earthDB);
 
-        int newlyCollected = _adventureBackpacks.Add(instanceId, inventoryAddItemMessage.PlayerId, inventoryAddItemMessage.ItemId, inventoryAddItemMessage.Count, inventoryAddItemMessage.InstanceId);
+        int newlyCollected = _adventureBackpacks.Add(instanceId, inventoryAddItemMessage.PlayerId, inventoryAddItemMessage.ItemId, (int)results.GetExtra("kept"), inventoryAddItemMessage.InstanceId);
 
         int collectedExperience = await AdventureExperience.AwardCollectedAsync(_earthDB, Program.staticData, BuildplateInstancesManager.GetInstanceInfo(instanceId)?.Type, inventoryAddItemMessage.PlayerId, inventoryAddItemMessage.ItemId, newlyCollected, timestamp);
         await PublishAdventureExperience(_adventureExperienceTotals.Record(instanceId, inventoryAddItemMessage.PlayerId, collectedExperience, false));
