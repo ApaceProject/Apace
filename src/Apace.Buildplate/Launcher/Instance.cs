@@ -669,6 +669,7 @@ public sealed class Instance
             1,                      // difficulty
             _night ? 18000 : 6000,  // dayTime
             true,                   // keepInventory
+            _inventoryType == InventoryType.BACKPACK, // sharedLoot
             worldDataBase64
         );
 
@@ -910,6 +911,7 @@ public sealed class Instance
         int Difficulty,
         long DayTime,
         bool KeepInventory,
+        bool SharedLoot,
         string WorldData
     );
 
