@@ -367,6 +367,9 @@ public sealed class Instance
         }
     }
 
+    internal static bool MustWaitForHost(string? hostPlayerId, bool hostPlayerConnected, long? shutdownTime, string playerId)
+        => hostPlayerId is not null && !hostPlayerConnected && shutdownTime is null && playerId != hostPlayerId;
+
     private async Task<object?> HandleConnectorRequest(RequestHandlerRequest request)
     {
         switch (request.Type)
@@ -376,7 +379,7 @@ public sealed class Instance
                     PlayerConnectedRequest? playerConnectedRequest = ReadJson<PlayerConnectedRequest>(request.Data);
                     if (playerConnectedRequest is not null)
                     {
-                        if (_playerId is not null && !_hostPlayerConnected && playerConnectedRequest.Uuid != _playerId)
+                        if (MustWaitForHost(_playerId, _hostPlayerConnected, _shutdownTime, playerConnectedRequest.Uuid))
                         {
                             _logger.Information($"Rejecting player connection for player {playerConnectedRequest.Uuid} because the host player must connect first");
                             return new PlayerConnectedResponse(false, null);
