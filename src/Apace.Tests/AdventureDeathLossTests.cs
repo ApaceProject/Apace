@@ -166,6 +166,7 @@ public sealed class AdventureDeathLossTests
         var (inventory, backpack) = PlayOneAdventure(backpacks, PlayerId);
         AdventureDeathLoss.Apply(inventory, StartingHotbar(), backpack, false, false);
 
+        Assert.False(backpacks.IsDead(InstanceId, OtherPlayerId));
         Inventory otherBackpack = backpacks.GetContents(InstanceId, OtherPlayerId, otherOwned)!;
         Assert.Equal(5, otherBackpack.GetItemCount(Coal));
         Assert.Equal(8, otherBackpack.GetItemCount(Cobblestone));

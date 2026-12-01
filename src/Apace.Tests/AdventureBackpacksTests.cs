@@ -227,12 +227,27 @@ public sealed class AdventureBackpacksTests
 
         Assert.Equal(8, taken.GetItemCount(Cobblestone));
         Assert.Equal(3, taken.GetItemCount(Dirt));
+        Assert.True(backpacks.IsDead(InstanceId, PlayerId));
         Assert.Empty(backpacks.GetContents(InstanceId, PlayerId, Owned())!.StackableItems);
 
         backpacks.Close(InstanceId, PlayerId);
         backpacks.Open(InstanceId, PlayerId, HotbarWith());
 
+        Assert.False(backpacks.IsDead(InstanceId, PlayerId));
         Assert.Equal(0, backpacks.Add(InstanceId, PlayerId, Dirt, 3, null));
+    }
+
+    [Fact]
+    public void RejoiningBeforeTheDisconnectReplacesTheDeadBackpack()
+    {
+        var backpacks = new AdventureBackpacks();
+        backpacks.Open(InstanceId, PlayerId, HotbarWith(new Hotbar.Item(Cobblestone, 8, null)));
+        backpacks.TakeOnDeath(InstanceId, PlayerId, Owned());
+
+        backpacks.Open(InstanceId, PlayerId, HotbarWith(new Hotbar.Item(Dirt, 2, null)));
+
+        Assert.False(backpacks.IsDead(InstanceId, PlayerId));
+        Assert.Equal(2, backpacks.GetContents(InstanceId, PlayerId, Owned())!.GetItemCount(Dirt));
     }
 
     [Fact]
@@ -241,6 +256,7 @@ public sealed class AdventureBackpacksTests
         var backpacks = new AdventureBackpacks();
 
         Assert.Null(backpacks.TakeOnDeath(InstanceId, PlayerId, Owned()));
+        Assert.False(backpacks.IsDead(InstanceId, PlayerId));
     }
 
     [Fact]
