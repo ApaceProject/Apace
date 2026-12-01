@@ -520,7 +520,7 @@ public sealed class BuildplateInstancesManager : Apace.ApiServer.Services.IFrien
         {
             string? hostId = _instances.GetOrDefault(instanceId, null)?.PlayerId;
             IEnumerable<string> guestIds = _guests.Where(entry => entry.Value == instanceId).Select(entry => entry.Key);
-            return ConnectedPlayers(hostId, guestIds, otherPlayerId, playerId => IsPlayerConnected(instanceId, playerId));
+            return ConnectedPlayers(hostId, guestIds, otherPlayerId, playerId => IsPlayerConnected(instanceId, playerId) && !AdventureDeathLoss.IsDead(instanceId, playerId));
         }
     }
 
