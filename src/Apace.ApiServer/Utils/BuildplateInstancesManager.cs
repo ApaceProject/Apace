@@ -512,6 +512,24 @@ public sealed class BuildplateInstancesManager : Apace.ApiServer.Services.IFrien
         }
     }
 
+    public IReadOnlyList<string> GetConnectedPlayers(string instanceId, string? otherPlayerId = null)
+    {
+        lock (_instances)
+        {
+            string? hostId = _instances.GetOrDefault(instanceId, null)?.PlayerId;
+            IEnumerable<string> guestIds = _guests.Where(entry => entry.Value == instanceId).Select(entry => entry.Key);
+            return ConnectedPlayers(hostId, guestIds, otherPlayerId, playerId => IsPlayerConnected(instanceId, playerId));
+        }
+    }
+
+    internal static IReadOnlyList<string> ConnectedPlayers(string? hostId, IEnumerable<string> guestIds, string? otherPlayerId, Func<string, bool> isConnected)
+        => [.. new[] { hostId }
+            .Concat(guestIds.Order(StringComparer.Ordinal))
+            .Append(otherPlayerId)
+            .OfType<string>()
+            .Where(playerId => playerId.Length > 0 && isConnected(playerId))
+            .Distinct(StringComparer.OrdinalIgnoreCase)];
+
     public async Task<string?> GetBuildplatePreviewAsync(byte[] serverData, bool night)
     {
         Log.Information("Requesting buildplate preview");

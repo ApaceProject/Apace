@@ -1076,7 +1076,7 @@ public sealed class BuildplateInstanceRequestHandler
         }
 
         // the bridge logs players in with their player ID as their Minecraft name
-        string playerId = instanceInfo.PlayerId ?? adventureChestBrokenMessage.MinecraftName;
+        string breakerId = adventureChestBrokenMessage.MinecraftName;
 
         if (!_brokenAdventureChests.TryAdd(instanceId, adventureChestBrokenMessage.X, adventureChestBrokenMessage.Y, adventureChestBrokenMessage.Z, timestamp))
         {
@@ -1084,20 +1084,34 @@ public sealed class BuildplateInstanceRequestHandler
             return true;
         }
 
-        Log.Information($"Adventure chest broken in instance {instanceId} by {playerId} ({rarity.Value})");
-        await ChallengeEvents.RecordAdventureCompletedAsync(playerId, _earthDB);
-        if (rarity.Value == AdventureChestBlocks.RarityE.RARE && ChallengeEvents.GetEventRule("adventure_rare_chest") is { } rareChestRule)
+        IReadOnlyList<string> playerIds = BuildplateInstancesManager.GetConnectedPlayers(instanceId, breakerId);
+        if (playerIds.Count == 0)
         {
-            await ChallengeEvents.RecordChallengeEventAsync(playerId, "adventure_rare_chest", rareChestRule, _earthDB);
+            playerIds = [instanceInfo.PlayerId ?? breakerId];
         }
 
-        IReadOnlyDictionary<string, int>? items = await AdventureChestRewards.RollAndGiveAsync(playerId, instanceId, rarity.Value.ToString(), timestamp);
-        if (items is not null)
+        Log.Information($"Adventure chest broken in instance {instanceId} by {breakerId} ({rarity.Value}), loot for {string.Join(", ", playerIds)}");
+        ChallengeEvents.EventRule? rareChestRule = rarity.Value == AdventureChestBlocks.RarityE.RARE ? ChallengeEvents.GetEventRule("adventure_rare_chest") : null;
+        foreach (string playerId in playerIds)
         {
-            await PublishAdventureChestLoot(instanceId, AdventureChestLootMessage.Create(playerId, rarity.Value.ToString().ToLowerInvariant(), items));
+            await ChallengeEvents.RecordAdventureCompletedAsync(playerId, _earthDB);
+            if (rareChestRule is not null)
+            {
+                await ChallengeEvents.RecordChallengeEventAsync(playerId, "adventure_rare_chest", rareChestRule, _earthDB);
+            }
         }
 
-        await RecordAdventurePlayedAsync(playerId, instanceId, instanceInfo.Type, timestamp, items);
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, int>> loot = await AdventureChestRewards.RollAndShareAsync(playerIds, instanceId, rarity.Value.ToString(), timestamp);
+        foreach (string playerId in playerIds)
+        {
+            IReadOnlyDictionary<string, int>? items = loot.GetValueOrDefault(playerId);
+            if (items is not null)
+            {
+                await PublishAdventureChestLoot(instanceId, AdventureChestLootMessage.Create(playerId, rarity.Value.ToString().ToLowerInvariant(), items));
+            }
+
+            await RecordAdventurePlayedAsync(playerId, instanceId, instanceInfo.Type, timestamp, items);
+        }
 
         return true;
     }
