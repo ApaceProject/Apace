@@ -48,6 +48,7 @@ public sealed class BuildplateInstanceRequestHandler
         Program.buildplateInstancesManager.PlayerPresence = buildplateInstanceRequestHandler._statsSessions.IsOpen;
         Program.buildplateInstancesManager.InstanceOpenToJoin = buildplateInstanceRequestHandler._statsSessions.IsOccupiedOrUnvisited;
         Program.buildplateInstancesManager.InstanceStopped += buildplateInstanceRequestHandler._adventureBackpacks.CloseInstance;
+        Program.buildplateInstancesManager.InstanceStopped += AdventureDeathLoss.ForgetInstance;
         Program.buildplateInstancesManager.InstanceStopped += buildplateInstanceRequestHandler._adventureExperienceTotals.CloseInstance;
         Program.buildplateInstancesManager.MobKilledByPlayer += (playerId, stat, kills) => buildplateInstanceRequestHandler.OnMobKilled(playerId, stat, kills).Forget();
 
@@ -569,6 +570,11 @@ public sealed class BuildplateInstanceRequestHandler
 
                     if (instanceInfo.Type is BuildplateInstancesManager.InstanceType.ENCOUNTER or BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE)
                     {
+                        if (AdventureDeathLoss.Revive(instanceId, playerConnectedRequest.Uuid))
+                        {
+                            _adventureBackpacks.Close(instanceId, playerConnectedRequest.Uuid);
+                        }
+
                         _adventureBackpacks.Open(instanceId, playerConnectedRequest.Uuid, hotbar);
                         await PublishAdventureExperience(_adventureExperienceTotals.Announcement(instanceId, playerConnectedRequest.Uuid));
                     }
@@ -780,7 +786,8 @@ public sealed class BuildplateInstanceRequestHandler
         bool respawn = instanceInfo.Type is BuildplateInstancesManager.InstanceType.BUILD or BuildplateInstancesManager.InstanceType.SHARED_BUILD;
         if (!respawn)
         {
-            if (instanceInfo.Type is BuildplateInstancesManager.InstanceType.ENCOUNTER or BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE)
+            if (instanceInfo.Type is BuildplateInstancesManager.InstanceType.ENCOUNTER or BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE &&
+                AdventureDeathLoss.MarkDead(instanceId, playerId))
             {
                 try
                 {
@@ -788,6 +795,7 @@ public sealed class BuildplateInstanceRequestHandler
                 }
                 catch (Exception exception)
                 {
+                    AdventureDeathLoss.Revive(instanceId, playerId);
                     Log.Error(exception, "Could not take the adventure items of {PlayerId} who died in instance {InstanceId}", playerId, instanceId);
                 }
             }
@@ -811,7 +819,7 @@ public sealed class BuildplateInstanceRequestHandler
                 Boosts boosts = results1.Get<Boosts>("boosts");
 
                 BoostUtils.StatModiferValues modifiers = BoostUtils.GetActiveStatModifiers(boosts, currentTime, _catalog.ItemsCatalog);
-                Inventory? backpack = _adventureBackpacks.TakeOnDeath(instanceId, playerId, inventory);
+                Inventory? backpack = _adventureBackpacks.GetContents(instanceId, playerId, inventory);
                 if (backpack is null)
                 {
                     return new EarthDB.Query(false).Extra("lost", new Inventory());
@@ -825,6 +833,8 @@ public sealed class BuildplateInstanceRequestHandler
                     .Extra("lost", lost);
             })
             .ExecuteAsync(_earthDB);
+
+        _adventureBackpacks.Empty(instanceId, playerId);
 
         var lost = (Inventory)results.GetExtra("lost");
         int stackable = lost.StackableItems.Sum(item => item.Count ?? 0);
@@ -948,7 +958,7 @@ public sealed class BuildplateInstanceRequestHandler
             return false;
         }
 
-        if (_adventureBackpacks.IsDead(instanceId, inventoryAddItemMessage.PlayerId))
+        if (AdventureDeathLoss.IsDead(instanceId, inventoryAddItemMessage.PlayerId))
         {
             Log.Information($"Dropping {inventoryAddItemMessage.Count} {inventoryAddItemMessage.ItemId} for player {inventoryAddItemMessage.PlayerId}, who died in instance {instanceId}");
             return true;
@@ -1092,7 +1102,7 @@ public sealed class BuildplateInstanceRequestHandler
 
     private async Task<bool> HandleInventorySetHotbar(string instanceId, InventorySetHotbarMessage inventorySetHotbarMessage)
     {
-        if (_adventureBackpacks.IsDead(instanceId, inventorySetHotbarMessage.PlayerId))
+        if (AdventureDeathLoss.IsDead(instanceId, inventorySetHotbarMessage.PlayerId))
         {
             return true;
         }

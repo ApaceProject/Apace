@@ -5,6 +5,43 @@ namespace Apace.ApiServer.Utils;
 
 public static class AdventureDeathLoss
 {
+    private static readonly HashSet<(string InstanceId, string PlayerId)> Deaths = [];
+
+    public static bool IsDead(string instanceId, string playerId)
+    {
+        lock (Deaths)
+        {
+            return Deaths.Contains(Key(instanceId, playerId));
+        }
+    }
+
+    internal static bool MarkDead(string instanceId, string playerId)
+    {
+        lock (Deaths)
+        {
+            return Deaths.Add(Key(instanceId, playerId));
+        }
+    }
+
+    internal static bool Revive(string instanceId, string playerId)
+    {
+        lock (Deaths)
+        {
+            return Deaths.Remove(Key(instanceId, playerId));
+        }
+    }
+
+    internal static void ForgetInstance(string instanceId)
+    {
+        lock (Deaths)
+        {
+            Deaths.RemoveWhere(key => key.InstanceId == instanceId);
+        }
+    }
+
+    private static (string InstanceId, string PlayerId) Key(string instanceId, string playerId)
+        => (instanceId, playerId.ToLowerInvariant());
+
     public static Inventory Apply(Inventory inventory, Hotbar hotbar, Inventory backpack, bool keepHotbar, bool keepBackpack)
     {
         Dictionary<string, int> hotbarCounts = [];
