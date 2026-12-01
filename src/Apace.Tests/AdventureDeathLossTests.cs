@@ -221,4 +221,11 @@ public sealed class AdventureDeathLossTests
 
         Assert.False(AdventureDeathLoss.IsDead(instanceId, OtherPlayerId));
     }
+
+    [Fact]
+    public void ARemoveForADeadPlayerReportsSuccessWithoutTouchingTheInventory()
+    {
+        Assert.Equal(true, AdventureDeathLoss.RemovedFromDeadPlayer("p1", 1));
+        Assert.Equal(4, AdventureDeathLoss.RemovedFromDeadPlayer(null, 4));
+    }
 }

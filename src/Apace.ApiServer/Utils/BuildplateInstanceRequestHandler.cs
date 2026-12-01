@@ -685,7 +685,7 @@ public sealed class BuildplateInstanceRequestHandler
             _adventureBackpacks.Close(instanceId, playerDisconnectedRequest.PlayerId);
 
             InventoryResponse? backpackContents = playerDisconnectedRequest.BackpackContents;
-            if (backpackContents is null)
+            if (backpackContents is null || AdventureDeathLoss.IsDead(instanceId, playerDisconnectedRequest.PlayerId))
             {
                 return new PlayerDisconnectedResponse();
             }
@@ -1015,6 +1015,11 @@ public sealed class BuildplateInstanceRequestHandler
 
     private async Task<object> HandleInventoryRemove(string instanceId, InventoryRemoveItemRequest inventoryRemoveItemRequest)
     {
+        if (AdventureDeathLoss.IsDead(instanceId, inventoryRemoveItemRequest.PlayerId))
+        {
+            return AdventureDeathLoss.RemovedFromDeadPlayer(inventoryRemoveItemRequest.InstanceId, inventoryRemoveItemRequest.Count);
+        }
+
         EarthDB.Results results = await new EarthDB.Query(true)
             .Get("inventory", inventoryRemoveItemRequest.PlayerId, typeof(Inventory))
             .Get("hotbar", inventoryRemoveItemRequest.PlayerId, typeof(Hotbar))
