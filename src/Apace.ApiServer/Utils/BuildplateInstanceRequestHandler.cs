@@ -924,6 +924,12 @@ public sealed class BuildplateInstanceRequestHandler
             return false;
         }
 
+        if (_adventureBackpacks.IsDead(instanceId, inventoryAddItemMessage.PlayerId))
+        {
+            Log.Information($"Dropping {inventoryAddItemMessage.Count} {inventoryAddItemMessage.ItemId} for player {inventoryAddItemMessage.PlayerId}, who died in instance {instanceId}");
+            return true;
+        }
+
         EarthDB.Results results = await new EarthDB.Query(true)
             .Get("inventory", inventoryAddItemMessage.PlayerId, typeof(Inventory))
             .Get("journal", inventoryAddItemMessage.PlayerId, typeof(Journal))
@@ -1058,10 +1064,13 @@ public sealed class BuildplateInstanceRequestHandler
         return true;
     }
 
-#pragma warning disable IDE0060 // Remove unused parameter
     private async Task<bool> HandleInventorySetHotbar(string instanceId, InventorySetHotbarMessage inventorySetHotbarMessage)
-#pragma warning restore IDE0060 // Remove unused parameter
     {
+        if (_adventureBackpacks.IsDead(instanceId, inventorySetHotbarMessage.PlayerId))
+        {
+            return true;
+        }
+
         EarthDB.Results results = await new EarthDB.Query(true)
             .Get("inventory", inventorySetHotbarMessage.PlayerId, typeof(Inventory))
             .Then(results1 =>

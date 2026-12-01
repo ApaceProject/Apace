@@ -40,7 +40,14 @@ internal sealed class AdventureBackpacks
 
         lock (_backpacks)
         {
-            _backpacks.TryAdd((instanceId, playerId), backpack);
+            if (_backpacks.TryGetValue((instanceId, playerId), out Backpack? existing) && existing.Dead)
+            {
+                _backpacks[(instanceId, playerId)] = backpack;
+            }
+            else
+            {
+                _backpacks.TryAdd((instanceId, playerId), backpack);
+            }
         }
     }
 
@@ -153,7 +160,16 @@ internal sealed class AdventureBackpacks
 
             Inventory contents = backpack.LimitTo(inventory);
             backpack.Empty();
+            backpack.Dead = true;
             return contents;
+        }
+    }
+
+    public bool IsDead(string instanceId, string playerId)
+    {
+        lock (_backpacks)
+        {
+            return _backpacks.TryGetValue((instanceId, playerId), out Backpack? backpack) && backpack.Dead;
         }
     }
 
@@ -163,6 +179,8 @@ internal sealed class AdventureBackpacks
         private readonly Dictionary<string, HashSet<string>> _instances = [];
         private readonly Dictionary<string, int> _highestCounts = marks.HighestCounts;
         private readonly Dictionary<string, HashSet<string>> _seenInstances = marks.SeenInstances;
+
+        public bool Dead { get; set; }
 
         public void Empty()
         {
