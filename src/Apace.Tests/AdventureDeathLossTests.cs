@@ -53,7 +53,9 @@ public sealed class AdventureDeathLossTests
         owned.TakeItems(Cobblestone, 3);
         backpacks.Remove(InstanceId, playerId, Cobblestone, 3, null);
 
-        return (owned, backpacks.TakeOnDeath(InstanceId, playerId, owned)!);
+        Inventory backpack = backpacks.GetContents(InstanceId, playerId, owned)!;
+        backpacks.Empty(InstanceId, playerId);
+        return (owned, backpack);
     }
 
     [Fact]
@@ -166,7 +168,6 @@ public sealed class AdventureDeathLossTests
         var (inventory, backpack) = PlayOneAdventure(backpacks, PlayerId);
         AdventureDeathLoss.Apply(inventory, StartingHotbar(), backpack, false, false);
 
-        Assert.False(backpacks.IsDead(InstanceId, OtherPlayerId));
         Inventory otherBackpack = backpacks.GetContents(InstanceId, OtherPlayerId, otherOwned)!;
         Assert.Equal(5, otherBackpack.GetItemCount(Coal));
         Assert.Equal(8, otherBackpack.GetItemCount(Cobblestone));
@@ -181,11 +182,43 @@ public sealed class AdventureDeathLossTests
         AdventureDeathLoss.Apply(inventory, StartingHotbar(), backpack, false, false);
         int cobblestone = inventory.GetItemCount(Cobblestone);
 
-        Inventory again = backpacks.TakeOnDeath(InstanceId, PlayerId, inventory)!;
+        Inventory again = backpacks.GetContents(InstanceId, PlayerId, inventory)!;
         Inventory lost = AdventureDeathLoss.Apply(inventory, new Hotbar(), again, false, false);
 
         Assert.Empty(lost.StackableItems);
         Assert.Empty(lost.NonStackableItems);
         Assert.Equal(cobblestone, inventory.GetItemCount(Cobblestone));
+    }
+
+    [Fact]
+    public void ADeathIsRecordedOncePerPlayerAndInstance()
+    {
+        string instanceId = Guid.NewGuid().ToString();
+
+        Assert.False(AdventureDeathLoss.IsDead(instanceId, PlayerId));
+        Assert.True(AdventureDeathLoss.MarkDead(instanceId, PlayerId));
+        Assert.False(AdventureDeathLoss.MarkDead(instanceId, PlayerId));
+
+        Assert.True(AdventureDeathLoss.IsDead(instanceId, PlayerId));
+        Assert.True(AdventureDeathLoss.IsDead(instanceId, PlayerId.ToUpperInvariant()));
+        Assert.False(AdventureDeathLoss.IsDead(instanceId, OtherPlayerId));
+        Assert.False(AdventureDeathLoss.IsDead(Guid.NewGuid().ToString(), PlayerId));
+    }
+
+    [Fact]
+    public void RejoiningOrStoppingTheInstanceForgetsTheDeath()
+    {
+        string instanceId = Guid.NewGuid().ToString();
+        AdventureDeathLoss.MarkDead(instanceId, PlayerId);
+        AdventureDeathLoss.MarkDead(instanceId, OtherPlayerId);
+
+        Assert.True(AdventureDeathLoss.Revive(instanceId, PlayerId));
+        Assert.False(AdventureDeathLoss.Revive(instanceId, PlayerId));
+        Assert.False(AdventureDeathLoss.IsDead(instanceId, PlayerId));
+        Assert.True(AdventureDeathLoss.IsDead(instanceId, OtherPlayerId));
+
+        AdventureDeathLoss.ForgetInstance(instanceId);
+
+        Assert.False(AdventureDeathLoss.IsDead(instanceId, OtherPlayerId));
     }
 }

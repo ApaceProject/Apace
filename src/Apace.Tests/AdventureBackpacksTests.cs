@@ -217,46 +217,32 @@ public sealed class AdventureBackpacksTests
     }
 
     [Fact]
-    public void DyingEmptiesTheBackpackButKeepsTheCollectedMarks()
+    public void EmptyingKeepsTheBackpackOpenAndTheCollectedMarks()
     {
         var backpacks = new AdventureBackpacks();
         backpacks.Open(InstanceId, PlayerId, HotbarWith(new Hotbar.Item(Cobblestone, 8, null)));
         backpacks.Add(InstanceId, PlayerId, Dirt, 3, null);
 
-        Inventory taken = backpacks.TakeOnDeath(InstanceId, PlayerId, Owned())!;
+        backpacks.Empty(InstanceId, PlayerId);
 
-        Assert.Equal(8, taken.GetItemCount(Cobblestone));
-        Assert.Equal(3, taken.GetItemCount(Dirt));
-        Assert.True(backpacks.IsDead(InstanceId, PlayerId));
-        Assert.Empty(backpacks.GetContents(InstanceId, PlayerId, Owned())!.StackableItems);
+        Inventory contents = backpacks.GetContents(InstanceId, PlayerId, Owned())!;
+        Assert.Empty(contents.StackableItems);
+        Assert.Empty(contents.NonStackableItems);
 
         backpacks.Close(InstanceId, PlayerId);
         backpacks.Open(InstanceId, PlayerId, HotbarWith());
 
-        Assert.False(backpacks.IsDead(InstanceId, PlayerId));
         Assert.Equal(0, backpacks.Add(InstanceId, PlayerId, Dirt, 3, null));
     }
 
     [Fact]
-    public void RejoiningBeforeTheDisconnectReplacesTheDeadBackpack()
-    {
-        var backpacks = new AdventureBackpacks();
-        backpacks.Open(InstanceId, PlayerId, HotbarWith(new Hotbar.Item(Cobblestone, 8, null)));
-        backpacks.TakeOnDeath(InstanceId, PlayerId, Owned());
-
-        backpacks.Open(InstanceId, PlayerId, HotbarWith(new Hotbar.Item(Dirt, 2, null)));
-
-        Assert.False(backpacks.IsDead(InstanceId, PlayerId));
-        Assert.Equal(2, backpacks.GetContents(InstanceId, PlayerId, Owned())!.GetItemCount(Dirt));
-    }
-
-    [Fact]
-    public void NoDeathWithoutABackpack()
+    public void EmptyingWithoutABackpackDoesNothing()
     {
         var backpacks = new AdventureBackpacks();
 
-        Assert.Null(backpacks.TakeOnDeath(InstanceId, PlayerId, Owned()));
-        Assert.False(backpacks.IsDead(InstanceId, PlayerId));
+        backpacks.Empty(InstanceId, PlayerId);
+
+        Assert.Null(backpacks.GetContents(InstanceId, PlayerId, Owned()));
     }
 
     [Fact]
