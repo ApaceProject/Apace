@@ -201,6 +201,11 @@ public sealed class BuildplateInstancesManager
             return null;
         }
 
+        if (playerId is not null)
+        {
+            await RouteLoginAsync(instanceId, playerId);
+        }
+
         return instanceId;
         }
         finally
