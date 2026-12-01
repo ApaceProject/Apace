@@ -9,6 +9,7 @@ namespace Apace.Tests;
 public sealed class AdventureChestRewardsTests : IDisposable
 {
     private const string PlayerId = "0a1b2c3d4e5f6071";
+    private const string GuestId = "1b2c3d4e5f607182";
     private const string CommonCrystal = "4f16a053-4929-263a-c91a-29663e29df76";
     private const string UncommonCrystal = "81a84b7e-928f-7157-254c-6543e90dbc59";
     private const string Cookie = "fd595ab4-a2c8-b278-caf7-91021fd32811";
@@ -207,17 +208,69 @@ public sealed class AdventureChestRewardsTests : IDisposable
         Assert.Equal(new Dictionary<string, int> { [Cookie] = 1 }, unknown);
     }
 
+    [Fact]
+    public async Task EveryPlayerGetsTheSameSingleRoll()
+    {
+        WriteLoot("common", $$"""{ "id": "{{Cookie}}", "chance": 100, "min": 1, "max": 64 }, { "id": "{{WoodenAxe}}", "chance": 50 }""");
+        IReadOnlyDictionary<string, int>? single = await AdventureChestRewards.RollAndGiveAsync(_earthDB, _data.Load(), new Random(7), "someone-else", "instance-z", "common", 1_000);
+
+        var loot = await AdventureChestRewards.RollAndShareAsync(_earthDB, _data.Load(), new Random(7), [PlayerId, GuestId], "instance-a", "common", 1_000);
+
+        Assert.NotNull(single);
+        Assert.Equal(2, loot.Count);
+        Assert.Equal(single, loot[PlayerId]);
+        Assert.Equal(single, loot[GuestId]);
+        var (_, hostToken) = Assert.Single(await GetAdventureTokensAsync(PlayerId));
+        var (_, guestToken) = Assert.Single(await GetAdventureTokensAsync(GuestId));
+        Assert.Equal("instance-a", guestToken.InstanceId);
+        Assert.Equal(hostToken.Rewards.Items, guestToken.Rewards.Items);
+    }
+
+    [Fact]
+    public async Task APlayerListedTwiceGetsTheLootOnce()
+    {
+        WriteLoot("common", $$"""{ "id": "{{Cookie}}", "chance": 100, "min": 2, "max": 2 }""");
+
+        var loot = await AdventureChestRewards.RollAndShareAsync(_earthDB, _data.Load(), new Random(1), [PlayerId, PlayerId.ToUpperInvariant()], "instance-a", "common", 1_000);
+
+        Assert.Single(loot);
+        var (_, token) = Assert.Single(await GetAdventureTokensAsync(PlayerId));
+        Assert.Equal(new Dictionary<string, int?> { [Cookie] = 2 }, token.Rewards.Items);
+    }
+
+    [Fact]
+    public async Task NoPlayersGetsNoRoll()
+    {
+        WriteLoot("common", $$"""{ "id": "{{Cookie}}", "chance": 100 }""");
+
+        Assert.Empty(await AdventureChestRewards.RollAndShareAsync(_earthDB, _data.Load(), new Random(1), [], "instance-a", "common", 1_000));
+        Assert.Empty(await GetAdventureTokensAsync());
+    }
+
+    [Fact]
+    public async Task SharingWithABrokenDatabaseGivesNothingAndDoesNotThrow()
+    {
+        WriteLoot("common", $$"""{ "id": "{{Cookie}}", "chance": 100 }""");
+        string path = Path.Combine(_data.Root, "gone.db");
+        using var goneDB = EarthDB.Open(path);
+        ReleaseDatabaseFiles();
+        File.Delete(path);
+        Directory.CreateDirectory(path);
+
+        Assert.Empty(await AdventureChestRewards.RollAndShareAsync(goneDB, _data.Load(), new Random(1), [PlayerId, GuestId], "instance-a", "common", 1_000));
+    }
+
     private Task<bool> GiveAsync(string instanceId, string rarity)
         => AdventureChestRewards.GiveAsync(_earthDB, _data.Load(), new Random(1), PlayerId, instanceId, rarity, 1_000);
 
     private void WriteLoot(string rarity, string items)
         => _data.Write($"adventures/{rarity}/{rarity}-loot.json", $$"""{ "items": [ {{items}} ] }""");
 
-    private async Task<Tokens> GetTokensAsync()
-        => (await new EarthDB.Query(false).Get("tokens", PlayerId, typeof(Tokens)).ExecuteAsync(_earthDB)).Get<Tokens>("tokens");
+    private async Task<Tokens> GetTokensAsync(string playerId = PlayerId)
+        => (await new EarthDB.Query(false).Get("tokens", playerId, typeof(Tokens)).ExecuteAsync(_earthDB)).Get<Tokens>("tokens");
 
-    private async Task<(string Id, Tokens.AdventureRewardToken Token)[]> GetAdventureTokensAsync()
-        => [.. (await GetTokensAsync()).GetTokens()
+    private async Task<(string Id, Tokens.AdventureRewardToken Token)[]> GetAdventureTokensAsync(string playerId = PlayerId)
+        => [.. (await GetTokensAsync(playerId)).GetTokens()
             .Where(token => token.Token is Tokens.AdventureRewardToken)
             .Select(token => (token.Id, (Tokens.AdventureRewardToken)token.Token))];
 
