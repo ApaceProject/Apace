@@ -1138,6 +1138,8 @@ internal sealed class BuildplatesController : ApaceControllerBase
             return TypedResults.InternalServerError();
         }
 
+        VisitedEncounters.Shared.Mark(encounterId, encounter.SpawnTime + encounter.ValidFor);
+
         BuildplateInstance? buildplateInstance = await InstanceInfoToApiResponse(instanceInfo, cancellationToken);
         if (buildplateInstance is null)
         {
