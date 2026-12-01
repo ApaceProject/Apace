@@ -279,7 +279,6 @@ public sealed class BuildplateInstancesManager : Apace.ApiServer.Services.IFrien
     internal static string? FindSharedEncounterInstance(IEnumerable<InstanceInfo> instances, string playerId, string encounterId, Func<string, bool> openToJoin)
         => instances
             .Where(instanceInfo => instanceInfo.Type is InstanceType.ENCOUNTER &&
-                instanceInfo.Ready &&
                 !instanceInfo.ShuttingDown &&
                 instanceInfo.EncounterId == encounterId &&
                 !string.Equals(instanceInfo.PlayerId, playerId, StringComparison.OrdinalIgnoreCase) &&

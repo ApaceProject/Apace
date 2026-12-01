@@ -28,11 +28,12 @@ public sealed class SharedEncounterInstanceTests
         => Assert.Null(Find([Instance("crystal", InstanceType.PLAYER_ADVENTURE, "host", "encounter-1")]));
 
     [Fact]
-    public void DoesNotJoinAnInstanceThatIsShuttingDownOrNotReady()
-    {
-        Assert.Null(Find([Instance("stopping", InstanceType.ENCOUNTER, "host", "encounter-1", shuttingDown: true)]));
-        Assert.Null(Find([Instance("starting", InstanceType.ENCOUNTER, "host", "encounter-1", ready: false)]));
-    }
+    public void DoesNotJoinAnInstanceThatIsShuttingDown()
+        => Assert.Null(Find([Instance("stopping", InstanceType.ENCOUNTER, "host", "encounter-1", shuttingDown: true)]));
+
+    [Fact]
+    public void JoinsAnInstanceThatIsStillStarting()
+        => Assert.Equal("starting", Find([Instance("starting", InstanceType.ENCOUNTER, "host", "encounter-1", ready: false)]));
 
     [Fact]
     public void DoesNotJoinAnInstanceEveryoneHasLeft()
