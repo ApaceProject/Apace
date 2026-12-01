@@ -780,10 +780,56 @@ public sealed class BuildplateInstanceRequestHandler
         bool respawn = instanceInfo.Type is BuildplateInstancesManager.InstanceType.BUILD or BuildplateInstancesManager.InstanceType.SHARED_BUILD;
         if (!respawn)
         {
+            if (instanceInfo.Type is BuildplateInstancesManager.InstanceType.ENCOUNTER or BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE)
+            {
+                try
+                {
+                    await LoseAdventureItemsAsync(instanceId, playerId, currentTime);
+                }
+                catch (Exception exception)
+                {
+                    Log.Error(exception, "Could not take the adventure items of {PlayerId} who died in instance {InstanceId}", playerId, instanceId);
+                }
+            }
+
             await RecordPlayerDiedAsync(playerId, currentTime);
         }
 
         return respawn;
+    }
+
+    private async Task LoseAdventureItemsAsync(string instanceId, string playerId, long currentTime)
+    {
+        EarthDB.Results results = await new EarthDB.Query(true)
+            .Get("inventory", playerId, typeof(Inventory))
+            .Get("hotbar", playerId, typeof(Hotbar))
+            .Get("boosts", playerId, typeof(Boosts))
+            .Then(results1 =>
+            {
+                Inventory inventory = results1.Get<Inventory>("inventory");
+                Hotbar hotbar = results1.Get<Hotbar>("hotbar");
+                Boosts boosts = results1.Get<Boosts>("boosts");
+
+                BoostUtils.StatModiferValues modifiers = BoostUtils.GetActiveStatModifiers(boosts, currentTime, _catalog.ItemsCatalog);
+                Inventory? backpack = _adventureBackpacks.TakeOnDeath(instanceId, playerId, inventory);
+                if (backpack is null)
+                {
+                    return new EarthDB.Query(false).Extra("lost", new Inventory());
+                }
+
+                Inventory lost = AdventureDeathLoss.Apply(inventory, hotbar, backpack, modifiers.KeepHotbar, modifiers.KeepInventory);
+
+                return new EarthDB.Query(true)
+                    .Update("inventory", playerId, inventory)
+                    .Update("hotbar", playerId, hotbar)
+                    .Extra("lost", lost);
+            })
+            .ExecuteAsync(_earthDB);
+
+        var lost = (Inventory)results.GetExtra("lost");
+        int stackable = lost.StackableItems.Sum(item => item.Count ?? 0);
+        int nonStackable = lost.NonStackableItems.Sum(item => item.Instances.Length);
+        Log.Information($"Player {playerId} died in instance {instanceId} and lost {stackable} items and {nonStackable} tools");
     }
 
     private sealed record EffectInfo(

@@ -217,6 +217,33 @@ public sealed class AdventureBackpacksTests
     }
 
     [Fact]
+    public void DyingEmptiesTheBackpackButKeepsTheCollectedMarks()
+    {
+        var backpacks = new AdventureBackpacks();
+        backpacks.Open(InstanceId, PlayerId, HotbarWith(new Hotbar.Item(Cobblestone, 8, null)));
+        backpacks.Add(InstanceId, PlayerId, Dirt, 3, null);
+
+        Inventory taken = backpacks.TakeOnDeath(InstanceId, PlayerId, Owned())!;
+
+        Assert.Equal(8, taken.GetItemCount(Cobblestone));
+        Assert.Equal(3, taken.GetItemCount(Dirt));
+        Assert.Empty(backpacks.GetContents(InstanceId, PlayerId, Owned())!.StackableItems);
+
+        backpacks.Close(InstanceId, PlayerId);
+        backpacks.Open(InstanceId, PlayerId, HotbarWith());
+
+        Assert.Equal(0, backpacks.Add(InstanceId, PlayerId, Dirt, 3, null));
+    }
+
+    [Fact]
+    public void NoDeathWithoutABackpack()
+    {
+        var backpacks = new AdventureBackpacks();
+
+        Assert.Null(backpacks.TakeOnDeath(InstanceId, PlayerId, Owned()));
+    }
+
+    [Fact]
     public void StoppingAnInstanceRemovesItsBackpacks()
     {
         var backpacks = new AdventureBackpacks();
