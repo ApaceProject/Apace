@@ -435,16 +435,16 @@ internal sealed class TappablesController : ApaceControllerBase
             return TypedResults.BadRequest();
         }
 
-        // There is no persistent per-encounter multiplayer state on a private
-        // server, so every requested encounter is reported Pristine (untouched):
-        // the correct empty state that lets the client proceed with joining.
+        long currentTime = U.CurrentTimeMillis();
         var encounterStates = new Dictionary<string, EncounterState>(requestedIds.Count);
         foreach (var encounterId in requestedIds.Keys)
         {
-            encounterStates[encounterId] = new EncounterState(EncounterState.ActiveEncounterStateE.PRISTINE);
+            encounterStates[encounterId] = new EncounterState(VisitedEncounters.Shared.IsVisited(encounterId, currentTime)
+                ? EncounterState.ActiveEncounterStateE.DIRTY
+                : EncounterState.ActiveEncounterStateE.PRISTINE);
         }
 
-        Log.Debug("EncountersState: reported {Count} encounter(s) as Pristine", encounterStates.Count);
+        Log.Debug("EncountersState: reported {Count} encounter(s), {Dirty} visited", encounterStates.Count, encounterStates.Values.Count(state => state.ActiveEncounterState == EncounterState.ActiveEncounterStateE.DIRTY));
 
         return EarthJson(encounterStates);
     }
