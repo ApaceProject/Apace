@@ -39,6 +39,10 @@ public static class AdventureDeathLoss
         }
     }
 
+    public static bool LosesItems(StaticData.StaticData staticData, BuildplateInstancesManager.InstanceInfo instanceInfo)
+        => instanceInfo.Type is BuildplateInstancesManager.InstanceType.ENCOUNTER or BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE &&
+            !TutorialAdventure.IsTutorialTemplate(staticData, instanceInfo.BuildplateId);
+
     internal static object RemovedFromDeadPlayer(string? itemInstanceId, int count)
         => itemInstanceId is not null ? true : count;
 

@@ -74,6 +74,21 @@ public sealed class TutorialAdventureEndTests : IDisposable
     }
 
     [Fact]
+    public void DyingInTheTutorialKeepsTheItems()
+    {
+        Assert.False(AdventureDeathLoss.LosesItems(_staticData, Instance(InstanceType.PLAYER_ADVENTURE, Player, "adventure", TutorialTemplate)));
+        Assert.False(AdventureDeathLoss.LosesItems(_staticData, Instance(InstanceType.ENCOUNTER, null, "encounter", TutorialTemplate)));
+    }
+
+    [Fact]
+    public void DyingInAnOrdinaryAdventureLosesTheItems()
+    {
+        Assert.True(AdventureDeathLoss.LosesItems(_staticData, Instance(InstanceType.PLAYER_ADVENTURE, Player, "adventure", CommonTemplate)));
+        Assert.True(AdventureDeathLoss.LosesItems(_staticData, Instance(InstanceType.ENCOUNTER, null, "encounter", CommonTemplate)));
+        Assert.False(AdventureDeathLoss.LosesItems(_staticData, Instance(InstanceType.PLAY, Player, null, CommonTemplate)));
+    }
+
+    [Fact]
     public void TutorialChestTakesTheAdventureOffTheScrollsList()
     {
         var manager = NewManager();

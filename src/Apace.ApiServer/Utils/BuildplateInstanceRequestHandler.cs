@@ -790,14 +790,21 @@ public sealed class BuildplateInstanceRequestHandler
             if (instanceInfo.Type is BuildplateInstancesManager.InstanceType.ENCOUNTER or BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE &&
                 AdventureDeathLoss.MarkDead(instanceId, playerId))
             {
-                try
+                if (!AdventureDeathLoss.LosesItems(Program.staticData, instanceInfo))
                 {
-                    await LoseAdventureItemsAsync(instanceId, playerId, currentTime);
+                    Log.Information($"Player {playerId} died in tutorial instance {instanceId} and keeps their items");
                 }
-                catch (Exception exception)
+                else
                 {
-                    AdventureDeathLoss.Revive(instanceId, playerId);
-                    Log.Error(exception, "Could not take the adventure items of {PlayerId} who died in instance {InstanceId}", playerId, instanceId);
+                    try
+                    {
+                        await LoseAdventureItemsAsync(instanceId, playerId, currentTime);
+                    }
+                    catch (Exception exception)
+                    {
+                        AdventureDeathLoss.Revive(instanceId, playerId);
+                        Log.Error(exception, "Could not take the adventure items of {PlayerId} who died in instance {InstanceId}", playerId, instanceId);
+                    }
                 }
             }
 
