@@ -39,6 +39,9 @@ public static class AdventureDeathLoss
         }
     }
 
+    internal static object RemovedFromDeadPlayer(string? itemInstanceId, int count)
+        => itemInstanceId is not null ? true : count;
+
     private static (string InstanceId, string PlayerId) Key(string instanceId, string playerId)
         => (instanceId, playerId.ToLowerInvariant());
 
