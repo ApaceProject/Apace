@@ -271,6 +271,49 @@ public sealed partial class AdventureKillExperienceTests : IDisposable
     }
 
     [Fact]
+    public async Task AKillGivesEveryPlayerInTheInstanceTheExperience()
+    {
+        const string guestId = "0123456789abcdef";
+        var totals = new AdventureExperienceTotals();
+        totals.Record("instance-a", guestId, 15, false);
+
+        IReadOnlyList<AdventureExperienceMessage> messages = await AdventureExperience.AwardSharedKillsAsync(_earthDB, _data.Load(), totals, BuildplateInstancesManager.InstanceType.ENCOUNTER, "instance-a", [PlayerId, guestId], "kill_zombie", 2, 1_000);
+
+        Assert.Equal(
+            [
+                new AdventureExperienceMessage("instance-a", PlayerId, 40, 40),
+                new AdventureExperienceMessage("instance-a", guestId, 40, 55),
+            ],
+            messages);
+        Assert.Equal(40, (await GetProfileAsync()).Experience);
+        Assert.Equal(40, (await GetProfileAsync(guestId)).Experience);
+    }
+
+    [Fact]
+    public async Task EachPlayerHasTheirOwnKillExperienceBudget()
+    {
+        const string guestId = "0123456789abcdef";
+        var totals = new AdventureExperienceTotals();
+        totals.Record("instance-a", guestId, AdventureExperienceTotals.MaxKillExperiencePerInstance, true);
+
+        IReadOnlyList<AdventureExperienceMessage> messages = await AdventureExperience.AwardSharedKillsAsync(_earthDB, _data.Load(), totals, BuildplateInstancesManager.InstanceType.ENCOUNTER, "instance-a", [PlayerId, guestId], "kill_zombie", 1, 1_000);
+
+        Assert.Equal([new AdventureExperienceMessage("instance-a", PlayerId, 20, 20)], messages);
+        Assert.Equal(20, (await GetProfileAsync()).Experience);
+        Assert.Equal(0, (await GetProfileAsync(guestId)).Experience);
+    }
+
+    [Fact]
+    public async Task AKillGivesNothingToPlayersWhoAreNotInTheInstance()
+    {
+        var totals = new AdventureExperienceTotals();
+
+        Assert.Empty(await AdventureExperience.AwardSharedKillsAsync(_earthDB, _data.Load(), totals, BuildplateInstancesManager.InstanceType.ENCOUNTER, "instance-a", [], "kill_zombie", 1, 1_000));
+        Assert.Empty(await AdventureExperience.AwardSharedKillsAsync(_earthDB, _data.Load(), totals, BuildplateInstancesManager.InstanceType.BUILD, "instance-a", [PlayerId], "kill_zombie", 1, 1_000));
+        Assert.Equal(0, (await GetProfileAsync()).Experience);
+    }
+
+    [Fact]
     public void AKillIsAttributedToTheInstanceTheBackpackIsOpenIn()
     {
         var backpacks = new AdventureBackpacks();
@@ -327,9 +370,9 @@ public sealed partial class AdventureKillExperienceTests : IDisposable
     [GeneratedRegex(@"scoreboard objectives add ap_k_")]
     private static partial Regex ObjectiveRegex();
 
-    private async Task<Profile> GetProfileAsync()
+    private async Task<Profile> GetProfileAsync(string playerId = PlayerId)
     {
-        EarthDB.Results results = await new EarthDB.Query(false).Get("profile", PlayerId, typeof(Profile)).ExecuteAsync(_earthDB);
+        EarthDB.Results results = await new EarthDB.Query(false).Get("profile", playerId, typeof(Profile)).ExecuteAsync(_earthDB);
         return results.Get<Profile>("profile");
     }
 

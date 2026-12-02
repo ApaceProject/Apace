@@ -1,3 +1,4 @@
+using Apace.Buildplate.Connector.Model;
 using Apace.DB;
 using Apace.DB.Models.Player;
 using Apace.StaticData;
@@ -30,6 +31,30 @@ public static class AdventureExperience
 
         Catalog.ItemsCatalogR.Item? spawnEgg = staticData.Catalog.ItemsCatalog.Items.FirstOrDefault(item => item.Type is Catalog.ItemsCatalogR.Item.TypeE.MOB && item.Name == "spawn_egg" && item.Aux == aux);
         return spawnEgg is null ? 0 : await AwardAsync(earthDB, staticData, playerId, spawnEgg.Id, Math.Min(kills, AdventureMobs.MaxKillsPerReport), currentTime, "killed", limit);
+    }
+
+    internal static async Task<IReadOnlyList<AdventureExperienceMessage>> AwardSharedKillsAsync(EarthDB earthDB, StaticData.StaticData staticData, AdventureExperienceTotals totals, BuildplateInstancesManager.InstanceType? type, string instanceId, IReadOnlyList<string> playerIds, string stat, int kills, long currentTime)
+    {
+        List<AdventureExperienceMessage> messages = [];
+        foreach (string playerId in playerIds)
+        {
+            int reserved = 0;
+            int points = 0;
+            try
+            {
+                points = await AwardKillsAsync(earthDB, staticData, type, playerId, stat, kills, currentTime, requested => reserved = totals.ReserveKillExperience(instanceId, playerId, requested));
+            }
+            finally
+            {
+                AdventureExperienceMessage? message = totals.SettleKillExperience(instanceId, playerId, reserved, points);
+                if (message is not null)
+                {
+                    messages.Add(message);
+                }
+            }
+        }
+
+        return messages;
     }
 
     public static int Calculate(Catalog.ItemsCatalogR.Item item, int count, Boosts boosts, long currentTime, Catalog.ItemsCatalogR itemsCatalog)
