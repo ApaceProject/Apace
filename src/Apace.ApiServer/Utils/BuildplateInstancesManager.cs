@@ -739,7 +739,7 @@ public sealed class BuildplateInstancesManager : Apace.ApiServer.Services.IFrien
                             bool counts;
                             lock (_instances)
                             {
-                                counts = ShouldCountChallengeEvent(_instances.Values, notification.PlayerId, rule);
+                                counts = ShouldCountChallengeEvent(_instances.Values, notification.PlayerId, rule, GuestInstanceOf(notification.PlayerId));
                             }
 
                             if (counts)
@@ -801,15 +801,21 @@ public sealed class BuildplateInstancesManager : Apace.ApiServer.Services.IFrien
     internal static bool IsOnOwnBuildplate(IEnumerable<InstanceInfo> instances, string playerId)
         => instances.Any(instanceInfo => instanceInfo.PlayerId == playerId && instanceInfo.Type is not InstanceType.ENCOUNTER and not InstanceType.PLAYER_ADVENTURE);
 
-    internal static bool IsInAdventure(IEnumerable<InstanceInfo> instances, string playerId)
-        => instances.Any(instanceInfo => instanceInfo.PlayerId == playerId && instanceInfo.Type is InstanceType.ENCOUNTER or InstanceType.PLAYER_ADVENTURE);
+    internal static bool IsInAdventure(IEnumerable<InstanceInfo> instances, string playerId, string? guestInstanceId = null)
+        => instances.Any(instanceInfo => (instanceInfo.PlayerId == playerId || (guestInstanceId is not null && instanceInfo.InstanceId == guestInstanceId)) &&
+            instanceInfo.Type is InstanceType.ENCOUNTER or InstanceType.PLAYER_ADVENTURE);
 
-    internal static bool ShouldCountChallengeEvent(IEnumerable<InstanceInfo> instances, string playerId, ChallengeEvents.EventRule rule)
+    internal static bool ShouldCountChallengeEvent(IEnumerable<InstanceInfo> instances, string playerId, ChallengeEvents.EventRule rule, string? guestInstanceId = null)
     {
         List<InstanceInfo> snapshot = [.. instances];
         return (!rule.RequiresOwnBuildplate || IsOnOwnBuildplate(snapshot, playerId)) &&
-            (!rule.RequiresAdventure || IsInAdventure(snapshot, playerId));
+            (!rule.RequiresAdventure || IsInAdventure(snapshot, playerId, guestInstanceId));
     }
+
+    private string? GuestInstanceOf(string playerId)
+        => _guests.TryGetValue(playerId, out string? instanceId)
+            ? instanceId
+            : _guests.FirstOrDefault(entry => string.Equals(entry.Key, playerId, StringComparison.OrdinalIgnoreCase)).Value;
 
     private sealed record ChallengeEventNotification(
         string PlayerId,

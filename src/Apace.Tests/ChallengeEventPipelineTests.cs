@@ -165,6 +165,19 @@ public sealed class ChallengeEventPipelineTests
     }
 
     [Fact]
+    public void AdventureOnlyEventsCountForAGuestInTheAdventure()
+    {
+        var rule = ChallengeEvents.GetEventRule("creeper_flint")!;
+        InstanceInfo adventure = Instance(InstanceType.ENCOUNTER, "host");
+        InstanceInfo buildplate = Instance(InstanceType.SHARED_BUILD, "host");
+
+        Assert.True(ShouldCountChallengeEvent([buildplate, adventure], PlayerId, rule, adventure.InstanceId));
+        Assert.False(ShouldCountChallengeEvent([buildplate, adventure], PlayerId, rule));
+        Assert.False(ShouldCountChallengeEvent([buildplate, adventure], PlayerId, rule, buildplate.InstanceId));
+        Assert.False(ShouldCountChallengeEvent([buildplate], PlayerId, rule, adventure.InstanceId));
+    }
+
+    [Fact]
     public void UngatedEventsCountAnywhere()
         => Assert.True(ShouldCountChallengeEvent([], PlayerId, ChallengeEvents.GetEventRule("spider_kill")!));
 
