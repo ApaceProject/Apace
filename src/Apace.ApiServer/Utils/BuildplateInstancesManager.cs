@@ -16,6 +16,7 @@ public sealed class BuildplateInstancesManager : Apace.ApiServer.Services.IFrien
     public event Action<string, string>? PlayerPresenceChanged;
     internal Func<string, string, bool>? PlayerPresence { get; set; }
     internal Func<string, bool>? InstanceOpenToJoin { get; set; }
+    internal Func<string, string, bool>? InstanceVisitedBy { get; set; }
 
     private Subscriber _subscriber = null!;
     private RequestSender _requestSender = null!;
@@ -166,7 +167,7 @@ public sealed class BuildplateInstancesManager : Apace.ApiServer.Services.IFrien
             string? sharedInstanceId;
             lock (_instances)
             {
-                sharedInstanceId = FindSharedEncounterInstance(_instances.Values, playerId, encounterId, instanceId => InstanceOpenToJoin?.Invoke(instanceId) ?? false);
+                sharedInstanceId = FindSharedEncounterInstance(_instances.Values, playerId, encounterId, instanceId => InstanceOpenToJoin?.Invoke(instanceId) ?? false, instanceId => InstanceVisitedBy?.Invoke(instanceId, playerId) ?? false);
             }
 
             if (sharedInstanceId is not null && await AddGuestAsync(playerId, sharedInstanceId))
@@ -276,14 +277,16 @@ public sealed class BuildplateInstancesManager : Apace.ApiServer.Services.IFrien
             instanceInfo.PlayerId == playerId &&
             instanceInfo.EncounterId == encounterId;
 
-    internal static string? FindSharedEncounterInstance(IEnumerable<InstanceInfo> instances, string playerId, string encounterId, Func<string, bool> openToJoin)
+    internal static string? FindSharedEncounterInstance(IEnumerable<InstanceInfo> instances, string playerId, string encounterId, Func<string, bool> openToJoin, Func<string, bool>? visitedBefore = null)
         => instances
             .Where(instanceInfo => instanceInfo.Type is InstanceType.ENCOUNTER &&
                 !instanceInfo.ShuttingDown &&
                 instanceInfo.EncounterId == encounterId &&
-                !string.Equals(instanceInfo.PlayerId, playerId, StringComparison.OrdinalIgnoreCase) &&
-                openToJoin(instanceInfo.InstanceId))
-            .Select(instanceInfo => instanceInfo.InstanceId)
+                !string.Equals(instanceInfo.PlayerId, playerId, StringComparison.OrdinalIgnoreCase))
+            .Select(instanceInfo => (instanceInfo.InstanceId, Visited: visitedBefore?.Invoke(instanceInfo.InstanceId) ?? false))
+            .Where(candidate => candidate.Visited || openToJoin(candidate.InstanceId))
+            .OrderByDescending(candidate => candidate.Visited)
+            .Select(candidate => candidate.InstanceId)
             .FirstOrDefault();
 
     /// <summary>

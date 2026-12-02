@@ -47,6 +47,7 @@ public sealed class BuildplateInstanceRequestHandler
         Program.buildplateInstancesManager.InstanceStopped += buildplateInstanceRequestHandler._statsSessions.CloseInstance;
         Program.buildplateInstancesManager.PlayerPresence = buildplateInstanceRequestHandler._statsSessions.IsOpen;
         Program.buildplateInstancesManager.InstanceOpenToJoin = buildplateInstanceRequestHandler._statsSessions.IsOccupiedOrUnvisited;
+        Program.buildplateInstancesManager.InstanceVisitedBy = buildplateInstanceRequestHandler._statsSessions.HasVisited;
         Program.buildplateInstancesManager.InstanceStopped += buildplateInstanceRequestHandler._adventureBackpacks.CloseInstance;
         Program.buildplateInstancesManager.InstanceStopped += AdventureDeathLoss.ForgetInstance;
         Program.buildplateInstancesManager.InstanceStopped += buildplateInstanceRequestHandler._adventureExperienceTotals.CloseInstance;

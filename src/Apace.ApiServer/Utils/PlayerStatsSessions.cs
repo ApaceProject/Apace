@@ -55,6 +55,14 @@ internal sealed class PlayerStatsSessions
         }
     }
 
+    public bool HasVisited(string instanceId, string playerId)
+    {
+        lock (_openSessions)
+        {
+            return _countedAdventures.Contains((instanceId, playerId));
+        }
+    }
+
     public bool FirstAdventureVisit(string instanceId, string playerId)
     {
         lock (_openSessions)

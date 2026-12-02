@@ -49,6 +49,56 @@ public sealed class SharedEncounterInstanceTests
             open: instanceId => instanceId == "open"));
 
     [Fact]
+    public void APlayerWhoWasInAnInstanceEveryoneHasLeftReturnsToIt()
+        => Assert.Equal("left", FindSharedEncounterInstance(
+            [Instance("left", InstanceType.ENCOUNTER, "host", "encounter-1")],
+            "joiner",
+            "encounter-1",
+            _ => false,
+            instanceId => instanceId == "left"));
+
+    [Fact]
+    public void AReturningPlayerPrefersTheInstanceTheyWereIn()
+        => Assert.Equal("visited", FindSharedEncounterInstance(
+            [
+                Instance("other", InstanceType.ENCOUNTER, "stranger", "encounter-1"),
+                Instance("visited", InstanceType.ENCOUNTER, "host", "encounter-1"),
+            ],
+            "joiner",
+            "encounter-1",
+            _ => true,
+            instanceId => instanceId == "visited"));
+
+    [Fact]
+    public void AReturningPlayerDoesNotReturnToAnInstanceThatIsShuttingDown()
+        => Assert.Null(FindSharedEncounterInstance(
+            [Instance("stopping", InstanceType.ENCOUNTER, "host", "encounter-1", shuttingDown: true)],
+            "joiner",
+            "encounter-1",
+            _ => false,
+            _ => true));
+
+    [Fact]
+    public void AReturningHostReusesTheirInstanceEvenWhenNobodyIsInIt()
+        => Assert.True(CanReuseInstance(Instance("own", InstanceType.ENCOUNTER, "host", "encounter-1"), "host", "encounter-1", InstanceType.ENCOUNTER));
+
+    [Fact]
+    public void OnlyPlayersWhoWereInAnInstanceAreRememberedAsVisitors()
+    {
+        var sessions = new PlayerStatsSessions();
+        sessions.Open("instance", "guest", 0);
+        sessions.FirstAdventureVisit("instance", "guest");
+        sessions.Close("instance", "guest", 1000);
+
+        Assert.True(sessions.HasVisited("instance", "GUEST"));
+        Assert.False(sessions.HasVisited("instance", "stranger"));
+        Assert.False(sessions.HasVisited("another-instance", "guest"));
+
+        sessions.CloseInstance("instance");
+        Assert.False(sessions.HasVisited("instance", "guest"));
+    }
+
+    [Fact]
     public void AnInstanceIsOpenWhileSomeoneIsInItOrBeforeAnyoneArrived()
     {
         var sessions = new PlayerStatsSessions();
