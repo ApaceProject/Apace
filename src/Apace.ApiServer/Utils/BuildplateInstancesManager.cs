@@ -15,6 +15,7 @@ public sealed class BuildplateInstancesManager : Apace.ApiServer.Services.IFrien
     public event Action<string, string, int>? MobKilledByPlayer;
     public event Action<string, string>? PlayerPresenceChanged;
     internal Func<string, string, bool>? PlayerPresence { get; set; }
+    internal Func<string, bool>? InstanceOpenToJoin { get; set; }
 
     private Subscriber _subscriber = null!;
     private RequestSender _requestSender = null!;
@@ -101,7 +102,7 @@ public sealed class BuildplateInstancesManager : Apace.ApiServer.Services.IFrien
     /// <summary>
     /// <paramref name="reuseExisting"/>: when false, a new instance is always started, even if the player already has a running instance of the same type for this buildplate.
     /// </summary>
-    public async Task<string?> RequestBuildplateInstance(string? playerId, string? encounterId, string buildplateId, InstanceType type, long shutdownTime, bool night, bool reuseExisting = true)
+    public async Task<string?> RequestBuildplateInstance(string? playerId, string? encounterId, string buildplateId, InstanceType type, long shutdownTime, bool night, bool reuseExisting = true, bool joinOthers = false)
     {
         if (playerId is null && type is not InstanceType.ENCOUNTER and not InstanceType.PLAYER_ADVENTURE)
         {
@@ -157,6 +158,21 @@ public sealed class BuildplateInstancesManager : Apace.ApiServer.Services.IFrien
                         break;
                     }
                 }
+            }
+        }
+
+        if (reusedInstanceId is null && joinOthers && playerId is not null && encounterId is not null)
+        {
+            string? sharedInstanceId;
+            lock (_instances)
+            {
+                sharedInstanceId = FindSharedEncounterInstance(_instances.Values, playerId, encounterId, instanceId => InstanceOpenToJoin?.Invoke(instanceId) ?? false);
+            }
+
+            if (sharedInstanceId is not null && await AddGuestAsync(playerId, sharedInstanceId))
+            {
+                Log.Information($"Player {playerId} joins encounter {encounterId} in instance {sharedInstanceId}");
+                return sharedInstanceId;
             }
         }
 
@@ -259,6 +275,16 @@ public sealed class BuildplateInstancesManager : Apace.ApiServer.Services.IFrien
             instanceInfo.Type == type &&
             instanceInfo.PlayerId == playerId &&
             instanceInfo.EncounterId == encounterId;
+
+    internal static string? FindSharedEncounterInstance(IEnumerable<InstanceInfo> instances, string playerId, string encounterId, Func<string, bool> openToJoin)
+        => instances
+            .Where(instanceInfo => instanceInfo.Type is InstanceType.ENCOUNTER &&
+                !instanceInfo.ShuttingDown &&
+                instanceInfo.EncounterId == encounterId &&
+                !string.Equals(instanceInfo.PlayerId, playerId, StringComparison.OrdinalIgnoreCase) &&
+                openToJoin(instanceInfo.InstanceId))
+            .Select(instanceInfo => instanceInfo.InstanceId)
+            .FirstOrDefault();
 
     /// <summary>
     /// Ends the running instances of the given player adventures early (a second adventure crystal replaces the first adventure).
@@ -484,6 +510,24 @@ public sealed class BuildplateInstancesManager : Apace.ApiServer.Services.IFrien
             return _guests.TryGetValue(playerId, out string? guestInstanceId) && guestInstanceId == instanceId;
         }
     }
+
+    public IReadOnlyList<string> GetConnectedPlayers(string instanceId, string? otherPlayerId = null)
+    {
+        lock (_instances)
+        {
+            string? hostId = _instances.GetOrDefault(instanceId, null)?.PlayerId;
+            IEnumerable<string> guestIds = _guests.Where(entry => entry.Value == instanceId).Select(entry => entry.Key);
+            return ConnectedPlayers(hostId, guestIds, otherPlayerId, playerId => IsPlayerConnected(instanceId, playerId) && !AdventureDeathLoss.IsDead(instanceId, playerId));
+        }
+    }
+
+    internal static IReadOnlyList<string> ConnectedPlayers(string? hostId, IEnumerable<string> guestIds, string? otherPlayerId, Func<string, bool> isConnected)
+        => [.. new[] { hostId }
+            .Concat(guestIds.Order(StringComparer.Ordinal))
+            .Append(otherPlayerId)
+            .OfType<string>()
+            .Where(playerId => playerId.Length > 0 && isConnected(playerId))
+            .Distinct(StringComparer.OrdinalIgnoreCase)];
 
     public async Task<string?> GetBuildplatePreviewAsync(byte[] serverData, bool night)
     {

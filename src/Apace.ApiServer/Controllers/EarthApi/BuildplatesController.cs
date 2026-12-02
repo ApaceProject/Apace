@@ -1124,7 +1124,8 @@ internal sealed class BuildplatesController : ApaceControllerBase
             encounter.EncounterBuildplateId,
             BuildplateInstancesManager.InstanceType.ENCOUNTER,
             long.Max(encounter.SpawnTime + encounter.ValidFor, U.CurrentTimeMillis() + MinEncounterInstanceLifetimeMs),
-            false);
+            false,
+            joinOthers: true);
 
         if (instanceId is null)
         {
@@ -1136,6 +1137,8 @@ internal sealed class BuildplatesController : ApaceControllerBase
         {
             return TypedResults.InternalServerError();
         }
+
+        VisitedEncounters.Shared.Mark(encounterId, encounter.SpawnTime + encounter.ValidFor);
 
         BuildplateInstance? buildplateInstance = await InstanceInfoToApiResponse(instanceInfo, cancellationToken);
         if (buildplateInstance is null)

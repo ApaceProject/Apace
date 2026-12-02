@@ -47,6 +47,14 @@ internal sealed class PlayerStatsSessions
         return (int)(elapsed / 1000);
     }
 
+    public bool IsOccupiedOrUnvisited(string instanceId)
+    {
+        lock (_openSessions)
+        {
+            return _openSessions.Keys.Any(key => key.InstanceId == instanceId) || !_countedAdventures.Any(key => key.InstanceId == instanceId);
+        }
+    }
+
     public bool FirstAdventureVisit(string instanceId, string playerId)
     {
         lock (_openSessions)

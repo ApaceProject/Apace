@@ -46,7 +46,9 @@ public sealed class BuildplateInstanceRequestHandler
         var buildplateInstanceRequestHandler = new BuildplateInstanceRequestHandler(earthDB, objectStoreClient, catalog, LoadAdventureChestBlocks(), await eventBusClient.AddPublisherAsync());
         Program.buildplateInstancesManager.InstanceStopped += buildplateInstanceRequestHandler._statsSessions.CloseInstance;
         Program.buildplateInstancesManager.PlayerPresence = buildplateInstanceRequestHandler._statsSessions.IsOpen;
+        Program.buildplateInstancesManager.InstanceOpenToJoin = buildplateInstanceRequestHandler._statsSessions.IsOccupiedOrUnvisited;
         Program.buildplateInstancesManager.InstanceStopped += buildplateInstanceRequestHandler._adventureBackpacks.CloseInstance;
+        Program.buildplateInstancesManager.InstanceStopped += AdventureDeathLoss.ForgetInstance;
         Program.buildplateInstancesManager.InstanceStopped += buildplateInstanceRequestHandler._adventureExperienceTotals.CloseInstance;
         Program.buildplateInstancesManager.MobKilledByPlayer += (playerId, stat, kills) => buildplateInstanceRequestHandler.OnMobKilled(playerId, stat, kills).Forget();
 
@@ -550,6 +552,11 @@ public sealed class BuildplateInstanceRequestHandler
 
                     if (instanceInfo.Type is BuildplateInstancesManager.InstanceType.ENCOUNTER or BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE)
                     {
+                        if (AdventureDeathLoss.Revive(instanceId, playerConnectedRequest.Uuid))
+                        {
+                            _adventureBackpacks.Close(instanceId, playerConnectedRequest.Uuid);
+                        }
+
                         _adventureBackpacks.Open(instanceId, playerConnectedRequest.Uuid, hotbar);
                         await PublishAdventureExperience(_adventureExperienceTotals.Announcement(instanceId, playerConnectedRequest.Uuid));
                     }
@@ -658,7 +665,7 @@ public sealed class BuildplateInstanceRequestHandler
             _adventureBackpacks.Close(instanceId, playerDisconnectedRequest.PlayerId);
 
             InventoryResponse? backpackContents = playerDisconnectedRequest.BackpackContents;
-            if (backpackContents is null)
+            if (backpackContents is null || AdventureDeathLoss.IsDead(instanceId, playerDisconnectedRequest.PlayerId))
             {
                 return new PlayerDisconnectedResponse();
             }
@@ -757,10 +764,60 @@ public sealed class BuildplateInstanceRequestHandler
         bool respawn = instanceInfo.Type is BuildplateInstancesManager.InstanceType.BUILD or BuildplateInstancesManager.InstanceType.SHARED_BUILD;
         if (!respawn)
         {
+            if (instanceInfo.Type is BuildplateInstancesManager.InstanceType.ENCOUNTER or BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE &&
+                AdventureDeathLoss.MarkDead(instanceId, playerId))
+            {
+                try
+                {
+                    await LoseAdventureItemsAsync(instanceId, playerId, currentTime);
+                }
+                catch (Exception exception)
+                {
+                    AdventureDeathLoss.Revive(instanceId, playerId);
+                    Log.Error(exception, "Could not take the adventure items of {PlayerId} who died in instance {InstanceId}", playerId, instanceId);
+                }
+            }
+
             await RecordPlayerDiedAsync(playerId, currentTime);
         }
 
         return respawn;
+    }
+
+    private async Task LoseAdventureItemsAsync(string instanceId, string playerId, long currentTime)
+    {
+        EarthDB.Results results = await new EarthDB.Query(true)
+            .Get("inventory", playerId, typeof(Inventory))
+            .Get("hotbar", playerId, typeof(Hotbar))
+            .Get("boosts", playerId, typeof(Boosts))
+            .Then(results1 =>
+            {
+                Inventory inventory = results1.Get<Inventory>("inventory");
+                Hotbar hotbar = results1.Get<Hotbar>("hotbar");
+                Boosts boosts = results1.Get<Boosts>("boosts");
+
+                BoostUtils.StatModiferValues modifiers = BoostUtils.GetActiveStatModifiers(boosts, currentTime, _catalog.ItemsCatalog);
+                Inventory? backpack = _adventureBackpacks.GetContents(instanceId, playerId, inventory);
+                if (backpack is null)
+                {
+                    return new EarthDB.Query(false).Extra("lost", new Inventory());
+                }
+
+                Inventory lost = AdventureDeathLoss.Apply(inventory, hotbar, backpack, modifiers.KeepHotbar, modifiers.KeepInventory);
+
+                return new EarthDB.Query(true)
+                    .Update("inventory", playerId, inventory)
+                    .Update("hotbar", playerId, hotbar)
+                    .Extra("lost", lost);
+            })
+            .ExecuteAsync(_earthDB);
+
+        _adventureBackpacks.Empty(instanceId, playerId);
+
+        var lost = (Inventory)results.GetExtra("lost");
+        int stackable = lost.StackableItems.Sum(item => item.Count ?? 0);
+        int nonStackable = lost.NonStackableItems.Sum(item => item.Instances.Length);
+        Log.Information($"Player {playerId} died in instance {instanceId} and lost {stackable} items and {nonStackable} tools");
     }
 
     private sealed record EffectInfo(
@@ -877,6 +934,12 @@ public sealed class BuildplateInstanceRequestHandler
             return false;
         }
 
+        if (AdventureDeathLoss.IsDead(instanceId, inventoryAddItemMessage.PlayerId))
+        {
+            Log.Information($"Dropping {inventoryAddItemMessage.Count} {inventoryAddItemMessage.ItemId} for player {inventoryAddItemMessage.PlayerId}, who died in instance {instanceId}");
+            return true;
+        }
+
         EarthDB.Results results = await new EarthDB.Query(true)
             .Get("inventory", inventoryAddItemMessage.PlayerId, typeof(Inventory))
             .Get("journal", inventoryAddItemMessage.PlayerId, typeof(Journal))
@@ -926,6 +989,11 @@ public sealed class BuildplateInstanceRequestHandler
 
     private async Task<object> HandleInventoryRemove(string instanceId, InventoryRemoveItemRequest inventoryRemoveItemRequest)
     {
+        if (AdventureDeathLoss.IsDead(instanceId, inventoryRemoveItemRequest.PlayerId))
+        {
+            return AdventureDeathLoss.RemovedFromDeadPlayer(inventoryRemoveItemRequest.InstanceId, inventoryRemoveItemRequest.Count);
+        }
+
         EarthDB.Results results = await new EarthDB.Query(true)
             .Get("inventory", inventoryRemoveItemRequest.PlayerId, typeof(Inventory))
             .Get("hotbar", inventoryRemoveItemRequest.PlayerId, typeof(Hotbar))
@@ -1011,10 +1079,13 @@ public sealed class BuildplateInstanceRequestHandler
         return true;
     }
 
-#pragma warning disable IDE0060 // Remove unused parameter
     private async Task<bool> HandleInventorySetHotbar(string instanceId, InventorySetHotbarMessage inventorySetHotbarMessage)
-#pragma warning restore IDE0060 // Remove unused parameter
     {
+        if (AdventureDeathLoss.IsDead(instanceId, inventorySetHotbarMessage.PlayerId))
+        {
+            return true;
+        }
+
         EarthDB.Results results = await new EarthDB.Query(true)
             .Get("inventory", inventorySetHotbarMessage.PlayerId, typeof(Inventory))
             .Then(results1 =>
@@ -1075,7 +1146,7 @@ public sealed class BuildplateInstanceRequestHandler
         }
 
         // the bridge logs players in with their player ID as their Minecraft name
-        string playerId = instanceInfo.PlayerId ?? adventureChestBrokenMessage.MinecraftName;
+        string breakerId = adventureChestBrokenMessage.MinecraftName;
 
         if (!_brokenAdventureChests.TryAdd(instanceId, adventureChestBrokenMessage.X, adventureChestBrokenMessage.Y, adventureChestBrokenMessage.Z, timestamp))
         {
@@ -1083,20 +1154,34 @@ public sealed class BuildplateInstanceRequestHandler
             return true;
         }
 
-        Log.Information($"Adventure chest broken in instance {instanceId} by {playerId} ({rarity.Value})");
-        await ChallengeEvents.RecordAdventureCompletedAsync(playerId, _earthDB);
-        if (rarity.Value == AdventureChestBlocks.RarityE.RARE && ChallengeEvents.GetEventRule("adventure_rare_chest") is { } rareChestRule)
+        IReadOnlyList<string> playerIds = BuildplateInstancesManager.GetConnectedPlayers(instanceId, breakerId);
+        if (playerIds.Count == 0)
         {
-            await ChallengeEvents.RecordChallengeEventAsync(playerId, "adventure_rare_chest", rareChestRule, _earthDB);
+            playerIds = [instanceInfo.PlayerId ?? breakerId];
         }
 
-        IReadOnlyDictionary<string, int>? items = await AdventureChestRewards.RollAndGiveAsync(playerId, instanceId, rarity.Value.ToString(), timestamp);
-        if (items is not null)
+        Log.Information($"Adventure chest broken in instance {instanceId} by {breakerId} ({rarity.Value}), loot for {string.Join(", ", playerIds)}");
+        ChallengeEvents.EventRule? rareChestRule = rarity.Value == AdventureChestBlocks.RarityE.RARE ? ChallengeEvents.GetEventRule("adventure_rare_chest") : null;
+        foreach (string playerId in playerIds)
         {
-            await PublishAdventureChestLoot(instanceId, AdventureChestLootMessage.Create(playerId, rarity.Value.ToString().ToLowerInvariant(), items));
+            await ChallengeEvents.RecordAdventureCompletedAsync(playerId, _earthDB);
+            if (rareChestRule is not null)
+            {
+                await ChallengeEvents.RecordChallengeEventAsync(playerId, "adventure_rare_chest", rareChestRule, _earthDB);
+            }
         }
 
-        await RecordAdventurePlayedAsync(playerId, instanceId, instanceInfo.Type, timestamp, items);
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, int>> loot = await AdventureChestRewards.RollAndShareAsync(playerIds, instanceId, rarity.Value.ToString(), timestamp);
+        foreach (string playerId in playerIds)
+        {
+            IReadOnlyDictionary<string, int>? items = loot.GetValueOrDefault(playerId);
+            if (items is not null)
+            {
+                await PublishAdventureChestLoot(instanceId, AdventureChestLootMessage.Create(playerId, rarity.Value.ToString().ToLowerInvariant(), items));
+            }
+
+            await RecordAdventurePlayedAsync(playerId, instanceId, instanceInfo.Type, timestamp, items);
+        }
 
         return true;
     }

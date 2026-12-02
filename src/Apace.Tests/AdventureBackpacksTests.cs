@@ -217,6 +217,35 @@ public sealed class AdventureBackpacksTests
     }
 
     [Fact]
+    public void EmptyingKeepsTheBackpackOpenAndTheCollectedMarks()
+    {
+        var backpacks = new AdventureBackpacks();
+        backpacks.Open(InstanceId, PlayerId, HotbarWith(new Hotbar.Item(Cobblestone, 8, null)));
+        backpacks.Add(InstanceId, PlayerId, Dirt, 3, null);
+
+        backpacks.Empty(InstanceId, PlayerId);
+
+        Inventory contents = backpacks.GetContents(InstanceId, PlayerId, Owned())!;
+        Assert.Empty(contents.StackableItems);
+        Assert.Empty(contents.NonStackableItems);
+
+        backpacks.Close(InstanceId, PlayerId);
+        backpacks.Open(InstanceId, PlayerId, HotbarWith());
+
+        Assert.Equal(0, backpacks.Add(InstanceId, PlayerId, Dirt, 3, null));
+    }
+
+    [Fact]
+    public void EmptyingWithoutABackpackDoesNothing()
+    {
+        var backpacks = new AdventureBackpacks();
+
+        backpacks.Empty(InstanceId, PlayerId);
+
+        Assert.Null(backpacks.GetContents(InstanceId, PlayerId, Owned()));
+    }
+
+    [Fact]
     public void StoppingAnInstanceRemovesItsBackpacks()
     {
         var backpacks = new AdventureBackpacks();

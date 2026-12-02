@@ -142,12 +142,29 @@ internal sealed class AdventureBackpacks
         }
     }
 
+    public void Empty(string instanceId, string playerId)
+    {
+        lock (_backpacks)
+        {
+            if (_backpacks.TryGetValue((instanceId, playerId), out Backpack? backpack))
+            {
+                backpack.Empty();
+            }
+        }
+    }
+
     private sealed class Backpack(Marks marks)
     {
         private readonly Dictionary<string, int> _counts = [];
         private readonly Dictionary<string, HashSet<string>> _instances = [];
         private readonly Dictionary<string, int> _highestCounts = marks.HighestCounts;
         private readonly Dictionary<string, HashSet<string>> _seenInstances = marks.SeenInstances;
+
+        public void Empty()
+        {
+            _counts.Clear();
+            _instances.Clear();
+        }
 
         public int Add(string itemId, int count, string? itemInstanceId)
         {
