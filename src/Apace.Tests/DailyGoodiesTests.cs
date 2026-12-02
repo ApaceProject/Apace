@@ -106,7 +106,7 @@ public sealed class DailyGoodiesTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(ChallengesController.DailyLoginChallengeIds[0], token.ChallengeId);
     }
 
-    private const string PlayerId = "d1f1305ac173cf47";
+    private const string PlayerId = "6bd8769afeba7d52";
     private const string Today = "2026-11-28";
 
     private static long Now => DateTimeOffset.Parse($"{Today}T12:00:00Z", null, System.Globalization.DateTimeStyles.AssumeUniversal).ToUnixTimeMilliseconds();

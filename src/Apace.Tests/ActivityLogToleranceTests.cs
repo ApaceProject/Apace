@@ -13,7 +13,7 @@ namespace Apace.Tests;
 [Collection("Database")]
 public sealed class ActivityLogToleranceTests : IDisposable
 {
-    private const string PlayerId = "d1f1305ac173cf47";
+    private const string PlayerId = "6bd8769afeba7d52";
 
     private const string Stored = """
         {"entries":[
