@@ -269,6 +269,13 @@
                                 Makes NativeARSession::destroy synchronous in AndroidAR::stop() — fixes native crash #2 (AR start after stop).
                             </p>
                         </div>
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="advBatterySaverFramerate" @bind="batterySaverFramerate" />
+                            <label class="form-check-label" for="advBatterySaverFramerate">60 FPS on the map when Battery Saver is off</label>
+                            <p class="text-muted" style="font-size: 0.75rem;">
+                                The map and menus are capped at 30 FPS. With this, Battery Saver keeps the 30 FPS cap and turning it off gives 60 FPS. Battery Saver also defaults to off for new installs.
+                            </p>
+                        </div>
                     </div>
 
                     <div class="adv-section">
@@ -463,6 +470,10 @@
                         <div class="form-check">
                             <input type="checkbox" class="form-check-input" id="iosSpeed" @bind="iosDisableSpeedLimit" />
                             <label class="form-check-label" for="iosSpeed">Disable speed limit</label>
+                        </div>
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="iosBatterySaverFramerate" @bind="iosBatterySaverFramerate" />
+                            <label class="form-check-label" for="iosBatterySaverFramerate">60 FPS on the map when Battery Saver is off</label>
                         </div>
                         <div class="form-check">
                             <input type="checkbox" class="form-check-input" id="iosDrm" @bind="iosRemoveDrm" />
@@ -810,6 +821,7 @@
     private bool disableMsaSig = true;
     private bool fixQrPermission = true;
     private bool fixArcoreSessionRace = true;
+    private bool batterySaverFramerate = true;
     private bool changeAppName = true;
     private string appName = "Apace";
     private string appNameShort = "Apace";
@@ -839,6 +851,7 @@
     private string iosLocatorHostname = string.Empty;
     private bool iosDisableSunset = true;
     private bool iosDisableSpeedLimit;
+    private bool iosBatterySaverFramerate = true;
     private bool iosChangeAppName = true;
     private string iosAppName = "Apace";
     private bool iosChangeBundleId = false;
@@ -1288,6 +1301,7 @@
             DisableMsaLoginSignatureValidation = disableMsaSig,
             FixQrPermissionContext = fixQrPermission,
             FixArcoreSessionRace = fixArcoreSessionRace,
+            BatterySaverFramerate = batterySaverFramerate,
             ChangeAppName = changeAppName,
             AppName = appName,
             AppNameShort = appNameShort,
@@ -1395,6 +1409,7 @@
             LocatorHostname = iosLocatorHostname,
             DisableSunsetTimeCheck = iosDisableSunset,
             DisableSpeedLimit = iosDisableSpeedLimit,
+            BatterySaverFramerate = iosBatterySaverFramerate,
             ChangeAppName = iosChangeAppName,
             AppName = iosAppName,
             ChangeBundleId = iosChangeBundleId,

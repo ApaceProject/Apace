@@ -106,6 +106,13 @@ public static class IpaProcessor
             Log.Debug("Done");
         }
 
+        if (options.BatterySaverFramerate)
+        {
+            Log.Information("Running the map at 60 FPS when Battery Saver is off");
+            BatterySaverFramerate.PatchExecutable(exePath);
+            Log.Debug("Done");
+        }
+
         if (options.FiveCrystalSlots)
         {
             Log.Information("Showing five adventure crystal slots");
@@ -1165,6 +1172,7 @@ public static class IpaProcessor
         public bool FixUiAnimation { get; set; } = true;
         public bool RemoveSunsetPopup { get; set; } = true;
         public bool FiveCrystalSlots { get; set; } = true;
+        public bool BatterySaverFramerate { get; set; } = true;
         public bool ChangeAppName { get; set; } = true;
         public bool ChangeBundleId { get; set; } = false;
         public string BundleId { get; set; } = "";

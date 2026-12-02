@@ -56,6 +56,8 @@ public sealed record AndroidRequest
     /// </summary>
     public required bool FixArcoreSessionRace { get; init; }
 
+    public bool BatterySaverFramerate { get; init; } = true;
+
     public required bool ChangeAppName { get; init; }
     public required string AppName { get; init; }
     public required string AppNameShort { get; init; }
@@ -95,6 +97,7 @@ public sealed record IosRequest
 
     public required bool DisableSunsetTimeCheck { get; init; }
     public required bool DisableSpeedLimit { get; init; }
+    public bool BatterySaverFramerate { get; init; } = true;
 
     public required bool ChangeAppName { get; init; }
     public required string AppName { get; init; }
