@@ -884,6 +884,22 @@ public sealed class FriendScreensTests : IDisposable
         Assert.Equal(["Ålborg"], page[1..^1].Select(plate => plate.TemplateId));
     }
 
+    [Theory]
+    [InlineData("big steve")]
+    [InlineData("BIG STEVE")]
+    [InlineData("big-steve")]
+    [InlineData("g st")]
+    public async Task SearchFindsUsernamesWithCapitalsSpacesAndDashes(string query)
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        _directory.Add("f000000000000006", "Big Steve");
+        _directory.Add("f000000000000007", "Big-Steve_2");
+
+        OwnedBuildplate[] page = await Search(friends, rows, Alice, query);
+
+        Assert.Equal(["Big Steve", "Big-Steve_2"], page[1..^1].Select(plate => plate.TemplateId));
+    }
+
     [Fact]
     public async Task ALeadingDashStillMatchesExactlyOneCharacterBeforeTheText()
     {
