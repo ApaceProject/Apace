@@ -509,6 +509,7 @@ public sealed class PatcherService
         yield return "fix-qr-scanner";
         if (a.FixQrPermissionContext) yield return "fix-qr-permission-context";
         if (a.FixArcoreSessionRace) yield return "fix-arcore-session-race";
+        if (a.FixArSessionExit) yield return "fix-ar-session-exit";
         if (a.BatterySaverFramerate) yield return "battery-saver-framerate";
         if (a.DisableSunsetTimeCheck) yield return "disable-sunset-time-check";
         yield return "remove-sunset-popup";

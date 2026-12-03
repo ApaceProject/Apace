@@ -56,6 +56,14 @@ public sealed record AndroidRequest
     /// </summary>
     public required bool FixArcoreSessionRace { get; init; }
 
+    /// <summary>
+    /// Optional fix-ar-session-exit patch: native hex-patch of libgenoa.so in
+    /// NativeARSession::_tryInitialize(). Clears the JVMAttacher's detach-on-destruction flag
+    /// right after it is constructed, so the AR thread stays attached to the JVM; ARCore keeps
+    /// a cached JNIEnv on that thread and crashed on it after the detach. Default on.
+    /// </summary>
+    public required bool FixArSessionExit { get; init; }
+
     public bool BatterySaverFramerate { get; init; } = true;
 
     public required bool ChangeAppName { get; init; }
