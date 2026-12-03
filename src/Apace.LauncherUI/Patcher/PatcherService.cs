@@ -511,6 +511,7 @@ public sealed class PatcherService
         if (a.FixArcoreSessionRace) yield return "fix-arcore-session-race";
         if (a.BatterySaverFramerate) yield return "battery-saver-framerate";
         if (a.DisableSunsetTimeCheck) yield return "disable-sunset-time-check";
+        yield return "remove-sunset-popup";
         if (a.DisableLicenseCheck) yield return "disable-license-check";
         if (a.DisableTelemetry) yield return "disable-telemetry";
         if (a.DisableMsaLoginSignatureValidation) yield return "disable-msa-login-signature-validation";
