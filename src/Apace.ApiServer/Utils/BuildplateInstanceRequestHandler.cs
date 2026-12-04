@@ -685,6 +685,11 @@ public sealed class BuildplateInstanceRequestHandler
         {
             _adventureBackpacks.Close(instanceId, playerDisconnectedRequest.PlayerId);
 
+            if (AdventureDeathLoss.IsDead(instanceId, playerDisconnectedRequest.PlayerId))
+            {
+                TutorialAdventure.RestartAfterDeath(Program.staticData, instanceInfo, Program.buildplateInstancesManager.StopAdventureInstancesAsync);
+            }
+
             InventoryResponse? backpackContents = playerDisconnectedRequest.BackpackContents;
             if (backpackContents is null || AdventureDeathLoss.IsDead(instanceId, playerDisconnectedRequest.PlayerId))
             {

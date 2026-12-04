@@ -63,6 +63,29 @@ public static class TutorialAdventure
             instanceInfo.EncounterId is not null &&
             IsTutorialTemplate(staticData, instanceInfo.BuildplateId);
 
+    public static void RestartAfterDeath(StaticData.StaticData staticData, BuildplateInstancesManager.InstanceInfo instanceInfo, Func<IEnumerable<string>, Task> stopAdventureInstances)
+    {
+        if (!RestartsAfterDeath(staticData, instanceInfo))
+        {
+            return;
+        }
+
+        string adventureId = instanceInfo.EncounterId!;
+        Log.Information("Player {PlayerId} died in tutorial instance {InstanceId}; it is stopped so the tutorial starts in a fresh world", instanceInfo.PlayerId, instanceInfo.InstanceId);
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2));
+                await stopAdventureInstances([adventureId]);
+            }
+            catch (Exception exception)
+            {
+                Log.Warning(exception, "Could not stop tutorial instance {InstanceId} after a death", instanceInfo.InstanceId);
+            }
+        });
+    }
+
     public static bool EndAfterChest(TappablesManager tappablesManager, StaticData.StaticData staticData, BuildplateInstancesManager.InstanceInfo instanceInfo)
     {
         if (instanceInfo.Type is not BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE ||
