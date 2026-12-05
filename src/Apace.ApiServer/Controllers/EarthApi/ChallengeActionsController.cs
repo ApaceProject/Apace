@@ -78,7 +78,7 @@ internal sealed class ChallengeActionsController : ApaceControllerBase
 
                 if (outcome.FirstClaim)
                 {
-                    query.Then(TokenUtils.AddChallengeCompletedEntry(playerId, challengeId, rewards.ToDBRewardsModel(), now));
+                    query.Then(_ => TokenUtils.AddChallengeCompletedEntry(playerId, challengeId, rewards.ToDBRewardsModel(), now), false);
                 }
 
                 return query;

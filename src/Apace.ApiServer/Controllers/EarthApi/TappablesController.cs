@@ -379,8 +379,8 @@ internal sealed class TappablesController : ApaceControllerBase
                     query.Update("redeemedTappables", playerId, redeemedTappables);
                     query.Update("challenges", playerId, challengeProgress);
                     query.Update("tokens", playerId, tokens);
-                    query.Then(ActivityLogUtils.AddEntry(playerId, new ActivityLog.TappableEntry(requestStartedOn, rewards.ToDBRewardsModel())));
                     query.Then(rewards.ToRedeemQuery(playerId, requestStartedOn, staticData));
+                    query.Then(_ => ActivityLogUtils.AddEntry(playerId, new ActivityLog.TappableEntry(requestStartedOn, rewards.ToDBRewardsModel())), false);
                     query.Then(results2 => new EarthDB.Query(false).Extra("success", true).Extra("rewards", rewards));
 
                     return query;

@@ -28,13 +28,44 @@ public static class TokenUtils
     }
 
     // one token per adventure instance, more loot is added to it
-    public static EarthDB.Query AddOrUpdateAdventureRewardToken(string playerId, string instanceId, IReadOnlyDictionary<string, int> items)
+    public static EarthDB.Query AddOrUpdateAdventureRewardToken(string playerId, string instanceId, IReadOnlyDictionary<string, int> items, StaticData.StaticData staticData)
     {
         var getQuery = new EarthDB.Query(true);
         getQuery.Get("tokens", playerId, typeof(Tokens));
+        getQuery.Get("inventory", playerId, typeof(Inventory));
         getQuery.Then(results =>
         {
             Tokens tokens = results.Get<Tokens>("tokens");
+            Inventory inventory = results.Get<Inventory>("inventory");
+
+            Tokens.AdventureRewardToken[] pendingTokens = [.. tokens.GetTokens().Select(token => token.Token).OfType<Tokens.AdventureRewardToken>()];
+            Dictionary<string, int> granted = [];
+            foreach ((string itemId, int count) in items)
+            {
+                if (AdventureCrystals.IsCrystal(staticData.Catalog.ItemsCatalog.GetItem(itemId)))
+                {
+                    int pending = pendingTokens.Sum(token => token.Rewards.Items.GetValueOrDefault(itemId) ?? 0);
+                    int kept = Math.Min(count, AdventureCrystals.Room(inventory, itemId, pending));
+                    if (kept < count)
+                    {
+                        Log.Debug("Crystal slots full for {PlayerId}: {ItemId} rolled {Rolled}, kept {Kept}", playerId, itemId, count, kept);
+                    }
+
+                    if (kept > 0)
+                    {
+                        granted[itemId] = kept;
+                    }
+                }
+                else
+                {
+                    granted[itemId] = count;
+                }
+            }
+
+            if (granted.Count == 0)
+            {
+                return new EarthDB.Query(false).Extra("items", granted);
+            }
 
             Tokens.TokenWithId? existing = tokens.GetTokens()
                 .FirstOrDefault(token => token.Token is Tokens.AdventureRewardToken adventureReward && adventureReward.InstanceId == instanceId);
@@ -42,7 +73,7 @@ public static class TokenUtils
             Rewards rewards = existing is not null
                 ? Rewards.FromDBRewardsModel(((Tokens.AdventureRewardToken)existing.Token).Rewards)
                 : new Rewards();
-            foreach ((string itemId, int count) in items)
+            foreach ((string itemId, int count) in granted)
             {
                 rewards.AddItem(itemId, count);
             }
@@ -52,7 +83,8 @@ public static class TokenUtils
 
             return new EarthDB.Query(true)
                 .Update("tokens", playerId, tokens)
-                .Extra("tokenId", id);
+                .Extra("tokenId", id)
+                .Extra("items", granted);
         });
         return getQuery;
     }
@@ -232,10 +264,11 @@ public static class TokenUtils
 
                         if (firstClaim)
                         {
-                            updateQuery.Then(Rewards.FromDBRewardsModel(dailyLoginToken.Rewards).ToRedeemQuery(playerId, currentTime, staticData), false);
+                            Rewards dailyRewards = Rewards.FromDBRewardsModel(dailyLoginToken.Rewards);
+                            updateQuery.Then(dailyRewards.ToRedeemQuery(playerId, currentTime, staticData), false);
 
                             string signInDayId = dailyLoginToken.ChallengeId ?? ChallengesController.DailyLoginChallengeIds[GetDailyLoginCycleDay(tokenClaims, dailyLoginToken.Date) - 1];
-                            updateQuery.Then(AddChallengeCompletedEntry(playerId, signInDayId, dailyLoginToken.Rewards, currentTime));
+                            updateQuery.Then(_ => AddChallengeCompletedEntry(playerId, signInDayId, dailyRewards.ToDBRewardsModel(), currentTime), false);
                         }
 
                         return updateQuery;
@@ -274,12 +307,14 @@ public static class TokenUtils
                         if (firstClaim)
                         {
                             Types.Common.Rewards? apiRewards = ChallengesController.GetSeasonChallengeRewards(completedToken.ChallengeId);
+                            Rewards completedRewards = new();
                             if (apiRewards is not null)
                             {
-                                updateQuery.Then(ToRedeemRewards(apiRewards).ToRedeemQuery(playerId, currentTime, staticData), false);
+                                completedRewards = ToRedeemRewards(apiRewards);
+                                updateQuery.Then(completedRewards.ToRedeemQuery(playerId, currentTime, staticData), false);
                             }
 
-                            updateQuery.Then(AddChallengeCompletedEntry(playerId, completedToken.ChallengeId, apiRewards is null ? new Rewards().ToDBRewardsModel() : ToRedeemRewards(apiRewards).ToDBRewardsModel(), currentTime));
+                            updateQuery.Then(_ => AddChallengeCompletedEntry(playerId, completedToken.ChallengeId, completedRewards.ToDBRewardsModel(), currentTime), false);
                         }
 
                         return updateQuery;

@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
+using Apace.ApiServer.Controllers.EarthApi;
 using Apace.ApiServer.Utils;
 using Apace.DB;
 using Apace.DB.Models.Player;
@@ -35,7 +37,34 @@ public sealed class AdventureCrystalCapTests : IDisposable
     [Fact]
     public void CapIsTheValueTheClientIsTold()
     {
-        Assert.Equal(3, AdventureCrystals.SlotCap);
+        var response = new EnvironmentSettingsController().Settings();
+
+        using JsonDocument document = JsonDocument.Parse(response.ResponseContent!);
+        Assert.True(TryFindProperty(document.RootElement, "crystalslotcap", out JsonElement cap));
+        Assert.Equal(3, cap.GetInt32());
+    }
+
+    private static bool TryFindProperty(JsonElement element, string name, out JsonElement value)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            foreach (JsonProperty property in element.EnumerateObject())
+            {
+                if (property.Name == name)
+                {
+                    value = property.Value;
+                    return true;
+                }
+
+                if (TryFindProperty(property.Value, name, out value))
+                {
+                    return true;
+                }
+            }
+        }
+
+        value = default;
+        return false;
     }
 
     [Fact]
@@ -169,6 +198,18 @@ public sealed class AdventureCrystalCapTests : IDisposable
     }
 
     [Fact]
+    public async Task ActivityLogEntryListsOnlyWhatWasGranted()
+    {
+        await SeedAsync((CommonCrystal, 3));
+
+        await RedeemTokenAsync(new Tokens.DailyLoginToken("2026-11-28", new Rewards().AddItem(CommonCrystal, 1).AddItem(Cookie, 2).ToDBRewardsModel(), ChallengesController.DailyLoginChallengeIds[0]));
+
+        ActivityLog log = (await new EarthDB.Query(false).Get("activityLog", PlayerId, typeof(ActivityLog)).ExecuteAsync(_earthDB)).Get<ActivityLog>("activityLog");
+        var entry = Assert.IsType<ActivityLog.ChallengeCompletedEntry>(Assert.Single(log.Entries));
+        Assert.Equal(new Dictionary<string, int?> { [Cookie] = 2 }, entry.Rewards.Items);
+    }
+
+    [Fact]
     public void BackpackReturnIsNotCapped()
     {
         var owned = new Inventory();
@@ -222,13 +263,31 @@ public sealed class AdventureCrystalCapTests : IDisposable
     }
 
     [Fact]
-    public async Task ChestWithOnlyFullCrystalsGivesNothing()
+    public async Task ChestWithOnlyAFullCrystalIsAnEmptyChest()
     {
         WriteLoot("common", $$"""{ "id": "{{CommonCrystal}}", "chance": 100, "group": "crystal" }""");
         await SeedAsync((CommonCrystal, 3));
 
-        Assert.Null(await RollAsync("instance-a", "common"));
+        IReadOnlyDictionary<string, int>? items = await RollAsync("instance-a", "common");
+
+        Assert.NotNull(items);
+        Assert.Empty(items);
         Assert.Empty(await GetAdventureTokensAsync());
+        Assert.True(await AdventureChestRewards.GiveAsync(_earthDB, _data.Load(), new Random(1), PlayerId, "instance-b", "common", 1_000));
+    }
+
+    [Fact]
+    public async Task ChestRollCountsCrystalsPendingInOtherInstances()
+    {
+        WriteLoot("common", $$"""{ "id": "{{CommonCrystal}}", "chance": 100, "group": "crystal" }""");
+        await SeedAsync((CommonCrystal, 2));
+
+        Assert.NotNull(await RollAsync("instance-a", "common"));
+        IReadOnlyDictionary<string, int>? second = await RollAsync("instance-b", "common");
+
+        Assert.NotNull(second);
+        Assert.Empty(second);
+        Assert.Single(await GetAdventureTokensAsync());
     }
 
     private Task<IReadOnlyDictionary<string, int>?> RollAsync(string instanceId, string rarity)
