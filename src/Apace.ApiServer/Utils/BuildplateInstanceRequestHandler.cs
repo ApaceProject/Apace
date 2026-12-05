@@ -714,6 +714,8 @@ public sealed class BuildplateInstanceRequestHandler
 
                     }
 
+                    AdventureCrystals.Trim(inventory, _catalog.ItemsCatalog);
+
                     var hotbar = new Hotbar();
                     InventoryResponse.HotbarItem?[] backpackHotbar = backpackContents.Hotbar ?? [];
                     for (int index = 0; index < 7 && index < backpackHotbar.Length; index++)
@@ -902,6 +904,8 @@ public sealed class BuildplateInstanceRequestHandler
                         journalItemUnlocked = true;
                     }
                 }
+
+                AdventureCrystals.Trim(inventory, _catalog.ItemsCatalog);
 
                 EarthDB.Query query = new EarthDB.Query(true)
                     .Update("inventory", inventoryAddItemMessage.PlayerId, inventory)

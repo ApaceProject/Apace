@@ -114,6 +114,33 @@ public sealed class AdventureCrystalCapTests : IDisposable
     }
 
     [Fact]
+    public void TrimCutsCrystalStacksDownToTheCap()
+    {
+        var inventory = new Inventory();
+        inventory.AddItems(CommonCrystal, 39);
+        inventory.AddItems(RareCrystal, 2);
+        inventory.AddItems(Cookie, 50);
+
+        Assert.True(AdventureCrystals.Trim(inventory, _data.Load().Catalog.ItemsCatalog));
+
+        Assert.Equal(3, inventory.GetItemCount(CommonCrystal));
+        Assert.Equal(2, inventory.GetItemCount(RareCrystal));
+        Assert.Equal(50, inventory.GetItemCount(Cookie));
+    }
+
+    [Fact]
+    public void TrimReportsNothingWhenEveryStackFits()
+    {
+        var inventory = new Inventory();
+        inventory.AddItems(CommonCrystal, 3);
+        inventory.AddItems(Cookie, 50);
+
+        Assert.False(AdventureCrystals.Trim(inventory, _data.Load().Catalog.ItemsCatalog));
+
+        Assert.Equal(3, inventory.GetItemCount(CommonCrystal));
+    }
+
+    [Fact]
     public async Task GrandfatheredPlayerGetsRoomAgainBelowCap()
     {
         await SeedAsync((CommonCrystal, 5));

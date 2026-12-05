@@ -73,7 +73,9 @@ internal sealed class InventoryController : ControllerBase
                         }
                     }
 
-                    if (!journalChanged)
+                    bool crystalsTrimmed = AdventureCrystals.Trim(inventory, catalog.ItemsCatalog);
+
+                    if (!journalChanged && !crystalsTrimmed)
                     {
                         // MUST be null, not an empty query: Then() callbacks replace the
                         // outer results with the inner query's results, so returning an
@@ -85,6 +87,7 @@ internal sealed class InventoryController : ControllerBase
 
                     return new EarthDB.Query(true)
                         .Update("journal", playerId, journal)
+                        .Update("inventory", playerId, inventory)
                         .Get("inventory", playerId, typeof(DB.Models.Player.Inventory))
                         .Get("journal", playerId, typeof(Journal))
                         .Get("hotbar", playerId, typeof(Hotbar));

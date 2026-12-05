@@ -15,4 +15,20 @@ public static class AdventureCrystals
 
     public static int Room(Inventory inventory, string itemId, int pending = 0)
         => Room(inventory.GetItemCount(itemId), pending);
+
+    public static bool Trim(Inventory inventory, Catalog.ItemsCatalogR catalog)
+    {
+        bool trimmed = false;
+        foreach (Inventory.StackableItem item in inventory.StackableItems.ToArray())
+        {
+            int excess = (item.Count ?? 0) - SlotCap;
+            if (excess > 0 && IsCrystal(catalog.GetItem(item.Id)))
+            {
+                inventory.TakeItems(item.Id, excess);
+                trimmed = true;
+            }
+        }
+
+        return trimmed;
+    }
 }
