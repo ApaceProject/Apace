@@ -4,6 +4,7 @@ using Apace.DB;
 using Apace.DB.Models.Common;
 using Apace.DB.Models.Player;
 using Apace.StaticData;
+using Serilog;
 
 namespace Apace.ApiServer.Utils;
 
@@ -111,6 +112,7 @@ public sealed class Rewards
             {
                 Inventory inventory = results.Get<Inventory>("inventory");
                 Journal journal = results.Get<Journal>("journal");
+                Dictionary<string, int> clamped = [];
                 foreach (var entry in _items)
                 {
                     string id = entry.Key;
@@ -119,6 +121,22 @@ public sealed class Rewards
                     {
                         Catalog.ItemsCatalogR.Item? item = staticData.Catalog.ItemsCatalog.GetItem(id);
                         Debug.Assert(item is not null);
+
+                        if (AdventureCrystals.IsCrystal(item))
+                        {
+                            int granted = Math.Min(quantity, AdventureCrystals.Room(inventory, id));
+                            if (granted < quantity)
+                            {
+                                Log.Debug("Crystal slots full for {PlayerId}: {ItemId} requested {Requested}, granted {Granted}", playerId, id, quantity, granted);
+                                clamped[id] = granted;
+                            }
+
+                            quantity = granted;
+                            if (quantity <= 0)
+                            {
+                                continue;
+                            }
+                        }
 
                         if (item.Stackable)
                         {
@@ -136,6 +154,18 @@ public sealed class Rewards
                                 updateQuery.Then(TokenUtils.AddToken(playerId, new Tokens.JournalItemUnlockedToken(id)));
                             }
                         }
+                    }
+                }
+
+                foreach ((string id, int granted) in clamped)
+                {
+                    if (granted > 0)
+                    {
+                        _items[id] = granted;
+                    }
+                    else
+                    {
+                        _items.Remove(id);
                     }
                 }
 

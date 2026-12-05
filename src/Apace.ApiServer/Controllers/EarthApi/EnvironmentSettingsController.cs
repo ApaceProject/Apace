@@ -99,7 +99,7 @@ internal sealed class EnvironmentSettingsController : ControllerBase
             ["asaanchormaxplaneheightthreshold"] = 0.5f,
             ["maxannouncementscount"] = 0,
             ["removethislater"] = 23,
-            ["crystalslotcap"] = 3,
+            ["crystalslotcap"] = AdventureCrystals.SlotCap,
             ["crystaloobeduration"] = 10,
             ["crystaluncommonduration"] = 10,
             ["crystalrareduration"] = 10,

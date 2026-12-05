@@ -1,5 +1,6 @@
 using Serilog;
 using Apace.DB;
+using Apace.DB.Models.Player;
 using Apace.StaticData;
 
 namespace Apace.ApiServer.Utils;
@@ -61,6 +62,49 @@ public static class AdventureChestRewards
             {
                 Log.Warning("Adventure chest ({Rarity}) for {PlayerId} in instance {InstanceId} gave nothing", rarity, playerId, instanceId);
                 return null;
+            }
+
+            if (items.Keys.Any(id => AdventureCrystals.IsCrystal(itemsCatalog.GetItem(id))))
+            {
+                EarthDB.Results held = await new EarthDB.Query(false)
+                    .Get("inventory", playerId, typeof(Inventory))
+                    .Get("tokens", playerId, typeof(Tokens))
+                    .ExecuteAsync(earthDB);
+                Inventory inventory = held.Get<Inventory>("inventory");
+                Tokens.AdventureRewardToken? pendingToken = held.Get<Tokens>("tokens").GetTokens()
+                    .Select(token => token.Token as Tokens.AdventureRewardToken)
+                    .FirstOrDefault(token => token is not null && token.InstanceId == instanceId);
+
+                foreach ((string id, int count) in items.ToArray())
+                {
+                    if (!AdventureCrystals.IsCrystal(itemsCatalog.GetItem(id)))
+                    {
+                        continue;
+                    }
+
+                    int pending = pendingToken?.Rewards.Items.GetValueOrDefault(id) ?? 0;
+                    int granted = Math.Min(count, AdventureCrystals.Room(inventory, id, pending));
+                    if (granted >= count)
+                    {
+                        continue;
+                    }
+
+                    Log.Debug("Crystal slots full for {PlayerId}: {ItemId} rolled {Rolled}, kept {Kept}", playerId, id, count, granted);
+                    if (granted > 0)
+                    {
+                        items[id] = granted;
+                    }
+                    else
+                    {
+                        items.Remove(id);
+                    }
+                }
+
+                if (items.Count == 0)
+                {
+                    Log.Debug("Adventure chest ({Rarity}) for {PlayerId} in instance {InstanceId} held only crystals that do not fit", rarity, playerId, instanceId);
+                    return null;
+                }
             }
 
             string description = string.Join(", ", items.Select(item => $"{item.Value}x {Describe(itemsCatalog.GetItem(item.Key)!)}"));
