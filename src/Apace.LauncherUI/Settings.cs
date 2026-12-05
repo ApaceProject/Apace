@@ -37,7 +37,7 @@ public sealed class Settings
         SkipFileChecks = false,
         StaticDataPath = "../staticdata",
         LauncherBuildplatePreview = false,
-        PlayableScale = 4,
+        PlayableScale = 1,
         SkinPackCacheBudgetMb = 0,
         OnlyAllowLocalLogin = false,
         HealthResetsEachSession = false,

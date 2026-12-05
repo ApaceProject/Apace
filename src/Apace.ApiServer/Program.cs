@@ -32,7 +32,7 @@ public static class Program
     internal static Services.FriendsService Friends;
     internal static Services.FriendRows FriendRows;
     internal static Importer importer;
-    internal static int PlayableScale { get; private set; } = 4;
+    internal static int PlayableScale { get; private set; } = 1;
     internal static bool LocalLoginOnly { get; private set; }
     internal static bool HealthResetsEachSession { get; private set; }
     internal static bool FriendsEnabled { get; private set; }
@@ -76,7 +76,7 @@ public static class Program
         [Option("logger-url", Default = null, Required = false, HelpText = "Url to send logs to")]
         public string? LoggerUrl { get; set; }
 
-        [Option("playable-scale", Default = 4, Required = false, HelpText = "AR scale for playable buildplates and player adventures, in blocks per meter")]
+        [Option("playable-scale", Default = 1, Required = false, HelpText = "AR scale for playable buildplates and player adventures, in blocks per meter")]
         public int PlayableScale { get; set; }
 
         [Option("local-login-only", Default = false, Required = false, HelpText = "Whether to only allow local accounts, or also allow microsoft accounts")]
