@@ -201,7 +201,8 @@ public sealed class FriendRows
                 break;
         }
 
-        return await ShowPageAsync(viewerId, mode, target, cancellationToken, tap, _clock(), page.Rich, mode == PageMode.Search ? page.Search : null);
+        bool changed = ChangesFriends(row.Kind, play);
+        return await ShowPageAsync(viewerId, mode, target, cancellationToken, changed ? tap : null, changed ? _clock() : 0, page.Rich, mode == PageMode.Search ? page.Search : null);
     }
 
     internal static bool ChangesFriends(FriendRowKind kind, bool play)

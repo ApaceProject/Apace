@@ -610,6 +610,24 @@ public sealed class FriendScreensTests : IDisposable
     }
 
     [Fact]
+    public async Task ATapOnTheNextPageAtTheSameIndexActsAtOnce()
+    {
+        (FriendsService friends, FriendRows rows) = Create();
+        await Befriend(friends, Alice, Bob);
+        await Befriend(friends, Alice, Carol);
+        OwnedBuildplate[] list = await OpenRich(friends, rows, Alice);
+        int carol = IndexOf(list, "carol", 2);
+
+        OwnedBuildplate[] profile = await Tap(friends, rows, Alice, play: true, carol);
+        int back = Array.FindIndex(profile, plate => plate.Dimension.Z == 7);
+        Assert.Equal(carol, back);
+
+        OwnedBuildplate[] again = await Tap(friends, rows, Alice, play: true, back);
+        Assert.True(IndexOf(again, "bob", 2) >= 0);
+        Assert.True(IndexOf(again, "carol", 2) >= 0);
+    }
+
+    [Fact]
     public async Task OnlyTapsThatChangeFriendshipsAreRateLimited()
     {
         Assert.True(FriendRows.ChangesFriends(FriendRowKind.InviteIn, true));
