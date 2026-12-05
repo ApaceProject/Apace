@@ -14,6 +14,11 @@ internal static class PlayerHealthPolicy
     public static bool PersistsOnDisconnect(bool resetsEachSession, BuildplateInstancesManager.InstanceType type)
         => UsesHealth(type) && !resetsEachSession;
 
+    public const int HealthAfterDeath = 10;
+
+    public static int HealthAfterSession(float reportedHealth)
+        => reportedHealth > 0 ? (int)MathF.Ceiling(reportedHealth) : HealthAfterDeath;
+
     public static int ProfileHealth(bool resetsEachSession, int storedHealth, int maxHealth)
         => resetsEachSession ? maxHealth : int.Min(storedHealth, maxHealth);
 }

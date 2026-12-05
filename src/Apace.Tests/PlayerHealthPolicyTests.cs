@@ -65,6 +65,14 @@ public sealed class PlayerHealthPolicyTests
     }
 
     [Theory]
+    [InlineData(6.2f, 7)]
+    [InlineData(20f, 20)]
+    [InlineData(0f, 10)]
+    [InlineData(-3f, 10)]
+    public void HealthAfterSessionKeepsDamageAndDeathLeavesHalf(float reported, int expected)
+        => Assert.Equal(expected, PlayerHealthPolicy.HealthAfterSession(reported));
+
+    [Theory]
     [InlineData(false, 7, 20, 7)]
     [InlineData(false, 35, 20, 20)]
     [InlineData(true, 7, 20, 20)]

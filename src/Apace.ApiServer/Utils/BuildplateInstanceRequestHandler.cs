@@ -640,7 +640,7 @@ public sealed class BuildplateInstanceRequestHandler
                     .Then(results1 =>
                     {
                         Profile profile = results1.Get<Profile>("profile");
-                        profile.Health = health > 0 ? (int)MathF.Ceiling(health) : 20;
+                        profile.Health = PlayerHealthPolicy.HealthAfterSession(health);
                         return new EarthDB.Query(true)
                             .Update("profile", playerDisconnectedRequest.PlayerId, profile);
                     })
