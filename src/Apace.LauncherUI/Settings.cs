@@ -41,6 +41,7 @@ public sealed class Settings
         SkinPackCacheBudgetMb = 0,
         OnlyAllowLocalLogin = false,
         HealthResetsEachSession = false,
+        CapAdventureCrystals = false,
         FriendsEnabled = false,
         FriendsOwnPlateTitles = false,
         FriendsScreens = false,
@@ -82,6 +83,7 @@ public sealed class Settings
 
     public bool? OnlyAllowLocalLogin { get; set; }
     public bool? HealthResetsEachSession { get; set; }
+    public bool? CapAdventureCrystals { get; set; }
     public bool? FriendsEnabled { get; set; }
     public bool? FriendsOwnPlateTitles { get; set; }
     public bool? FriendsScreens { get; set; }
@@ -433,6 +435,7 @@ public sealed class Settings
         }
 
         settings.HealthResetsEachSession ??= Default.HealthResetsEachSession;
+        settings.CapAdventureCrystals ??= Default.CapAdventureCrystals;
 
         settings.FriendsEnabled ??= Default.FriendsEnabled;
         settings.FriendsOwnPlateTitles ??= Default.FriendsOwnPlateTitles;

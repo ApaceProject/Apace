@@ -21,12 +21,14 @@ public sealed class AdventureCrystalCapTests : IDisposable
 
     public AdventureCrystalCapTests()
     {
+        AdventureCrystals.Enabled = true;
         WriteCatalog(_data);
         _earthDB = EarthDB.Open(Path.Combine(_data.Root, "earth.db"));
     }
 
     public void Dispose()
     {
+        AdventureCrystals.Enabled = false;
         _earthDB.Dispose();
         GC.Collect();
         GC.WaitForPendingFinalizers();
@@ -138,6 +140,22 @@ public sealed class AdventureCrystalCapTests : IDisposable
         Assert.False(AdventureCrystals.Trim(inventory, _data.Load().Catalog.ItemsCatalog));
 
         Assert.Equal(3, inventory.GetItemCount(CommonCrystal));
+    }
+
+    [Fact]
+    public async Task NothingIsCappedWhenTheOptionIsOff()
+    {
+        AdventureCrystals.Enabled = false;
+
+        var inventory = new Inventory();
+        inventory.AddItems(CommonCrystal, 39);
+        Assert.False(AdventureCrystals.Trim(inventory, _data.Load().Catalog.ItemsCatalog));
+        Assert.Equal(39, inventory.GetItemCount(CommonCrystal));
+
+        await RedeemAsync(new Rewards().AddItem(CommonCrystal, 5));
+        await RedeemAsync(new Rewards().AddItem(CommonCrystal, 5));
+
+        Assert.Equal(10, await CountAsync(CommonCrystal));
     }
 
     [Fact]

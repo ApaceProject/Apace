@@ -117,6 +117,16 @@ else
                     </div>
                     <div class="col-12 mt-3">
                         <div class="form-check form-switch">
+                            <InputCheckbox @bind-Value="SettingsModel.CapAdventureCrystals" class="form-check-input"
+                                           id="capAdventureCrystals" />
+                            <label class="form-check-label" for="capAdventureCrystals">Cap adventure crystals at three</label>
+                            <div class="form-text text-white">
+                                Players hold at most three crystals of each type. Crystals past three are not given, and larger stacks players already hold are cut down to three, which cannot be undone. Takes effect after the Api server restarts.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 mt-3">
+                        <div class="form-check form-switch">
                             <InputCheckbox @bind-Value="SettingsModel.FriendsEnabled" class="form-check-input"
                                            id="friendsEnabled" />
                             <label class="form-check-label" for="friendsEnabled">Friends</label>
@@ -533,6 +543,7 @@ else
         SettingsModel.LogLines = source.LogLines ?? Settings.Default.LogLines;
         SettingsModel.OnlyAllowLocalLogin = source.OnlyAllowLocalLogin ?? false;
         SettingsModel.HealthResetsEachSession = source.HealthResetsEachSession ?? false;
+        SettingsModel.CapAdventureCrystals = source.CapAdventureCrystals ?? false;
         SettingsModel.FriendsEnabled = source.FriendsEnabled ?? false;
         SettingsModel.FriendsOwnPlateTitles = source.FriendsOwnPlateTitles ?? false;
         SettingsModel.FriendsScreens = source.FriendsScreens ?? false;
@@ -569,6 +580,7 @@ else
         settings.LogLines = SettingsModel.LogLines;
         settings.OnlyAllowLocalLogin = SettingsModel.OnlyAllowLocalLogin;
         settings.HealthResetsEachSession = SettingsModel.HealthResetsEachSession;
+        settings.CapAdventureCrystals = SettingsModel.CapAdventureCrystals;
         settings.FriendsEnabled = SettingsModel.FriendsEnabled;
         settings.FriendsOwnPlateTitles = SettingsModel.FriendsOwnPlateTitles;
         settings.FriendsScreens = SettingsModel.FriendsScreens;
@@ -658,6 +670,8 @@ else
         public bool OnlyAllowLocalLogin { get; set; }
 
         public bool HealthResetsEachSession { get; set; }
+
+        public bool CapAdventureCrystals { get; set; }
 
         public bool FriendsEnabled { get; set; }
 

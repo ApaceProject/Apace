@@ -7,17 +7,24 @@ public static class AdventureCrystals
 {
     public const int SlotCap = 3;
 
+    public static bool Enabled { get; set; }
+
     public static bool IsCrystal(Catalog.ItemsCatalogR.Item? item)
         => item is not null && item.Type == Catalog.ItemsCatalogR.Item.TypeE.ADVENTURE_SCROLL;
 
     public static int Room(int owned, int pending = 0)
-        => Math.Max(0, SlotCap - owned - pending);
+        => Enabled ? Math.Max(0, SlotCap - owned - pending) : int.MaxValue;
 
     public static int Room(Inventory inventory, string itemId, int pending = 0)
         => Room(inventory.GetItemCount(itemId), pending);
 
     public static bool Trim(Inventory inventory, Catalog.ItemsCatalogR catalog)
     {
+        if (!Enabled)
+        {
+            return false;
+        }
+
         bool trimmed = false;
         foreach (Inventory.StackableItem item in inventory.StackableItems.ToArray())
         {
