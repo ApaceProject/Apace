@@ -764,7 +764,7 @@
   },
   {
     "id": "genoa:mud_pig",
-    "bid": "minecraft:",
+    "bid": "minecraft:pig",
     "rid": 5000,
     "summonable": true,
     "hasSpawnEgg": true
