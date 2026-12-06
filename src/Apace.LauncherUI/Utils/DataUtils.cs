@@ -336,20 +336,7 @@ internal static class DataUtils
 
     public static async Task ResetTutorialAsync(EarthDB db, string userId, CancellationToken cancellationToken = default)
     {
-        await new EarthDB.Query(true)
-            .Get("tokenClaims", userId, typeof(TokenClaims))
-            .Get("tokens", userId, typeof(Tokens))
-            .Then(results =>
-            {
-                TokenClaims tokenClaims = results.Get<TokenClaims>("tokenClaims");
-                Tokens tokens = results.Get<Tokens>("tokens");
-                tokenClaims.ResetOobe();
-                tokens.RemoveOobeTokens();
-                return new EarthDB.Query(true)
-                    .Update("tokenClaims", userId, tokenClaims)
-                    .Update("tokens", userId, tokens);
-            })
-            .ExecuteAsync(db, cancellationToken);
+        await TutorialReset.Query(userId).ExecuteAsync(db, cancellationToken);
     }
 
     public static async Task DeletePlayerAsync(EarthDB earthDB, SqliteConnection? liveConnection, string userId, CancellationToken cancellationToken = default)

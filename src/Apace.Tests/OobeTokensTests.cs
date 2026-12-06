@@ -63,18 +63,7 @@ public sealed class OobeTokensTests : IDisposable
             .ExecuteAsync(db);
 
     private static Task ResetTutorial(EarthDB db, string playerId)
-        => new EarthDB.Query(true)
-            .Get("tokenClaims", playerId, typeof(TokenClaims))
-            .Get("tokens", playerId, typeof(Tokens))
-            .Then(results =>
-            {
-                TokenClaims claims = results.Get<TokenClaims>("tokenClaims");
-                Tokens tokens = results.Get<Tokens>("tokens");
-                claims.ResetOobe();
-                tokens.RemoveOobeTokens();
-                return new EarthDB.Query(true).Update("tokenClaims", playerId, claims).Update("tokens", playerId, tokens);
-            })
-            .ExecuteAsync(db);
+        => TutorialReset.Query(playerId).ExecuteAsync(db);
 
     private static async Task<Tokens> TokensOf(EarthDB db, string playerId)
         => (await new EarthDB.Query(false).Get("tokens", playerId, typeof(Tokens)).ExecuteAsync(db)).Get<Tokens>("tokens");
@@ -366,17 +355,50 @@ public sealed class OobeTokensTests : IDisposable
     }
 
     [Fact]
-    public async Task EveryoneGrantStillHoldsBackTheDailyLoginForFortyEightHoursOnly()
+    public async Task EveryoneGrantDoesNotHoldBackTheDailyLoginOfAnExistingPlayer()
     {
         EarthDB db = Open();
         await SaveData(db, OldPlayer);
         await Grant(db, OldPlayer, true);
 
-        await TokenUtils.EnsureDailyLoginTokenQuery(OldPlayer, Today, true, 1_700_000_000 + 47 * 3600).ExecuteAsync(db);
-        Assert.DoesNotContain((await TokensOf(db, OldPlayer)).GetTokens(), token => token.Token is Tokens.DailyLoginToken);
+        await TokenUtils.EnsureDailyLoginTokenQuery(OldPlayer, Today, true, 1_700_000_000 + 3600).ExecuteAsync(db);
 
-        await TokenUtils.EnsureDailyLoginTokenQuery(OldPlayer, Today, true, 1_700_000_000 + 49 * 3600).ExecuteAsync(db);
         Assert.Single((await TokensOf(db, OldPlayer)).GetTokens(), token => token.Token is Tokens.DailyLoginToken);
+    }
+
+    [Fact]
+    public async Task RegrantDoesNotHoldBackTheDailyLoginOfAnExistingPlayer()
+    {
+        EarthDB db = Open();
+        await SaveData(db, OldPlayer);
+        await ResetTutorial(db, OldPlayer);
+        await Grant(db, OldPlayer);
+
+        await TokenUtils.EnsureDailyLoginTokenQuery(OldPlayer, Today, true, 1_700_000_000 + 3600).ExecuteAsync(db);
+
+        Assert.Single((await TokensOf(db, OldPlayer)).GetTokens(), token => token.Token is Tokens.DailyLoginToken);
+    }
+
+    [Fact]
+    public async Task ResetKeepsTheTokensThatAreNotTutorialTokens()
+    {
+        EarthDB db = Open();
+        await SaveData(db, OldPlayer);
+        await Grant(db, OldPlayer, true);
+        await new EarthDB.Query(true)
+            .Get("tokens", OldPlayer, typeof(Tokens))
+            .Then(results =>
+            {
+                Tokens tokens = results.Get<Tokens>("tokens");
+                tokens.AddToken("11111111-1111-1111-1111-111111111111", new Tokens.DailyLoginToken(Today, ChallengesController.DailyLoginRewards(1), ChallengesController.DailyLoginChallengeIds[0]));
+                return new EarthDB.Query(true).Update("tokens", OldPlayer, tokens);
+            })
+            .ExecuteAsync(db);
+
+        await ResetTutorial(db, OldPlayer);
+
+        Tokens.TokenWithId kept = Assert.Single((await TokensOf(db, OldPlayer)).GetTokens());
+        Assert.IsType<Tokens.DailyLoginToken>(kept.Token);
     }
 
     [Fact]
