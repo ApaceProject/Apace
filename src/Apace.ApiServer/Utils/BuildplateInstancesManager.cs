@@ -398,11 +398,14 @@ public sealed class BuildplateInstancesManager : Apace.ApiServer.Services.IFrien
     internal void NotifyPlayerPresenceChanged(string instanceId, string playerId)
         => PlayerPresenceChanged?.Invoke(instanceId, playerId);
 
+    private static bool IsTutorialInstance(InstanceInfo instance)
+        => TutorialAdventure.IsTutorialTemplate(Program.staticData, instance.BuildplateId);
+
     public IReadOnlyList<Apace.ApiServer.Services.PlayerSession> GetSessionsOf(IReadOnlyCollection<string> playerIds)
     {
         lock (_instances)
         {
-            return Apace.ApiServer.Services.FriendSessionRules.Collect(_instances.Values, playerIds, IsPlayerConnected);
+            return Apace.ApiServer.Services.FriendSessionRules.Collect(_instances.Values, playerIds, IsPlayerConnected, IsTutorialInstance);
         }
     }
 

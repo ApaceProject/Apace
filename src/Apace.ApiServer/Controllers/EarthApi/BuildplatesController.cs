@@ -698,6 +698,12 @@ internal sealed class BuildplatesController : ApaceControllerBase
             return TypedResults.NotFound();
         }
 
+        if (instanceInfo.PlayerId != playerId && TutorialAdventure.IsTutorialTemplate(Program.staticData, instanceInfo.BuildplateId))
+        {
+            Log.Information($"Player {playerId} was refused {via}: instance {instanceInfo.InstanceId} is a tutorial adventure");
+            return TypedResults.NotFound();
+        }
+
         if (instanceInfo.PlayerId != playerId && !await buildplateInstancesManager.AddGuestAsync(playerId, instanceInfo.InstanceId))
         {
             Log.Warning($"Could not add player {playerId} as guest to instance {instanceInfo.InstanceId}");

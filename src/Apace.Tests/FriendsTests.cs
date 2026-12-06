@@ -321,6 +321,20 @@ public sealed class FriendsTests : IDisposable
     }
 
     [Fact]
+    public void AFriendsTutorialAdventureIsNotListed()
+    {
+        List<InstanceInfo> instances =
+        [
+            Instance("tutorial", InstanceType.PLAYER_ADVENTURE, Bob),
+            Instance("adventure", InstanceType.PLAYER_ADVENTURE, Carol),
+        ];
+
+        var sessions = FriendSessionRules.Collect(instances, new HashSet<string> { Bob, Carol }, (_, _) => true, instance => instance.InstanceId == "tutorial");
+
+        Assert.Equal("adventure", Assert.Single(sessions).Instance.InstanceId);
+    }
+
+    [Fact]
     public async Task AHostWhoLeftIsNotListedWhileTheInstanceKeepsRunning()
     {
         FriendsService service = Create();
