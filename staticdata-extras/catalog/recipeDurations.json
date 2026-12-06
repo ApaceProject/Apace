@@ -1,0 +1,2842 @@
+{
+  "crafting": {
+    "576de142-1b4a-466a-92cb-32f6682f8b02": {
+      "item": "fence:3 x3",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "15a3a26d-295b-452b-bdf0-6fe1c53bcbf2": {
+      "item": "redstone:0 x9",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "1ea3849e-8417-4dd8-a12a-97f826eba8fd": {
+      "item": "fence:1 x3",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "1fe470b9-d2b8-4508-b683-eff73c73ebea": {
+      "item": "minecart:0 x1",
+      "duration": 3600,
+      "source": "guess",
+      "basis": "rarity epic"
+    },
+    "527b7125-8cf6-433c-a7d6-366ed9518bff": {
+      "item": "stone_stairs:0 x4",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "410cd828-0dba-4f95-88b2-c40271fcd55b": {
+      "item": "ladder:0 x3",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "f92c8995-fee4-48ed-8ea0-985aa7e8e703": {
+      "item": "cobblestone_wall:0 x6",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "8112113d-bf32-4e2a-ae6d-c9cf39117a11": {
+      "item": "iron_ingot:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "a554c2fc-b988-4b4a-97ff-eccf90115859": {
+      "item": "arrow:0 x4",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "44da34d8-f53e-444d-956b-37353ce6a75d": {
+      "item": "stone:5 x2",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "52b39605-8988-4a9e-8b69-0e66f0cd5957": {
+      "item": "sandstone:0 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "a214b645-ab07-46c1-9722-8bb9ed8d27c2": {
+      "item": "jungle_button:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "8bec6e45-2a87-4ada-b29e-001b4a7c9e19": {
+      "item": "jungle_trapdoor:0 x2",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "f380c06f-fd70-463b-a984-e3c04c5e1ccf": {
+      "item": "birch_trapdoor:0 x2",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "d5de908d-719d-42c2-b1cb-0d01acd382d7": {
+      "item": "bucket:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "568a2a0b-5f6f-4bfd-8b3a-dfd4c6d01ccd": {
+      "item": "planks:2 x4",
+      "duration": 30,
+      "source": "wiki",
+      "basis": "minecraft.wiki Earth:Make Stuff, revision 1504002 (2020-02-18)"
+    },
+    "762821d8-a9f6-4cda-b50d-55828973de26": {
+      "item": "mossy_cobblestone:0 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "6ef62746-b51d-4da5-a69d-98cc005a27ee": {
+      "item": "wool:0 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "079facc7-3bda-4f28-a1b1-9a2a0fd91aaf": {
+      "item": "jungle_door:0 x3",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "5599b344-0ebb-4b9f-a9a0-98d83cee698d": {
+      "item": "coal_block:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "36a7b85c-2886-49a9-885e-086d888a19b0": {
+      "item": "oak_stairs:0 x4",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "6260fccf-ef70-4cf2-8c0d-86a327695c7e": {
+      "item": "fence:0 x3",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "8db144cf-425f-46c7-882c-958359a0bd3b": {
+      "item": "spruce_door:0 x3",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "124bdc7a-c9d7-4562-931c-a12ba312160f": {
+      "item": "wooden_slab:1 x6",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "4a8e64cc-3005-40c9-8800-316c1bebf1d7": {
+      "item": "leather:0 x4",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "06c525cb-deab-4992-87ac-2b3be707976e": {
+      "item": "bed:1 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "749d9fee-91c8-4ca9-aa13-b465ed242832": {
+      "item": "melon_seeds:0 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "5565e7b2-ba83-49df-b5fb-6648279ca0b5": {
+      "item": "wooden_button:0 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "5a3a6c5b-3c74-434c-b8ec-12e7120d3e92": {
+      "item": "cobblestone_wall:1 x6",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "1c6e8b7d-c04c-4b0e-9c9c-b47e5e3ea520": {
+      "item": "melon_block:0 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "feaef9b6-e2d1-435c-8506-89aaa480f53b": {
+      "item": "lever:0 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "18dce5cd-c429-43d6-83fa-ff8dc3361b0f": {
+      "item": "stonebrick:3 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "5f847dd5-f8cd-4172-849d-a6574b456d21": {
+      "item": "flint_and_steel:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "7884af06-83b8-4900-b331-692807b9b95a": {
+      "item": "wooden_slab:0 x6",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "b880adbd-3ab9-4116-a678-d46c6cee1bc1": {
+      "item": "diamond_block:0 x1",
+      "duration": 3600,
+      "source": "wiki",
+      "basis": "minecraft.wiki Earth:Diamond, crafting time before 0.33.0"
+    },
+    "ad19e2fa-33d6-4320-ad1d-d5b46123894a": {
+      "item": "stick:0 x4",
+      "duration": 30,
+      "source": "wiki",
+      "basis": "minecraft.wiki Earth:Make Stuff, revision 1504002 (2020-02-18)"
+    },
+    "3a69a580-fdd6-4c21-90d4-353d2aac37ee": {
+      "item": "jungle_fence_gate:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "c93f1dac-d91b-46da-93a4-8202d9c5a9ce": {
+      "item": "gold_ingot:0 x9",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "c74bd664-959f-4b78-b62b-a00896df5099": {
+      "item": "dirt:1 x4",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "a8a71ccc-e237-4c1f-9900-f6166b103cf6": {
+      "item": "sandstone:1 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "1a7c0994-ceff-450a-8c72-1261585edd7a": {
+      "item": "glass_pane:0 x16",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "5dac44e0-2034-422a-abce-266241c8156f": {
+      "item": "iron_trapdoor:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "493912a5-a4d6-4ab0-8f82-8c57da6e2941": {
+      "item": "coal:0 x9",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "720c0e6d-6af1-45d4-9f33-0807d3c4e2ef": {
+      "item": "birch_door:0 x3",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "d28ed35b-2535-4fd6-8ecf-7ccb15412529": {
+      "item": "birch_button:0 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "06bdfcbf-4a01-45cb-b135-04e95943876e": {
+      "item": "spruce_stairs:0 x4",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "224b4808-b5fd-4b1a-a870-5e52a485fcfc": {
+      "item": "iron_bars:0 x16",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "f2ba8606-f9dd-45d5-a525-6e37f8ada370": {
+      "item": "iron_nugget:0 x9",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "282b05a6-7ab6-4b2f-ac9f-72af8d1994c5": {
+      "item": "stonebrick:1 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "23688665-03eb-4892-a8ab-8861d6ceea34": {
+      "item": "repeater:0 x1",
+      "duration": 3600,
+      "source": "guess",
+      "basis": "rarity epic"
+    },
+    "8e18d787-7044-4dee-bc85-79653f67eaf4": {
+      "item": "gold_block:0 x1",
+      "duration": 3600,
+      "source": "guess",
+      "basis": "rarity epic"
+    },
+    "61eb11e6-ad8e-4dd9-882a-4f851069fe49": {
+      "item": "iron_door:0 x3",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "d50e787f-b7fd-4398-8a5e-2dc660213582": {
+      "item": "stone_slab:1 x6",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "6e745252-7f82-4b00-a265-e3d22604c7f5": {
+      "item": "spruce_fence_gate:0 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "090853ac-6fc9-4520-b354-2673aa602d22": {
+      "item": "gold_ingot:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "c6b0da72-9b15-4ae1-b19c-8289b57cc6b1": {
+      "item": "planks:1 x4",
+      "duration": 30,
+      "source": "guess",
+      "basis": "same as the common planks; the wiki does not name the wood"
+    },
+    "4cf04dbf-b5f7-4dd3-bdde-ed74795b05d8": {
+      "item": "planks:3 x4",
+      "duration": 30,
+      "source": "guess",
+      "basis": "same as the common planks; the wiki does not name the wood"
+    },
+    "24ee100d-7748-4e98-8572-2674ed7e1dba": {
+      "item": "birch_stairs:0 x4",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "26626850-37bb-4ca9-8030-dab27915a309": {
+      "item": "wooden_door:0 x3",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "db2a032f-85c5-439c-93c6-0c07c9d27e42": {
+      "item": "stone_slab:3 x6",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "b60b970b-a935-40a0-8a3a-8b23b55b87bf": {
+      "item": "bed:0 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "95ab4957-5359-4b70-aa6d-95bd3cf5b0d5": {
+      "item": "fence:2 x3",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "7d44c3de-21f1-409a-a7ab-9a58e177e642": {
+      "item": "tripwire_hook:0 x2",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "d7cd66ee-d966-46c6-8ab4-0447e4b6ea6a": {
+      "item": "diamond:0 x9",
+      "duration": 3600,
+      "source": "wiki",
+      "basis": "minecraft.wiki Earth:Diamond, crafting time before 0.33.0"
+    },
+    "1bf18ca0-c37b-4cc6-abd6-7546f631fbde": {
+      "item": "spruce_trapdoor:0 x2",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "15ef744f-9605-496e-b666-1a701bed43c7": {
+      "item": "snow:0 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "4ef9b2d2-4fc1-4ace-8795-2a9451432c4f": {
+      "item": "sandstone_stairs:0 x4",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "045c0ec7-ff5a-4528-81be-e97bae8a467b": {
+      "item": "stonebrick:0 x4",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "36dca374-be69-4dc9-855d-552ec162440d": {
+      "item": "stone_brick_stairs:0 x4",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "1507a71e-64c2-44ae-adfe-36addf6bb0bf": {
+      "item": "red_sandstone_stairs:0 x4",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "f8d1da09-75a0-4235-912e-b3db0733839d": {
+      "item": "fence_gate:0 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "65f3793c-9bf8-4f59-ace6-1536e386ad6d": {
+      "item": "shears:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "1f9ef1f2-958f-4302-95fb-bcc5972e31c4": {
+      "item": "rail:0 x16",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "9dc7f201-398c-4602-a2b4-3fcb7af7bc40": {
+      "item": "jungle_stairs:0 x4",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "3455a9ba-543e-4599-a15e-9ccc3ca762bb": {
+      "item": "birch_pressure_plate:0 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "ebbc28bd-3f3d-404d-9f9f-4500f8c091d1": {
+      "item": "stone_slab:5 x6",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "30bf3382-fce5-418d-8272-65757f2681ca": {
+      "item": "bow:0 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "7331ec70-1df3-40ea-9b5f-b1128a3985a8": {
+      "item": "wooden_pressure_plate:0 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "83a42e19-462c-4405-9145-9ef3c5acde91": {
+      "item": "snow_layer:0 x24",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "a96fcd5e-3cb8-4076-ae98-02ccbe1ab644": {
+      "item": "iron_block:0 x1",
+      "duration": 3600,
+      "source": "guess",
+      "basis": "rarity epic"
+    },
+    "3cfb046c-7e55-4834-a4be-4aeb4f054206": {
+      "item": "redstone_block:0 x1",
+      "duration": 3600,
+      "source": "guess",
+      "basis": "rarity epic"
+    },
+    "db559390-6735-4515-b5a1-741c7ca31e9c": {
+      "item": "detector_rail:0 x6",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "6b38ec50-8429-44a8-b301-95a0edcc341d": {
+      "item": "noteblock:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "2d528a34-5b5f-4fb4-80f9-43a720157dc1": {
+      "item": "sandstone:2 x4",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "205cda9b-edb0-4fc6-b698-f756df6a911f": {
+      "item": "bed:8 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "e0c89690-4e22-4ae3-91a1-568d3b8bd9d1": {
+      "item": "gold_nugget:0 x9",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "92ab64eb-3349-4729-9c9a-a7c9d67759b8": {
+      "item": "wooden_slab:3 x6",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "a96e50c6-f579-400c-8565-66d5fffc2679": {
+      "item": "wooden_pickaxe:0 x1",
+      "duration": 60,
+      "source": "guess",
+      "basis": "tool, 3 x 20 s"
+    },
+    "d768224e-75fa-4835-b37c-3b6b4d5c69a5": {
+      "item": "stone_pressure_plate:0 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "f1a7fe65-7a9e-433e-80e8-429e8526cbae": {
+      "item": "string:0 x9",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "20f66805-c09a-4b40-9a57-c6af379c5ee4": {
+      "item": "torch:0 x4",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "7780bf52-7738-4712-bd6c-529ceeaf4851": {
+      "item": "jungle_pressure_plate:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "1c04aa28-ccaa-4008-89c1-6c690e1fafd7": {
+      "item": "iron_ingot:0 x9",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "5214749f-ac31-431c-a98e-efbefba4c014": {
+      "item": "planks:0 x4",
+      "duration": 30,
+      "source": "wiki",
+      "basis": "minecraft.wiki Earth:Make Stuff, revision 1504002 (2020-02-18)"
+    },
+    "eb8d627d-3458-4195-8d8c-60b4545c31d2": {
+      "item": "spruce_pressure_plate:0 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "c8aafcee-0d41-46d2-8f54-d00f5563987e": {
+      "item": "bed:2 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "ccd5c395-59c0-45c3-b8a5-e2d41ae96469": {
+      "item": "cauldron:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "7eb929a0-8d84-4b9d-b636-99cdfcef2592": {
+      "item": "trapdoor:0 x2",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "09119474-d3f1-47eb-8d7c-7ac91e8d7bd0": {
+      "item": "redstone_torch:0 x1",
+      "duration": 3600,
+      "source": "guess",
+      "basis": "rarity epic"
+    },
+    "353b0c32-db72-4ad9-9a50-5165697a3b57": {
+      "item": "diamond_sword:0 x1",
+      "duration": 19200,
+      "source": "wiki",
+      "basis": "minecraft.wiki Earth:Diamond, crafting time before 0.33.0"
+    },
+    "7005893a-9722-4a04-997f-dd487a7905c0": {
+      "item": "wooden_sword:0 x1",
+      "duration": 40,
+      "source": "guess",
+      "basis": "tool, 2 x 20 s"
+    },
+    "f7d891db-23e4-433f-ae28-d16924d76fcb": {
+      "item": "golden_shovel:0 x1",
+      "duration": 900,
+      "source": "guess",
+      "basis": "tool, 1 x 900 s"
+    },
+    "2029a4b8-be3e-46f9-b8bc-35d1151017d6": {
+      "item": "stone_shovel:0 x1",
+      "duration": 80,
+      "source": "guess",
+      "basis": "tool, 1 x 80 s"
+    },
+    "d63709e8-47a7-4af1-8836-73e4c74f3d25": {
+      "item": "diamond_axe:0 x1",
+      "duration": 28800,
+      "source": "wiki",
+      "basis": "minecraft.wiki Earth:Diamond, crafting time before 0.33.0"
+    },
+    "ab408ddb-a5f8-47c9-b01e-2eed0ea04fab": {
+      "item": "diamond_shovel:0 x1",
+      "duration": 9600,
+      "source": "wiki",
+      "basis": "minecraft.wiki Earth:Diamond, crafting time before 0.33.0"
+    },
+    "c2dab7dc-1865-44c9-8c5c-c067e238f02f": {
+      "item": "iron_shovel:0 x1",
+      "duration": 900,
+      "source": "guess",
+      "basis": "tool, 1 x 900 s"
+    },
+    "321fa93c-be27-445b-96c6-084e7a42ca3f": {
+      "item": "wooden_shovel:0 x1",
+      "duration": 20,
+      "source": "guess",
+      "basis": "tool, 1 x 20 s"
+    },
+    "a2a30a4e-e16d-45e6-b1e6-419dc573b6d3": {
+      "item": "diamond_pickaxe:0 x1",
+      "duration": 28800,
+      "source": "wiki",
+      "basis": "minecraft.wiki Earth:Diamond, crafting time before 0.33.0"
+    },
+    "9edf3f4c-708a-438a-9049-b8e9afc8fd92": {
+      "item": "golden_pickaxe:0 x1",
+      "duration": 2700,
+      "source": "guess",
+      "basis": "tool, 3 x 900 s"
+    },
+    "ee8a7737-6ef8-40ef-9d3e-7f48b36d1321": {
+      "item": "golden_sword:0 x1",
+      "duration": 1800,
+      "source": "guess",
+      "basis": "tool, 2 x 900 s"
+    },
+    "07fa47b2-9391-413e-b25e-fbe0145d195c": {
+      "item": "golden_axe:0 x1",
+      "duration": 2700,
+      "source": "guess",
+      "basis": "tool, 3 x 900 s"
+    },
+    "69b67fd5-93da-400f-863b-076648625125": {
+      "item": "iron_axe:0 x1",
+      "duration": 2700,
+      "source": "guess",
+      "basis": "tool, 3 x 900 s"
+    },
+    "5800a9b0-4564-4d51-848b-b64d3532bfd5": {
+      "item": "wooden_axe:0 x1",
+      "duration": 60,
+      "source": "guess",
+      "basis": "tool, 3 x 20 s"
+    },
+    "95fa1db5-6618-42bb-a9c2-589d16a4c7d3": {
+      "item": "stone_sword:0 x1",
+      "duration": 160,
+      "source": "guess",
+      "basis": "tool, 2 x 80 s"
+    },
+    "84ea1f1a-7612-4a0d-ae2e-d2908ea3d961": {
+      "item": "iron_pickaxe:0 x1",
+      "duration": 2700,
+      "source": "guess",
+      "basis": "tool, 3 x 900 s"
+    },
+    "b2213a44-41d6-4e62-befa-ad2c7768ca7c": {
+      "item": "stone_axe:0 x1",
+      "duration": 240,
+      "source": "guess",
+      "basis": "tool, 3 x 80 s"
+    },
+    "745025c0-530b-4759-81ad-b8d445475254": {
+      "item": "stone_pickaxe:0 x1",
+      "duration": 240,
+      "source": "guess",
+      "basis": "tool, 3 x 80 s; wiki screenshot Finish crafting now.jpg (2020-02-18) shows 3m 53s left"
+    },
+    "efad7ca8-7c55-4c14-9d87-9694838db673": {
+      "item": "iron_sword:0 x1",
+      "duration": 1800,
+      "source": "guess",
+      "basis": "tool, 2 x 900 s"
+    },
+    "830b00a2-f0d6-420c-b530-0eeab4ad555e": {
+      "item": "diamond_hoe:0 x1",
+      "duration": 19200,
+      "source": "wiki",
+      "basis": "minecraft.wiki Earth:Diamond, crafting time before 0.33.0"
+    },
+    "360cab4b-641d-405b-b6d2-ebda270573c4": {
+      "item": "wooden_hoe:0 x1",
+      "duration": 40,
+      "source": "guess",
+      "basis": "tool, 2 x 20 s"
+    },
+    "919a075a-264b-418f-bd62-a3bb9286ece9": {
+      "item": "golden_hoe:0 x1",
+      "duration": 1800,
+      "source": "guess",
+      "basis": "tool, 2 x 900 s"
+    },
+    "1e97a9de-3bc0-45a5-9c8f-c6105f82f820": {
+      "item": "stone_hoe:0 x1",
+      "duration": 160,
+      "source": "guess",
+      "basis": "tool, 2 x 80 s"
+    },
+    "eb300617-4a64-4ce2-a525-9b18f38f7369": {
+      "item": "iron_hoe:0 x1",
+      "duration": 1800,
+      "source": "guess",
+      "basis": "tool, 2 x 900 s"
+    },
+    "48427802-dd7e-4515-9404-00c90ada2374": {
+      "item": "dye:6 x2",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "fdabc4eb-d65a-460b-a87f-aa4354d1674a": {
+      "item": "dye:11 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "cdae017c-40a0-4497-8abe-1fae4ce0f9a9": {
+      "item": "dye:19 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "baea7979-e149-4e0d-ba06-41558c824554": {
+      "item": "dye:1 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "28ed4f5a-93db-4589-b7d6-fada1b1a2abf": {
+      "item": "dye:14 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "cc5792f7-4b02-4587-a198-86f5755104f9": {
+      "item": "dye:13 x2",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "e9b21225-8ba5-41c9-b61b-56569bee05d3": {
+      "item": "dye:10 x2",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "204c63f8-3626-4214-b0a2-9f241b6856d6": {
+      "item": "dye:18 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "642f9c04-2bba-4358-97a7-08efb7462c23": {
+      "item": "dye:5 x2",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "0a3687f6-2254-45f2-bddf-d727c7b6cc0e": {
+      "item": "dye:9 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "89636e43-c70b-46ae-b377-2a97dcdb386d": {
+      "item": "dye:12 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "a6242af6-af77-4315-a220-2b109629fca0": {
+      "item": "wool:7 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "5189cea1-352f-4c7c-92c8-a29f9056e809": {
+      "item": "dye:8 x2",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "6fc7b826-9d20-4f13-af54-75a8c47424c5": {
+      "item": "dye:16 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "e739a45a-639e-4083-a125-98453b29f7d0": {
+      "item": "wool:15 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "e6b22f8a-fc59-45bf-9d79-c0e4e83cb6b2": {
+      "item": "bed:12 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "ee1cb04e-46c1-40a8-a59f-2279c5273597": {
+      "item": "bed:3 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "d41e375f-23d5-41ec-ace6-0ee01aa65997": {
+      "item": "bed:6 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "4a54de9f-26d3-41fd-93fc-0979e7547e86": {
+      "item": "bed:15 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "ddc9dfc3-a2d8-4498-9568-0c34f676307a": {
+      "item": "bed:14 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "28d5e374-054d-41f6-ab58-3c2147c19c74": {
+      "item": "carpet:0 x3",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "83415375-3128-47ae-a706-54ffe5bf8217": {
+      "item": "bed:13 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "74b53966-c7e2-45cb-9281-91a6af63cd30": {
+      "item": "bed:7 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "6eefb00c-91d8-4e9d-83ec-eb36238e2450": {
+      "item": "bed:11 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "59c3e277-e080-43c6-9c69-a485d9eea9f1": {
+      "item": "carpet:12 x3",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "40eadc22-eedc-4500-be7f-6b3cf9301de4": {
+      "item": "carpet:6 x3",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "f0633552-f582-412b-b633-1f7d485f47bf": {
+      "item": "carpet:11 x3",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "13ff32e6-b05d-44e6-9aa3-17fc4067d6dc": {
+      "item": "carpet:10 x3",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "3e67389f-debc-44ac-b9cf-d528cb791a96": {
+      "item": "carpet:2 x3",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "49bbfdfc-d937-4bca-bbfe-e05d24b9e8e8": {
+      "item": "carpet:3 x3",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "961e20c2-56d2-4d34-b3b9-c6711674b5d6": {
+      "item": "carpet:13 x3",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "d0e4c9aa-1083-4583-9531-d8457b73f08a": {
+      "item": "carpet:14 x3",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "603bd754-8a0a-43d9-86a3-fb8b8d4f13ee": {
+      "item": "carpet:4 x3",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "cf2ead90-77d5-4a6d-8926-3261df73f03e": {
+      "item": "bed:10 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "34fd0669-da72-4156-8e6f-5a7f49ad5d2c": {
+      "item": "bed:4 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "080ea7ed-c7d8-4ac7-adad-58b9e958f58b": {
+      "item": "carpet:7 x3",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "994d4c0d-12e4-4598-bd82-bab0ecd323a7": {
+      "item": "wool:4 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "8ba9afb0-3696-43f6-9891-f7eb21ba027b": {
+      "item": "wool:1 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "e50315be-b7c8-492b-a256-85e28f804ea8": {
+      "item": "wool:2 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "192018cc-e2f9-427d-b7a0-ba340b8e88af": {
+      "item": "wool:6 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "969046ea-d0c9-4918-a7dc-2bd2873e207b": {
+      "item": "carpet:9 x3",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "a44da3a0-3bfc-4f0e-8a8d-a0f38bdd3951": {
+      "item": "carpet:8 x3",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "20b213c4-f4ef-4942-8462-4af1a574e94e": {
+      "item": "wool:14 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "f0c02533-8126-4883-bd83-e2447265db83": {
+      "item": "wool:11 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "6f3221ab-7cca-40f3-86bd-a6bbdc2f0b8c": {
+      "item": "carpet:5 x3",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "eb39a96c-a3f1-4620-8d0a-15e5278a0b48": {
+      "item": "wool:13 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "26971dbf-016f-4891-8f7b-ff111c87151a": {
+      "item": "carpet:1 x3",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "29d5c66b-5258-47c4-b528-974c902c098f": {
+      "item": "wool:5 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "514e9703-ff88-4af1-9064-5c242d9580ae": {
+      "item": "bed:9 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "af277680-fa28-4fd0-948a-527cd8fba849": {
+      "item": "wool:9 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "2b55b265-d7a0-4d09-85bc-a5ba50fdbb87": {
+      "item": "bed:5 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "d336c205-2a6a-45a3-a804-39c192597279": {
+      "item": "wool:8 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "dab677e5-e2c4-4145-a1de-a249041cca05": {
+      "item": "wool:3 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "ff1fe335-8952-43ad-9f9f-d47acc955be1": {
+      "item": "wool:10 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "5ee6fe16-5aff-41e0-a61b-4aeb3c4dd67b": {
+      "item": "carpet:15 x3",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "f7ca89df-55b4-4060-917c-2e7bf0f83638": {
+      "item": "stone_slab3:7 x6",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "10c0df2f-b93d-4848-8625-8ad4a03ae286": {
+      "item": "polished_andesite_stairs:0 x4",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "36f243cc-5a57-4a0a-8564-26a4c05c33b3": {
+      "item": "polished_granite_stairs:0 x4",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "fcb3dd74-ff13-43a7-a463-600e42b46cf7": {
+      "item": "stone_slab3:2 x6",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "2550aef6-a5f7-4606-b7af-59daaef4287e": {
+      "item": "stone:4 x4",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "a2037941-b0c3-46d6-80e6-5c6e1ced0ee9": {
+      "item": "stone:2 x4",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "2512450f-8869-4d31-ab8e-e756952e60e6": {
+      "item": "polished_diorite_stairs:0 x4",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "0a833d99-1bea-4d7b-af38-441eb460c4b1": {
+      "item": "stone:6 x4",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "aa6cd743-ea07-4e1c-b312-a8c4695f378b": {
+      "item": "stone_slab3:5 x6",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "8bd30843-144b-4a83-8704-6c832c36605a": {
+      "item": "stained_hardened_clay:4 x8",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "cfdcd81b-fa79-4a28-aad5-cfcb216e8759": {
+      "item": "stained_hardened_clay:14 x8",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "f751a00a-aed6-4727-a00c-1422860c91e3": {
+      "item": "stained_hardened_clay:11 x8",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "253a0adf-54c3-4209-bc4f-a252d0bc148e": {
+      "item": "stained_hardened_clay:15 x8",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "46948e7b-5cdf-49bb-a332-b563dfc4d572": {
+      "item": "stained_hardened_clay:2 x8",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "6469c94e-237d-4b8f-acb6-ab61793cdd85": {
+      "item": "stained_hardened_clay:13 x8",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "9162be0e-fe4d-4c6e-90f2-089b6f9b7294": {
+      "item": "stained_hardened_clay:0 x8",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "2a14ca67-0465-487f-8be2-e7776ce8087e": {
+      "item": "stained_hardened_clay:10 x8",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "817b24a1-7a50-41ef-b44a-6d4a43f909c4": {
+      "item": "stained_hardened_clay:8 x8",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "c4fcf16f-b47d-45aa-81a0-bd4c4f212da8": {
+      "item": "dye:7 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "56f58c14-03e4-4d62-a000-e5b9226f9a26": {
+      "item": "cobblestone_wall:7 x6",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "05b5cae7-22a2-469f-a799-53dfcacb933e": {
+      "item": "stained_hardened_clay:3 x8",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "cba463ba-46c6-4113-9334-3686d62b14b8": {
+      "item": "stained_hardened_clay:1 x8",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "a2169da6-a01d-4607-bbee-2b6028b9c714": {
+      "item": "packed_ice:0 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "0a914468-6441-4e6e-a093-acebccdfd32e": {
+      "item": "lapis_block:0 x1",
+      "duration": 3600,
+      "source": "guess",
+      "basis": "rarity epic"
+    },
+    "fc62a0ba-5008-470f-b681-7137941b8388": {
+      "item": "dye:4 x9",
+      "duration": 3600,
+      "source": "guess",
+      "basis": "rarity epic"
+    },
+    "96e076a9-beb9-4a42-923e-f66e7734d3e5": {
+      "item": "stained_hardened_clay:6 x8",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "923e5816-938f-4095-8439-279332bde841": {
+      "item": "mossy_stone_brick_stairs:0 x4",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "3d975cf8-59fb-48ca-9e33-ab385872afc9": {
+      "item": "stained_hardened_clay:12 x8",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "8e241ffe-58fb-4047-8697-075185c8d2ca": {
+      "item": "dye:15 x3",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "33bb9d73-8a6e-46e5-8150-78e78c9e6341": {
+      "item": "stone_slab4:0 x6",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "8b9f5416-42e6-4971-8117-664bdafad003": {
+      "item": "stained_hardened_clay:7 x8",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "638f9788-7e34-498f-abcf-6b3100b717d5": {
+      "item": "clay:0 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "4da722ef-4bb6-4548-88f1-dac019627b46": {
+      "item": "stained_hardened_clay:9 x8",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "ed65578c-ebd7-43d6-8179-4e399257b61b": {
+      "item": "stained_hardened_clay:5 x8",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "e7dda643-ca0c-447f-903c-1dc7daf98fa6": {
+      "item": "cobblestone_wall:8 x6",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "766e1339-cbab-454f-8c1b-dd59ee12768e": {
+      "item": "wooden_slab:2 x6",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "49c79f1f-a023-443a-9fde-e9d200432c88": {
+      "item": "stone_slab4:2 x6",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "1fa1e9a6-a341-435e-92c7-ad5e4ba2016a": {
+      "item": "spruce_button:0 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "c5d7d08a-fc15-429c-b712-734092020edd": {
+      "item": "cobblestone_wall:5 x6",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "05c03295-4e94-4596-a8ac-7013131daeb3": {
+      "item": "bucket:5000 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "e42b74c9-9637-4bde-accd-1d3474b4256c": {
+      "item": "dye:12 x2",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "ce134fd9-8766-44c0-827e-33d03089599e": {
+      "item": "dye:13 x3",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "30f4956c-0172-4f0c-8da1-f55b07171fe0": {
+      "item": "dye:13 x3",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "d6061488-65de-41cb-9582-beb4e17214d7": {
+      "item": "dye:7 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "6c7e7bd7-545e-4216-b7ac-a7ea6fc145c8": {
+      "item": "dye:7 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "29d68947-3602-46da-b135-a7651133d3e2": {
+      "item": "dye:9 x2",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "6f0cd3ae-b074-484e-9b01-2e0a042ac81c": {
+      "item": "dye:1 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "88f6a9e1-cc51-4e32-8f4f-eeb5af23f631": {
+      "item": "dye:7 x3",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "fc565043-9156-46ee-85da-6a8e4afe1515": {
+      "item": "dye:11 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "62e5c93c-2a09-4940-96f2-720bd6d4936a": {
+      "item": "dye:1 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "c522613e-db69-47ba-b967-61ec6ac474b4": {
+      "item": "dye:7 x2",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "85ce42a7-9318-4344-a460-c2db9d8fc813": {
+      "item": "dye:1 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "e532a249-40e7-4b07-a3ec-d11b1eb1f03e": {
+      "item": "dye:19 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "b59a6211-8b55-46f4-a59d-b894c1d2a14b": {
+      "item": "dye:9 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "2202b751-390a-4e58-b6cd-bcff10697b8a": {
+      "item": "dye:14 x2",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "2f5c07a3-6f51-40d1-b1b0-5d069d10d9af": {
+      "item": "wool:12 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "0ad979a8-5ea5-49c8-a450-2f67c18c214f": {
+      "item": "stone_button:0 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "756581f1-8f61-4c3c-bb28-11309be80491": {
+      "item": "golden_rail:0 x6",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "df31f65f-54dd-4133-9ef4-fd7615f4cc5e": {
+      "item": "activator_rail:0 x6",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "774a0dfb-4807-42f7-915d-4d6b0c8656a4": {
+      "item": "fence:5 x3",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "859ff710-f6e2-431b-a97c-254a7def10dc": {
+      "item": "dark_oak_fence_gate:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "56a0c7de-7441-44f7-8033-bcfa2194a064": {
+      "item": "dark_oak_trapdoor:0 x2",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "9be1c03b-8b8b-4825-b236-2bae5a16e761": {
+      "item": "wooden_slab:5 x6",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "4d40d9d6-63d9-4283-9d9c-e3ad8f417b24": {
+      "item": "dark_oak_button:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "708fed55-3d80-4050-b19b-8f8cb9cb5a4a": {
+      "item": "dark_oak_door:0 x3",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "4320e4df-6ffa-4cde-a28d-f716c7b15c24": {
+      "item": "dark_oak_stairs:0 x4",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "be0aa41c-8d2f-4ea4-b65d-47b3ef998d9c": {
+      "item": "birch_fence_gate:0 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "326415a9-f3b1-43c7-826e-b7a36ed64aab": {
+      "item": "planks:5 x4",
+      "duration": 30,
+      "source": "guess",
+      "basis": "same as the common planks; the wiki does not name the wood"
+    },
+    "4c67581d-d888-4c8f-b9e6-c6e7a1d9f77b": {
+      "item": "dark_oak_pressure_plate:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "9b8b0074-6d25-4750-ba01-67e7fe067912": {
+      "item": "bread:0 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "cb2dcef0-4710-4865-9fa7-e1f749ccfb0f": {
+      "item": "golden_carrot:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "7c7b83e6-be48-486d-b0ea-41d781ac72c0": {
+      "item": "sugar:0 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "0466b000-91a3-44eb-a339-4aabffdbdc47": {
+      "item": "pumpkin_pie:0 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "52053773-38a8-4f9c-9bbb-81aa276726a3": {
+      "item": "mushroom_stew:0 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "174a8d7a-98ca-4b85-8e5b-91e0cf81fe0a": {
+      "item": "rabbit_stew:0 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "32e457ca-35df-4488-8542-8f51bc633a4d": {
+      "item": "bowl:0 x4",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "763601a1-255a-45db-9def-b2e94ac5b83e": {
+      "item": "beetroot_soup:0 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "b84e2b71-7461-4538-b30b-e69c75fe3599": {
+      "item": "dye:15 x9",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "ac2e93cf-d536-46fd-81e0-9b54bd130acf": {
+      "item": "redstone_lamp:0 x1",
+      "duration": 3600,
+      "source": "guess",
+      "basis": "rarity epic"
+    },
+    "43997ed8-2899-4048-aa55-0674e9dd17f1": {
+      "item": "wheat:0 x9",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "3ad5449e-9472-4688-90b5-d335c0a8ce88": {
+      "item": "hay_block:0 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "933d5c07-6644-4037-a512-83fc25ab3f46": {
+      "item": "tnt:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "546a34b0-d241-4af3-953c-c3161bfe4426": {
+      "item": "dye:17 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "66879a69-c7ce-4645-8002-04decee3e7ab": {
+      "item": "pumpkin_seeds:0 x4",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "205d288d-67ee-4f7d-b3b1-da3af4d5d216": {
+      "item": "glowstone:0 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "bf189c3e-a3a7-414b-b9fe-e01417473996": {
+      "item": "brick_block:0 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "a8bdfe72-0f0a-42b6-8739-7ec42fc609ed": {
+      "item": "torch:0 x4",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "316be545-c4c5-4da1-8093-5b2e736e5862": {
+      "item": "bone_block:0 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "05e02442-6575-4895-9b9a-b870157cac05": {
+      "item": "book:0 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "433502a5-ecfd-42db-a66c-844c1a98e5e4": {
+      "item": "flower_pot:0 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "618bb75b-82d1-46b1-b2d8-4195aacbe77a": {
+      "item": "paper:0 x3",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "2619a990-de61-4fbc-869e-dc9d4f28717a": {
+      "item": "bookshelf:0 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "263d13fb-2366-4ad6-9e56-8fcca7c18ea4": {
+      "item": "acacia_fence_gate:0 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "dc21a26d-1568-43f2-b53d-fce12fb62ac9": {
+      "item": "acacia_button:0 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "351528fe-603d-4771-9b16-85deda7682f6": {
+      "item": "cookie:0 x8",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "d3cde462-613e-4ec7-8d09-6504a6545dad": {
+      "item": "acacia_trapdoor:0 x2",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "fb5f6ea1-dece-424c-a76b-e10ff294c28a": {
+      "item": "fence:4 x3",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "62894271-846f-476e-8be6-aa48a8bffdbb": {
+      "item": "acacia_door:0 x3",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "35478f0d-9e19-4398-933b-7fbee25880c5": {
+      "item": "wooden_slab:4 x6",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "ff337efd-7367-4eb0-919b-7534007fae17": {
+      "item": "planks:4 x4",
+      "duration": 30,
+      "source": "guess",
+      "basis": "same as the common planks; the wiki does not name the wood"
+    },
+    "5f1b3992-663e-43fa-8726-55bbb0fe3bd9": {
+      "item": "acacia_stairs:0 x4",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "3d85938c-91f0-4bc5-96e0-cfa75a9c123f": {
+      "item": "quartz_block:2 x2",
+      "duration": 3600,
+      "source": "guess",
+      "basis": "rarity epic"
+    },
+    "6f8d5bcf-cdec-48fd-9d43-ddd5d2597b3b": {
+      "item": "stone_slab4:1 x6",
+      "duration": 3600,
+      "source": "guess",
+      "basis": "rarity epic"
+    },
+    "52aa643c-79eb-4686-8ef9-a4cd98c199b2": {
+      "item": "quartz_block:1 x1",
+      "duration": 3600,
+      "source": "guess",
+      "basis": "rarity epic"
+    },
+    "c3958c65-8da8-4917-90bc-b7b5d3e969e4": {
+      "item": "stone:1 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "ce58617c-2879-48f4-a4fb-298fff0433a4": {
+      "item": "comparator:0 x1",
+      "duration": 3600,
+      "source": "guess",
+      "basis": "rarity epic"
+    },
+    "8f17d121-2d50-4261-a762-1976f720d8e0": {
+      "item": "quartz_block:0 x1",
+      "duration": 3600,
+      "source": "guess",
+      "basis": "rarity epic"
+    },
+    "62d8a6b0-d44c-4296-9f52-c85720aba627": {
+      "item": "quartz_stairs:0 x4",
+      "duration": 3600,
+      "source": "guess",
+      "basis": "rarity epic"
+    },
+    "52a1f191-a1aa-40ab-9208-720a114359b6": {
+      "item": "stone_slab:6 x6",
+      "duration": 3600,
+      "source": "guess",
+      "basis": "rarity epic"
+    },
+    "9a03b303-9fb5-4966-ae23-22749e523b0f": {
+      "item": "stone:3 x2",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "4b5f4b27-dda4-4264-86d9-6b30d44e1ea3": {
+      "item": "smooth_quartz_stairs:0 x4",
+      "duration": 3600,
+      "source": "guess",
+      "basis": "rarity epic"
+    },
+    "c0bebe76-591f-4195-a221-538e7e50cbb6": {
+      "item": "dye:13 x2",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "0e8c9704-3123-497d-9d9a-a6273b217200": {
+      "item": "dye:18 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "d47eb22d-43dd-4036-92e1-e26864e6dbc8": {
+      "item": "concrete_powder:11 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "c2723b02-e2ad-47de-a848-e1147fda27c3": {
+      "item": "concrete_powder:6 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "b2ed703f-ef5f-4cf2-8450-886a0906e0be": {
+      "item": "concrete_powder:1 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "5c7d663d-7e68-4737-ab21-52d05ea1cbaa": {
+      "item": "concrete_powder:2 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "9b59d625-b5ef-419d-9e7c-bb61a94012b8": {
+      "item": "concrete_powder:9 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "38a8a996-1146-4cc2-8474-4b7c568141c4": {
+      "item": "concrete_powder:7 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "9df91106-b652-425a-8094-a5957e2a30e0": {
+      "item": "concrete_powder:8 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "4df57ab8-31a9-4167-a84c-4587771cab87": {
+      "item": "concrete_powder:3 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "9d4fd06f-7576-4a11-b836-768100bb36be": {
+      "item": "concrete_powder:13 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "eea5d3c3-1784-4b1a-bbb1-2c7828ca2e1e": {
+      "item": "concrete_powder:4 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "95f8fbbd-8906-4add-b98c-e539be42256c": {
+      "item": "concrete_powder:14 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "0f8bdd71-6c34-4320-aab2-e194dd3b08e3": {
+      "item": "concrete_powder:0 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "8fc2cc8e-fc5a-4e99-bf90-996612110a82": {
+      "item": "concrete_powder:15 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "a97c936b-47da-461a-b0cf-e49fce0376e6": {
+      "item": "concrete_powder:12 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "c4e90c43-a387-442c-92c9-0b127f345982": {
+      "item": "concrete_powder:10 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "5613d7f1-113e-42b3-a3f8-7ea364563034": {
+      "item": "concrete_powder:5 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "708718ca-c980-481c-b54c-ab7e67be416e": {
+      "item": "stone_slab3:4 x6",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "94554199-6b63-4be4-b9e1-eefc3403326f": {
+      "item": "cobblestone_wall:12 x6",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "6b6a2ef9-2664-46da-9f9f-865af5bc3d70": {
+      "item": "smooth_sandstone_stairs:0 x4",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "1ea4ac89-081f-4fdd-8955-91e5bae47e30": {
+      "item": "andesite_stairs:0 x4",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "a17b6906-0ca8-437e-9159-1168409559eb": {
+      "item": "brick_stairs:0 x4",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "92a551de-1b6a-485f-8ff9-8ad3ae357767": {
+      "item": "stone_slab3:3 x6",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "99aaefc5-a479-4ee4-b13f-826294c5c0a0": {
+      "item": "stone_slab2:0 x6",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "33724b38-d0c6-4076-a497-30b0ba178843": {
+      "item": "red_sandstone:0 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "767a5643-d3c5-4fa4-bf90-fc6eeb1b1d23": {
+      "item": "stone_slab3:6 x6",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "03c446db-22f2-45c3-bdeb-32a4b571eaa1": {
+      "item": "granite_stairs:0 x4",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "b35c9255-0515-41e3-8860-bb31ceb96bde": {
+      "item": "stone_slab4:3 x6",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "9918c6b1-5b91-4c40-913d-939c5fb0477d": {
+      "item": "stone_slab2:5 x6",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "727a9b8b-3137-4508-9e59-9b0b036ead4d": {
+      "item": "stone_slab:4 x6",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "5efae5a0-b7cc-40e2-81bd-20d4e151680a": {
+      "item": "diorite_stairs:0 x4",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "317579b6-ee26-4d4f-ab26-14225d2e8f7e": {
+      "item": "stone_slab3:1 x6",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "b2818186-19b7-42ba-b235-00065d6d2c59": {
+      "item": "red_sandstone:1 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "b2cb556d-9a83-4750-a8cf-d99db1b412b0": {
+      "item": "speckled_melon:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "cfa2235e-bd4b-4fa9-8c6f-5f5548434661": {
+      "item": "normal_stone_stairs:0 x4",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "d1e349be-00af-4166-a19d-b7e73387b47f": {
+      "item": "smooth_red_sandstone_stairs:0 x4",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "e83f2474-a965-453b-b511-e3187c7c8d45": {
+      "item": "stone_slab2:6 x6",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "b0b61414-96fa-4bee-932e-83ec73052c04": {
+      "item": "stained_glass_pane:0 x16",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "0bd9a177-a69f-48fc-adb8-f6f636ee1a7a": {
+      "item": "stained_glass:10 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "3470ebe8-55b1-4a28-9d30-5aee14885713": {
+      "item": "stained_glass_pane:15 x16",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "0b714ab2-19c5-4913-be8a-29f3ef7d8161": {
+      "item": "rainbow_carpet:0 x3",
+      "duration": 3600,
+      "source": "guess",
+      "basis": "rarity epic"
+    },
+    "75637374-35c0-45c6-adf3-4d6201dde5d7": {
+      "item": "stained_glass:11 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "f540a7a1-608a-44cc-8646-7e6a122eed72": {
+      "item": "stained_glass_pane:5 x16",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "c1f75b20-6fd9-4d47-8629-3495c95803b6": {
+      "item": "stained_glass:15 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "695bcd87-201c-42e8-8f9d-754befc9708d": {
+      "item": "stained_glass_pane:2 x16",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "dde08de8-849e-4ac2-8315-6e878c9fedd2": {
+      "item": "stained_glass_pane:9 x16",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "20572f15-f0b2-4f0b-96e7-e39ead05cda6": {
+      "item": "stained_glass:12 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "bf3c63b1-450c-44bd-b57e-018007c08208": {
+      "item": "stained_glass_pane:13 x16",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "188ef01c-5f73-45f0-9275-f64443f24295": {
+      "item": "stained_glass:13 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "17ba8ca6-c165-4f92-a6eb-dc12de751915": {
+      "item": "stained_glass:8 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "52ed32d1-fd47-4217-a136-cb95959b2954": {
+      "item": "stained_glass:7 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "1a94f11d-e231-484d-b5e7-0d89453b916d": {
+      "item": "stained_glass_pane:6 x16",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "cbdec687-3ded-4b5f-983d-9c88c34e32c3": {
+      "item": "stained_glass_pane:11 x16",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "2ad1a4bc-e32d-471f-ba71-ce0761832367": {
+      "item": "stained_glass_pane:1 x16",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "f2ef1ce7-5c33-4fbd-85b4-cb5a926e4adc": {
+      "item": "stained_glass:1 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "238076d4-cf99-4704-8af4-be5e4ae7729a": {
+      "item": "stained_glass_pane:12 x16",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "693f0b2f-d475-4e8f-9fa8-5b578c5ad846": {
+      "item": "stained_glass_pane:10 x16",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "29e018c1-c916-448e-8773-9cbae4bc1228": {
+      "item": "stained_glass:3 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "dcdeee98-e095-4754-8a52-b5c659d6839d": {
+      "item": "stained_glass_pane:4 x16",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "433461b5-19c0-472b-b7d2-82ab21d5a1d4": {
+      "item": "rainbow_bed:0 x1",
+      "duration": 3600,
+      "source": "guess",
+      "basis": "rarity epic"
+    },
+    "683c40ca-93c9-4513-b37d-bc1210fad9fa": {
+      "item": "stained_glass:2 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "bbb6199d-9241-44d7-91cf-aed6cb03dbef": {
+      "item": "stained_glass:0 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "f325a7df-eb7d-4d1a-a71a-5caba9347b18": {
+      "item": "stained_glass_pane:3 x16",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "a6875a67-8f0f-4a7b-966c-118cfef4171e": {
+      "item": "stained_glass_pane:14 x16",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "4fa22bfa-4979-4801-98ad-caf6658cbf16": {
+      "item": "stained_glass:6 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "af3fe0a3-bb78-4c76-bffe-1d47d25f2cfc": {
+      "item": "stained_glass:5 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "a90d0a03-439b-46e6-8212-fe4a04c9b684": {
+      "item": "stained_glass:14 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "654eb6b3-f4ef-4d12-a907-6f7e2bc6fe66": {
+      "item": "stained_glass:4 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "b9d60b44-ef2d-4273-b113-a204939f8caf": {
+      "item": "stained_glass_pane:7 x16",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "87a13059-3d83-47e4-bd0a-d9ff5c5c45fd": {
+      "item": "stained_glass:9 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "0866fd61-f792-4dee-9bbb-f76366b44edc": {
+      "item": "stained_glass_pane:8 x16",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "6278b520-008e-cb15-ec9e-7d4c01f217a1": {
+      "item": "cobblestone_wall:2 x6",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "3b7bf2c2-4639-8de5-1323-f741ac183890": {
+      "item": "cobblestone_wall:6 x6",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "cb92ea11-871c-d522-69e9-8c2e0cef7d1c": {
+      "item": "cobblestone_wall:4 x6",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "8638c7cd-9379-5948-373f-feb1fffd2502": {
+      "item": "cobblestone_wall:3 x6",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "a9a27705-2534-d6c7-71a6-1290a2e30717": {
+      "item": "stone_slab4:4 x6",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "0d7fdeb5-a5ba-653b-a644-e3b084aeb419": {
+      "item": "red_sandstone:2 x4",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "1f99f89e-cc5b-8e0e-9a37-a38c6425bd03": {
+      "item": "genoa_cake_item:0 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "4a22da89-66c1-f7b8-4317-0735d9eef42a": {
+      "item": "snow:0 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "208fc36d-5fb8-a211-0fbd-96d12ccd9d1f": {
+      "item": "dye:13 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "80d48e38-050b-8960-73fc-6629c3adcbdd": {
+      "item": "lit_pumpkin:0 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "fbc6545b-c026-fc22-ffa8-e29a44fc80da": {
+      "item": "stone_slab:0 x6",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "39b82a92-48ec-1685-aba0-1c36b14c15fe": {
+      "item": "mossy_cobblestone_stairs:0 x4",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "01848930-a88a-8ec7-8533-454926d5dbb7": {
+      "item": "fermented_spider_eye:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "d081636c-d81c-b8c7-efe8-1e1bb0e70be7": {
+      "item": "slime_ball:0 x9",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "295ef6ee-2a35-ac76-612b-c82bfb579849": {
+      "item": "slime:0 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "51f0fdaa-1444-49a9-8a05-b95b719ba2a6": {
+      "item": "piston:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "721ea41c-1208-496f-ab82-9e5619c2e25a": {
+      "item": "sticky_piston:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "59fc6763-a7e2-4135-adae-cfdf75d80636": {
+      "item": "stained_glass_pane:15 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "d0769ffc-bf09-48f3-87c4-930009d0ed40": {
+      "item": "stained_glass_pane:0 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "16bee766-620c-4164-a0a5-3214dbe561cb": {
+      "item": "stained_glass_pane:8 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "c47128cb-8194-4c4b-9c05-98109395790d": {
+      "item": "stained_glass_pane:3 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "ac803bb2-61fb-428e-b132-c6a533b4aba3": {
+      "item": "stained_glass_pane:7 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "f4b5000d-ea53-4e0f-a925-9e91c0b92bf1": {
+      "item": "stained_glass_pane:2 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "d2139f9a-545b-46dd-b28d-0532491f3c0a": {
+      "item": "stained_glass_pane:14 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "a8d57b1b-551f-46e8-b2ca-2e0ffef565a9": {
+      "item": "stained_glass_pane:1 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "0ae8a2c4-9e0a-4c70-8dcf-440277099a53": {
+      "item": "stained_glass_pane:11 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "fc5dc508-bb46-49ad-923e-1c206cf46304": {
+      "item": "stained_glass_pane:10 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "9b5c55cf-d5a8-4c94-970c-7b4b8c841f9a": {
+      "item": "stained_glass_pane:12 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "ce7dd757-ce51-458b-a92a-d5b5b773bdcc": {
+      "item": "stained_glass_pane:9 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "d1bc1bef-8aad-43d1-9610-2ed880ed3012": {
+      "item": "stained_glass_pane:4 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "0f0b70bf-9e85-44cb-9fc2-9b745e1cf6ee": {
+      "item": "stained_glass_pane:5 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "2ab17e54-926f-4c8e-96bf-9d05814a5bea": {
+      "item": "stained_glass_pane:13 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "1cb5dde7-8ad2-40b9-9fb0-b023e71d6870": {
+      "item": "stained_glass_pane:6 x8",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "0ac96cd0-c629-4774-89e8-abe62c46541d": {
+      "item": "jungle_pressure_plate:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "3dbd1a05-812b-4a38-91ec-8375df26603f": {
+      "item": "iron_nugget:0 x9",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "fd76fd83-029b-4b50-9e2e-1cf0f4262a1b": {
+      "item": "fence_gate:0 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "930e7f67-1b22-4113-878f-94fa5b271783": {
+      "item": "wooden_pressure_plate:0 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "e09fc59e-d9e9-400b-a369-362d90eb809d": {
+      "item": "jungle_door:0 x3",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "074496cd-0275-4486-b57a-99a953bde540": {
+      "item": "spruce_pressure_plate:0 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "fb520af9-5edc-4a6a-852b-ebe30a5e9f02": {
+      "item": "jungle_stairs:0 x4",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "c5365829-f1e6-4aca-adf2-019518f50c11": {
+      "item": "arrow:0 x4",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "5d72d160-af19-4397-adf9-c93f469d1f60": {
+      "item": "fence:0 x3",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "85aaf9a6-44eb-4823-99f6-52e7320a7548": {
+      "item": "bed:2 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "84fa9a46-58e4-4c30-bf06-f7ac0a926b84": {
+      "item": "snow_layer:0 x24",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "ec9c9853-a228-4a04-8661-664a9c6f3a38": {
+      "item": "gold_block:0 x1",
+      "duration": 3600,
+      "source": "guess",
+      "basis": "rarity epic"
+    },
+    "b44a1ed7-e74a-451f-bc21-5337cdfaccbb": {
+      "item": "iron_ingot:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "9b94a549-0a2f-47a6-b0b5-9d22f4759d87": {
+      "item": "gold_nugget:0 x9",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "1725befc-18d9-42f1-9bfe-636dd1df6317": {
+      "item": "minecart:0 x1",
+      "duration": 3600,
+      "source": "guess",
+      "basis": "rarity epic"
+    },
+    "adba7e51-5313-48e3-897a-c71e619c4a46": {
+      "item": "cauldron:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "8da9b599-9e3e-4121-8680-1f487677228d": {
+      "item": "stone_pressure_plate:0 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "becb138a-8dc3-4736-946a-a40ffc63fc01": {
+      "item": "wooden_slab:3 x6",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "35320559-2b76-451a-9de5-ce8b4a7b58e6": {
+      "item": "coal:0 x9",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "2daead84-92fc-47b5-bff0-83db74e9bf00": {
+      "item": "shears:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "d518229a-dd06-44f9-987b-2e1581657c2f": {
+      "item": "birch_door:0 x3",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "2cdb1b1b-e507-4602-b7b3-3d5d03ffd363": {
+      "item": "bucket:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "51c31e11-4830-4c1e-9826-0a6345bf8190": {
+      "item": "lever:0 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "33739e2a-9ce6-4692-b466-5f7c1725671c": {
+      "item": "snow:0 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "5d21a7da-7129-47cb-9e86-5bb9cf4a2dc3": {
+      "item": "cobblestone_wall:7 x6",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "58f41bdd-a882-4abc-93bf-21374bc547c3": {
+      "item": "jungle_trapdoor:0 x2",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "225ded8a-f7c6-4d8f-a395-6709c77fd661": {
+      "item": "iron_bars:0 x16",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "eb2e917a-5f8c-46fe-894c-aa9395c185a0": {
+      "item": "stick:0 x4",
+      "duration": 30,
+      "source": "wiki",
+      "basis": "minecraft.wiki Earth:Make Stuff, revision 1504002 (2020-02-18)"
+    },
+    "84006f82-bd8c-4fe4-b120-c2f0432db95a": {
+      "item": "trapdoor:0 x2",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "905bec4b-affe-46ff-98c6-047a8c5d201a": {
+      "item": "spruce_door:0 x3",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "b4091432-5761-4baf-b266-d0c97d01a1d6": {
+      "item": "iron_block:0 x1",
+      "duration": 3600,
+      "source": "guess",
+      "basis": "rarity epic"
+    },
+    "622a554e-667c-4336-b8ca-e148014d9d0a": {
+      "item": "spruce_stairs:0 x4",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "6130d39e-1b0b-4569-b9fb-e6bd1c02b99d": {
+      "item": "bed:10 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "f8cfce0b-582b-43b7-9901-4ba3436e6c31": {
+      "item": "gold_ingot:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "b3068320-f201-410f-b9ef-7e42ba2b052b": {
+      "item": "birch_button:0 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "d42eeee9-705e-432e-bae8-09e2da34a920": {
+      "item": "bow:0 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "b6b9dc6a-8ae0-44be-b1bf-344609fc06dd": {
+      "item": "jungle_fence_gate:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "dcc4e2a5-06c5-4f45-9695-7d3e6b3eaaed": {
+      "item": "wooden_slab:1 x6",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "a6d72668-8ac4-48f0-9826-91c4d575ec13": {
+      "item": "stonebrick:3 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "fe2d3087-73d9-4c91-9afd-df25685f6773": {
+      "item": "fence:2 x3",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "34ea472b-3cf8-4d37-ad00-8cbcaed2b507": {
+      "item": "stone_slab:3 x6",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "f5bd55fb-7381-4f02-bc90-8694b29d1e06": {
+      "item": "coal_block:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "1d439294-df2b-4574-8ec3-039affa7186d": {
+      "item": "spruce_trapdoor:0 x2",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "2f425f7c-c4a8-41a6-99a8-3a1687e5ca9f": {
+      "item": "cobblestone_wall:0 x6",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "e5bddd1b-af50-4c91-b094-d38e81dd896a": {
+      "item": "stone:5 x2",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "f3e065e3-0704-4527-97ac-7014f7cf0f32": {
+      "item": "flint_and_steel:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "1243bd58-d1bd-4c85-8068-122a654a5941": {
+      "item": "leather:0 x4",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "839789c9-ed11-4de7-a792-8f722d728781": {
+      "item": "redstone:0 x9",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "5ac583b6-1377-45fb-a46b-7ca98dd7e375": {
+      "item": "detector_rail:0 x6",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "007aa4b0-4cd4-4c00-9eb9-bc786b708146": {
+      "item": "tnt:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "370be5c7-fa65-42e0-b89f-1be1d6026357": {
+      "item": "spruce_fence_gate:0 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "a4e0a71c-40b2-47ab-a99d-abc3446da596": {
+      "item": "stone_stairs:0 x4",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "314d2f74-98e4-4f13-8b39-d2db4a1035df": {
+      "item": "fence:1 x3",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "9febe196-812b-426c-9d28-4850bb71fcac": {
+      "item": "repeater:0 x1",
+      "duration": 3600,
+      "source": "guess",
+      "basis": "rarity epic"
+    },
+    "73a2b88c-b9c0-4725-92c4-3344ec618f16": {
+      "item": "melon_seeds:0 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "b455ad3d-56a7-4aa8-aee1-e0e41be99803": {
+      "item": "tripwire_hook:0 x2",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "1619920c-7033-4333-b47d-845f78aef4fe": {
+      "item": "hay_block:0 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "7e5d4c36-1646-4ff7-92ce-2b7ecea5a3c1": {
+      "item": "stonebrick:0 x4",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "dcb7f89c-459c-4438-bc1d-42de45e7cb80": {
+      "item": "redstone_block:0 x1",
+      "duration": 3600,
+      "source": "guess",
+      "basis": "rarity epic"
+    },
+    "f1e5e67a-0146-4b19-a05f-2e62fa58c43e": {
+      "item": "bed:1 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "fb509389-9dcf-4cb5-86e2-aae3aa4bd96f": {
+      "item": "bed:8 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "e7b52ecc-ee82-4eb6-a984-06ad80b2a90e": {
+      "item": "iron_trapdoor:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "a7db33d7-3893-445d-b536-b7260c9a0780": {
+      "item": "wooden_slab:0 x6",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "702b0000-d60c-493c-9de2-cbb985a2233f": {
+      "item": "ladder:0 x3",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "389e9aa3-e89a-4a5f-ab78-37f4d78bf00d": {
+      "item": "birch_trapdoor:0 x2",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "5f9adfa9-7d38-49fb-8cf5-b1b6040b0d87": {
+      "item": "redstone_torch:0 x1",
+      "duration": 3600,
+      "source": "guess",
+      "basis": "rarity epic"
+    },
+    "ae537c6b-70f3-466b-93cf-daf470cc9622": {
+      "item": "diamond_block:0 x1",
+      "duration": 3600,
+      "source": "wiki",
+      "basis": "minecraft.wiki Earth:Diamond, crafting time before 0.33.0"
+    },
+    "c79c8981-5525-4a98-a3ec-70202db434f6": {
+      "item": "stone_slab:5 x6",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "ad2bb204-07fd-4aab-8f20-6ad139c84a02": {
+      "item": "birch_pressure_plate:0 x1",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "d555f48a-d9f1-4284-b3f9-0e98fc19b4fb": {
+      "item": "torch:0 x4",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "fbcdf7ec-3180-4553-96c2-258b8457d694": {
+      "item": "wooden_door:0 x3",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "54109c40-728b-4e44-8f33-46ba5177807e": {
+      "item": "iron_door:0 x3",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "ebcab6c3-5478-4ac6-a685-2dc118f78736": {
+      "item": "wheat:0 x9",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "c16b7751-3c96-4b6e-b982-65ef22a0b338": {
+      "item": "fence:3 x3",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "3f530b0a-377f-4ef9-a0e3-c37130d3f269": {
+      "item": "stone_brick_stairs:0 x4",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "61593f99-30ac-4c51-95bd-8934997e71b5": {
+      "item": "jungle_button:0 x1",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "50676bb4-9713-47fd-be42-bf51531100c1": {
+      "item": "rail:0 x16",
+      "duration": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "8ca3a24f-4ab2-48f0-9fd8-93cbd6db66f8": {
+      "item": "melon_block:0 x1",
+      "duration": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "b289837c-c82a-4607-a21f-bbd1e64c1236": {
+      "item": "birch_stairs:0 x4",
+      "duration": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    }
+  }
+}

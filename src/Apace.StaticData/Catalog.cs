@@ -409,6 +409,14 @@ public sealed class Catalog
             SmeltingRecipe[] Smelting
         );
 
+        private sealed record RecipeDurationsFile(
+            Dictionary<string, RecipeDuration>? Crafting
+        );
+
+        private sealed record RecipeDuration(
+            int Duration
+        );
+
         internal RecipesCatalogR(string file)
         {
             RecipesCatalogFile? recipesCatalogFile;
@@ -418,6 +426,8 @@ public sealed class Catalog
             }
 
             Debug.Assert(recipesCatalogFile is not null);
+
+            ApplyDurations(recipesCatalogFile.Crafting, Path.Combine(Path.GetDirectoryName(file) ?? "", "recipeDurations.json"));
 
             Crafting = ImmutableCollectionsMarshal.AsImmutableArray(recipesCatalogFile.Crafting);
             Smelting = ImmutableCollectionsMarshal.AsImmutableArray(recipesCatalogFile.Smelting);
@@ -448,6 +458,48 @@ public sealed class Catalog
             foreach (SmeltingRecipe smeltingRecipe in Smelting)
             {
                 smeltingRecipesById[smeltingRecipe.Id] = smeltingRecipe;
+            }
+        }
+
+        private static void ApplyDurations(CraftingRecipe[] crafting, string file)
+        {
+            if (!File.Exists(file))
+            {
+                return;
+            }
+
+            RecipeDurationsFile? durationsFile;
+            using (var stream = File.OpenRead(file))
+            {
+                durationsFile = Json.Deserialize<RecipeDurationsFile>(stream);
+            }
+
+            if (durationsFile?.Crafting is null)
+            {
+                return;
+            }
+
+            HashSet<string> unused = [.. durationsFile.Crafting.Keys];
+            for (int index = 0; index < crafting.Length; index++)
+            {
+                CraftingRecipe recipe = crafting[index];
+                if (!durationsFile.Crafting.TryGetValue(recipe.Id, out RecipeDuration? duration))
+                {
+                    continue;
+                }
+
+                if (duration.Duration < 1)
+                {
+                    throw new StaticDataException($"Crafting recipe {recipe.Id} has duration {duration.Duration}");
+                }
+
+                crafting[index] = recipe with { Duration = duration.Duration };
+                unused.Remove(recipe.Id);
+            }
+
+            if (unused.Count > 0)
+            {
+                throw new StaticDataException($"Duration given for unknown crafting recipe {unused.First()}");
             }
         }
 
