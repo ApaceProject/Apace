@@ -58,6 +58,11 @@ RARITY_SECONDS = {
     "LEGENDARY": 3600,
 }
 
+# seconds per round where the rarity gives a time that makes no sense, keyed by output item name
+CRAFTING_SECONDS = {
+    "redstone_torch": (120, "a stick and one redstone, same as uncommon"),
+}
+
 # seconds per piece of the tool's material
 TOOL_UNIT_SECONDS = {
     "wooden": 20,
@@ -121,6 +126,9 @@ def main():
         elif name in WIKI:
             seconds, basis = WIKI[name]
             source = "wiki"
+        elif name in CRAFTING_SECONDS:
+            seconds, basis = CRAFTING_SECONDS[name]
+            source = "guess"
         elif tool:
             pieces = sum(
                 ingredient["count"]
