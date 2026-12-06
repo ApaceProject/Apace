@@ -39,6 +39,8 @@ internal sealed class ChallengesController : ControllerBase
     internal const string CommonAdventureCrystalId = "4f16a053-4929-263a-c91a-29663e29df76";
     internal const string ActiveSeasonId = "season_17";
     internal static readonly TimeSpan SeasonLength = TimeSpan.FromDays(14);
+
+    internal const string TutorialChallengeId = "89bfc1fd-88a8-49aa-a9ed-bbb9bc0d2715";
     private const string FinalSeasonChallengeReferenceId = "1e4899f5-039e-48f0-a1cc-bd1bda871e96";
     internal const string DefaultActiveSeasonChallengeId = "f0532069-a70a-4a01-8611-f770bb46d9cd";
 
@@ -214,6 +216,7 @@ internal sealed class ChallengesController : ControllerBase
 
         Dictionary<string, object> challenges = BuildSeasonChallenges(seasonEndTime, dailyEndTime, progress, activeSeasonChallengeId);
         AddDailyLoginChallenges(challenges, dailyEndTime, tokenClaims, now);
+        AddTutorialChallenge(challenges, dailyEndTime, tokenClaims);
         for (int index = 0; index < dailyChallenges.Length; index++)
         {
             DailyChallengeDefinition challenge = dailyChallenges[index];
@@ -348,6 +351,47 @@ internal sealed class ChallengesController : ControllerBase
             { "activeSeasonId", ActiveSeasonId },
         }));
         return TypedResults.Content(resp, "application/json");
+    }
+
+    internal static bool ShowsTutorialChallenge(TokenClaims tokenClaims)
+        => tokenClaims.OobeVersion > 0 &&
+            !tokenClaims.OobeSkipped &&
+            !tokenClaims.OobeChallengeClaimed &&
+            (!tokenClaims.OobeRedeemed.Contains(ClientTokenTypes.OobeComplete) || TutorialChallengeComplete(tokenClaims));
+
+    internal static bool TutorialChallengeComplete(TokenClaims tokenClaims)
+        => tokenClaims.OobeRedeemed.Contains(ClientTokenTypes.OobeInAr);
+
+    internal static Rewards TutorialChallengeRewards()
+        => new(0, 50, null, [], [], [], [], []);
+
+    private static void AddTutorialChallenge(Dictionary<string, object> challenges, string endTimeUtc, TokenClaims tokenClaims)
+    {
+        if (!ShowsTutorialChallenge(tokenClaims))
+        {
+            return;
+        }
+
+        bool complete = TutorialChallengeComplete(tokenClaims);
+        challenges[TutorialChallengeId] = new ChallengeRecord(
+            TutorialChallengeId,
+            null,
+            TutorialChallengeId,
+            "PersonalContinuous",
+            "Regular",
+            "oobe",
+            "Common",
+            0,
+            endTimeUtc,
+            complete ? "Completed" : "Active",
+            complete,
+            complete ? 100 : 0,
+            complete ? 1 : 0,
+            1,
+            [],
+            "And",
+            TutorialChallengeRewards(),
+            new object());
     }
 
     private static void AddDailyLoginChallenges(Dictionary<string, object> challenges, string endTimeUtc, TokenClaims tokenClaims, long now)
@@ -650,6 +694,11 @@ internal sealed class ChallengesController : ControllerBase
         if (string.IsNullOrWhiteSpace(challengeId))
         {
             return null;
+        }
+
+        if (challengeId == TutorialChallengeId)
+        {
+            return TutorialChallengeRewards();
         }
 
         if (challengeId == DailyGroupId)
