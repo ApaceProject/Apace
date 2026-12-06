@@ -188,9 +188,9 @@
     },
     "18dce5cd-c429-43d6-83fa-ff8dc3361b0f": {
       "item": "stonebrick:3 x1",
-      "duration": 120,
-      "source": "guess",
-      "basis": "rarity uncommon"
+      "duration": 570,
+      "source": "screenshot",
+      "basis": "wiki screenshot Crafting grid recipe.png (2019-11-08): 30 for 04h 45m, shown as Rare"
     },
     "5f847dd5-f8cd-4172-849d-a6574b456d21": {
       "item": "flint_and_steel:0 x1",
@@ -2594,9 +2594,9 @@
     },
     "a6d72668-8ac4-48f0-9826-91c4d575ec13": {
       "item": "stonebrick:3 x1",
-      "duration": 120,
-      "source": "guess",
-      "basis": "rarity uncommon"
+      "duration": 570,
+      "source": "screenshot",
+      "basis": "wiki screenshot Crafting grid recipe.png (2019-11-08): 30 for 04h 45m, shown as Rare"
     },
     "fe2d3087-73d9-4c91-9afd-df25685f6773": {
       "item": "fence:2 x3",
@@ -2837,6 +2837,488 @@
       "duration": 30,
       "source": "guess",
       "basis": "rarity common"
+    }
+  },
+  "smelting": {
+    "b3f5a773-47f2-4566-b569-43b536fab0ca": {
+      "item": "sandstone:3",
+      "from": "sandstone:0",
+      "heatRequired": 3750,
+      "secondsOnCoal": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "acf4bce9-7700-e9cd-e4ce-7b68fad6c8ba": {
+      "item": "dye:2",
+      "from": "cactus:0",
+      "heatRequired": 3750,
+      "secondsOnCoal": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "e9c73e98-4a0d-cef9-c2d6-eae046b04712": {
+      "item": "stone:0",
+      "from": "cobblestone:0",
+      "heatRequired": 15000,
+      "secondsOnCoal": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "4cf90212-9c97-42bf-8c21-8ca34a4eec79": {
+      "item": "iron_ingot:0",
+      "from": "iron_ore:0",
+      "heatRequired": 75000,
+      "secondsOnCoal": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "9440b6c6-c10d-b2de-a7c0-d0a2e1bb81cc": {
+      "item": "stonebrick:2",
+      "from": "stonebrick:0",
+      "heatRequired": 15000,
+      "secondsOnCoal": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "c807304e-903b-fea9-5615-c9ae367c1343": {
+      "item": "glass:0",
+      "from": "sand:0",
+      "heatRequired": 3750,
+      "secondsOnCoal": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "6f946ee0-a235-4f51-ac59-780ef9a2bc0f": {
+      "item": "gold_ingot:0",
+      "from": "gold_ore:0",
+      "heatRequired": 75000,
+      "secondsOnCoal": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "297a26e1-fca8-866d-2f39-5c78482e5c37": {
+      "item": "iron_nugget:0",
+      "from": "iron_axe:0",
+      "heatRequired": 7500,
+      "secondsOnCoal": 60,
+      "source": "guess",
+      "basis": "worn tool to one nugget, a ninth of an ingot"
+    },
+    "d53f1ba8-ebf1-96c9-c931-a0dfca1cacfd": {
+      "item": "gold_nugget:0",
+      "from": "golden_axe:0",
+      "heatRequired": 7500,
+      "secondsOnCoal": 60,
+      "source": "guess",
+      "basis": "worn tool to one nugget, a ninth of an ingot"
+    },
+    "6e550b7e-63bf-10b6-62bd-d0fe9120b689": {
+      "item": "gold_nugget:0",
+      "from": "golden_shovel:0",
+      "heatRequired": 7500,
+      "secondsOnCoal": 60,
+      "source": "guess",
+      "basis": "worn tool to one nugget, a ninth of an ingot"
+    },
+    "cbbf7469-e956-4a79-733e-2bbd1409b5b2": {
+      "item": "gold_nugget:0",
+      "from": "golden_pickaxe:0",
+      "heatRequired": 7500,
+      "secondsOnCoal": 60,
+      "source": "guess",
+      "basis": "worn tool to one nugget, a ninth of an ingot"
+    },
+    "7c34d41e-d609-c270-57be-16b9dc7213a2": {
+      "item": "gold_nugget:0",
+      "from": "golden_sword:0",
+      "heatRequired": 7500,
+      "secondsOnCoal": 60,
+      "source": "guess",
+      "basis": "worn tool to one nugget, a ninth of an ingot"
+    },
+    "7cbd2d48-7309-4118-a0b8-fc76ab50ad2e": {
+      "item": "iron_nugget:0",
+      "from": "iron_sword:0",
+      "heatRequired": 7500,
+      "secondsOnCoal": 60,
+      "source": "guess",
+      "basis": "worn tool to one nugget, a ninth of an ingot"
+    },
+    "cc9d4eea-a1ac-5bfb-02ed-ac0fd39d88dc": {
+      "item": "iron_nugget:0",
+      "from": "iron_pickaxe:0",
+      "heatRequired": 7500,
+      "secondsOnCoal": 60,
+      "source": "guess",
+      "basis": "worn tool to one nugget, a ninth of an ingot"
+    },
+    "c1e0e301-ec65-1c08-5e2a-c908760f4199": {
+      "item": "iron_nugget:0",
+      "from": "iron_shovel:0",
+      "heatRequired": 7500,
+      "secondsOnCoal": 60,
+      "source": "guess",
+      "basis": "worn tool to one nugget, a ninth of an ingot"
+    },
+    "4742f48e-1e3a-333e-5bf2-30b83f3ed493": {
+      "item": "orange_glazed_terracotta:0",
+      "from": "stained_hardened_clay:1",
+      "heatRequired": 75000,
+      "secondsOnCoal": 600,
+      "source": "guess",
+      "basis": "second firing of terracotta, same as terracotta"
+    },
+    "f055a68f-9064-5068-f4ba-4cc59e5c7b58": {
+      "item": "silver_glazed_terracotta:0",
+      "from": "stained_hardened_clay:8",
+      "heatRequired": 75000,
+      "secondsOnCoal": 600,
+      "source": "guess",
+      "basis": "second firing of terracotta, same as terracotta"
+    },
+    "1b57e478-d116-0e23-80cb-fe866b4604a7": {
+      "item": "purple_glazed_terracotta:0",
+      "from": "stained_hardened_clay:10",
+      "heatRequired": 75000,
+      "secondsOnCoal": 600,
+      "source": "guess",
+      "basis": "second firing of terracotta, same as terracotta"
+    },
+    "4af3ac90-102d-46f0-0fb1-98c514203d93": {
+      "item": "lime_glazed_terracotta:0",
+      "from": "stained_hardened_clay:5",
+      "heatRequired": 75000,
+      "secondsOnCoal": 600,
+      "source": "guess",
+      "basis": "second firing of terracotta, same as terracotta"
+    },
+    "677a30ef-a887-0385-a2b5-05b9d7788c56": {
+      "item": "pink_glazed_terracotta:0",
+      "from": "stained_hardened_clay:6",
+      "heatRequired": 75000,
+      "secondsOnCoal": 600,
+      "source": "guess",
+      "basis": "second firing of terracotta, same as terracotta"
+    },
+    "8a526e65-7b43-05d2-1fbe-97948418662e": {
+      "item": "hardened_clay:0",
+      "from": "clay:0",
+      "heatRequired": 75000,
+      "secondsOnCoal": 600,
+      "source": "guess",
+      "basis": "rarity rare"
+    },
+    "decba3c5-3488-4fd5-0605-2757209eeff6": {
+      "item": "yellow_glazed_terracotta:0",
+      "from": "stained_hardened_clay:4",
+      "heatRequired": 75000,
+      "secondsOnCoal": 600,
+      "source": "guess",
+      "basis": "second firing of terracotta, same as terracotta"
+    },
+    "9c69d040-63d3-889d-8d6d-70e8476c0e76": {
+      "item": "red_glazed_terracotta:0",
+      "from": "stained_hardened_clay:14",
+      "heatRequired": 75000,
+      "secondsOnCoal": 600,
+      "source": "guess",
+      "basis": "second firing of terracotta, same as terracotta"
+    },
+    "be6742f8-0558-c7b9-c98a-1c3fdc73789a": {
+      "item": "cyan_glazed_terracotta:0",
+      "from": "stained_hardened_clay:9",
+      "heatRequired": 75000,
+      "secondsOnCoal": 600,
+      "source": "guess",
+      "basis": "second firing of terracotta, same as terracotta"
+    },
+    "1d81abae-d2f6-5d65-ccaf-b20782e25f79": {
+      "item": "magenta_glazed_terracotta:0",
+      "from": "stained_hardened_clay:2",
+      "heatRequired": 75000,
+      "secondsOnCoal": 600,
+      "source": "guess",
+      "basis": "second firing of terracotta, same as terracotta"
+    },
+    "36e7c47e-3610-76ce-6d22-d2808d2762b8": {
+      "item": "brown_glazed_terracotta:0",
+      "from": "stained_hardened_clay:12",
+      "heatRequired": 75000,
+      "secondsOnCoal": 600,
+      "source": "guess",
+      "basis": "second firing of terracotta, same as terracotta"
+    },
+    "7347c90f-9ca2-89ae-62bf-8c6d3429c650": {
+      "item": "green_glazed_terracotta:0",
+      "from": "stained_hardened_clay:13",
+      "heatRequired": 75000,
+      "secondsOnCoal": 600,
+      "source": "guess",
+      "basis": "second firing of terracotta, same as terracotta"
+    },
+    "1d986e4e-9cd1-c77a-728f-98bdcfed6c5f": {
+      "item": "white_glazed_terracotta:0",
+      "from": "stained_hardened_clay:0",
+      "heatRequired": 75000,
+      "secondsOnCoal": 600,
+      "source": "guess",
+      "basis": "second firing of terracotta, same as terracotta"
+    },
+    "856d4e11-dcb2-5506-a44c-568da5631a8f": {
+      "item": "gray_glazed_terracotta:0",
+      "from": "stained_hardened_clay:7",
+      "heatRequired": 75000,
+      "secondsOnCoal": 600,
+      "source": "guess",
+      "basis": "second firing of terracotta, same as terracotta"
+    },
+    "8a474722-40af-002b-7352-e56154f27f8b": {
+      "item": "light_blue_glazed_terracotta:0",
+      "from": "stained_hardened_clay:3",
+      "heatRequired": 75000,
+      "secondsOnCoal": 600,
+      "source": "guess",
+      "basis": "second firing of terracotta, same as terracotta"
+    },
+    "1ecd4022-0d07-92b3-edb5-f61012cb710d": {
+      "item": "blue_glazed_terracotta:0",
+      "from": "stained_hardened_clay:11",
+      "heatRequired": 75000,
+      "secondsOnCoal": 600,
+      "source": "guess",
+      "basis": "second firing of terracotta, same as terracotta"
+    },
+    "26561814-04fe-b51d-dcf4-28d3128e5162": {
+      "item": "black_glazed_terracotta:0",
+      "from": "stained_hardened_clay:15",
+      "heatRequired": 75000,
+      "secondsOnCoal": 600,
+      "source": "guess",
+      "basis": "second firing of terracotta, same as terracotta"
+    },
+    "876ee56a-6761-428c-55f4-e0eb7b52c592": {
+      "item": "cooked_chicken:0",
+      "from": "chicken:0",
+      "heatRequired": 3750,
+      "secondsOnCoal": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "c04c46ee-d1b4-b5b2-e97c-c1beb01e046f": {
+      "item": "cooked_rabbit:0",
+      "from": "rabbit:0",
+      "heatRequired": 3750,
+      "secondsOnCoal": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "9b878119-bd3d-dcb8-e89e-4a5a54731dd6": {
+      "item": "muttoncooked:0",
+      "from": "muttonraw:0",
+      "heatRequired": 3750,
+      "secondsOnCoal": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "ea86e115-a238-0e65-5744-6d64029bf05e": {
+      "item": "cooked_porkchop:0",
+      "from": "porkchop:0",
+      "heatRequired": 3750,
+      "secondsOnCoal": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "94109931-2096-264f-efee-42a8b0d317f8": {
+      "item": "cooked_beef:0",
+      "from": "beef:0",
+      "heatRequired": 3750,
+      "secondsOnCoal": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "ffbd4a71-7ca8-f289-f8da-de0930c13d18": {
+      "item": "cooked_salmon:0",
+      "from": "salmon:0",
+      "heatRequired": 3750,
+      "secondsOnCoal": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "df836a04-925a-f0ed-ccc6-6f656632b8c5": {
+      "item": "cooked_fish:0",
+      "from": "fish:0",
+      "heatRequired": 3750,
+      "secondsOnCoal": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "29e7dbfc-e37e-07aa-37c0-158046385281": {
+      "item": "coal:1",
+      "from": "log:2",
+      "heatRequired": 15000,
+      "secondsOnCoal": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "54d16eeb-3ab7-a9eb-5f36-66a087bece72": {
+      "item": "coal:1",
+      "from": "log:0",
+      "heatRequired": 15000,
+      "secondsOnCoal": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "030f29d7-0a28-caad-91be-139ea5faf385": {
+      "item": "coal:1",
+      "from": "log:1",
+      "heatRequired": 15000,
+      "secondsOnCoal": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "de035a24-90d9-99ad-3f61-94a35b4780e8": {
+      "item": "coal:1",
+      "from": "stripped_oak_log:0",
+      "heatRequired": 15000,
+      "secondsOnCoal": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "8083695e-0f0e-5cb6-7f06-07bc0c9ba6c3": {
+      "item": "coal:1",
+      "from": "stripped_birch_log:0",
+      "heatRequired": 15000,
+      "secondsOnCoal": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "ff26c0b8-5fdd-4acb-b87e-ebc884bf1df5": {
+      "item": "coal:1",
+      "from": "log:3",
+      "heatRequired": 15000,
+      "secondsOnCoal": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "0efef97e-3a67-8c93-3c2e-a64c050b637c": {
+      "item": "brick:0",
+      "from": "clay_ball:0",
+      "heatRequired": 15000,
+      "secondsOnCoal": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "bf82dccd-8701-d042-0f77-08660896d3a0": {
+      "item": "diamond:0",
+      "from": "diamond_ore:0",
+      "heatRequired": 450000,
+      "secondsOnCoal": 3600,
+      "source": "wiki",
+      "basis": "minecraft.wiki Earth:Diamond, smelting time before 0.33.0; fuel not given, coal assumed"
+    },
+    "295573d9-5c29-4576-dac2-4ed6a2cc4b9a": {
+      "item": "coal:1",
+      "from": "log2:0",
+      "heatRequired": 15000,
+      "secondsOnCoal": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "cc5d59e5-20f6-5dcb-9659-c037269ecf64": {
+      "item": "baked_potato:0",
+      "from": "potato:0",
+      "heatRequired": 3750,
+      "secondsOnCoal": 30,
+      "source": "guess",
+      "basis": "food, same as the common foods"
+    },
+    "c28faa74-848c-c764-ef44-1df8422965ac": {
+      "item": "coal:1",
+      "from": "stripped_acacia_log:0",
+      "heatRequired": 15000,
+      "secondsOnCoal": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "9f970193-11a4-d82b-b237-57b1a668ec94": {
+      "item": "quartz_block:3",
+      "from": "quartz_block:0",
+      "heatRequired": 75000,
+      "secondsOnCoal": 600,
+      "source": "guess",
+      "basis": "second firing of a finished block, same as rare"
+    },
+    "5c2b5562-dadf-56d3-d725-f85d67967913": {
+      "item": "glass:0",
+      "from": "sand:1",
+      "heatRequired": 3750,
+      "secondsOnCoal": 30,
+      "source": "guess",
+      "basis": "rarity common"
+    },
+    "8a8f8e85-0295-4bed-bd2c-404edb801153": {
+      "item": "red_sandstone:3",
+      "from": "red_sandstone:0",
+      "heatRequired": 15000,
+      "secondsOnCoal": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "4bf14d0d-ad16-a552-dc46-aef86597ae38": {
+      "item": "coal:1",
+      "from": "stripped_dark_oak_log:0",
+      "heatRequired": 15000,
+      "secondsOnCoal": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "05113b06-4e77-5db7-1bd1-56713f6fcadc": {
+      "item": "coal:1",
+      "from": "stripped_spruce_log:0",
+      "heatRequired": 15000,
+      "secondsOnCoal": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "1a07a396-3f23-1be9-7934-dd21aa5ddef2": {
+      "item": "coal:1",
+      "from": "stripped_jungle_log:0",
+      "heatRequired": 15000,
+      "secondsOnCoal": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "65166679-0dfa-35cc-093c-964f22abf91d": {
+      "item": "smooth_stone:0",
+      "from": "stone:0",
+      "heatRequired": 15000,
+      "secondsOnCoal": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
+    },
+    "362b1fc9-3eca-3abe-dec0-ed7f04be81fa": {
+      "item": "gold_nugget:0",
+      "from": "golden_hoe:0",
+      "heatRequired": 7500,
+      "secondsOnCoal": 60,
+      "source": "guess",
+      "basis": "worn tool to one nugget, a ninth of an ingot"
+    },
+    "97aecf70-66d0-b080-8d4f-2bf2b1035dbc": {
+      "item": "iron_nugget:0",
+      "from": "iron_hoe:0",
+      "heatRequired": 7500,
+      "secondsOnCoal": 60,
+      "source": "guess",
+      "basis": "worn tool to one nugget, a ninth of an ingot"
+    },
+    "cfa13140-95a6-61a6-4d3a-c7d9333f43ad": {
+      "item": "coal:1",
+      "from": "log2:1",
+      "heatRequired": 15000,
+      "secondsOnCoal": 120,
+      "source": "guess",
+      "basis": "rarity uncommon"
     }
   }
 }
