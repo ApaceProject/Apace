@@ -378,7 +378,7 @@ internal sealed class ChallengesController : ControllerBase
             TutorialChallengeId,
             null,
             TutorialChallengeId,
-            fields?.Duration ?? "PersonalContinuous",
+            fields?.Duration ?? "OOBE",
             fields?.Type ?? "Regular",
             fields?.Category ?? "oobe",
             fields?.Rarity ?? "Common",

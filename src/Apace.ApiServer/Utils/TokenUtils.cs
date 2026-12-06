@@ -143,6 +143,7 @@ public static class TokenUtils
         }
 
         tokens.RemoveToken(step.Id);
+        RemoveChallengesVisibleTokens(tokens);
         Log.Warning("The tutorial challenges step did not start within {Minutes} minutes, it is dropped", TutorialChallengeStepTimeout.TotalMinutes);
         return true;
     }
@@ -185,6 +186,17 @@ public static class TokenUtils
         return true;
     }
 
+    internal static bool RemoveChallengesVisibleTokens(Tokens tokens)
+    {
+        Tokens.TokenWithId[] visible = [.. tokens.GetTokens().Where(token => token.Token is Tokens.OobeToken { ClientType: ClientTokenTypes.OobeChallengesVisible })];
+        foreach (Tokens.TokenWithId token in visible)
+        {
+            tokens.RemoveToken(token.Id);
+        }
+
+        return visible.Length > 0;
+    }
+
     private static Tokens.TokenWithId[] TutorialChallengeTokens(Tokens tokens)
         => [.. tokens.GetTokens().Where(token => token.Token is Tokens.ChallengeCompletedToken completed && completed.ChallengeId == ChallengesController.TutorialChallengeId)];
 
@@ -199,6 +211,7 @@ public static class TokenUtils
         if (tokenClaims.OobeChallengeClaimed || !stepEnabled)
         {
             tokens.RemoveToken(step.Id);
+            RemoveChallengesVisibleTokens(tokens);
             Log.Information("The tutorial challenges step is dropped ({Reason})", stepEnabled ? "challenge already collected" : "step removed from the tutorial tokens");
             return true;
         }
@@ -549,8 +562,9 @@ public static class TokenUtils
                             .Update("tokenClaims", playerId, tokenClaims);
 
                         Tokens tokens = results.Get<Tokens>("tokens");
-                        if (oobeToken.ClientType == ClientTokenTypes.OobeFakeTappable &&
-                            CompleteTutorialChallengeAfterTappables(tokens, tokenClaims, currentTime / 1000))
+                        if ((oobeToken.ClientType == ClientTokenTypes.OobeFakeTappable &&
+                                CompleteTutorialChallengeAfterTappables(tokens, tokenClaims, currentTime / 1000)) ||
+                            (oobeToken.ClientType == ClientTokenTypes.OobeChallenges && RemoveChallengesVisibleTokens(tokens)))
                         {
                             updateQuery.Update("tokens", playerId, tokens);
                         }

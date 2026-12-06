@@ -33,7 +33,7 @@ public sealed class ActiveSeasonChallengeTests
     }
 
     [Fact]
-    public void TheTutorialChallengeIsListedAsAContinuousChallengeWhileTheTutorialRuns()
+    public void TheTutorialChallengeIsListedAsATutorialChallengeWhileTheTutorialRuns()
     {
         long now = At("2026-12-05T01:00:00Z");
         var progress = new ChallengeProgressVersion();
@@ -46,7 +46,7 @@ public sealed class ActiveSeasonChallengeTests
 
         var claims = new TokenClaims { OobeVersion = 1 };
         JsonNode active = ListWith(claims)[ChallengesController.TutorialChallengeId]!;
-        Assert.Equal("PersonalContinuous", active["duration"]!.GetValue<string>());
+        Assert.Equal("OOBE", active["duration"]!.GetValue<string>());
         Assert.Equal("Active", active["state"]!.GetValue<string>());
 
         claims.OobeChallengeCompletedAtUtc = 1;
@@ -63,11 +63,11 @@ public sealed class ActiveSeasonChallengeTests
         var progress = new ChallengeProgressVersion();
         progress.EnsureDate(now);
         string end = TimeFormatter.FormatTime(progress.GetSeasonEndsAt());
-        var fields = new Apace.StaticData.OobeTokens.TutorialChallengeEntry(Duration: "OOBE", Category: "tutorial", Rarity: "Rare");
+        var fields = new Apace.StaticData.OobeTokens.TutorialChallengeEntry(Duration: "PersonalContinuous", Category: "tutorial", Rarity: "Rare");
 
         JsonNode record = JsonNode.Parse(Json.Serialize(ChallengesController.BuildChallengeListing(PlayerId, progress, new TokenClaims { OobeVersion = 1 }, now, end, end, fields).Challenges))![ChallengesController.TutorialChallengeId]!;
 
-        Assert.Equal("OOBE", record["duration"]!.GetValue<string>());
+        Assert.Equal("PersonalContinuous", record["duration"]!.GetValue<string>());
         Assert.Equal("tutorial", record["category"]!.GetValue<string>());
         Assert.Equal("Rare", record["rarity"]!.GetValue<string>());
         Assert.Equal("Regular", record["type"]!.GetValue<string>());
