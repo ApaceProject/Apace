@@ -64,10 +64,10 @@ public sealed class WorkshopBoostTests : IDisposable
     [Fact]
     public void TimeRunsAtTheWindowsSpeedAndTheInverseFindsTheSameMoment()
     {
-        SpeedWindow[] windows = [new(Start + 10_000, Start + 20_000, 200)];
+        SpeedWindow[] windows = [new(Start + 10_000, WorkshopSpeed.UntilJobEnds, 200)];
 
-        Assert.Equal(40_000, WorkshopSpeed.EffectiveElapsed(Start, Start + 30_000, windows));
-        Assert.Equal(Start + 30_000, WorkshopSpeed.RealTime(Start, 40_000, windows));
+        Assert.Equal(50_000, WorkshopSpeed.EffectiveElapsed(Start, Start + 30_000, windows));
+        Assert.Equal(Start + 25_000, WorkshopSpeed.RealTime(Start, 40_000, windows));
         Assert.Equal(Start + 12_500, WorkshopSpeed.RealTime(Start, 15_000, windows));
         Assert.Equal(Start + 5_000, WorkshopSpeed.RealTime(Start, 5_000, windows));
     }
@@ -112,7 +112,7 @@ public sealed class WorkshopBoostTests : IDisposable
     }
 
     [Fact]
-    public void AJobStartedWithABoostRunsFasterUntilTheBoostEnds()
+    public void AJobStartedWithABoostRunsFasterUntilItEnds()
     {
         Catalog catalog = Load();
         var boosts = new Boosts();
@@ -121,7 +121,7 @@ public sealed class WorkshopBoostTests : IDisposable
         SpeedWindow[] windows = WorkshopSpeed.ForActiveBoosts(boosts, Start, catalog.ItemsCatalog, BoostEffectType.CRAFTING);
         CraftingCalculator.State state = CraftingCalculator.CalculateState(Start + 20_000, CraftingJob(windows), catalog);
 
-        Assert.Equal([new SpeedWindow(Start, Start + 40_000, 200)], windows);
+        Assert.Equal([new SpeedWindow(Start, WorkshopSpeed.UntilJobEnds, 200)], windows);
         Assert.Empty(WorkshopSpeed.ForActiveBoosts(boosts, Start, catalog.ItemsCatalog, BoostEffectType.SMELTING));
         Assert.Equal(4, state.CompletedRounds);
         Assert.Equal(Start + 25_000, state.NextCompletionTime);
@@ -133,13 +133,31 @@ public sealed class WorkshopBoostTests : IDisposable
     {
         Catalog catalog = Load();
         CraftingSlots slots = CraftingSlotsWith(CraftingJob());
-        SpeedWindow[] added = WorkshopSpeed.ForBoost(catalog.ItemsCatalog.GetItem(CraftingBoost1)!, Start + 10_000, Start + 30_000, BoostEffectType.CRAFTING);
+        SpeedWindow[] added = WorkshopSpeed.ForBoost(catalog.ItemsCatalog.GetItem(CraftingBoost1)!, Start + 10_000, WorkshopSpeed.UntilJobEnds, BoostEffectType.CRAFTING);
 
         Assert.True(WorkshopSpeed.AddToRunningJobs(slots, added, Start + 10_000, catalog));
         CraftingCalculator.State state = CraftingCalculator.CalculateState(Start + 30_000, slots.Slots[0].ActiveJob!, catalog);
 
         Assert.Equal(4, state.CompletedRounds);
-        Assert.Equal(Start + 70_000, state.TotalCompletionTime);
+        Assert.Equal(Start + 56_667, state.TotalCompletionTime);
+    }
+
+    [Fact]
+    public void AWindowSavedWithAnEndTimeStillLastsUntilTheJobEnds()
+    {
+        SpeedWindow[] windows = [new(Start, Start + 10_000, 200)];
+
+        Assert.Equal(Start + 40_000, WorkshopSpeed.RealTime(Start, 80_000, windows));
+    }
+
+    [Fact]
+    public void AnExpiredBoostDoesNotSpeedUpANewJob()
+    {
+        Catalog catalog = Load();
+        var boosts = new Boosts();
+        boosts.ActiveBoosts[0] = new Boosts.ActiveBoost("instance", CraftingBoost3, Start - 3_600_000, 3_600_000);
+
+        Assert.Empty(WorkshopSpeed.ForActiveBoosts(boosts, Start, catalog.ItemsCatalog, BoostEffectType.CRAFTING));
     }
 
     [Fact]
@@ -147,54 +165,26 @@ public sealed class WorkshopBoostTests : IDisposable
     {
         Catalog catalog = Load();
         CraftingSlots slots = CraftingSlotsWith(CraftingJob());
-        SpeedWindow[] added = WorkshopSpeed.ForBoost(catalog.ItemsCatalog.GetItem(CraftingBoost1)!, Start + 90_000, Start + 990_000, BoostEffectType.CRAFTING);
+        SpeedWindow[] added = WorkshopSpeed.ForBoost(catalog.ItemsCatalog.GetItem(CraftingBoost1)!, Start + 90_000, WorkshopSpeed.UntilJobEnds, BoostEffectType.CRAFTING);
 
         Assert.False(WorkshopSpeed.AddToRunningJobs(slots, added, Start + 90_000, catalog));
         Assert.Null(slots.Slots[0].ActiveJob!.SpeedWindows);
     }
 
     [Fact]
-    public void ABoostRemovedEarlyStopsSpeedingUpTheJob()
+    public void OverlappingLevelsUseTheFastest()
     {
-        Catalog catalog = Load();
-        CraftingSlots slots = CraftingSlotsWith(CraftingJob([new(Start, Start + 60_000, 200)]));
+        SpeedWindow[] windows = [new(Start, WorkshopSpeed.UntilJobEnds, 150), new(Start + 10_000, WorkshopSpeed.UntilJobEnds, 200)];
 
-        Assert.True(WorkshopSpeed.CutRunningJobs(slots, [new SpeedWindow(Start - 1_000, Start + 60_000, 200)], Start + 20_000));
-        CraftingCalculator.State state = CraftingCalculator.CalculateState(Start + 30_000, slots.Slots[0].ActiveJob!, catalog);
-
-        Assert.Equal([new SpeedWindow(Start, Start + 20_000, 200)], slots.Slots[0].ActiveJob!.SpeedWindows!);
-        Assert.Equal(5, state.CompletedRounds);
-        Assert.Equal(Start + 60_000, state.TotalCompletionTime);
-    }
-
-    [Fact]
-    public void RemovingOnePotionLeavesTheOtherCopyOfIt()
-    {
-        CraftingSlots slots = CraftingSlotsWith(CraftingJob([new(Start, Start + 900_000, 150), new(Start + 5_000, Start + 905_000, 150)]));
-
-        Assert.True(WorkshopSpeed.CutRunningJobs(slots, [new SpeedWindow(Start, Start + 900_000, 150)], Start + 10_000));
-
-        Assert.Equal([new SpeedWindow(Start, Start + 10_000, 150), new SpeedWindow(Start + 5_000, Start + 905_000, 150)], slots.Slots[0].ActiveJob!.SpeedWindows!);
-    }
-
-    [Fact]
-    public void OverlappingLevelsUseTheFastestAndRemovingItLeavesTheSlowerOne()
-    {
-        SpeedWindow[] windows = [new(Start, Start + 60_000, 150), new(Start + 10_000, Start + 20_000, 200)];
-
-        Assert.Equal(50_000, WorkshopSpeed.EffectiveElapsed(Start, Start + 30_000, windows));
-
-        CraftingSlots slots = CraftingSlotsWith(CraftingJob(windows));
-        Assert.True(WorkshopSpeed.CutRunningJobs(slots, [new SpeedWindow(Start + 10_000, Start + 20_000, 200)], Start + 15_000));
-
-        Assert.Equal(47_500, WorkshopSpeed.EffectiveElapsed(Start, Start + 30_000, slots.Slots[0].ActiveJob!.SpeedWindows));
+        Assert.Equal(55_000, WorkshopSpeed.EffectiveElapsed(Start, Start + 30_000, windows));
+        Assert.Equal(Start + 42_500, WorkshopSpeed.RealTime(Start, 80_000, windows));
     }
 
     [Fact]
     public void SmeltingWithABoostBurnsTheSameFuelFaster()
     {
         Catalog catalog = Load();
-        SpeedWindow[] windows = [new(Start, Start + 100_000, 200)];
+        SpeedWindow[] windows = [new(Start, WorkshopSpeed.UntilJobEnds, 200)];
 
         SmeltingCalculator.State plain = SmeltingCalculator.CalculateState(Start + 11_000, SmeltingJob(), null, catalog);
         SmeltingCalculator.State boosted = SmeltingCalculator.CalculateState(Start + 11_000, SmeltingJob(windows), null, catalog);
@@ -206,7 +196,7 @@ public sealed class WorkshopBoostTests : IDisposable
         Assert.Equal(Start + 12_500, boosted.NextCompletionTime);
         Assert.Equal(Start + 25_000, boosted.TotalCompletionTime);
         Assert.Equal(Start, boosted.BurnStartTime);
-        Assert.Equal(Start + 200_000, boosted.BurnEndTime);
+        Assert.Equal(Start + 150_000, boosted.BurnEndTime);
 
         SmeltingCalculator.State done = SmeltingCalculator.CalculateState(Start + 26_000, SmeltingJob(windows), null, catalog);
         Assert.True(done.Completed);

@@ -411,14 +411,12 @@ internal sealed class BoostsController : ApaceControllerBase
                         updateQuery.Update("profile", playerId, profile);
                     }
 
-                    Boosts.ActiveBoost activatedBoost = boosts.ActiveBoosts[newIndex]!;
-                    long boostEndTime = activatedBoost.StartTime + activatedBoost.Duration;
-                    if (WorkshopSpeed.AddToRunningJobs(craftingSlots, WorkshopSpeed.ForBoost(item, requestStartedOn, boostEndTime, BoostEffectType.CRAFTING), requestStartedOn, catalog))
+                    if (WorkshopSpeed.AddToRunningJobs(craftingSlots, WorkshopSpeed.ForBoost(item, requestStartedOn, WorkshopSpeed.UntilJobEnds, BoostEffectType.CRAFTING), requestStartedOn, catalog))
                     {
                         updateQuery.Update("crafting", playerId, craftingSlots);
                     }
 
-                    if (WorkshopSpeed.AddToRunningJobs(smeltingSlots, WorkshopSpeed.ForBoost(item, requestStartedOn, boostEndTime, BoostEffectType.SMELTING), requestStartedOn, catalog))
+                    if (WorkshopSpeed.AddToRunningJobs(smeltingSlots, WorkshopSpeed.ForBoost(item, requestStartedOn, WorkshopSpeed.UntilJobEnds, BoostEffectType.SMELTING), requestStartedOn, catalog))
                     {
                         updateQuery.Update("smelting", playerId, smeltingSlots);
                     }
@@ -453,14 +451,10 @@ internal sealed class BoostsController : ApaceControllerBase
             EarthDB.Results results = await new EarthDB.Query(true)
                 .Get("boosts", playerId, typeof(Boosts))
                 .Get("profile", playerId, typeof(Profile))
-                .Get("crafting", playerId, typeof(CraftingSlots))
-                .Get("smelting", playerId, typeof(SmeltingSlots))
                 .Then(results1 =>
                 {
                     Boosts boosts = results1.Get<Boosts>("boosts");
                     Profile profile = results1.Get<Profile>("profile");
-                    CraftingSlots craftingSlots = results1.Get<CraftingSlots>("crafting");
-                    SmeltingSlots smeltingSlots = results1.Get<SmeltingSlots>("smelting");
                     bool profileChanged = false;
 
                     if (PruneBoostsAndUpdateProfile(boosts, profile, requestStartedOn, catalog.ItemsCatalog))
@@ -523,20 +517,6 @@ internal sealed class BoostsController : ApaceControllerBase
                     if (profileChanged)
                     {
                         updateQuery.Update("profile", playerId, profile);
-                    }
-
-                    if (activeBoost is not null && item is not null)
-                    {
-                        long boostEndTime = activeBoost.StartTime + activeBoost.Duration;
-                        if (WorkshopSpeed.CutRunningJobs(craftingSlots, WorkshopSpeed.ForBoost(item, activeBoost.StartTime, boostEndTime, BoostEffectType.CRAFTING), requestStartedOn))
-                        {
-                            updateQuery.Update("crafting", playerId, craftingSlots);
-                        }
-
-                        if (WorkshopSpeed.CutRunningJobs(smeltingSlots, WorkshopSpeed.ForBoost(item, activeBoost.StartTime, boostEndTime, BoostEffectType.SMELTING), requestStartedOn))
-                        {
-                            updateQuery.Update("smelting", playerId, smeltingSlots);
-                        }
                     }
 
                     return updateQuery;

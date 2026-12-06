@@ -11,6 +11,8 @@ public static class WorkshopSpeed
 {
     private const int NormalSpeed = 100;
 
+    public const long UntilJobEnds = long.MaxValue;
+
     public static long EffectiveElapsed(long startTime, long time, SpeedWindow[]? windows)
     {
         if (windows is not { Length: > 0 } || time <= startTime)
@@ -22,7 +24,7 @@ public static class WorkshopSpeed
         long total = 0;
         for (int index = 0; index + 1 < points.Length; index++)
         {
-            total += (points[index + 1] - points[index]) * SpeedAt(points[index], points[index + 1], windows);
+            total += (points[index + 1] - points[index]) * SpeedAt(points[index], windows);
         }
 
         return total / NormalSpeed;
@@ -40,7 +42,7 @@ public static class WorkshopSpeed
         long[] points = BreakPoints(startTime, windows, null);
         for (int index = 0; index + 1 < points.Length; index++)
         {
-            int speed = SpeedAt(points[index], points[index + 1], windows);
+            int speed = SpeedAt(points[index], windows);
             long amount = (points[index + 1] - points[index]) * speed;
             if (total + amount >= target)
             {
@@ -50,7 +52,8 @@ public static class WorkshopSpeed
             total += amount;
         }
 
-        return points[^1] + CeilDiv(target - total, NormalSpeed);
+        int tailSpeed = SpeedAt(points[^1], windows);
+        return points[^1] + CeilDiv(target - total, tailSpeed);
     }
 
     public static long ToRealTime(long startTime, long effectiveTime, SpeedWindow[]? windows)
@@ -67,9 +70,9 @@ public static class WorkshopSpeed
             }
 
             Catalog.ItemsCatalogR.Item? item = itemsCatalog.GetItem(activeBoost.ItemId);
-            if (item is not null)
+            if (item is not null && activeBoost.StartTime + activeBoost.Duration > currentTime)
             {
-                windows.AddRange(ForBoost(item, currentTime, activeBoost.StartTime + activeBoost.Duration, effectType));
+                windows.AddRange(ForBoost(item, currentTime, UntilJobEnds, effectType));
             }
         }
 
@@ -118,80 +121,13 @@ public static class WorkshopSpeed
         return changed;
     }
 
-    public static bool CutRunningJobs(CraftingSlots craftingSlots, SpeedWindow[] removed, long cutTime)
-    {
-        bool changed = false;
-        foreach (CraftingSlot slot in craftingSlots.Slots)
-        {
-            if (slot.ActiveJob is not { } activeJob)
-            {
-                continue;
-            }
-
-            SpeedWindow[]? windows = activeJob.SpeedWindows;
-            foreach (SpeedWindow window in removed)
-            {
-                windows = Cut(windows, window, cutTime) ?? windows;
-            }
-
-            if (windows != activeJob.SpeedWindows)
-            {
-                slot.ActiveJob = activeJob with { SpeedWindows = windows };
-                changed = true;
-            }
-        }
-
-        return changed;
-    }
-
-    public static bool CutRunningJobs(SmeltingSlots smeltingSlots, SpeedWindow[] removed, long cutTime)
-    {
-        bool changed = false;
-        foreach (SmeltingSlot slot in smeltingSlots.Slots)
-        {
-            if (slot.ActiveJob is not { } activeJob)
-            {
-                continue;
-            }
-
-            SpeedWindow[]? windows = activeJob.SpeedWindows;
-            foreach (SpeedWindow window in removed)
-            {
-                windows = Cut(windows, window, cutTime) ?? windows;
-            }
-
-            if (windows != activeJob.SpeedWindows)
-            {
-                slot.ActiveJob = activeJob with { SpeedWindows = windows };
-                changed = true;
-            }
-        }
-
-        return changed;
-    }
-
     public static SpeedWindow[] Add(SpeedWindow[]? windows, SpeedWindow[] added)
         => [.. windows ?? [], .. added];
-
-    private static SpeedWindow[]? Cut(SpeedWindow[]? windows, SpeedWindow removed, long cutTime)
-    {
-        if (windows is not { Length: > 0 } || !windows.Any(window => Matches(window, removed, cutTime)))
-        {
-            return null;
-        }
-
-        return [.. windows
-            .Where(window => !Matches(window, removed, cutTime) || window.StartTime < cutTime)
-            .Select(window => Matches(window, removed, cutTime) ? window with { EndTime = cutTime } : window)];
-    }
-
-    private static bool Matches(SpeedWindow window, SpeedWindow removed, long cutTime)
-        => window.EndTime == removed.EndTime && window.SpeedPercent == removed.SpeedPercent && window.EndTime > cutTime;
 
     private static long[] BreakPoints(long startTime, SpeedWindow[] windows, long? endTime)
     {
         SortedSet<long> points = [startTime];
-        foreach (long point in windows.SelectMany(window => new[] { window.StartTime, window.EndTime }))
+        foreach (long point in windows.Select(window => window.StartTime))
         {
             if (point > startTime && (endTime is null || point < endTime))
             {
@@ -207,12 +143,12 @@ public static class WorkshopSpeed
         return [.. points];
     }
 
-    private static int SpeedAt(long from, long to, SpeedWindow[] windows)
+    private static int SpeedAt(long from, SpeedWindow[] windows)
     {
         int speed = NormalSpeed;
         foreach (SpeedWindow window in windows)
         {
-            if (window.StartTime <= from && window.EndTime >= to && window.SpeedPercent > speed)
+            if (window.StartTime <= from && window.SpeedPercent > speed)
             {
                 speed = window.SpeedPercent;
             }
