@@ -177,14 +177,22 @@ public sealed class Tokens
         public string InstanceId { get; init; }
         public Rewards Rewards { get; init; }
         public bool Delivered { get; init; }
+        public BackpackItem[] Backpack { get; init; }
 
-        public AdventureRewardToken(string instanceId, Rewards rewards, bool delivered = false)
+        public AdventureRewardToken(string instanceId, Rewards rewards, bool delivered = false, BackpackItem[]? backpack = null)
             : base(TypeE.ADVENTURE_REWARD)
         {
             InstanceId = instanceId;
             Rewards = rewards;
             Delivered = delivered;
+            Backpack = backpack ?? [];
         }
+
+        public sealed record BackpackItem(
+            string ItemId,
+            int Count,
+            string? InstanceId
+        );
     }
 
     public sealed class OobeToken : Token

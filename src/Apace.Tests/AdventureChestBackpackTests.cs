@@ -42,7 +42,7 @@ public sealed class AdventureChestBackpackTests : IDisposable
     }
 
     [Fact]
-    public async Task ChestLootGoesStraightIntoTheOpenBackpack()
+    public async Task ChestLootIsGrantedAtOnceButEntersTheBackpackOnRedeem()
     {
         await SeedAsync(PlayerId, (Cookie, 5));
         _backpacks.Open(_instanceId, PlayerId, new Hotbar());
@@ -52,14 +52,23 @@ public sealed class AdventureChestBackpackTests : IDisposable
         Inventory inventory = await GetInventoryAsync(PlayerId);
         Assert.Equal(7, inventory.GetItemCount(Cookie));
         NonStackableItemInstance axe = Assert.Single(inventory.GetItemInstances(WoodenAxe));
-        Inventory backpack = _backpacks.GetContents(_instanceId, PlayerId, inventory)!;
-        Assert.Equal(2, backpack.GetItemCount(Cookie));
-        Assert.Equal([axe.InstanceId], backpack.GetItemInstances(WoodenAxe).Select(instance => instance.InstanceId));
+        AssertEmpty(_backpacks.GetContents(_instanceId, PlayerId, inventory)!);
 
-        var (_, token) = Assert.Single(await GetAdventureTokensAsync(PlayerId));
+        var (tokenId, token) = Assert.Single(await GetAdventureTokensAsync(PlayerId));
         Assert.True(token.Delivered);
         Assert.Equal(_instanceId, token.InstanceId);
         Assert.Equal(new Dictionary<string, int?> { [Cookie] = 2, [WoodenAxe] = 1 }, token.Rewards.Items);
+        Assert.Equal(
+            [new Tokens.AdventureRewardToken.BackpackItem(Cookie, 2, null), new Tokens.AdventureRewardToken.BackpackItem(WoodenAxe, 1, axe.InstanceId)],
+            token.Backpack);
+
+        Assert.NotNull(await RedeemAsync(PlayerId, tokenId));
+
+        inventory = await GetInventoryAsync(PlayerId);
+        Assert.Equal(7, inventory.GetItemCount(Cookie));
+        Inventory backpack = _backpacks.GetContents(_instanceId, PlayerId, inventory)!;
+        Assert.Equal(2, backpack.GetItemCount(Cookie));
+        Assert.Equal([axe.InstanceId], backpack.GetItemInstances(WoodenAxe).Select(instance => instance.InstanceId));
     }
 
     [Fact]
@@ -69,16 +78,18 @@ public sealed class AdventureChestBackpackTests : IDisposable
         await BreakChestAsync([PlayerId]);
         string tokenId = Assert.Single(await GetAdventureTokensAsync(PlayerId)).Id;
 
-        await RedeemAsync(PlayerId, tokenId);
+        Assert.NotNull(await RedeemAsync(PlayerId, tokenId));
+        Assert.Null(await RedeemAsync(PlayerId, tokenId));
 
         Inventory inventory = await GetInventoryAsync(PlayerId);
         Assert.Equal(2, inventory.GetItemCount(Cookie));
         Assert.Single(inventory.GetItemInstances(WoodenAxe));
+        Assert.Equal(2, _backpacks.GetContents(_instanceId, PlayerId, inventory)!.GetItemCount(Cookie));
         Assert.Empty(await GetAdventureTokensAsync(PlayerId));
     }
 
     [Fact]
-    public async Task ASecondChestDeliversOnlyItsOwnLoot()
+    public async Task TwoChestsBeforeOneRedeemPutBothIntoTheBackpack()
     {
         _backpacks.Open(_instanceId, PlayerId, new Hotbar());
 
@@ -87,14 +98,57 @@ public sealed class AdventureChestBackpackTests : IDisposable
 
         Inventory inventory = await GetInventoryAsync(PlayerId);
         Assert.Equal(4, inventory.GetItemCount(Cookie));
-        Assert.Equal(2, inventory.GetItemInstances(WoodenAxe).Length);
-        Assert.Equal(4, _backpacks.GetContents(_instanceId, PlayerId, inventory)!.GetItemCount(Cookie));
+        string[] axes = [.. inventory.GetItemInstances(WoodenAxe).Select(instance => instance.InstanceId)];
+        Assert.Equal(2, axes.Length);
+        AssertEmpty(_backpacks.GetContents(_instanceId, PlayerId, inventory)!);
         var (tokenId, token) = Assert.Single(await GetAdventureTokensAsync(PlayerId));
         Assert.Equal(new Dictionary<string, int?> { [Cookie] = 4, [WoodenAxe] = 2 }, token.Rewards.Items);
+        Assert.Equal(4, token.Backpack.Length);
 
         await RedeemAsync(PlayerId, tokenId);
 
-        Assert.Equal(4, (await GetInventoryAsync(PlayerId)).GetItemCount(Cookie));
+        inventory = await GetInventoryAsync(PlayerId);
+        Assert.Equal(4, inventory.GetItemCount(Cookie));
+        Inventory backpack = _backpacks.GetContents(_instanceId, PlayerId, inventory)!;
+        Assert.Equal(4, backpack.GetItemCount(Cookie));
+        Assert.Equal(axes.Order(), backpack.GetItemInstances(WoodenAxe).Select(instance => instance.InstanceId).Order());
+    }
+
+    [Fact]
+    public async Task RedeemingAfterTheAdventureEndedOnlyKeepsTheInventory()
+    {
+        _backpacks.Open(_instanceId, PlayerId, new Hotbar());
+        await BreakChestAsync([PlayerId]);
+        _backpacks.CloseInstance(_instanceId);
+
+        Assert.NotNull(await RedeemAsync(PlayerId, Assert.Single(await GetAdventureTokensAsync(PlayerId)).Id));
+
+        Inventory inventory = await GetInventoryAsync(PlayerId);
+        Assert.Equal(2, inventory.GetItemCount(Cookie));
+        Assert.Single(inventory.GetItemInstances(WoodenAxe));
+        Assert.Null(_backpacks.GetContents(_instanceId, PlayerId, inventory));
+    }
+
+    [Fact]
+    public async Task ADeliveredTokenFromBeforeTheBackpackListRedeemsWithoutAddingAnything()
+    {
+        _backpacks.Open(_instanceId, PlayerId, new Hotbar());
+        await SeedAsync(PlayerId, (Cookie, 2));
+        await new EarthDB.Query(true)
+            .Get("tokens", PlayerId, typeof(Tokens))
+            .Then(results =>
+            {
+                Tokens tokens = results.Get<Tokens>("tokens");
+                tokens.AddToken("old", new Tokens.AdventureRewardToken(_instanceId, new Rewards().AddItem(Cookie, 2).ToDBRewardsModel(), true));
+                return new EarthDB.Query(true).Update("tokens", PlayerId, tokens);
+            })
+            .ExecuteAsync(_earthDB);
+
+        Assert.NotNull(await RedeemAsync(PlayerId, "old"));
+
+        Inventory inventory = await GetInventoryAsync(PlayerId);
+        Assert.Equal(2, inventory.GetItemCount(Cookie));
+        AssertEmpty(_backpacks.GetContents(_instanceId, PlayerId, inventory)!);
     }
 
     [Fact]
@@ -121,12 +175,9 @@ public sealed class AdventureChestBackpackTests : IDisposable
         await SeedAsync(PlayerId, (Cookie, 1));
         _backpacks.Open(_instanceId, PlayerId, new Hotbar());
         await BreakChestAsync([PlayerId]);
+        await RedeemAllAsync(PlayerId);
 
         Inventory lost = await DieAsync(PlayerId, keepBackpack: false);
-        foreach (var (id, _) in await GetAdventureTokensAsync(PlayerId))
-        {
-            await RedeemAsync(PlayerId, id);
-        }
 
         Inventory inventory = await GetInventoryAsync(PlayerId);
         Assert.Equal(1, inventory.GetItemCount(Cookie));
@@ -136,10 +187,29 @@ public sealed class AdventureChestBackpackTests : IDisposable
     }
 
     [Fact]
+    public async Task DyingBeforeTheRedeemKeepsTheChestLootOutOfTheBackpack()
+    {
+        await SeedAsync(PlayerId, (Cookie, 1));
+        _backpacks.Open(_instanceId, PlayerId, new Hotbar());
+        await BreakChestAsync([PlayerId]);
+
+        Inventory lost = await DieAsync(PlayerId, keepBackpack: false);
+        await RedeemAllAsync(PlayerId);
+
+        Assert.Empty(lost.StackableItems);
+        Assert.Empty(lost.NonStackableItems);
+        Inventory inventory = await GetInventoryAsync(PlayerId);
+        Assert.Equal(3, inventory.GetItemCount(Cookie));
+        Assert.Single(inventory.GetItemInstances(WoodenAxe));
+        AssertEmpty(_backpacks.GetContents(_instanceId, PlayerId, inventory)!);
+    }
+
+    [Fact]
     public async Task BackpackRetentionKeepsTheChestLootOnDeath()
     {
         _backpacks.Open(_instanceId, PlayerId, new Hotbar());
         await BreakChestAsync([PlayerId]);
+        await RedeemAllAsync(PlayerId);
 
         Inventory lost = await DieAsync(PlayerId, keepBackpack: true);
 
@@ -220,15 +290,18 @@ public sealed class AdventureChestBackpackTests : IDisposable
         {
             Inventory inventory = await GetInventoryAsync(playerId);
             Assert.Equal(2, inventory.GetItemCount(Cookie));
-            Assert.Single(inventory.GetItemInstances(WoodenAxe));
-            Assert.Equal(2, _backpacks.GetContents(_instanceId, playerId, inventory)!.GetItemCount(Cookie));
+            NonStackableItemInstance axe = Assert.Single(inventory.GetItemInstances(WoodenAxe));
             foreach (var (id, token) in await GetAdventureTokensAsync(playerId))
             {
                 Assert.True(token.Delivered);
                 await RedeemAsync(playerId, id);
             }
 
-            Assert.Equal(2, (await GetInventoryAsync(playerId)).GetItemCount(Cookie));
+            inventory = await GetInventoryAsync(playerId);
+            Assert.Equal(2, inventory.GetItemCount(Cookie));
+            Inventory backpack = _backpacks.GetContents(_instanceId, playerId, inventory)!;
+            Assert.Equal(2, backpack.GetItemCount(Cookie));
+            Assert.Equal([axe.InstanceId], backpack.GetItemInstances(WoodenAxe).Select(instance => instance.InstanceId));
         }
 
         Assert.Equal(0, (await GetInventoryAsync(AwayId)).GetItemCount(Cookie));
@@ -241,6 +314,7 @@ public sealed class AdventureChestBackpackTests : IDisposable
         _backpacks.Open(_instanceId, PlayerId.ToUpperInvariant(), new Hotbar());
 
         await BreakChestAsync([PlayerId]);
+        await RedeemAllAsync(PlayerId);
 
         Inventory inventory = await GetInventoryAsync(PlayerId);
         Assert.Equal(2, inventory.GetItemCount(Cookie));
@@ -258,6 +332,7 @@ public sealed class AdventureChestBackpackTests : IDisposable
         var loot = await AdventureChestRewards.RollAndShareAsync(_earthDB, staticData, new Random(1), [PlayerId], _instanceId, "COMMON", 1_000, TutorialTemplate, _backpacks);
 
         Assert.Equal(new Dictionary<string, int> { [Cookie] = 3 }, loot[PlayerId]);
+        await RedeemAllAsync(PlayerId);
         Assert.False(AdventureDeathLoss.LosesItems(staticData, new InstanceInfo(InstanceType.PLAYER_ADVENTURE, _instanceId, PlayerId, "adventure", TutorialTemplate, "127.0.0.1", 19132, true, false)));
         Inventory inventory = await GetInventoryAsync(PlayerId);
         Assert.Equal(3, inventory.GetItemCount(Cookie));
@@ -268,13 +343,22 @@ public sealed class AdventureChestBackpackTests : IDisposable
     public void TheDeliveredMarkSurvivesTheDatabaseAndOldTokensAreUndelivered()
     {
         var tokens = new Tokens();
-        tokens.AddToken("a", new Tokens.AdventureRewardToken("instance-a", new Rewards().AddItem(Cookie, 2).ToDBRewardsModel(), true));
+        Tokens.AdventureRewardToken.BackpackItem[] backpack = [new(Cookie, 2, null), new(WoodenAxe, 1, "axe-1")];
+        tokens.AddToken("a", new Tokens.AdventureRewardToken("instance-a", new Rewards().AddItem(Cookie, 2).ToDBRewardsModel(), true, backpack));
 
         Tokens read = Json.Deserialize<Tokens>(Json.Serialize(tokens))!;
         Tokens old = Json.Deserialize<Tokens>($$"""{ "tokens": { "b": { "type": "ADVENTURE_REWARD", "instanceId": "instance-b", "rewards": { "rubies": 0, "experiencePoints": 0, "level": null, "items": { "{{Cookie}}": 2 }, "buildplates": [], "challenges": [] } } } }""")!;
+        Tokens delivered = Json.Deserialize<Tokens>($$"""{ "tokens": { "c": { "type": "ADVENTURE_REWARD", "instanceId": "instance-c", "delivered": true, "rewards": { "rubies": 0, "experiencePoints": 0, "level": null, "items": { "{{Cookie}}": 2 }, "buildplates": [], "challenges": [] } } } }""")!;
 
-        Assert.True(Assert.IsType<Tokens.AdventureRewardToken>(Assert.Single(read.GetTokens()).Token).Delivered);
-        Assert.False(Assert.IsType<Tokens.AdventureRewardToken>(Assert.Single(old.GetTokens()).Token).Delivered);
+        var readToken = Assert.IsType<Tokens.AdventureRewardToken>(Assert.Single(read.GetTokens()).Token);
+        Assert.True(readToken.Delivered);
+        Assert.Equal(backpack, readToken.Backpack);
+        var oldToken = Assert.IsType<Tokens.AdventureRewardToken>(Assert.Single(old.GetTokens()).Token);
+        Assert.False(oldToken.Delivered);
+        Assert.Empty(oldToken.Backpack);
+        var deliveredToken = Assert.IsType<Tokens.AdventureRewardToken>(Assert.Single(delivered.GetTokens()).Token);
+        Assert.True(deliveredToken.Delivered);
+        Assert.Empty(deliveredToken.Backpack);
     }
 
     private Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, int>>> BreakChestAsync(IReadOnlyList<string> playerIds)
@@ -301,18 +385,22 @@ public sealed class AdventureChestBackpackTests : IDisposable
         return (Inventory)results.GetExtra("lost");
     }
 
-    private async Task RedeemAsync(string playerId, string tokenId)
-        => await new EarthDB.Query(true)
-            .Get("tokens", playerId, typeof(Tokens))
-            .Then(results =>
-            {
-                Tokens tokens = results.Get<Tokens>("tokens");
-                Tokens.Token token = tokens.RemoveToken(tokenId)!;
-                return new EarthDB.Query(true)
-                    .Update("tokens", playerId, tokens)
-                    .Then(TokenUtils.DoActionsOnRedeemedToken(token, playerId, 1_000, _data.Load()), false);
-            })
-            .ExecuteAsync(_earthDB);
+    private async Task<Tokens.Token?> RedeemAsync(string playerId, string tokenId)
+        => (await TokenUtils.RedeemTokenAsync(_earthDB, _data.Load(), _backpacks, playerId, tokenId, 1_000)).Token;
+
+    private async Task RedeemAllAsync(string playerId)
+    {
+        foreach (var (id, _) in await GetAdventureTokensAsync(playerId))
+        {
+            await RedeemAsync(playerId, id);
+        }
+    }
+
+    private static void AssertEmpty(Inventory inventory)
+    {
+        Assert.Empty(inventory.StackableItems);
+        Assert.Empty(inventory.NonStackableItems);
+    }
 
     private async Task SeedAsync(string playerId, params (string ItemId, int Count)[] items)
         => await new EarthDB.Query(true)

@@ -27,7 +27,7 @@ public sealed class BuildplateInstanceRequestHandler
     private readonly AdventureChestBlocks? _adventureChestBlocks;
     private readonly Publisher? _publisher;
     private readonly BrokenAdventureChests _brokenAdventureChests = new(TimeSpan.FromHours(2));
-    private readonly AdventureBackpacks _adventureBackpacks = new();
+    private readonly AdventureBackpacks _adventureBackpacks = Program.adventureBackpacks;
     private readonly DiscardInventories _discardInventories = new();
     private readonly AdventureExperienceTotals _adventureExperienceTotals = new();
     private readonly PlayerStatsSessions _statsSessions = new();

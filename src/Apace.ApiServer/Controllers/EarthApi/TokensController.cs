@@ -75,28 +75,7 @@ internal sealed class TokensController : ApaceControllerBase
         EarthDB.Results results;
         try
         {
-            results = await new EarthDB.Query(true)
-                .Get("tokens", playerId, typeof(Tokens))
-                .Then(results1 =>
-                {
-                    Tokens tokens = results1.Get<Tokens>("tokens");
-                    Tokens.Token? removedToken = tokens.RemoveToken(tokenId);
-                    if (removedToken is not null)
-                    {
-                        return new EarthDB.Query(true)
-                            .Update("tokens", playerId, tokens)
-                            .Then(TokenUtils.DoActionsOnRedeemedToken(removedToken, playerId, requestStartedOn, staticData), false)
-                            .Extra("success", true)
-                            .Extra("token", removedToken);
-                    }
-                    else
-                    {
-                        return new EarthDB.Query(false)
-                            .Extra("success", false);
-                    }
-                })
-                .ExecuteAsync(earthDB, cancellationToken);
-            token = (bool)results.GetExtra("success") ? (Tokens.Token)results.GetExtra("token") : null;
+            (token, results) = await TokenUtils.RedeemTokenAsync(earthDB, staticData, Program.adventureBackpacks, playerId, tokenId, requestStartedOn, cancellationToken);
         }
         catch (EarthDB.DatabaseException ex)
         {

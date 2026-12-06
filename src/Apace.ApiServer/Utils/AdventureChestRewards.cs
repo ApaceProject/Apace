@@ -118,8 +118,7 @@ public static class AdventureChestRewards
     {
         try
         {
-            string? backpackPlayerId = AdventureDeathLoss.IsDead(instanceId, playerId) ? null : backpacks?.FindOpenPlayerId(instanceId, playerId);
-            bool deliver = backpackPlayerId is not null;
+            bool deliver = !AdventureDeathLoss.IsDead(instanceId, playerId) && backpacks?.FindOpenPlayerId(instanceId, playerId) is not null;
             EarthDB.Results results = await TokenUtils.AddOrUpdateAdventureRewardToken(playerId, instanceId, items, staticData, deliver, currentTime).ExecuteAsync(earthDB);
             var granted = (Dictionary<string, int>)results.GetExtra("items");
             if (granted.Count == 0)
@@ -128,8 +127,7 @@ public static class AdventureChestRewards
             }
             else if (deliver)
             {
-                AddToBackpack(backpacks!, staticData, instanceId, backpackPlayerId!, (Rewards)results.GetExtra("delivered"));
-                Log.Information("Adventure chest loot for instance {InstanceId} put in the backpack of {PlayerId}, token {TokenId} only shows it", instanceId, playerId, results.GetExtra("tokenId"));
+                Log.Information("Adventure chest loot for instance {InstanceId} granted to {PlayerId}, token {TokenId} puts it in the backpack on redeem", instanceId, playerId, results.GetExtra("tokenId"));
             }
             else
             {
@@ -142,22 +140,6 @@ public static class AdventureChestRewards
         {
             Log.Error(exception, "Could not give adventure chest loot to {PlayerId} for instance {InstanceId}", playerId, instanceId);
             return null;
-        }
-    }
-
-    private static void AddToBackpack(AdventureBackpacks backpacks, StaticData.StaticData staticData, string instanceId, string playerId, Rewards delivered)
-    {
-        foreach ((string itemId, int? count) in delivered.ToDBRewardsModel().Items)
-        {
-            if (count is > 0 && staticData.Catalog.ItemsCatalog.GetItem(itemId) is { Stackable: true })
-            {
-                backpacks.Add(instanceId, playerId, itemId, count.Value, null);
-            }
-        }
-
-        foreach ((string itemId, string itemInstanceId) in delivered.GrantedInstances)
-        {
-            backpacks.Add(instanceId, playerId, itemId, 1, itemInstanceId);
         }
     }
 

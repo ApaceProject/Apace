@@ -29,6 +29,7 @@ public static class Program
     private static string objectStoreClientConnectionString;
     internal static TappablesManager tappablesManager;
     internal static BuildplateInstancesManager buildplateInstancesManager;
+    internal static readonly AdventureBackpacks adventureBackpacks = new();
     internal static Services.FriendsService Friends;
     internal static Services.FriendRows FriendRows;
     internal static Importer importer;

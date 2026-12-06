@@ -79,7 +79,7 @@ public static class TokenUtils
             }
 
             string id = existing?.Id ?? U.RandomUuid().ToString();
-            tokens.AddToken(id, new Tokens.AdventureRewardToken(instanceId, rewards.ToDBRewardsModel(), deliver));
+            tokens.AddToken(id, new Tokens.AdventureRewardToken(instanceId, rewards.ToDBRewardsModel(), deliver, (existing?.Token as Tokens.AdventureRewardToken)?.Backpack));
 
             EarthDB.Query updateQuery = new EarthDB.Query(true)
                 .Update("tokens", playerId, tokens)
@@ -96,12 +96,104 @@ public static class TokenUtils
 
                 updateQuery
                     .Then(delivered.ToRedeemQuery(playerId, currentTime, staticData), false)
-                    .Extra("delivered", delivered);
+                    .Then(_ => AddToAdventureRewardBackpack(playerId, id, ToBackpackItems(delivered, staticData)), false);
             }
 
             return updateQuery;
         });
         return getQuery;
+    }
+
+    private static EarthDB.Query AddToAdventureRewardBackpack(string playerId, string tokenId, Tokens.AdventureRewardToken.BackpackItem[] items)
+    {
+        var getQuery = new EarthDB.Query(true);
+        getQuery.Get("tokens", playerId, typeof(Tokens));
+        getQuery.Then(results =>
+        {
+            Tokens tokens = results.Get<Tokens>("tokens");
+            if (tokens.GetTokens().FirstOrDefault(token => token.Id == tokenId)?.Token is not Tokens.AdventureRewardToken token)
+            {
+                return null;
+            }
+
+            tokens.AddToken(tokenId, new Tokens.AdventureRewardToken(token.InstanceId, token.Rewards, token.Delivered, [.. token.Backpack, .. items]));
+            return new EarthDB.Query(true).Update("tokens", playerId, tokens);
+        });
+        return getQuery;
+    }
+
+    private static Tokens.AdventureRewardToken.BackpackItem[] ToBackpackItems(Rewards delivered, StaticData.StaticData staticData)
+        => [
+            .. delivered.ToDBRewardsModel().Items
+                .Where(item => item.Value is > 0 && staticData.Catalog.ItemsCatalog.GetItem(item.Key) is { Stackable: true })
+                .Select(item => new Tokens.AdventureRewardToken.BackpackItem(item.Key, item.Value!.Value, null)),
+            .. delivered.GrantedInstances.Select(instance => new Tokens.AdventureRewardToken.BackpackItem(instance.ItemId, 1, instance.InstanceId)),
+        ];
+
+    internal static async Task<(Tokens.Token? Token, EarthDB.Results Results)> RedeemTokenAsync(EarthDB earthDB, StaticData.StaticData staticData, AdventureBackpacks backpacks, string playerId, string tokenId, long currentTime, CancellationToken cancellationToken = default)
+    {
+        EarthDB.Results results = await new EarthDB.Query(true)
+            .Get("tokens", playerId, typeof(Tokens))
+            .Then(results1 =>
+            {
+                Tokens tokens = results1.Get<Tokens>("tokens");
+                Tokens.Token? removedToken = tokens.RemoveToken(tokenId);
+                if (removedToken is not null)
+                {
+                    return new EarthDB.Query(true)
+                        .Update("tokens", playerId, tokens)
+                        .Then(DoActionsOnRedeemedToken(removedToken, playerId, currentTime, staticData), false)
+                        .Extra("success", true)
+                        .Extra("token", removedToken);
+                }
+                else
+                {
+                    return new EarthDB.Query(false)
+                        .Extra("success", false);
+                }
+            })
+            .ExecuteAsync(earthDB, cancellationToken);
+
+        if (!(bool)results.GetExtra("success"))
+        {
+            return (null, results);
+        }
+
+        var token = (Tokens.Token)results.GetExtra("token");
+        if (token is Tokens.AdventureRewardToken { Delivered: true } adventureReward)
+        {
+            PutRedeemedLootInBackpack(backpacks, playerId, tokenId, adventureReward);
+        }
+
+        return (token, results);
+    }
+
+    private static void PutRedeemedLootInBackpack(AdventureBackpacks backpacks, string playerId, string tokenId, Tokens.AdventureRewardToken token)
+    {
+        if (token.Backpack.Length == 0)
+        {
+            return;
+        }
+
+        string? backpackPlayerId = backpacks.FindOpenPlayerId(token.InstanceId, playerId);
+        if (backpackPlayerId is null)
+        {
+            Log.Information("Adventure reward token {TokenId} for instance {InstanceId}: backpack of {PlayerId} is closed, loot stays in the inventory only", tokenId, token.InstanceId, playerId);
+            return;
+        }
+
+        if (AdventureDeathLoss.IsDead(token.InstanceId, playerId))
+        {
+            Log.Information("Adventure reward token {TokenId} for instance {InstanceId}: {PlayerId} is dead, loot stays in the inventory only", tokenId, token.InstanceId, playerId);
+            return;
+        }
+
+        foreach (Tokens.AdventureRewardToken.BackpackItem item in token.Backpack)
+        {
+            backpacks.Add(token.InstanceId, backpackPlayerId, item.ItemId, item.Count, item.InstanceId);
+        }
+
+        Log.Information("Adventure reward token {TokenId} for instance {InstanceId}: {Count} loot entries put in the backpack of {PlayerId}", tokenId, token.InstanceId, token.Backpack.Length, playerId);
     }
 
     public static async Task EnsureDailyLoginToken(string playerId, CancellationToken cancellationToken)
