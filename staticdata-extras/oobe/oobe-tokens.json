@@ -24,6 +24,26 @@
     {
       "clientType": "oobe.adventure.in_ar",
       "note": "No reward. Given with the other tokens; the client redeems it when the tutorial adventure has been played to the exit. The tutorial adventure is a reconstruction, so how far a player gets before a stall is part of the test."
+    },
+    {
+      "clientType": "oobe.fake_tappable",
+      "note": "No reward (guess). The tree, chicken and chest on the tutorial map are spawned by the client itself."
+    },
+    {
+      "clientType": "oobe.journal",
+      "note": "No reward (guess). The journal step turns the map buttons back on after the adventure."
+    },
+    {
+      "clientType": "oobe.fake_map",
+      "note": "No reward (guess). Ends when the player allows location and is moved to the real map."
+    },
+    {
+      "clientType": "oobe.map_permissions",
+      "note": "No reward (guess)."
+    },
+    {
+      "clientType": "oobe.complete",
+      "note": "No reward (guess). The closing step; the client asks for the real map afterwards. oobe.challenges is left out on purpose: that step waits for a completed tutorial challenge, which is not built yet, and a missing token counts as a finished step."
     }
   ],
   "crystalAdventure": {
