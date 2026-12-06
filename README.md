@@ -48,7 +48,7 @@ The easiest and fastest way to play Minecraft Earth™ again — a Minecraft Ear
 | Adventures     | :construction:     | Adventure worlds, chests, loot, map adventures and experience; persistent encounter state and AR shared anchors not emulated |
 | Daily Rewards | :white_check_mark: | Per-day login rewards with streak tracking and sign-in day challenges (`dev`) |
 | Tokens         | :white_check_mark: | Token claim/redeem system                                                                 |
-| Tutorial       | :x:                |                                                                                           |
+| Tutorial       | :white_check_mark: | New accounts get the client's tutorial (on by default); the tutorial world is a reconstruction |
 
 :white_check_mark: - Complete
 :construction: - Under Development

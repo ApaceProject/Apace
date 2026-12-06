@@ -578,7 +578,7 @@ else
         SettingsModel.FriendsEnabled = source.FriendsEnabled ?? false;
         SettingsModel.FriendsOwnPlateTitles = source.FriendsOwnPlateTitles ?? false;
         SettingsModel.FriendsScreens = source.FriendsScreens ?? false;
-        SettingsModel.TutorialEnabled = source.TutorialEnabled ?? false;
+        SettingsModel.TutorialEnabled = source.TutorialEnabled is not false;
         SettingsModel.TutorialForEveryone = source.TutorialForEveryone ?? false;
     }
 

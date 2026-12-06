@@ -4,7 +4,6 @@
 
 - iOS sign-in — the server flow and the patcher fixes are pushed; confirm end-to-end on a real device (signed IPA)
 - Store tab titles do not load
-- Tutorial — find the tokens for the first-time tutorial (daily login rewards already work)
 
 ## Privacy & anti-abuse (next major update, in priority order)
 
