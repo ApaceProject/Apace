@@ -93,17 +93,16 @@ public static class CraftingCalculator
             throw new ArgumentException($"{nameof(remainingTime)} is negative.", nameof(remainingTime));
         }
 
-        int periods = remainingTime / 10000;
-        if (remainingTime % 10000 > 0)
+        int minutes = remainingTime / 60000;
+        if (remainingTime % 60000 > 0)
         {
-            periods = periods + 1;
+            minutes = minutes + 1;
         }
 
-        int price = periods * 5;
-        int changesAt = (periods - 1) * 10000;
+        int changesAt = (minutes - 1) * 60000;
         int validFor = remainingTime - changesAt;
 
-        return new FinishPrice(price, validFor);
+        return new FinishPrice(minutes, validFor);
     }
 
     public sealed record FinishPrice(
