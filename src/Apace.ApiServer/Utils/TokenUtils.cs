@@ -108,7 +108,7 @@ public static class TokenUtils
         try
         {
             await EnsureOobeTokensQuery(playerId, Program.staticData, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), forEveryone).ExecuteAsync(Program.DB, cancellationToken);
-            await RepairTutorialChallengeQuery(playerId).ExecuteAsync(Program.DB, cancellationToken);
+            await RepairTutorialChallengeQuery(playerId, Program.staticData).ExecuteAsync(Program.DB, cancellationToken);
         }
         catch (EarthDB.DatabaseException exception)
         {
@@ -122,7 +122,7 @@ public static class TokenUtils
     {
         if (!ChallengesController.ShowsTutorialChallenge(tokenClaims) ||
             !ChallengesController.TutorialChallengeComplete(tokenClaims) ||
-            tokens.GetTokens().Any(token => token.Token is Tokens.ChallengeCompletedToken completed && completed.ChallengeId == ChallengesController.TutorialChallengeId))
+            TutorialChallengeTokens(tokens).Length > 0)
         {
             return false;
         }
@@ -132,7 +132,10 @@ public static class TokenUtils
         return true;
     }
 
-    internal static bool RepairTutorialChallenge(Tokens tokens, TokenClaims tokenClaims)
+    private static Tokens.TokenWithId[] TutorialChallengeTokens(Tokens tokens)
+        => [.. tokens.GetTokens().Where(token => token.Token is Tokens.ChallengeCompletedToken completed && completed.ChallengeId == ChallengesController.TutorialChallengeId)];
+
+    internal static bool RepairTutorialChallenge(Tokens tokens, TokenClaims tokenClaims, bool stepEnabled)
     {
         Tokens.TokenWithId? step = tokens.GetTokens().FirstOrDefault(token => token.Token is Tokens.OobeToken { ClientType: ClientTokenTypes.OobeChallenges });
         if (step is null)
@@ -140,24 +143,25 @@ public static class TokenUtils
             return false;
         }
 
-        if (tokenClaims.OobeChallengeClaimed)
+        if (tokenClaims.OobeChallengeClaimed || !stepEnabled)
         {
             tokens.RemoveToken(step.Id);
-            Log.Information("Tutorial challenge was already collected, the challenges step is dropped");
+            Log.Information("The tutorial challenges step is dropped ({Reason})", stepEnabled ? "challenge already collected" : "step removed from the tutorial tokens");
             return true;
         }
 
         return IssueTutorialChallengeToken(tokens, tokenClaims);
     }
 
-    internal static EarthDB.Query RepairTutorialChallengeQuery(string playerId)
+    internal static EarthDB.Query RepairTutorialChallengeQuery(string playerId, StaticData.StaticData staticData)
         => new EarthDB.Query(true)
             .Get("tokenClaims", playerId, typeof(TokenClaims))
             .Get("tokens", playerId, typeof(Tokens))
             .Then(results =>
             {
                 Tokens tokens = results.Get<Tokens>("tokens");
-                return RepairTutorialChallenge(tokens, results.Get<TokenClaims>("tokenClaims"))
+                bool stepEnabled = staticData.OobeTokens.Tokens.Any(entry => entry.ClientType == ClientTokenTypes.OobeChallenges);
+                return RepairTutorialChallenge(tokens, results.Get<TokenClaims>("tokenClaims"), stepEnabled)
                     ? new EarthDB.Query(true).Update("tokens", playerId, tokens)
                     : EarthDB.Query.Empty;
             });
@@ -217,6 +221,11 @@ public static class TokenUtils
                 }
 
                 Tokens tokens = results.Get<Tokens>("tokens");
+                foreach (Tokens.TokenWithId stale in TutorialChallengeTokens(tokens))
+                {
+                    tokens.RemoveToken(stale.Id);
+                }
+
                 Rewards itemsOnGrant = new();
                 int granted = 0;
                 foreach (StaticData.OobeTokens.Entry entry in config.Tokens)
