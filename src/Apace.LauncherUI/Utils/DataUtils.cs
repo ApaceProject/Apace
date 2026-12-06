@@ -295,6 +295,26 @@ internal static class DataUtils
         }
     }
 
+    public static async Task<int> SkipTutorialAsync(EarthDB db, string userId, CancellationToken cancellationToken = default)
+    {
+        var results = await new EarthDB.Query(true)
+            .Get("tokenClaims", userId, typeof(TokenClaims))
+            .Get("tokens", userId, typeof(Tokens))
+            .Then(results =>
+            {
+                TokenClaims tokenClaims = results.Get<TokenClaims>("tokenClaims");
+                Tokens tokens = results.Get<Tokens>("tokens");
+                tokenClaims.SkipOobe();
+                int removed = tokens.RemoveOobeTokens();
+                return new EarthDB.Query(true)
+                    .Update("tokenClaims", userId, tokenClaims)
+                    .Update("tokens", userId, tokens)
+                    .Extra("removed", removed);
+            })
+            .ExecuteAsync(db, cancellationToken);
+        return (int)results.GetExtra("removed");
+    }
+
     public static async Task DeletePlayerAsync(EarthDB earthDB, SqliteConnection? liveConnection, string userId, CancellationToken cancellationToken = default)
     {
         try

@@ -157,6 +157,16 @@ else
                     </div>
                     <div class="col-12 mt-3">
                         <div class="form-check form-switch">
+                            <InputCheckbox @bind-Value="SettingsModel.TutorialEnabled" class="form-check-input"
+                                           id="tutorialEnabled" />
+                            <label class="form-check-label" for="tutorialEnabled">Tutorial</label>
+                            <div class="form-text text-white">
+                                Accounts created while this is on get the tutorial. Existing accounts never do. Takes effect after the Api server restarts.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 mt-3">
+                        <div class="form-check form-switch">
                             <InputCheckbox @bind-Value="SettingsModel.OnlyAllowLocalLogin" class="form-check-input"
                                            id="onlyAllowLocalLogin" />
                             <label class="form-check-label" for="onlyAllowLocalLogin">Only Allow Local Login</label>
@@ -547,6 +557,7 @@ else
         SettingsModel.FriendsEnabled = source.FriendsEnabled ?? false;
         SettingsModel.FriendsOwnPlateTitles = source.FriendsOwnPlateTitles ?? false;
         SettingsModel.FriendsScreens = source.FriendsScreens ?? false;
+        SettingsModel.TutorialEnabled = source.TutorialEnabled ?? false;
     }
 
     private void HandleSave()
@@ -584,6 +595,7 @@ else
         settings.FriendsEnabled = SettingsModel.FriendsEnabled;
         settings.FriendsOwnPlateTitles = SettingsModel.FriendsOwnPlateTitles;
         settings.FriendsScreens = SettingsModel.FriendsScreens;
+        settings.TutorialEnabled = SettingsModel.TutorialEnabled;
 
         settings.Save(Settings.DefaultPath);
         Log.Information("Settings Saved Successfully!");
@@ -668,6 +680,7 @@ else
         public int? LogLines { get; set; }
 
         public bool OnlyAllowLocalLogin { get; set; }
+        public bool TutorialEnabled { get; set; }
 
         public bool HealthResetsEachSession { get; set; }
 

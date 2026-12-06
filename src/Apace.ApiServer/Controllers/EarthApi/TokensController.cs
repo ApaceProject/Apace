@@ -7,6 +7,7 @@ using System.Security.Claims;
 using Apace.ApiServer.Exceptions;
 using Apace.ApiServer.Types.Common;
 using Apace.ApiServer.Utils;
+using Apace.Common;
 using Apace.Common.Utils;
 using Apace.DB;
 using Apace.DB.Models.Player;
@@ -20,6 +21,11 @@ namespace Apace.ApiServer.Controllers.EarthApi;
 internal sealed class TokensController : ApaceControllerBase
 {
     private const string DailyReferenceId = "2619913d-6504-4c74-9fc9-e03649a70efc";
+    private static readonly Dictionary<string, Token.Type> OobeClientTypes = Enum.GetValues<Token.Type>()
+        .ToDictionary(type => Json.Serialize(type).Trim('"'))
+        .Where(item => ClientTokenTypes.OobeHashes.ContainsKey(item.Key))
+        .ToDictionary();
+
     private static EarthDB earthDB => Program.DB;
     private static StaticData.StaticData staticData => Program.staticData;
 
@@ -45,7 +51,7 @@ internal sealed class TokensController : ApaceControllerBase
         {
             {
                 "tokens",
-                tokens.GetTokens().Select(token => new KeyValuePair<string, Token>(token.Id, TokenToApiResponse(token.Token))).ToDictionary()
+                ServedTokens(tokens, Program.TutorialEnabled).Select(token => new KeyValuePair<string, Token>(token.Id, TokenToApiResponse(token.Token))).ToDictionary()
             }
         }, null);
     }
@@ -117,6 +123,9 @@ internal sealed class TokensController : ApaceControllerBase
         }
     }
 
+    internal static IEnumerable<Tokens.TokenWithId> ServedTokens(Tokens tokens, bool tutorialEnabled)
+        => tokens.GetTokens().Where(token => tutorialEnabled || token.Token is not Tokens.OobeToken);
+
     internal static Dictionary<string, object?> RedeemResponse(Tokens.Token token)
         => new()
         {
@@ -159,6 +168,7 @@ internal sealed class TokensController : ApaceControllerBase
             Tokens.LevelUpToken levelUp => Rewards.FromDBRewardsModel(levelUp.Rewards).SetLevel(((Tokens.LevelUpToken)token).Level),
             Tokens.DailyLoginToken dailyLogin => Rewards.FromDBRewardsModel(dailyLogin.Rewards),
             Tokens.OobeAdventureCrystalToken oobeAdventureCrystal => Rewards.FromDBRewardsModel(oobeAdventureCrystal.Rewards),
+            Tokens.OobeToken oobe => Rewards.FromDBRewardsModel(oobe.Rewards),
             Tokens.AdventureRewardToken adventureReward => Rewards.FromDBRewardsModel(adventureReward.Rewards),
             _ => new Rewards(),
         };
@@ -169,6 +179,7 @@ internal sealed class TokensController : ApaceControllerBase
             Tokens.JournalItemUnlockedToken => Token.LifetimeE.PERSISTENT,
             Tokens.DailyLoginToken => Token.LifetimeE.TRANSIENT,
             Tokens.OobeAdventureCrystalToken => Token.LifetimeE.PERSISTENT,
+            Tokens.OobeToken => Token.LifetimeE.PERSISTENT,
             Tokens.ChallengeProgressToken => Token.LifetimeE.TRANSIENT,
             Tokens.ChallengeCompletedToken => Token.LifetimeE.TRANSIENT,
             Tokens.AdventureRewardToken => Token.LifetimeE.TRANSIENT,
@@ -180,6 +191,7 @@ internal sealed class TokensController : ApaceControllerBase
             // 0.33's native client has no `daily.login` clientType parser. Reuse the
             // sign-in challenge notification path so the token is visible and redeemable.
             Tokens.DailyLoginToken => Token.Type.CHALLENGE_COMPLETED,
+            Tokens.OobeToken oobe => OobeClientTypes[oobe.ClientType],
             _ => Enum.Parse<Token.Type>(token.Type.ToString()),
         };
 

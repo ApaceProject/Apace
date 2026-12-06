@@ -30,7 +30,31 @@ public sealed record Token(
         [JsonStringEnumMemberName("challenge.completed")]
         CHALLENGE_COMPLETED,
         [JsonStringEnumMemberName(ClientTokenTypes.AdventureReward)]
-        ADVENTURE_REWARD
+        ADVENTURE_REWARD,
+        [JsonStringEnumMemberName(ClientTokenTypes.OobePermissions)]
+        OOBE_PERMISSIONS,
+        [JsonStringEnumMemberName(ClientTokenTypes.OobeTappableReward)]
+        OOBE_TAPPABLE_REWARD,
+        [JsonStringEnumMemberName(ClientTokenTypes.OobeSpawnCrystal)]
+        OOBE_SPAWN_CRYSTAL,
+        [JsonStringEnumMemberName(ClientTokenTypes.OobeInAr)]
+        OOBE_IN_AR,
+        [JsonStringEnumMemberName(ClientTokenTypes.OobeFakeTappable)]
+        OOBE_FAKE_TAPPABLE,
+        [JsonStringEnumMemberName(ClientTokenTypes.OobeChallenges)]
+        OOBE_CHALLENGES,
+        [JsonStringEnumMemberName(ClientTokenTypes.OobeChallengesVisible)]
+        OOBE_CHALLENGES_VISIBLE,
+        [JsonStringEnumMemberName(ClientTokenTypes.OobeJournal)]
+        OOBE_JOURNAL,
+        [JsonStringEnumMemberName(ClientTokenTypes.OobeFakeMap)]
+        OOBE_FAKE_MAP,
+        [JsonStringEnumMemberName(ClientTokenTypes.OobeMapPermissions)]
+        OOBE_MAP_PERMISSIONS,
+        [JsonStringEnumMemberName(ClientTokenTypes.OobeComplete)]
+        OOBE_COMPLETE,
+        [JsonStringEnumMemberName(ClientTokenTypes.OobeSeasonPickChallenge)]
+        OOBE_SEASON_PICK_CHALLENGE
 #pragma warning restore CA1707 // Identifiers should not contain underscores
     }
 

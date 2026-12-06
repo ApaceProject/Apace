@@ -102,6 +102,7 @@ else
                                             <img class="nav-icon" src="/ApaceUI/Icons/paint_item.png" alt="" />
                                         </a>
                                         <button class="btn btn-secondary btn-sm" @onclick="() => StartEdit(player)">Edit</button>
+                                        <button class="btn btn-secondary btn-sm" @onclick="() => SkipTutorialAsync(player.Id, player.Username)">Skip tutorial</button>
                                         <button class="btn btn-danger btn-sm" @onclick="() => DeletePlayerAsync(player.Id, player.Username)">Delete</button>
                                     }
                                 </td>
@@ -163,6 +164,7 @@ else
                                 <a href="/Admin/Players/@player.Id/Inventory" class="btn btn-secondary btn-sm flex-grow-1">Inventory</a>
                                 <a href="/Admin/Players/@player.Id/Skins" class="btn btn-secondary btn-sm flex-grow-1">Skins</a>
                                 <button class="btn btn-secondary btn-sm flex-grow-1" @onclick="() => StartEdit(player)">Edit</button>
+                                <button class="btn btn-secondary btn-sm flex-grow-1" @onclick="() => SkipTutorialAsync(player.Id, player.Username)">Skip tutorial</button>
                                 <button class="btn btn-danger btn-sm flex-grow-1" @onclick="() => DeletePlayerAsync(player.Id, player.Username)">Delete</button>
                             </div>
                         }
@@ -295,6 +297,36 @@ else
         await DataUtils.UpdateProfileAsync(_earthDB, player.Id, player.Profile);
 
         _editingId = null;
+    }
+
+    private async Task SkipTutorialAsync(string id, string? username)
+    {
+        if (!HasPermission(Permissions.ManagePlayers))
+        {
+            return;
+        }
+
+        if (_earthDB is null)
+        {
+            return;
+        }
+
+        bool confirmed = await JS.InvokeAsync<bool>("confirm", $"Mark the tutorial as done for '{username ?? id}' and remove the tutorial steps they have left?");
+        if (!confirmed)
+        {
+            return;
+        }
+
+        try
+        {
+            int removed = await DataUtils.SkipTutorialAsync(_earthDB, id);
+            Log.Information("Skipped the tutorial for player {PlayerId}, removed {Removed} tokens", id, removed);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Failed to skip the tutorial for player {PlayerId}", id);
+            _errorMessage = "Failed to skip the tutorial. Check logs for details.";
+        }
     }
 
     private async Task DeletePlayerAsync(string id, string? username)

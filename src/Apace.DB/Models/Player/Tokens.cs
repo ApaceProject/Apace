@@ -45,6 +45,20 @@ public sealed class Tokens
         return res;
     }
 
+    public bool HasOobeTokens()
+        => _tokens.Values.Any(token => token is OobeToken);
+
+    public int RemoveOobeTokens()
+    {
+        string[] ids = [.. _tokens.Where(item => item.Value is OobeToken).Select(item => item.Key)];
+        foreach (string id in ids)
+        {
+            _tokens.Remove(id);
+        }
+
+        return ids.Length;
+    }
+
     [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
     [JsonDerivedType(typeof(LevelUpToken), "LEVEL_UP")]
     [JsonDerivedType(typeof(JournalItemUnlockedToken), "JOURNAL_ITEM_UNLOCKED")]
@@ -53,6 +67,7 @@ public sealed class Tokens
     [JsonDerivedType(typeof(ChallengeProgressToken), "CHALLENGE_PROGRESS")]
     [JsonDerivedType(typeof(ChallengeCompletedToken), "CHALLENGE_COMPLETED")]
     [JsonDerivedType(typeof(AdventureRewardToken), "ADVENTURE_REWARD")]
+    [JsonDerivedType(typeof(OobeToken), "OOBE")]
     public abstract class Token
     {
         [JsonIgnore]
@@ -73,7 +88,8 @@ public sealed class Tokens
             OOBE_ADVENTURE_CRYSTAL,
             CHALLENGE_PROGRESS,
             CHALLENGE_COMPLETED,
-            ADVENTURE_REWARD
+            ADVENTURE_REWARD,
+            OOBE
 #pragma warning restore CA1707 // Identifiers should not contain underscores
         }
     }
@@ -165,6 +181,19 @@ public sealed class Tokens
             : base(TypeE.ADVENTURE_REWARD)
         {
             InstanceId = instanceId;
+            Rewards = rewards;
+        }
+    }
+
+    public sealed class OobeToken : Token
+    {
+        public string ClientType { get; init; }
+        public Rewards Rewards { get; init; }
+
+        public OobeToken(string clientType, Rewards rewards)
+            : base(TypeE.OOBE)
+        {
+            ClientType = clientType;
             Rewards = rewards;
         }
     }

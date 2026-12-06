@@ -1,0 +1,260 @@
+using Apace.ApiServer.Controllers.EarthApi;
+using Apace.ApiServer.Utils;
+using Apace.Common;
+using Apace.DB;
+using Apace.DB.Models.Player;
+using Microsoft.Data.Sqlite;
+using ApiToken = Apace.ApiServer.Types.Common.Token;
+
+namespace Apace.Tests;
+
+[Collection("Database")]
+public sealed class OobeTokensTests : IDisposable
+{
+    private const string NewPlayer = "6bd8769afeba7d52";
+    private const string OldPlayer = "0a0b0c0d0e0f1011";
+    private const string Today = "2026-11-28";
+    private const string Shovel = "b6dd1cb9-cd05-4a90-ba32-7b18246dd5f1";
+    private const string Chicken = "20dbd5fc-06b7-1aa1-5943-7ddaa2061e6a";
+
+    private readonly TempStaticData _data = new();
+    private EarthDB? _earthDB;
+
+    public void Dispose()
+    {
+        _earthDB?.Dispose();
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        SqliteConnection.ClearAllPools();
+        _data.Dispose();
+    }
+
+    private static string Item(string id, string name)
+        => $$$"""{"id": "{{{id}}}", "name": "{{{name}}}", "aux": 0, "stackable": true, "type": "TOOL", "category": "ITEMS", "rarity": "COMMON", "useType": "CONSUME", "alternativeUseType": "NONE", "blockInfo": null, "toolInfo": null, "consumeInfo": null, "fuelInfo": null, "projectileInfo": null, "mobInfo": null, "boostInfo": null, "journalEntry": null, "experience": {"tappable": 0, "encounter": 0, "crafting": 0, "journal": 0}}""";
+
+    private EarthDB Open()
+    {
+        _data.Write("catalog/items.json", $"[{Item(Shovel, "wooden_shovel")},{Item(Chicken, "cooked_chicken")}]");
+        _data.Write("catalog/itemEfficiencyCategories.json", "[]");
+        _data.Write("catalog/itemJournalGroups.json", "[]");
+        _data.Write("catalog/recipes.json", """{ "crafting": [], "smelting": [] }""");
+        _data.Write("catalog/nfc.json", """{ "miniFigs": [] }""");
+        _data.Write("oobe/oobe-tokens.json", $$"""
+            {
+              "tokens": [
+                { "clientType": "oobe.permissions" },
+                { "clientType": "oobe.adventure.tappable_reward", "items": { "{{Shovel}}": 1, "{{Chicken}}": 2 } }
+              ]
+            }
+            """);
+        return _earthDB = EarthDB.Open(Path.Combine(_data.Root, "earth.db"));
+    }
+
+    private static async Task MarkEligible(EarthDB db, string playerId)
+        => await new EarthDB.Query(true)
+            .Get("tokenClaims", playerId, typeof(TokenClaims))
+            .Then(results =>
+            {
+                TokenClaims claims = results.Get<TokenClaims>("tokenClaims");
+                claims.OobeEligible = true;
+                return new EarthDB.Query(true).Update("tokenClaims", playerId, claims);
+            })
+            .ExecuteAsync(db);
+
+    private Task Grant(EarthDB db, string playerId)
+        => TokenUtils.EnsureOobeTokensQuery(playerId, _data.Load().OobeTokens, 1_700_000_000).ExecuteAsync(db);
+
+    private static async Task<Tokens> TokensOf(EarthDB db, string playerId)
+        => (await new EarthDB.Query(false).Get("tokens", playerId, typeof(Tokens)).ExecuteAsync(db)).Get<Tokens>("tokens");
+
+    private static async Task<TokenClaims> ClaimsOf(EarthDB db, string playerId)
+        => (await new EarthDB.Query(false).Get("tokenClaims", playerId, typeof(TokenClaims)).ExecuteAsync(db)).Get<TokenClaims>("tokenClaims");
+
+    private async Task Redeem(EarthDB db, string playerId, string tokenId)
+        => await new EarthDB.Query(true)
+            .Get("tokens", playerId, typeof(Tokens))
+            .Then(results =>
+            {
+                Tokens tokens = results.Get<Tokens>("tokens");
+                Tokens.Token removed = tokens.RemoveToken(tokenId)!;
+                return new EarthDB.Query(true)
+                    .Update("tokens", playerId, tokens)
+                    .Then(TokenUtils.DoActionsOnRedeemedToken(removed, playerId, 1_700_000_000_000, _data.Load()), false);
+            })
+            .ExecuteAsync(db);
+
+    private static string ClientTypeOf(ApiToken token)
+        => Json.Serialize(token.ClientType).Trim('"');
+
+    [Fact]
+    public async Task AccountsThatWereNotMarkedAtCreationNeverGetTokens()
+    {
+        EarthDB db = Open();
+        await MarkEligible(db, NewPlayer);
+
+        await Grant(db, OldPlayer);
+        await Grant(db, NewPlayer);
+
+        Assert.Empty((await TokensOf(db, OldPlayer)).GetTokens());
+        Assert.Equal(0, (await ClaimsOf(db, OldPlayer)).OobeVersion);
+        Assert.Equal(2, (await TokensOf(db, NewPlayer)).GetTokens().Length);
+    }
+
+    [Fact]
+    public async Task NewAccountGetsTheConfiguredTokensOnceWithTheClientTypesTheClientKnows()
+    {
+        EarthDB db = Open();
+        await MarkEligible(db, NewPlayer);
+
+        await Grant(db, NewPlayer);
+        await Grant(db, NewPlayer);
+
+        Assert.Equal(2, (await TokensOf(db, NewPlayer)).GetTokens().Length);
+        TokenClaims claims = await ClaimsOf(db, NewPlayer);
+        Assert.Equal(1, claims.OobeVersion);
+        Assert.Equal(1_700_000_000, claims.OobeGrantedAtUtc);
+
+        ApiToken[] served = [.. TokensController.ServedTokens(await TokensOf(db, NewPlayer), true).Select(token => TokensController.TokenToApiResponse(token.Token))];
+        Assert.Equal(["oobe.adventure.tappable_reward", "oobe.permissions"], served.Select(ClientTypeOf).Order());
+        foreach (ApiToken token in served)
+        {
+            Assert.Equal(ClientTokenTypes.OobeHashes[ClientTypeOf(token)], ClientTokenTypes.Fnv1a32(ClientTypeOf(token)));
+            Assert.Equal(ApiToken.LifetimeE.PERSISTENT, token.Lifetime);
+            Assert.Empty(token.ClientProperties);
+        }
+
+        ApiToken pack = served.Single(token => token.ClientType == ApiToken.Type.OOBE_TAPPABLE_REWARD);
+        Assert.Equal(2, pack.Rewards.Inventory.Length);
+    }
+
+    [Fact]
+    public void EveryClientTypeHashesToTheClientTable()
+    {
+        Assert.Equal(12, ClientTokenTypes.OobeHashes.Count);
+        foreach ((string clientType, uint hash) in ClientTokenTypes.OobeHashes)
+        {
+            Assert.Equal(hash, ClientTokenTypes.Fnv1a32(clientType));
+            Assert.True(ClientTokenTypes.IsOobe(clientType));
+        }
+
+        Assert.False(ClientTokenTypes.IsOobe("oobe.adventure_crystal"));
+    }
+
+    [Fact]
+    public async Task RedeemRemovesExactlyOneTokenRecordsTheStepAndPaysTheRewards()
+    {
+        EarthDB db = Open();
+        await MarkEligible(db, NewPlayer);
+        await Grant(db, NewPlayer);
+        Tokens.TokenWithId pack = (await TokensOf(db, NewPlayer)).GetTokens().Single(token => ((Tokens.OobeToken)token.Token).ClientType == ClientTokenTypes.OobeTappableReward);
+
+        await Redeem(db, NewPlayer, pack.Id);
+
+        Tokens.TokenWithId left = Assert.Single((await TokensOf(db, NewPlayer)).GetTokens());
+        Assert.Equal(ClientTokenTypes.OobePermissions, ((Tokens.OobeToken)left.Token).ClientType);
+        Assert.Equal([ClientTokenTypes.OobeTappableReward], (await ClaimsOf(db, NewPlayer)).OobeRedeemed);
+        Inventory inventory = (await new EarthDB.Query(false).Get("inventory", NewPlayer, typeof(Inventory)).ExecuteAsync(db)).Get<Inventory>("inventory");
+        Assert.Equal(1, inventory.GetItemCount(Shovel));
+        Assert.Equal(2, inventory.GetItemCount(Chicken));
+
+        await Grant(db, NewPlayer);
+        Assert.Single((await TokensOf(db, NewPlayer)).GetTokens());
+    }
+
+    [Fact]
+    public async Task SkipClearsTheTokensAndKeepsThemFromComingBack()
+    {
+        EarthDB db = Open();
+        await MarkEligible(db, NewPlayer);
+        await Grant(db, NewPlayer);
+
+        await new EarthDB.Query(true)
+            .Get("tokenClaims", NewPlayer, typeof(TokenClaims))
+            .Get("tokens", NewPlayer, typeof(Tokens))
+            .Then(results =>
+            {
+                TokenClaims claims = results.Get<TokenClaims>("tokenClaims");
+                Tokens tokens = results.Get<Tokens>("tokens");
+                claims.SkipOobe();
+                Assert.Equal(2, tokens.RemoveOobeTokens());
+                return new EarthDB.Query(true).Update("tokenClaims", NewPlayer, claims).Update("tokens", NewPlayer, tokens);
+            })
+            .ExecuteAsync(db);
+
+        await Grant(db, NewPlayer);
+        Assert.Empty((await TokensOf(db, NewPlayer)).GetTokens());
+        Assert.True((await ClaimsOf(db, NewPlayer)).OobeSkipped);
+
+        await TokenUtils.EnsureDailyLoginTokenQuery(NewPlayer, Today, true).ExecuteAsync(db);
+        Assert.Single((await TokensOf(db, NewPlayer)).GetTokens());
+    }
+
+    [Fact]
+    public async Task SkipBeforeTheFirstSignInStopsTheGrant()
+    {
+        EarthDB db = Open();
+        await MarkEligible(db, NewPlayer);
+        await new EarthDB.Query(true)
+            .Get("tokenClaims", NewPlayer, typeof(TokenClaims))
+            .Then(results =>
+            {
+                TokenClaims claims = results.Get<TokenClaims>("tokenClaims");
+                claims.SkipOobe();
+                return new EarthDB.Query(true).Update("tokenClaims", NewPlayer, claims);
+            })
+            .ExecuteAsync(db);
+
+        await Grant(db, NewPlayer);
+
+        Assert.Empty((await TokensOf(db, NewPlayer)).GetTokens());
+    }
+
+    [Fact]
+    public async Task FlagOffServesTheSameTokensAsBeforeAndDoesNotHoldBackTheDailyLogin()
+    {
+        EarthDB db = Open();
+        await MarkEligible(db, NewPlayer);
+        await Grant(db, NewPlayer);
+
+        Tokens withTutorial = await TokensOf(db, NewPlayer);
+        Assert.Empty(TokensController.ServedTokens(withTutorial, false));
+        Assert.Equal(2, TokensController.ServedTokens(withTutorial, true).Count());
+
+        await TokenUtils.EnsureDailyLoginTokenQuery(NewPlayer, Today, false).ExecuteAsync(db);
+        Assert.Single((await TokensOf(db, NewPlayer)).GetTokens(), token => token.Token is Tokens.DailyLoginToken);
+
+        Tokens plain = new();
+        plain.AddToken("a", new Tokens.DailyLoginToken(Today, ChallengesController.DailyLoginRewards(1)));
+        Assert.Equal(plain.GetTokens(), TokensController.ServedTokens(plain, false));
+        Assert.Equal(plain.GetTokens(), TokensController.ServedTokens(plain, true));
+    }
+
+    [Fact]
+    public async Task DailyLoginIsHeldBackUntilTheTutorialIsDone()
+    {
+        EarthDB db = Open();
+        await MarkEligible(db, NewPlayer);
+        await Grant(db, NewPlayer);
+
+        await TokenUtils.EnsureDailyLoginTokenQuery(NewPlayer, Today, true).ExecuteAsync(db);
+        Assert.DoesNotContain((await TokensOf(db, NewPlayer)).GetTokens(), token => token.Token is Tokens.DailyLoginToken);
+
+        foreach (Tokens.TokenWithId token in (await TokensOf(db, NewPlayer)).GetTokens())
+        {
+            await Redeem(db, NewPlayer, token.Id);
+        }
+
+        await TokenUtils.EnsureDailyLoginTokenQuery(NewPlayer, Today, true).ExecuteAsync(db);
+        Assert.Single((await TokensOf(db, NewPlayer)).GetTokens(), token => token.Token is Tokens.DailyLoginToken);
+    }
+
+    [Fact]
+    public async Task ExistingAccountsKeepTheirDailyLoginWithTheFlagOn()
+    {
+        EarthDB db = Open();
+
+        await TokenUtils.EnsureDailyLoginTokenQuery(OldPlayer, Today, true).ExecuteAsync(db);
+
+        Assert.Single((await TokensOf(db, OldPlayer)).GetTokens(), token => token.Token is Tokens.DailyLoginToken);
+    }
+}

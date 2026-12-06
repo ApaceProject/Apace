@@ -253,6 +253,11 @@ internal sealed partial class LoginController : ApaceControllerBase
 
         Log.Information($"Account created: {username} ({userId})");
 
+        if (Program.TutorialEnabled)
+        {
+            await TokenUtils.MarkOobeEligible(userId, cancellationToken);
+        }
+
         return JsonCamelCase(CreateLoginResponse(account));
     }
 

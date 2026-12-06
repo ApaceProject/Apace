@@ -12,6 +12,7 @@ public sealed class StaticData
     private AdventureChestBlocks? _adventureChestBlocks;
     private AdventureLoot? _adventureLoot;
     private AdventureFootprints? _adventureFootprints;
+    private OobeTokens? _oobeTokens;
     private TileRenderer? _tileRenderer;
     private Buildplates? _buildplates;
     private Playfab? _playfab;
@@ -36,6 +37,8 @@ public sealed class StaticData
     public AdventureFootprints AdventureFootprints => _adventureFootprints ??= new AdventureFootprints(Path.Combine(Directory, "adventures"));
 
     public AdventureLoot AdventureLoot => _adventureLoot ??= new AdventureLoot(Path.Combine(Directory, "adventures"));
+
+    public OobeTokens OobeTokens => _oobeTokens ??= new OobeTokens(Path.Combine(Directory, "oobe"));
 
     public TileRenderer TileRenderer => _tileRenderer ??= new TileRenderer(Path.Combine(Directory, "tile_renderer"));
 
