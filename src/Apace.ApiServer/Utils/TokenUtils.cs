@@ -435,6 +435,7 @@ public static class TokenUtils
                     {
                         TokenClaims tokenClaims = results.Get<TokenClaims>("tokenClaims");
                         tokenClaims.OobeRedeemed.Add(oobeToken.ClientType);
+                        Log.Information("Tutorial token {ClientType} redeemed by {PlayerId}", oobeToken.ClientType, playerId);
 
                         return new EarthDB.Query(true)
                             .Update("tokenClaims", playerId, tokenClaims)
