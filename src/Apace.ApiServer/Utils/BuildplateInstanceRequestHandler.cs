@@ -540,13 +540,31 @@ public sealed class BuildplateInstanceRequestHandler
             case BuildplateInstancesManager.InstanceType.ENCOUNTER:
             case BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE:
                 {
-                    EarthDB.Results results = await new EarthDB.Query(false)
+                    bool tutorial = TutorialAdventure.RestartsAfterDeath(Program.staticData, instanceInfo);
+                    Inventory? tutorialInventory = null;
+                    Hotbar? tutorialHotbar = null;
+                    EarthDB.Query query = new EarthDB.Query(tutorial)
                         .Get("inventory", playerConnectedRequest.Uuid, typeof(Inventory))
-                        .Get("hotbar", playerConnectedRequest.Uuid, typeof(Hotbar))
-                        .ExecuteAsync(_earthDB);
+                        .Get("hotbar", playerConnectedRequest.Uuid, typeof(Hotbar));
+                    if (tutorial)
+                    {
+                        query.Then(results1 =>
+                        {
+                            tutorialInventory = results1.Get<Inventory>("inventory");
+                            tutorialHotbar = TutorialAdventure.FillWithStarterKit(
+                                tutorialInventory,
+                                TutorialAdventure.StarterKit(Program.staticData),
+                                itemId => _catalog.ItemsCatalog.GetItem(itemId)?.Stackable);
+                            return new EarthDB.Query(true)
+                                .Update("inventory", playerConnectedRequest.Uuid, tutorialInventory)
+                                .Update("hotbar", playerConnectedRequest.Uuid, tutorialHotbar);
+                        }, false);
+                    }
 
-                    Inventory inventory = results.Get<Inventory>("inventory");
-                    Hotbar hotbar = results.Get<Hotbar>("hotbar");
+                    EarthDB.Results results = await query.ExecuteAsync(_earthDB);
+
+                    Inventory inventory = tutorialInventory ?? results.Get<Inventory>("inventory");
+                    Hotbar hotbar = tutorialHotbar ?? results.Get<Hotbar>("hotbar");
 
                     if (instanceInfo.Type is BuildplateInstancesManager.InstanceType.ENCOUNTER or BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE)
                     {
