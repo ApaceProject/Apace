@@ -13,6 +13,7 @@ using Apace.Common;
 using Apace.Common.Utils;
 using Apace.DB;
 using Apace.DB.Models.Player;
+using Apace.StaticData;
 using DBRewards = Apace.DB.Models.Common.Rewards;
 using Rewards = Apace.ApiServer.Types.Common.Rewards;
 
@@ -208,7 +209,7 @@ internal sealed class ChallengesController : ControllerBase
     internal static long EndOfUtcDay(DateTimeOffset now)
         => new DateTimeOffset(now.UtcDateTime.Date.AddDays(1), TimeSpan.Zero).ToUnixTimeMilliseconds();
 
-    internal static ChallengeListing BuildChallengeListing(string playerId, ChallengeProgressVersion progress, TokenClaims tokenClaims, long now, string dailyEndTime, string seasonEndTime)
+    internal static ChallengeListing BuildChallengeListing(string playerId, ChallengeProgressVersion progress, TokenClaims tokenClaims, long now, string dailyEndTime, string seasonEndTime, OobeTokens.TutorialChallengeEntry? tutorialChallenge = null)
     {
         DailyChallengeDefinition[] dailyChallenges = SelectDailyChallenges(playerId, progress.DailyDateUtc!);
 
@@ -216,7 +217,7 @@ internal sealed class ChallengesController : ControllerBase
 
         Dictionary<string, object> challenges = BuildSeasonChallenges(seasonEndTime, dailyEndTime, progress, activeSeasonChallengeId);
         AddDailyLoginChallenges(challenges, dailyEndTime, tokenClaims, now);
-        AddTutorialChallenge(challenges, dailyEndTime, tokenClaims);
+        AddTutorialChallenge(challenges, dailyEndTime, tokenClaims, tutorialChallenge);
         for (int index = 0; index < dailyChallenges.Length; index++)
         {
             DailyChallengeDefinition challenge = dailyChallenges[index];
@@ -341,7 +342,7 @@ internal sealed class ChallengesController : ControllerBase
         Response.Headers.CacheControl = "no-store";
         Response.Headers.ETag = $"\"challenges-{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}\"";
 
-        ChallengeListing listing = BuildChallengeListing(playerId, progress, tokenClaims, now, dailyEndTime, seasonEndTime);
+        ChallengeListing listing = BuildChallengeListing(playerId, progress, tokenClaims, now, dailyEndTime, seasonEndTime, Program.staticData.OobeTokens.TutorialChallenge);
 
         string resp = Json.Serialize(new EarthApiResponse(new Dictionary<string, object>()
         {
@@ -365,7 +366,7 @@ internal sealed class ChallengesController : ControllerBase
     internal static Rewards TutorialChallengeRewards()
         => new(0, 50, null, [], [], [], [], []);
 
-    private static void AddTutorialChallenge(Dictionary<string, object> challenges, string endTimeUtc, TokenClaims tokenClaims)
+    private static void AddTutorialChallenge(Dictionary<string, object> challenges, string endTimeUtc, TokenClaims tokenClaims, OobeTokens.TutorialChallengeEntry? fields)
     {
         if (!ShowsTutorialChallenge(tokenClaims))
         {
@@ -377,10 +378,10 @@ internal sealed class ChallengesController : ControllerBase
             TutorialChallengeId,
             null,
             TutorialChallengeId,
-            "PersonalContinuous",
-            "Regular",
-            "oobe",
-            "Common",
+            fields?.Duration ?? "PersonalContinuous",
+            fields?.Type ?? "Regular",
+            fields?.Category ?? "oobe",
+            fields?.Rarity ?? "Common",
             0,
             endTimeUtc,
             complete ? "Completed" : "Active",
