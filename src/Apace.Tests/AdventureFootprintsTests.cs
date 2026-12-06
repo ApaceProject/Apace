@@ -127,8 +127,8 @@ public sealed class AdventureFootprintsTests
         var footprints = Load(Footprints);
 
         Assert.Equal(new Dimension(12, 12), BuildplatesController.InstanceDimension(type, SheepFarm, 16, footprints));
-        Assert.Equal(new Offset(1, 35, 0), BuildplatesController.InstanceOffset(type, SheepFarm, 35, footprints));
-        Assert.Equal(new Offset(0, 60, -3), BuildplatesController.InstanceOffset(type, BirdEnclosure, 60, footprints));
+        Assert.Equal(new Offset(1, 35.1, 0), BuildplatesController.InstanceOffset(type, SheepFarm, 35, footprints));
+        Assert.Equal(new Offset(0, 60.1, -3), BuildplatesController.InstanceOffset(type, BirdEnclosure, 60, footprints));
     }
 
     [Fact]
@@ -138,7 +138,7 @@ public sealed class AdventureFootprintsTests
             { "footprints": { "{{TinySheepFarm}}": { "x": 8, "z": 8, "offset": { "x": 0, "z": -0.5 } } } }
             """);
 
-        Assert.Equal(new Offset(0, 60, -0.5), BuildplatesController.InstanceOffset(InstanceType.PLAYER_ADVENTURE, TinySheepFarm, 60, footprints));
+        Assert.Equal(new Offset(0, 60.1, -0.5), BuildplatesController.InstanceOffset(InstanceType.PLAYER_ADVENTURE, TinySheepFarm, 60, footprints));
         Assert.Equal("{\"x\":0,\"y\":60,\"z\":-0.5}", Apace.Common.Json.Serialize(new Offset(0, 60, -0.5)));
     }
 
@@ -149,7 +149,7 @@ public sealed class AdventureFootprintsTests
             { "footprints": { "{{TinySheepFarm}}": { "x": 6, "z": 6, "offset": { "x": 0, "z": 0, "y": 1 } } } }
             """);
 
-        Assert.Equal(new Offset(0, 61, 0), BuildplatesController.InstanceOffset(InstanceType.PLAYER_ADVENTURE, TinySheepFarm, 60, footprints));
+        Assert.Equal(new Offset(0, 61.1, 0), BuildplatesController.InstanceOffset(InstanceType.PLAYER_ADVENTURE, TinySheepFarm, 60, footprints));
     }
 
     [Theory]
@@ -159,9 +159,9 @@ public sealed class AdventureFootprintsTests
     {
         var footprints = Load(Footprints);
 
-        Assert.Equal(new Offset(0, 60, 0), BuildplatesController.InstanceOffset(type, TinySheepFarm, 60, footprints));
-        Assert.Equal(new Offset(0, 60, 0), BuildplatesController.InstanceOffset(type, "00000000-0000-0000-0000-000000000000", 60, footprints));
-        Assert.Equal(new Offset(0, 35, 0), BuildplatesController.InstanceOffset(type, SheepFarm, 35, null));
+        Assert.Equal(new Offset(0, 60.1, 0), BuildplatesController.InstanceOffset(type, TinySheepFarm, 60, footprints));
+        Assert.Equal(new Offset(0, 60.1, 0), BuildplatesController.InstanceOffset(type, "00000000-0000-0000-0000-000000000000", 60, footprints));
+        Assert.Equal(new Offset(0, 35.1, 0), BuildplatesController.InstanceOffset(type, SheepFarm, 35, null));
     }
 
     [Theory]
@@ -204,8 +204,8 @@ public sealed class AdventureFootprintsTests
     [Theory]
     [InlineData(InstanceType.ENCOUNTER)]
     [InlineData(InstanceType.PLAYER_ADVENTURE)]
-    public void AdventuresKeepTheirHeight(InstanceType type)
+    public void AdventuresPutTheGroundJustBelowTheFloor(InstanceType type)
     {
-        Assert.Equal(new Offset(0, 35, 0), BuildplatesController.InstanceOffset(type, SheepFarm, 35, null, 1));
+        Assert.Equal(new Offset(0, 35.1, 0), BuildplatesController.InstanceOffset(type, SheepFarm, 35, null, 1));
     }
 }

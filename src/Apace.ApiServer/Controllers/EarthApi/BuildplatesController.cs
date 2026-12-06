@@ -1452,10 +1452,11 @@ internal sealed class BuildplatesController : ApaceControllerBase
         if (type is BuildplateInstancesManager.InstanceType.ENCOUNTER or BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE
             && footprints?.GetFootprint(buildplateId)?.Offset is { } footprintOffset)
         {
-            return new Offset(footprintOffset.X, offset + footprintOffset.Y, footprintOffset.Z);
+            return new Offset(footprintOffset.X, offset + footprintOffset.Y + LifeSizeFloorClearanceMeters * blocksPerMeter, footprintOffset.Z);
         }
 
-        if (type is BuildplateInstancesManager.InstanceType.PLAY or BuildplateInstancesManager.InstanceType.SHARED_PLAY or BuildplateInstancesManager.InstanceType.SHARED_BUILD)
+        if (type is BuildplateInstancesManager.InstanceType.PLAY or BuildplateInstancesManager.InstanceType.SHARED_PLAY or BuildplateInstancesManager.InstanceType.SHARED_BUILD
+            or BuildplateInstancesManager.InstanceType.ENCOUNTER or BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE)
         {
             return new Offset(0, offset + LifeSizeFloorClearanceMeters * blocksPerMeter, 0);
         }
