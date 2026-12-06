@@ -56,6 +56,10 @@
       }
     },
     {
+      "clientType": "oobe.challenges",
+      "note": "No reward. The step waits for a completed, unclaimed PersonalContinuous challenge. The server serves the tutorial challenge (89bfc1fd, 'Adventurer!' / 'Play 1 adventure', its title comes from the client's own texts) and completes it when oobe.adventure.in_ar is redeemed. The client redeems this token once the challenge is collected. At sign-in the step is dropped if the challenge was already collected, so it cannot hold the rest of the tutorial back."
+    },
+    {
       "clientType": "oobe.journal",
       "note": "No reward (guess). The journal step turns the map buttons back on after the adventure."
     },
@@ -69,7 +73,7 @@
     },
     {
       "clientType": "oobe.complete",
-      "note": "No reward (guess). The closing step; the client asks for the real map afterwards. oobe.challenges is left out on purpose: that step waits for a completed tutorial challenge, which is not built yet, and a missing token counts as a finished step."
+      "note": "No reward (guess). The closing step; the client asks for the real map afterwards."
     }
   ],
   "crystalAdventure": {

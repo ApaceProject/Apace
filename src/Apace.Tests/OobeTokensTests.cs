@@ -158,6 +158,74 @@ public sealed class OobeTokensTests : IDisposable
         Assert.Single((await TokensOf(db, NewPlayer)).GetTokens(), token => token.Token is Tokens.OobeToken { ClientType: "oobe.fake_tappable" });
     }
 
+    private void WriteTutorialWithChallenges()
+        => _data.Write("oobe/oobe-tokens.json", """
+            {
+              "tokens": [
+                { "clientType": "oobe.adventure.in_ar" },
+                { "clientType": "oobe.challenges" },
+                { "clientType": "oobe.complete" }
+              ]
+            }
+            """);
+
+    private async Task RedeemOobe(EarthDB db, string playerId, string clientType)
+        => await Redeem(db, playerId, (await TokensOf(db, playerId)).GetTokens().First(token => token.Token is Tokens.OobeToken oobe && oobe.ClientType == clientType).Id);
+
+    private static Tokens.TokenWithId[] TutorialChallengeTokens(Tokens tokens)
+        => [.. tokens.GetTokens().Where(token => token.Token is Tokens.ChallengeCompletedToken completed && completed.ChallengeId == ChallengesController.TutorialChallengeId)];
+
+    [Fact]
+    public async Task TheTutorialChallengeCompletesWithTheTutorialAdventureAndPaysOnce()
+    {
+        EarthDB db = Open();
+        WriteTutorialWithChallenges();
+        await MarkEligible(db, NewPlayer);
+        await Grant(db, NewPlayer);
+
+        TokenClaims claims = await ClaimsOf(db, NewPlayer);
+        Assert.True(ChallengesController.ShowsTutorialChallenge(claims));
+        Assert.False(ChallengesController.TutorialChallengeComplete(claims));
+        Assert.Empty(TutorialChallengeTokens(await TokensOf(db, NewPlayer)));
+
+        await RedeemOobe(db, NewPlayer, "oobe.adventure.in_ar");
+        Assert.True(ChallengesController.TutorialChallengeComplete(await ClaimsOf(db, NewPlayer)));
+        Tokens.TokenWithId completed = Assert.Single(TutorialChallengeTokens(await TokensOf(db, NewPlayer)));
+
+        await TokenUtils.RepairTutorialChallengeQuery(NewPlayer).ExecuteAsync(db);
+        Assert.Single(TutorialChallengeTokens(await TokensOf(db, NewPlayer)));
+
+        await Redeem(db, NewPlayer, completed.Id);
+        claims = await ClaimsOf(db, NewPlayer);
+        Assert.True(claims.OobeChallengeClaimed);
+        Assert.False(ChallengesController.ShowsTutorialChallenge(claims));
+
+        await RedeemOobe(db, NewPlayer, "oobe.challenges");
+        await RedeemOobe(db, NewPlayer, "oobe.complete");
+        Assert.Empty(TutorialChallengeTokens(await TokensOf(db, NewPlayer)));
+    }
+
+    [Fact]
+    public async Task ACollectedTutorialChallengeDropsTheChallengesStepAtSignInAndAResetBringsItBack()
+    {
+        EarthDB db = Open();
+        WriteTutorialWithChallenges();
+        await MarkEligible(db, NewPlayer);
+        await Grant(db, NewPlayer);
+        await RedeemOobe(db, NewPlayer, "oobe.adventure.in_ar");
+        await Redeem(db, NewPlayer, TutorialChallengeTokens(await TokensOf(db, NewPlayer))[0].Id);
+
+        await TokenUtils.RepairTutorialChallengeQuery(NewPlayer).ExecuteAsync(db);
+        Assert.DoesNotContain((await TokensOf(db, NewPlayer)).GetTokens(), token => token.Token is Tokens.OobeToken { ClientType: "oobe.challenges" });
+
+        await ResetTutorial(db, NewPlayer);
+        await Grant(db, NewPlayer);
+        TokenClaims claims = await ClaimsOf(db, NewPlayer);
+        Assert.False(claims.OobeChallengeClaimed);
+        Assert.True(ChallengesController.ShowsTutorialChallenge(claims));
+        Assert.Contains((await TokensOf(db, NewPlayer)).GetTokens(), token => token.Token is Tokens.OobeToken { ClientType: "oobe.challenges" });
+    }
+
     [Fact]
     public void EveryClientTypeHashesToTheClientTable()
     {
