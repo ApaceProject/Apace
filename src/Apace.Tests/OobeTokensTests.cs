@@ -166,6 +166,7 @@ public sealed class OobeTokensTests : IDisposable
                 { "clientType": "oobe.fake_tappable", "clientProperties": { "icon": "a" } },
                 { "clientType": "oobe.fake_tappable", "clientProperties": { "icon": "b" } },
                 { "clientType": "oobe.challenges" },
+                { "clientType": "oobe.challenges.visible" },
                 { "clientType": "oobe.complete" }
               ]
             }
@@ -211,7 +212,9 @@ public sealed class OobeTokensTests : IDisposable
         Assert.True(claims.OobeChallengeClaimed);
         Assert.False(ChallengesController.ShowsTutorialChallenge(claims));
 
+        Assert.Contains((await TokensOf(db, NewPlayer)).GetTokens(), token => token.Token is Tokens.OobeToken { ClientType: "oobe.challenges.visible" });
         await RedeemOobe(db, NewPlayer, "oobe.challenges");
+        Assert.DoesNotContain((await TokensOf(db, NewPlayer)).GetTokens(), token => token.Token is Tokens.OobeToken { ClientType: "oobe.challenges.visible" });
         await RedeemOobe(db, NewPlayer, "oobe.complete");
         Assert.Empty(TutorialChallengeTokens(await TokensOf(db, NewPlayer)));
     }
@@ -230,6 +233,7 @@ public sealed class OobeTokensTests : IDisposable
 
         await TokenUtils.RepairTutorialChallengeQuery(NewPlayer, _data.Load()).ExecuteAsync(db);
         Assert.DoesNotContain((await TokensOf(db, NewPlayer)).GetTokens(), token => token.Token is Tokens.OobeToken { ClientType: "oobe.challenges" });
+        Assert.DoesNotContain((await TokensOf(db, NewPlayer)).GetTokens(), token => token.Token is Tokens.OobeToken { ClientType: "oobe.challenges.visible" });
 
         await ResetTutorial(db, NewPlayer);
         await Grant(db, NewPlayer);
@@ -276,6 +280,7 @@ public sealed class OobeTokensTests : IDisposable
         Assert.False(TokenUtils.DropStalledTutorialChallengeStep(tokens, claims, completedAt + 60));
         Assert.True(TokenUtils.DropStalledTutorialChallengeStep(tokens, claims, completedAt + 601));
         Assert.DoesNotContain(tokens.GetTokens(), token => token.Token is Tokens.OobeToken { ClientType: "oobe.challenges" });
+        Assert.DoesNotContain(tokens.GetTokens(), token => token.Token is Tokens.OobeToken { ClientType: "oobe.challenges.visible" });
 
         claims.OobeChallengeClaimed = true;
         Tokens fresh = await TokensOf(db, NewPlayer);

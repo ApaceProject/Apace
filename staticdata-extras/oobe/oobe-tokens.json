@@ -57,7 +57,11 @@
     },
     {
       "clientType": "oobe.challenges",
-      "note": "No reward. The step waits for a completed, unclaimed PersonalContinuous challenge. The server serves the tutorial challenge (89bfc1fd, 'Adventurer!' / 'Play 1 adventure', its title comes from the client's own texts) and completes it when oobe.adventure.in_ar is redeemed. The client redeems this token once the challenge is collected. At sign-in the step is dropped if the challenge was already collected, so it cannot hold the rest of the tutorial back."
+      "note": "No reward. The step waits for a completed, unclaimed challenge whose duration is OOBE (the client's kind 6; PersonalContinuous does not match). The server serves the tutorial challenge (89bfc1fd, 'Adventurer!' / 'Play 1 adventure', its title comes from the client's own texts) and completes it when the last oobe.fake_tappable is redeemed. The client redeems this token once the challenge is collected. At sign-in the step is dropped if the challenge was already collected, and 10 minutes after the challenge completed if the step never started, so it cannot hold the rest of the tutorial back."
+    },
+    {
+      "clientType": "oobe.challenges.visible",
+      "note": "No reward. While it is pending the Challenges screen lists OOBE challenges under the Tutorial header; without it the tutorial card has no COLLECT button. The client never redeems it: the server removes it when oobe.challenges is redeemed or dropped."
     },
     {
       "clientType": "oobe.journal",
