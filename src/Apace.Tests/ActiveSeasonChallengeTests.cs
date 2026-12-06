@@ -32,6 +32,30 @@ public sealed class ActiveSeasonChallengeTests
         return JsonNode.Parse(Json.Serialize(listing.Challenges))!.AsObject();
     }
 
+    [Fact]
+    public void TheTutorialChallengeIsListedAsAContinuousChallengeWhileTheTutorialRuns()
+    {
+        long now = At("2026-12-05T01:00:00Z");
+        var progress = new ChallengeProgressVersion();
+        progress.EnsureDate(now);
+        string end = TimeFormatter.FormatTime(progress.GetSeasonEndsAt());
+        JsonObject ListWith(TokenClaims claims)
+            => JsonNode.Parse(Json.Serialize(ChallengesController.BuildChallengeListing(PlayerId, progress, claims, now, end, end).Challenges))!.AsObject();
+
+        Assert.False(ListWith(new TokenClaims()).ContainsKey(ChallengesController.TutorialChallengeId));
+
+        var claims = new TokenClaims { OobeVersion = 1 };
+        JsonNode active = ListWith(claims)[ChallengesController.TutorialChallengeId]!;
+        Assert.Equal("PersonalContinuous", active["duration"]!.GetValue<string>());
+        Assert.Equal("Active", active["state"]!.GetValue<string>());
+
+        claims.OobeRedeemed.Add("oobe.adventure.in_ar");
+        Assert.Equal("Completed", ListWith(claims)[ChallengesController.TutorialChallengeId]!["state"]!.GetValue<string>());
+
+        claims.OobeChallengeClaimed = true;
+        Assert.False(ListWith(claims).ContainsKey(ChallengesController.TutorialChallengeId));
+    }
+
     private static int Count(ChallengeProgressVersion progress, long now, string challengeId)
         => List(progress, now)[challengeId]!["currentCount"]!.GetValue<int>();
 

@@ -192,7 +192,12 @@ public sealed class OobeTokensTests : IDisposable
         Assert.True(ChallengesController.TutorialChallengeComplete(await ClaimsOf(db, NewPlayer)));
         Tokens.TokenWithId completed = Assert.Single(TutorialChallengeTokens(await TokensOf(db, NewPlayer)));
 
-        await TokenUtils.RepairTutorialChallengeQuery(NewPlayer).ExecuteAsync(db);
+        Assert.DoesNotContain((await TokensOf(db, NewPlayer)).GetTokens(), token => token.Token is Tokens.OobeToken { ClientType: "oobe.adventure.in_ar" });
+        ApiToken servedChallenge = TokensController.TokenToApiResponse(completed.Token);
+        Assert.Equal(ChallengesController.TutorialChallengeId, servedChallenge.ClientProperties["challengeid"]);
+        Assert.Contains(TokensController.ServedTokens(await TokensOf(db, NewPlayer), true), token => token.Token is Tokens.OobeToken oobe && ClientTypeOf(TokensController.TokenToApiResponse(oobe)) == "oobe.challenges");
+
+        await TokenUtils.RepairTutorialChallengeQuery(NewPlayer, _data.Load()).ExecuteAsync(db);
         Assert.Single(TutorialChallengeTokens(await TokensOf(db, NewPlayer)));
 
         await Redeem(db, NewPlayer, completed.Id);
@@ -215,7 +220,7 @@ public sealed class OobeTokensTests : IDisposable
         await RedeemOobe(db, NewPlayer, "oobe.adventure.in_ar");
         await Redeem(db, NewPlayer, TutorialChallengeTokens(await TokensOf(db, NewPlayer))[0].Id);
 
-        await TokenUtils.RepairTutorialChallengeQuery(NewPlayer).ExecuteAsync(db);
+        await TokenUtils.RepairTutorialChallengeQuery(NewPlayer, _data.Load()).ExecuteAsync(db);
         Assert.DoesNotContain((await TokensOf(db, NewPlayer)).GetTokens(), token => token.Token is Tokens.OobeToken { ClientType: "oobe.challenges" });
 
         await ResetTutorial(db, NewPlayer);
@@ -224,6 +229,25 @@ public sealed class OobeTokensTests : IDisposable
         Assert.False(claims.OobeChallengeClaimed);
         Assert.True(ChallengesController.ShowsTutorialChallenge(claims));
         Assert.Contains((await TokensOf(db, NewPlayer)).GetTokens(), token => token.Token is Tokens.OobeToken { ClientType: "oobe.challenges" });
+    }
+
+    [Fact]
+    public async Task AResetRunDropsALeftoverTutorialChallengeTokenAndTheStepCanBeSwitchedOff()
+    {
+        EarthDB db = Open();
+        WriteTutorialWithChallenges();
+        await MarkEligible(db, NewPlayer);
+        await Grant(db, NewPlayer);
+        await RedeemOobe(db, NewPlayer, "oobe.adventure.in_ar");
+        Assert.Single(TutorialChallengeTokens(await TokensOf(db, NewPlayer)));
+
+        await ResetTutorial(db, NewPlayer);
+        await Grant(db, NewPlayer);
+        Assert.Empty(TutorialChallengeTokens(await TokensOf(db, NewPlayer)));
+
+        _data.Write("oobe/oobe-tokens.json", """{ "tokens": [ { "clientType": "oobe.adventure.in_ar" }, { "clientType": "oobe.complete" } ] }""");
+        await TokenUtils.RepairTutorialChallengeQuery(NewPlayer, _data.Load()).ExecuteAsync(db);
+        Assert.DoesNotContain((await TokensOf(db, NewPlayer)).GetTokens(), token => token.Token is Tokens.OobeToken { ClientType: "oobe.challenges" });
     }
 
     [Fact]
