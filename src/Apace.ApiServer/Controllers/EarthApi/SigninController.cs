@@ -76,7 +76,7 @@ internal sealed partial class SigninController : ApaceControllerBase
 
         if (Program.TutorialEnabled)
         {
-            await TokenUtils.EnsureOobeTokens(userId.ToLowerInvariant(), cancellationToken);
+            await TokenUtils.EnsureOobeTokens(userId.ToLowerInvariant(), Program.TutorialForEveryone, cancellationToken);
         }
 
         await TokenUtils.EnsureDailyLoginToken(userId.ToLowerInvariant(), cancellationToken);

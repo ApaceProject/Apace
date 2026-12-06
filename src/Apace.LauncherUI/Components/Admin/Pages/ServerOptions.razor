@@ -161,7 +161,17 @@ else
                                            id="tutorialEnabled" />
                             <label class="form-check-label" for="tutorialEnabled">Tutorial</label>
                             <div class="form-text text-white">
-                                Accounts created while this is on get the tutorial. Existing accounts never do. Takes effect after the Api server restarts.
+                                Accounts created while this is on get the tutorial. Takes effect after the Api server restarts.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 mt-3">
+                        <div class="form-check form-switch">
+                            <InputCheckbox @bind-Value="SettingsModel.TutorialForEveryone" class="form-check-input"
+                                           id="tutorialForEveryone" disabled="@(!SettingsModel.TutorialEnabled)" />
+                            <label class="form-check-label" for="tutorialForEveryone">Tutorial for everyone</label>
+                            <div class="form-text text-white">
+                                Needs Tutorial on. Every player who has not finished or skipped it gets it once at their next sign-in, existing accounts included. They see the permission screen and the starter pack, and keep everything they have. Takes effect after the Api server restarts.
                             </div>
                         </div>
                     </div>
@@ -558,6 +568,7 @@ else
         SettingsModel.FriendsOwnPlateTitles = source.FriendsOwnPlateTitles ?? false;
         SettingsModel.FriendsScreens = source.FriendsScreens ?? false;
         SettingsModel.TutorialEnabled = source.TutorialEnabled ?? false;
+        SettingsModel.TutorialForEveryone = source.TutorialForEveryone ?? false;
     }
 
     private void HandleSave()
@@ -596,6 +607,7 @@ else
         settings.FriendsOwnPlateTitles = SettingsModel.FriendsOwnPlateTitles;
         settings.FriendsScreens = SettingsModel.FriendsScreens;
         settings.TutorialEnabled = SettingsModel.TutorialEnabled;
+        settings.TutorialForEveryone = SettingsModel.TutorialForEveryone;
 
         settings.Save(Settings.DefaultPath);
         Log.Information("Settings Saved Successfully!");
@@ -681,6 +693,7 @@ else
 
         public bool OnlyAllowLocalLogin { get; set; }
         public bool TutorialEnabled { get; set; }
+        public bool TutorialForEveryone { get; set; }
 
         public bool HealthResetsEachSession { get; set; }
 

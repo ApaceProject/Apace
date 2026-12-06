@@ -42,6 +42,7 @@ public static class Program
     internal static string ResourcePackVersion { get; set; } = Controllers.EarthApi.ResourcePackController.DefaultVersion;
     internal static bool LivePersonaCatalogEnabled { get; private set; }
     internal static bool TutorialEnabled { get; private set; }
+    internal static bool TutorialForEveryone { get; private set; }
 
     /// <summary>
     /// Persistent directory with the additional Mojang assets (default
@@ -112,6 +113,9 @@ public static class Program
 
         [Option("tutorial-enabled", Default = false, Required = false, HelpText = "Give accounts created while this is on the tutorial, driven by tokens, and hold back their daily login token until it is done")]
         public bool TutorialEnabled { get; set; }
+
+        [Option("tutorial-for-everyone", Default = false, Required = false, HelpText = "With the tutorial on, also give it to existing accounts that have not finished or skipped it, once, at their next sign-in")]
+        public bool TutorialForEveryone { get; set; }
 
         [Option("skinpack-cache-budget-mb", Default = 0, Required = false, HelpText = "Disk budget in MB for the live skin pack zips under <mojang-assets>/playfab/skinpacks; least recently used packs that can be fetched again are deleted above it (0 = unlimited)")]
         public long SkinPackCacheBudgetMb { get; set; }
@@ -193,6 +197,7 @@ public static class Program
         SkinPackCacheBudgetBytes = Math.Max(0, options.SkinPackCacheBudgetMb) * 1024 * 1024;
         Services.LivePersonaCatalog.Enabled = options.LivePersonaCatalog;
         TutorialEnabled = options.TutorialEnabled;
+        TutorialForEveryone = options.TutorialEnabled && options.TutorialForEveryone;
 
         var loggerConfig = new LoggerConfiguration()
             .WriteTo.Console()

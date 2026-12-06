@@ -83,6 +83,10 @@ internal static class ApiServer
         if (settings.TutorialEnabled is true)
         {
             arguments.Add("--tutorial-enabled");
+            if (settings.TutorialForEveryone is true)
+            {
+                arguments.Add("--tutorial-for-everyone");
+            }
         }
 
         // The assets dir is always passed so the CDN controllers can serve the
