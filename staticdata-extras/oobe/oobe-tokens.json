@@ -27,9 +27,9 @@
     }
   ],
   "crystalAdventure": {
-    "note": "The tutorial crystal opens the reconstructed tutorial adventure (the world is rebuilt from the client's step script, not an archived one). Shown as a common adventure on the map; COMMON is known to work, OOBE is untested. Falls back to any adventure in the folder below if the template is not imported.",
+    "note": "The tutorial crystal opens the reconstructed tutorial adventure (the world is rebuilt from the client's step script, not an archived one). Shown as a common adventure on the map; COMMON is known to work, OOBE is untested. The folder is its own (tutorial), so the oobe folder of the base data and the flag-off tutorial crystal are untouched. Falls back to any adventure in the folder below if the template is not imported.",
     "templateId": "42c2d6a1-23a0-5d0b-961f-2ae40335c84f",
-    "folder": "oobe",
+    "folder": "tutorial",
     "rarity": "COMMON"
   }
 }

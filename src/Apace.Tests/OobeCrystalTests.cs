@@ -227,6 +227,35 @@ public sealed class OobeCrystalTests : IDisposable
     }
 
     [Fact]
+    public void FlagOffWithTheShippedExtrasOnTopOfTheBaseOobeFolderStillOpensTheBaseAdventure()
+    {
+        DirectoryInfo? dir = new(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Apace.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
+        Assert.NotNull(dir);
+        string extras = Path.Combine(dir.FullName, "staticdata-extras", "adventures");
+        Assert.False(Directory.Exists(Path.Combine(extras, "oobe")));
+        Open();
+        foreach (string file in Directory.EnumerateFiles(extras, "*.json", SearchOption.AllDirectories).Where(file => file.Contains("tutorial", StringComparison.OrdinalIgnoreCase)))
+        {
+            _data.Write(Path.GetRelativePath(dir.FullName, file).Replace("staticdata-extras" + Path.DirectorySeparatorChar, ""), File.ReadAllText(file));
+        }
+
+        StaticData.StaticData data = _data.Load();
+        Assert.Equal("tutorial", data.AdventuresConfig.GetBuildplateFolder(TutorialWorldTemplate));
+        Assert.Equal("oobe", data.AdventuresConfig.GetBuildplateFolder(Cluck));
+
+        TutorialCrystal.Activation? activation = TutorialCrystal.Resolve(CatalogItem(TutorialCrystalId), false, data, new Random(1));
+
+        Assert.NotNull(activation);
+        Assert.Equal(Cluck, activation.TemplateId);
+        Assert.Equal("OOBE", activation.Rarity);
+    }
+
+    [Fact]
     public void OtherCrystalsAreNotChangedByTheFlag()
     {
         Open();
@@ -260,7 +289,7 @@ public sealed class OobeCrystalTests : IDisposable
         Assert.Empty(step.Items!);
         Assert.Equal(new Dictionary<string, int> { [TutorialCrystalId] = 1 }, step.ItemsOnGrant);
         Assert.Equal(TutorialWorldTemplate, shipped.CrystalAdventure?.TemplateId);
-        Assert.Equal("oobe", shipped.CrystalAdventure?.Folder);
+        Assert.Equal("tutorial", shipped.CrystalAdventure?.Folder);
         Assert.Equal("COMMON", shipped.CrystalAdventure?.Rarity);
         Assert.Contains(shipped.Tokens, entry => entry.ClientType == ClientTokenTypes.OobeInAr);
         Assert.All(shipped.Tokens, entry => Assert.True(ClientTokenTypes.IsOobe(entry.ClientType)));
@@ -293,14 +322,14 @@ public sealed class OobeCrystalTests : IDisposable
         }
 
         Open();
-        _data.Write("adventures/oobe/oobe-buildplates.json", File.ReadAllText(Path.Combine(extras, "adventures", "oobe", "oobe-buildplates.json")));
-        _data.Write("adventures/oobe/oobe-loot.json", File.ReadAllText(Path.Combine(extras, "adventures", "oobe", "oobe-loot.json")));
+        _data.Write("adventures/tutorial/tutorial-buildplates.json", File.ReadAllText(Path.Combine(extras, "adventures", "tutorial", "tutorial-buildplates.json")));
+        _data.Write("adventures/tutorial/tutorial-loot.json", File.ReadAllText(Path.Combine(extras, "adventures", "tutorial", "tutorial-loot.json")));
         StaticData.StaticData shipped = _data.Load();
-        Assert.Equal("oobe", shipped.AdventuresConfig.GetBuildplateFolder(TutorialWorldTemplate));
+        Assert.Equal("tutorial", shipped.AdventuresConfig.GetBuildplateFolder(TutorialWorldTemplate));
         Assert.Equal("Tutorial Reconstruction", shipped.AdventuresConfig.GetBuildplateName(TutorialWorldTemplate));
 
         Assert.Empty(shipped.AdventureLoot.Errors);
-        StaticData.AdventureLoot.Table table = shipped.AdventureLoot.GetTable("oobe")!;
+        StaticData.AdventureLoot.Table table = shipped.AdventureLoot.GetTable("tutorial")!;
         for (int seed = 0; seed < 50; seed++)
         {
             Assert.Contains(table.RollDrops(new Random(seed)), drop => drop.Item.Id == CommonCrystal);
