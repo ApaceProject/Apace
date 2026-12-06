@@ -41,6 +41,39 @@ public sealed class TutorialAdventureEndTests : IDisposable
         => new(type, "instance-a", playerId, adventureId, template, "127.0.0.1", 19132, true, false);
 
     [Fact]
+    public void TheStarterKitRefillsTheHotbarAndTopsUpWhatWasUsed()
+    {
+        var inventory = new Apace.DB.Models.Player.Inventory();
+        inventory.AddItems("pickaxe", [new Apace.DB.Models.Common.NonStackableItemInstance("worn", 90), new Apace.DB.Models.Common.NonStackableItemInstance("fresh", 5)]);
+        inventory.AddItems("dirt", 40);
+        Dictionary<string, int> kit = new() { ["shovel"] = 1, ["pickaxe"] = 1, ["chicken"] = 2 };
+
+        Apace.DB.Models.Player.Hotbar hotbar = TutorialAdventure.FillWithStarterKit(inventory, kit, id => id is "chicken" or "dirt");
+
+        Assert.Equal("shovel", hotbar.Items[0]!.Uuid);
+        Assert.Equal(("pickaxe", "fresh"), (hotbar.Items[1]!.Uuid, hotbar.Items[1]!.InstanceId));
+        Assert.Equal(("chicken", 2), (hotbar.Items[2]!.Uuid, hotbar.Items[2]!.Count));
+        Assert.All(hotbar.Items.Skip(3), Assert.Null);
+        Assert.Single(inventory.GetItemInstances("shovel"));
+        Assert.Equal(2, inventory.GetItemCount("chicken"));
+        Assert.Equal(40, inventory.GetItemCount("dirt"));
+
+        Apace.DB.Models.Player.Hotbar again = TutorialAdventure.FillWithStarterKit(inventory, kit, id => id is "chicken" or "dirt");
+        Assert.Single(inventory.GetItemInstances("shovel"));
+        Assert.Equal(2, inventory.GetItemCount("chicken"));
+        Assert.Equal(hotbar.Items[0]!.InstanceId, again.Items[0]!.InstanceId);
+    }
+
+    [Fact]
+    public void OnlyTheTutorialAdventureRestartsAfterADeath()
+    {
+        Assert.True(TutorialAdventure.RestartsAfterDeath(_staticData, Instance(InstanceType.PLAYER_ADVENTURE, Player, "adventure", TutorialTemplate)));
+        Assert.False(TutorialAdventure.RestartsAfterDeath(_staticData, Instance(InstanceType.PLAYER_ADVENTURE, Player, "adventure", CommonTemplate)));
+        Assert.False(TutorialAdventure.RestartsAfterDeath(_staticData, Instance(InstanceType.ENCOUNTER, null, "encounter", TutorialTemplate)));
+        Assert.False(TutorialAdventure.RestartsAfterDeath(_staticData, Instance(InstanceType.PLAYER_ADVENTURE, Player, null, TutorialTemplate)));
+    }
+
+    [Fact]
     public void TutorialChestTakesTheAdventureOffTheScrollsList()
     {
         var manager = NewManager();
