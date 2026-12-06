@@ -202,6 +202,23 @@ public sealed class OobeCrystalTests : IDisposable
     }
 
     [Fact]
+    public void ATutorialCrystalLeftOverAfterTheTutorialAdventureOpensACommonAdventure()
+    {
+        Open(crystalTemplate: Cluck);
+
+        for (int seed = 0; seed < 20; seed++)
+        {
+            TutorialCrystal.Activation? activation = TutorialCrystal.Resolve(CatalogItem(TutorialCrystalId), true, _data.Load(), new Random(seed), tutorialAdventurePending: false);
+            Assert.NotNull(activation);
+            Assert.Equal(_data.Load().AdventuresConfig.TryPickTemplateForCrystalItem("adventure_crystal_common", new Random(seed)), activation.TemplateId);
+            Assert.NotEqual(Cluck, activation.TemplateId);
+            Assert.Equal("COMMON", activation.Rarity);
+        }
+
+        Assert.Equal(Cluck, TutorialCrystal.Resolve(CatalogItem(TutorialCrystalId), true, _data.Load(), new Random(1), tutorialAdventurePending: true)?.TemplateId);
+    }
+
+    [Fact]
     public void TutorialCrystalFallsBackToTheFolderWhenTheTemplateIsMissing()
     {
         Open(crystalTemplate: "not-imported");
