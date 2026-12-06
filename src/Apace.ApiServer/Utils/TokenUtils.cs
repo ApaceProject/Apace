@@ -95,7 +95,7 @@ public static class TokenUtils
 
         try
         {
-            await EnsureDailyLoginTokenQuery(playerId, today).ExecuteAsync(Program.DB, cancellationToken);
+            await EnsureDailyLoginTokenQuery(playerId, today, Program.TutorialEnabled).ExecuteAsync(Program.DB, cancellationToken);
         }
         catch (EarthDB.DatabaseException exception)
         {
@@ -103,7 +103,88 @@ public static class TokenUtils
         }
     }
 
-    internal static EarthDB.Query EnsureDailyLoginTokenQuery(string playerId, string today)
+    public static async Task EnsureOobeTokens(string playerId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await EnsureOobeTokensQuery(playerId, Program.staticData.OobeTokens, DateTimeOffset.UtcNow.ToUnixTimeSeconds()).ExecuteAsync(Program.DB, cancellationToken);
+        }
+        catch (EarthDB.DatabaseException exception)
+        {
+            Log.Warning(exception, "Could not create tutorial tokens for {PlayerId}", playerId);
+        }
+    }
+
+    // only accounts that were marked eligible when they were created get the tutorial, and only once
+    internal static EarthDB.Query EnsureOobeTokensQuery(string playerId, StaticData.OobeTokens config, long nowUtc)
+        => new EarthDB.Query(true)
+            .Get("tokenClaims", playerId, typeof(TokenClaims))
+            .Get("tokens", playerId, typeof(Tokens))
+            .Then(results =>
+            {
+                TokenClaims tokenClaims = results.Get<TokenClaims>("tokenClaims");
+                if (!tokenClaims.OobeGrantPending)
+                {
+                    return EarthDB.Query.Empty;
+                }
+
+                if (config.Error is not null)
+                {
+                    Log.Error("Could not read the tutorial tokens, none are granted: {Error}", config.Error);
+                    return EarthDB.Query.Empty;
+                }
+
+                Tokens tokens = results.Get<Tokens>("tokens");
+                int granted = 0;
+                foreach (StaticData.OobeTokens.Entry entry in config.Tokens)
+                {
+                    if (!ClientTokenTypes.IsOobe(entry.ClientType))
+                    {
+                        Log.Error("Tutorial token {ClientType} is not a type the client knows, skipping it", entry.ClientType);
+                        continue;
+                    }
+
+                    tokens.AddToken(U.RandomUuid().ToString(), new Tokens.OobeToken(entry.ClientType, EntryRewards(entry)));
+                    granted++;
+                }
+
+                if (granted == 0)
+                {
+                    return EarthDB.Query.Empty;
+                }
+
+                tokenClaims.OobeVersion = 1;
+                tokenClaims.OobeGrantedAtUtc = nowUtc;
+                return new EarthDB.Query(true)
+                    .Update("tokens", playerId, tokens)
+                    .Update("tokenClaims", playerId, tokenClaims);
+            });
+
+    internal static DB.Models.Common.Rewards EntryRewards(StaticData.OobeTokens.Entry entry)
+        => new(entry.Rubies, entry.ExperiencePoints, null, entry.Items?.ToDictionary(item => item.Key, item => (int?)item.Value) ?? [], [], []);
+
+    // marks a freshly created account so its first sign-in grants the tutorial
+    public static async Task MarkOobeEligible(string playerId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await new EarthDB.Query(true)
+                .Get("tokenClaims", playerId, typeof(TokenClaims))
+                .Then(results =>
+                {
+                    TokenClaims tokenClaims = results.Get<TokenClaims>("tokenClaims");
+                    tokenClaims.OobeEligible = true;
+                    return new EarthDB.Query(true).Update("tokenClaims", playerId, tokenClaims);
+                })
+                .ExecuteAsync(Program.DB, cancellationToken);
+        }
+        catch (EarthDB.DatabaseException exception)
+        {
+            Log.Warning(exception, "Could not mark {PlayerId} for the tutorial", playerId);
+        }
+    }
+
+    internal static EarthDB.Query EnsureDailyLoginTokenQuery(string playerId, string today, bool holdForTutorial = false)
         => new EarthDB.Query(true)
                 .Get("tokenClaims", playerId, typeof(TokenClaims))
                 .Get("tokens", playerId, typeof(Tokens))
@@ -135,6 +216,13 @@ public static class TokenUtils
                     }
 
                     if (tokenClaims.RedeemedDailyLoginDates.Contains(today) || hasCurrent)
+                    {
+                        return changed
+                            ? new EarthDB.Query(true).Update("tokens", playerId, tokens)
+                            : EarthDB.Query.Empty;
+                    }
+
+                    if (holdForTutorial && tokenClaims.OobeVersion > 0 && !tokenClaims.OobeSkipped && tokens.HasOobeTokens())
                     {
                         return changed
                             ? new EarthDB.Query(true).Update("tokens", playerId, tokens)
@@ -280,6 +368,22 @@ public static class TokenUtils
                 {
                     var oobeAdventureCrystalToken = (Tokens.OobeAdventureCrystalToken)token;
                     getQuery.Then(Rewards.FromDBRewardsModel(oobeAdventureCrystalToken.Rewards).ToRedeemQuery(playerId, currentTime, staticData), false);
+                }
+
+                break;
+            case Tokens.Token.TypeE.OOBE:
+                {
+                    var oobeToken = (Tokens.OobeToken)token;
+                    getQuery.Get("tokenClaims", playerId, typeof(TokenClaims));
+                    getQuery.Then(results =>
+                    {
+                        TokenClaims tokenClaims = results.Get<TokenClaims>("tokenClaims");
+                        tokenClaims.OobeRedeemed.Add(oobeToken.ClientType);
+
+                        return new EarthDB.Query(true)
+                            .Update("tokenClaims", playerId, tokenClaims)
+                            .Then(Rewards.FromDBRewardsModel(oobeToken.Rewards).ToRedeemQuery(playerId, currentTime, staticData), false);
+                    }, false);
                 }
 
                 break;

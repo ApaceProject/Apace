@@ -80,6 +80,11 @@ internal static class ApiServer
             arguments.Add("--resource-pack-prefixed-route");
         }
 
+        if (settings.TutorialEnabled is true)
+        {
+            arguments.Add("--tutorial-enabled");
+        }
+
         // The assets dir is always passed so the CDN controllers can serve the
         // persona binaries, thumbnails and skin packs from the data volume.
         // Startup never depends on these assets — their download sources are

@@ -46,6 +46,7 @@ public sealed class Settings
         FriendsEnabled = false,
         FriendsOwnPlateTitles = false,
         FriendsScreens = false,
+        TutorialEnabled = false,
         BridgePort = 19132,
         LivePersonaCatalog = true,
         PersonaLegacyCosmetics = true,
@@ -91,6 +92,7 @@ public sealed class Settings
     public bool? FriendsScreens { get; set; }
     public string? ResourcePackVersion { get; set; }
     public bool? ResourcePackPrefixedRoute { get; set; }
+    public bool? TutorialEnabled { get; set; }
 
     public ushort? BridgePort { get; set; }
 
@@ -450,6 +452,7 @@ public sealed class Settings
         settings.FriendsEnabled ??= Default.FriendsEnabled;
         settings.FriendsOwnPlateTitles ??= Default.FriendsOwnPlateTitles;
         settings.FriendsScreens ??= Default.FriendsScreens;
+        settings.TutorialEnabled ??= Default.TutorialEnabled;
 
         if (settings.OnlyAllowLocalLogin is null)
         {

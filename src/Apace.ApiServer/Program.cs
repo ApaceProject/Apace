@@ -41,6 +41,7 @@ public static class Program
     internal static bool ResourcePackPrefixedRoute { get; set; }
     internal static string ResourcePackVersion { get; set; } = Controllers.EarthApi.ResourcePackController.DefaultVersion;
     internal static bool LivePersonaCatalogEnabled { get; private set; }
+    internal static bool TutorialEnabled { get; private set; }
 
     /// <summary>
     /// Persistent directory with the additional Mojang assets (default
@@ -108,6 +109,9 @@ public static class Program
 
         [Option("live-persona-catalog", Default = false, Required = false, HelpText = "Serve the live persona marketplace catalog synced by the panel into <mojang-assets>/persona-catalog (unlock-all offer, lazy binary probe)")]
         public bool LivePersonaCatalog { get; set; }
+
+        [Option("tutorial-enabled", Default = false, Required = false, HelpText = "Give accounts created while this is on the tutorial, driven by tokens, and hold back their daily login token until it is done")]
+        public bool TutorialEnabled { get; set; }
 
         [Option("skinpack-cache-budget-mb", Default = 0, Required = false, HelpText = "Disk budget in MB for the live skin pack zips under <mojang-assets>/playfab/skinpacks; least recently used packs that can be fetched again are deleted above it (0 = unlimited)")]
         public long SkinPackCacheBudgetMb { get; set; }
@@ -188,6 +192,7 @@ public static class Program
         MojangAssetsDir = Path.GetFullPath(options.MojangAssetsDir ?? Path.Combine("..", "data", "mojang-assets"));
         SkinPackCacheBudgetBytes = Math.Max(0, options.SkinPackCacheBudgetMb) * 1024 * 1024;
         Services.LivePersonaCatalog.Enabled = options.LivePersonaCatalog;
+        TutorialEnabled = options.TutorialEnabled;
 
         var loggerConfig = new LoggerConfiguration()
             .WriteTo.Console()
@@ -504,6 +509,7 @@ public static class Program
         await RemoveMissingAdventureTemplatesAsync();
 
         LogAdventureRewards();
+        LogTutorialTokens();
 
         tappablesManager = await TappablesManager.CreateAsync(eventBus);
         buildplateInstancesManager = await BuildplateInstancesManager.CreateAsync(eventBus);
@@ -668,6 +674,38 @@ public static class Program
         catch (Exception ex)
         {
             Log.Error($"Failed to check the adventure pools: {ex}");
+        }
+    }
+
+    private static void LogTutorialTokens()
+    {
+        if (!TutorialEnabled)
+        {
+            return;
+        }
+
+        try
+        {
+            OobeTokens oobeTokens = staticData.OobeTokens;
+            if (oobeTokens.Error is not null)
+            {
+                Log.Error($"Could not read the tutorial tokens, no account will get the tutorial: {oobeTokens.Error}");
+                return;
+            }
+
+            foreach (OobeTokens.Entry entry in oobeTokens.Tokens)
+            {
+                if (!ClientTokenTypes.IsOobe(entry.ClientType))
+                {
+                    Log.Error($"Tutorial token {entry.ClientType} is not a type the client knows, it is skipped");
+                }
+            }
+
+            Log.Information($"Tutorial is on for new accounts: {string.Join(", ", oobeTokens.Tokens.Select(entry => entry.ClientType))}");
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Failed to check the tutorial tokens: {ex}");
         }
     }
 

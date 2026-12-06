@@ -74,6 +74,11 @@ internal sealed partial class SigninController : ApaceControllerBase
 
         // TODO: check credentials
 
+        if (Program.TutorialEnabled)
+        {
+            await TokenUtils.EnsureOobeTokens(userId.ToLowerInvariant(), cancellationToken);
+        }
+
         await TokenUtils.EnsureDailyLoginToken(userId.ToLowerInvariant(), cancellationToken);
 
         // the session token is a data-protected, time-limited wrapper around the user id

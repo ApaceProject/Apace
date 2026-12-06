@@ -17,8 +17,30 @@ public sealed class TokenClaims
     public bool OobeAdventureCrystalRedeemed { get; set; }
 
     [JsonInclude]
+    public bool OobeEligible { get; set; }
+
+    [JsonInclude]
+    public int OobeVersion { get; set; }
+
+    [JsonInclude]
+    public long? OobeGrantedAtUtc { get; set; }
+
+    [JsonInclude]
+    public HashSet<string> OobeRedeemed { get; set; } = [];
+
+    [JsonInclude]
+    public bool OobeSkipped { get; set; }
+
+    [JsonInclude]
     public HashSet<string> RedeemedDailyLoginDates { get; set; } = [];
 
     [JsonInclude]
     public HashSet<string> RedeemedChallengeRewardKeys { get; set; } = [];
+
+    public bool OobeGrantPending => OobeEligible && OobeVersion == 0 && !OobeSkipped;
+
+    public void SkipOobe()
+    {
+        OobeSkipped = true;
+    }
 }
