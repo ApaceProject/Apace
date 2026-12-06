@@ -38,6 +38,7 @@ internal static class ApiServer
             $"--logger-url={Program.LoggerAddress}",
             $"--dir={Program.StaticDataDir}",
             $"--playable-scale={settings.PlayableScale}",
+            $"--adventure-blocks-per-meter={(settings.AdventureBlocksPerMeter ?? 1.0).ToString(System.Globalization.CultureInfo.InvariantCulture)}",
             $"--skinpack-cache-budget-mb={settings.SkinPackCacheBudgetMb ?? 0}",
         };
 

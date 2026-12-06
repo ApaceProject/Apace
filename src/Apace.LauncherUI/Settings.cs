@@ -39,6 +39,7 @@ public sealed class Settings
         StaticDataPath = "../staticdata",
         LauncherBuildplatePreview = false,
         PlayableScale = 1,
+        AdventureBlocksPerMeter = 1.0,
         SkinPackCacheBudgetMb = 0,
         OnlyAllowLocalLogin = false,
         HealthResetsEachSession = false,
@@ -84,6 +85,7 @@ public sealed class Settings
 
     public bool? LauncherBuildplatePreview { get; set; }
     public int? PlayableScale { get; set; }
+    public double? AdventureBlocksPerMeter { get; set; }
     public int? SkinPackCacheBudgetMb { get; set; }
 
     public bool? OnlyAllowLocalLogin { get; set; }
@@ -438,6 +440,12 @@ public sealed class Settings
         {
             Log.Warning($"Playable scale is invalid, using default: '{Default.PlayableScale}'");
             settings.PlayableScale = Default.PlayableScale;
+        }
+
+        if (settings.AdventureBlocksPerMeter is not (>= 0.25 and <= 32))
+        {
+            Log.Warning($"Adventure blocks per meter is invalid, using default: '{Default.AdventureBlocksPerMeter}'");
+            settings.AdventureBlocksPerMeter = Default.AdventureBlocksPerMeter;
         }
 
         if (settings.SkinPackCacheBudgetMb is not (>= 0 and <= 10_000_000))

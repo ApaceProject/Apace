@@ -40,7 +40,7 @@ internal sealed record BuildplateInstance(
         string PlayerJoinCode,
         Dimension Dimension,
         Offset Offset,
-        int BlocksPerMeter,
+        double BlocksPerMeter,
         bool IsFullSize,
         GameplayMetadataR.GameplayModeE GameplayMode,
         SurfaceOrientation SurfaceOrientation,

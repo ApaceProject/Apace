@@ -33,6 +33,11 @@ public static class Program
     internal static Services.FriendRows FriendRows;
     internal static Importer importer;
     internal static int PlayableScale { get; private set; } = 1;
+
+    internal static double ClampAdventureBlocksPerMeter(double value)
+        => double.IsFinite(value) ? Math.Clamp(value, 0.25, 32) : 1.0;
+
+    internal static double AdventureBlocksPerMeter { get; private set; } = 1.0;
     internal static bool LocalLoginOnly { get; private set; }
     internal static bool HealthResetsEachSession { get; private set; }
     internal static bool FriendsEnabled { get; private set; }
@@ -80,6 +85,9 @@ public static class Program
 
         [Option("playable-scale", Default = 1, Required = false, HelpText = "AR scale for playable buildplates and player adventures, in blocks per meter")]
         public int PlayableScale { get; set; }
+
+        [Option("adventure-blocks-per-meter", Default = 1.0, Required = false, HelpText = "AR scale for encounters and player adventures, in blocks per meter")]
+        public double AdventureBlocksPerMeter { get; set; }
 
         [Option("local-login-only", Default = false, Required = false, HelpText = "Whether to only allow local accounts, or also allow microsoft accounts")]
         public bool LocalLoginOnly { get; set; }
@@ -181,6 +189,10 @@ public static class Program
         }
 
         PlayableScale = Math.Clamp(options.PlayableScale, 1, 32);
+        AdventureBlocksPerMeter = ClampAdventureBlocksPerMeter(
+            double.TryParse(Environment.GetEnvironmentVariable("APACE_ADVENTURE_BLOCKS_PER_METER"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double fromEnvironment)
+                ? fromEnvironment
+                : options.AdventureBlocksPerMeter);
         LocalLoginOnly = options.LocalLoginOnly;
         HealthResetsEachSession = options.HealthResetsEachSession;
         AdventureCrystals.Enabled = options.CapAdventureCrystals;

@@ -1377,9 +1377,7 @@ internal sealed class BuildplatesController : ApaceControllerBase
                 throw new UnreachableException();
         }
 
-        int blocksPerMeter = instanceInfo.Type is BuildplateInstancesManager.InstanceType.PLAY
-            ? Program.PlayableScale
-            : !fullsize ? scale : 1;
+        double blocksPerMeter = InstanceBlocksPerMeter(instanceInfo.Type, fullsize, scale, Program.PlayableScale, Program.AdventureBlocksPerMeter);
 
         // WHY: the client dials IpV4Address:Port directly (RakNet/UDP) and ignores the
         // fqdn, but reporting the hardcoded Vienna-era placeholder "67e.duckdns.org"
@@ -1445,9 +1443,17 @@ internal sealed class BuildplatesController : ApaceControllerBase
         return new Dimension(size, size);
     }
 
+    internal static double InstanceBlocksPerMeter(BuildplateInstancesManager.InstanceType type, bool fullsize, int scale, int playableScale, double adventureBlocksPerMeter)
+        => type switch
+        {
+            BuildplateInstancesManager.InstanceType.PLAY => playableScale,
+            BuildplateInstancesManager.InstanceType.ENCOUNTER or BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE => adventureBlocksPerMeter,
+            _ => !fullsize ? scale : 1,
+        };
+
     internal const double LifeSizeFloorClearanceMeters = 0.1;
 
-    internal static Offset InstanceOffset(BuildplateInstancesManager.InstanceType type, string buildplateId, int offset, AdventureFootprints? footprints, int blocksPerMeter = 1)
+    internal static Offset InstanceOffset(BuildplateInstancesManager.InstanceType type, string buildplateId, int offset, AdventureFootprints? footprints, double blocksPerMeter = 1)
     {
         if (type is BuildplateInstancesManager.InstanceType.ENCOUNTER or BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE
             && footprints?.GetFootprint(buildplateId)?.Offset is { } footprintOffset)
