@@ -49,7 +49,7 @@ public sealed class ActiveSeasonChallengeTests
         Assert.Equal("PersonalContinuous", active["duration"]!.GetValue<string>());
         Assert.Equal("Active", active["state"]!.GetValue<string>());
 
-        claims.OobeRedeemed.Add("oobe.adventure.in_ar");
+        claims.OobeChallengeCompletedAtUtc = 1;
         Assert.Equal("Completed", ListWith(claims)[ChallengesController.TutorialChallengeId]!["state"]!.GetValue<string>());
 
         claims.OobeChallengeClaimed = true;

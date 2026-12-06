@@ -41,6 +41,7 @@ internal sealed class TokensController : ApaceControllerBase
         }
 
         await TokenUtils.EnsureDailyLoginToken(playerId, cancellationToken);
+        await TokenUtils.DropStalledTutorialChallengeStepAsync(playerId, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), cancellationToken);
 
         Tokens tokens = (await new EarthDB.Query(false)
             .Get("tokens", playerId, typeof(Tokens))
