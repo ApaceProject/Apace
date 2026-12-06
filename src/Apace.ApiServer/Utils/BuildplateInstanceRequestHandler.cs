@@ -631,7 +631,9 @@ public sealed class BuildplateInstanceRequestHandler
             await PlayerStatsUtils.AddAsync(playerDisconnectedRequest.PlayerId, stats => stats.BuildplateSeconds += playedSeconds, _earthDB);
         }
 
-        if (PlayerHealthPolicy.PersistsOnDisconnect(Program.HealthResetsEachSession, instanceInfo.Type) && playerDisconnectedRequest.Health is float health)
+        if (PlayerHealthPolicy.PersistsOnDisconnect(Program.HealthResetsEachSession, instanceInfo.Type)
+            && !TutorialAdventure.IsTutorialTemplate(Program.staticData, instanceInfo.BuildplateId)
+            && playerDisconnectedRequest.Health is float health)
         {
             try
             {
@@ -810,7 +812,9 @@ public sealed class BuildplateInstanceRequestHandler
             float maxHealth = BoostUtils.GetMaxPlayerHealth(boosts, currentTime, _catalog.ItemsCatalog);
 
             return new InitialPlayerStateResponse(
-                PlayerHealthPolicy.InitialHealth(Program.HealthResetsEachSession, instanceInfo.Type, profile.Health, maxHealth),
+                TutorialAdventure.IsTutorialTemplate(Program.staticData, instanceInfo.BuildplateId)
+                    ? maxHealth
+                    : PlayerHealthPolicy.InitialHealth(Program.HealthResetsEachSession, instanceInfo.Type, profile.Health, maxHealth),
                 [.. boosts.ActiveBoosts
                 .Where(activeBoost => activeBoost is not null)
                 .Where(activeBoost => activeBoost!.StartTime + activeBoost.Duration >= currentTime)
