@@ -189,12 +189,14 @@ public sealed class Tokens
     {
         public string ClientType { get; init; }
         public Rewards Rewards { get; init; }
+        public Dictionary<string, string>? ClientProperties { get; init; }
 
-        public OobeToken(string clientType, Rewards rewards)
+        public OobeToken(string clientType, Rewards rewards, Dictionary<string, string>? clientProperties = null)
             : base(TypeE.OOBE)
         {
             ClientType = clientType;
             Rewards = rewards;
+            ClientProperties = clientProperties;
         }
     }
 }

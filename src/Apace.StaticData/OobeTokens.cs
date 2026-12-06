@@ -29,7 +29,7 @@ public sealed class OobeTokens
                     throw new InvalidDataException("A token has no clientType");
                 }
 
-                if (_entries.Any(existing => existing.ClientType == entry.ClientType))
+                if (_entries.Any(existing => existing.ClientType == entry.ClientType && SameProperties(existing.ClientProperties, entry.ClientProperties)))
                 {
                     continue;
                 }
@@ -45,6 +45,9 @@ public sealed class OobeTokens
         }
     }
 
+    private static bool SameProperties(Dictionary<string, string>? a, Dictionary<string, string>? b)
+        => (a ?? []).Count == (b ?? []).Count && (a ?? []).All(pair => (b ?? []).TryGetValue(pair.Key, out string? value) && value == pair.Value);
+
     public string? Error { get; }
 
     public IReadOnlyList<Entry> Tokens => _entries;
@@ -57,7 +60,8 @@ public sealed class OobeTokens
         int Rubies = 0,
         int ExperiencePoints = 0,
         string? Note = null,
-        Dictionary<string, int>? ItemsOnGrant = null
+        Dictionary<string, int>? ItemsOnGrant = null,
+        Dictionary<string, string>? ClientProperties = null
     );
 
     public sealed record CrystalAdventureEntry(

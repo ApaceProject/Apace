@@ -182,7 +182,7 @@ public static class TokenUtils
                         continue;
                     }
 
-                    tokens.AddToken(U.RandomUuid().ToString(), new Tokens.OobeToken(entry.ClientType, EntryRewards(entry)));
+                    tokens.AddToken(U.RandomUuid().ToString(), new Tokens.OobeToken(entry.ClientType, EntryRewards(entry), entry.ClientProperties is { Count: > 0 } ? new(entry.ClientProperties) : null));
                     foreach ((string itemId, int count) in entry.ItemsOnGrant ?? [])
                     {
                         itemsOnGrant.AddItem(itemId, count);
