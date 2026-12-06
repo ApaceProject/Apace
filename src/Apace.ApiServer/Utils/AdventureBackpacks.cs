@@ -80,6 +80,19 @@ internal sealed class AdventureBackpacks
         }
     }
 
+    public string? FindOpenPlayerId(string instanceId, string playerId)
+    {
+        lock (_backpacks)
+        {
+            return _backpacks.ContainsKey((instanceId, playerId))
+                ? playerId
+                : _backpacks.Keys
+                    .Where(key => key.InstanceId == instanceId && string.Equals(key.PlayerId, playerId, StringComparison.OrdinalIgnoreCase))
+                    .Select(key => key.PlayerId)
+                    .FirstOrDefault();
+        }
+    }
+
     public int Add(string instanceId, string playerId, string itemId, int count, string? itemInstanceId)
     {
         lock (_backpacks)

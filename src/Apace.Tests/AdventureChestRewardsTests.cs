@@ -278,7 +278,7 @@ public sealed class AdventureChestRewardsTests : IDisposable
         => (await new EarthDB.Query(false).Get("inventory", PlayerId, typeof(Inventory)).ExecuteAsync(_earthDB)).Get<Inventory>("inventory");
 
     // the real catalog entries of the items used here, and nothing else
-    private static void WriteCatalog(TempStaticData data)
+    internal static void WriteCatalog(TempStaticData data)
     {
         data.Write("catalog/items.json", $$$"""
             [

@@ -17,6 +17,9 @@ public sealed class Rewards
     private readonly Dictionary<string, int?> _items = [];
     private readonly HashSet<string> _buildplates = [];
     private readonly HashSet<string> _challenges = [];
+    private readonly List<(string ItemId, string InstanceId)> _grantedInstances = [];
+
+    public IReadOnlyList<(string ItemId, string InstanceId)> GrantedInstances => _grantedInstances;
 
     public Rewards()
     {
@@ -144,7 +147,9 @@ public sealed class Rewards
                         }
                         else
                         {
-                            inventory.AddItems(id, [.. Enumerable.Range(0, quantity).Select(index => new NonStackableItemInstance(U.RandomUuid().ToString(), 0))]);
+                            NonStackableItemInstance[] instances = [.. Enumerable.Range(0, quantity).Select(index => new NonStackableItemInstance(U.RandomUuid().ToString(), 0))];
+                            inventory.AddItems(id, instances);
+                            _grantedInstances.AddRange(instances.Select(instance => (id, instance.InstanceId)));
                         }
 
                         if (journal.AddCollectedItem(id, currentTime, quantity) == 0)

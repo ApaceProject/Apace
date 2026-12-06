@@ -387,6 +387,32 @@ public sealed class AdventureCrystalCapTests : IDisposable
         Assert.Single(await GetAdventureTokensAsync());
     }
 
+    [Fact]
+    public async Task OnlyUndeliveredTokensHoldCrystalSlots()
+    {
+        string instanceId = Guid.NewGuid().ToString();
+        var backpacks = new AdventureBackpacks();
+        WriteLoot("common", $$"""{ "id": "{{CommonCrystal}}", "chance": 100, "group": "crystal" }""");
+        await AdventureChestRewards.GiveAsync(_earthDB, _data.Load(), new Random(1), PlayerId, "elsewhere", "common", 1_000);
+        backpacks.Open(instanceId, PlayerId, new Hotbar());
+
+        for (int chest = 0; chest < 3; chest++)
+        {
+            await AdventureChestRewards.RollAndShareAsync(_earthDB, _data.Load(), new Random(1), [PlayerId], instanceId, "common", 1_000, null, backpacks);
+        }
+
+        Assert.Equal(2, await CountAsync(CommonCrystal));
+        var tokens = await GetAdventureTokensAsync();
+        Assert.Equal(2, tokens.Single(token => token.Token.Delivered).Token.Rewards.Items[CommonCrystal]);
+
+        foreach (var (_, token) in tokens)
+        {
+            await RedeemTokenAsync(token);
+        }
+
+        Assert.Equal(AdventureCrystals.SlotCap, await CountAsync(CommonCrystal));
+    }
+
     private Task<IReadOnlyDictionary<string, int>?> RollAsync(string instanceId, string rarity)
         => AdventureChestRewards.RollAndGiveAsync(_earthDB, _data.Load(), new Random(1), PlayerId, instanceId, rarity, 1_000);
 

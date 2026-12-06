@@ -28,7 +28,7 @@ public static class TokenUtils
     }
 
     // one token per adventure instance, more loot is added to it
-    public static EarthDB.Query AddOrUpdateAdventureRewardToken(string playerId, string instanceId, IReadOnlyDictionary<string, int> items, StaticData.StaticData staticData)
+    public static EarthDB.Query AddOrUpdateAdventureRewardToken(string playerId, string instanceId, IReadOnlyDictionary<string, int> items, StaticData.StaticData staticData, bool deliver = false, long currentTime = 0)
     {
         var getQuery = new EarthDB.Query(true);
         getQuery.Get("tokens", playerId, typeof(Tokens));
@@ -38,7 +38,7 @@ public static class TokenUtils
             Tokens tokens = results.Get<Tokens>("tokens");
             Inventory inventory = results.Get<Inventory>("inventory");
 
-            Tokens.AdventureRewardToken[] pendingTokens = [.. tokens.GetTokens().Select(token => token.Token).OfType<Tokens.AdventureRewardToken>()];
+            Tokens.AdventureRewardToken[] pendingTokens = [.. tokens.GetTokens().Select(token => token.Token).OfType<Tokens.AdventureRewardToken>().Where(token => !token.Delivered)];
             Dictionary<string, int> granted = [];
             foreach ((string itemId, int count) in items)
             {
@@ -68,7 +68,7 @@ public static class TokenUtils
             }
 
             Tokens.TokenWithId? existing = tokens.GetTokens()
-                .FirstOrDefault(token => token.Token is Tokens.AdventureRewardToken adventureReward && adventureReward.InstanceId == instanceId);
+                .FirstOrDefault(token => token.Token is Tokens.AdventureRewardToken adventureReward && adventureReward.InstanceId == instanceId && adventureReward.Delivered == deliver);
 
             Rewards rewards = existing is not null
                 ? Rewards.FromDBRewardsModel(((Tokens.AdventureRewardToken)existing.Token).Rewards)
@@ -79,12 +79,27 @@ public static class TokenUtils
             }
 
             string id = existing?.Id ?? U.RandomUuid().ToString();
-            tokens.AddToken(id, new Tokens.AdventureRewardToken(instanceId, rewards.ToDBRewardsModel()));
+            tokens.AddToken(id, new Tokens.AdventureRewardToken(instanceId, rewards.ToDBRewardsModel(), deliver));
 
-            return new EarthDB.Query(true)
+            EarthDB.Query updateQuery = new EarthDB.Query(true)
                 .Update("tokens", playerId, tokens)
                 .Extra("tokenId", id)
                 .Extra("items", granted);
+
+            if (deliver)
+            {
+                var delivered = new Rewards();
+                foreach ((string itemId, int count) in granted)
+                {
+                    delivered.AddItem(itemId, count);
+                }
+
+                updateQuery
+                    .Then(delivered.ToRedeemQuery(playerId, currentTime, staticData), false)
+                    .Extra("delivered", delivered);
+            }
+
+            return updateQuery;
         });
         return getQuery;
     }
@@ -586,7 +601,10 @@ public static class TokenUtils
             case Tokens.Token.TypeE.ADVENTURE_REWARD:
                 {
                     var adventureRewardToken = (Tokens.AdventureRewardToken)token;
-                    getQuery.Then(Rewards.FromDBRewardsModel(adventureRewardToken.Rewards).ToRedeemQuery(playerId, currentTime, staticData), false);
+                    if (!adventureRewardToken.Delivered)
+                    {
+                        getQuery.Then(Rewards.FromDBRewardsModel(adventureRewardToken.Rewards).ToRedeemQuery(playerId, currentTime, staticData), false);
+                    }
                 }
 
                 break;

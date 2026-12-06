@@ -1260,7 +1260,7 @@ public sealed class BuildplateInstanceRequestHandler
             }
         }
 
-        IReadOnlyDictionary<string, IReadOnlyDictionary<string, int>> loot = await AdventureChestRewards.RollAndShareAsync(playerIds, instanceId, rarity.Value.ToString(), timestamp, instanceInfo.BuildplateId);
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, int>> loot = await AdventureChestRewards.RollAndShareAsync(playerIds, instanceId, rarity.Value.ToString(), timestamp, instanceInfo.BuildplateId, _adventureBackpacks);
         foreach (string playerId in playerIds)
         {
             IReadOnlyDictionary<string, int>? items = loot.GetValueOrDefault(playerId);
