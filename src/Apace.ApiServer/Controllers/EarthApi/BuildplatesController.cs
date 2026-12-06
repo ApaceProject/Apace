@@ -793,12 +793,15 @@ internal sealed class BuildplatesController : ApaceControllerBase
             Catalog.ItemsCatalogR.Item? catalogItem;
             string? instanceId = null;
             DB.Models.Player.Inventory inventory;
+            bool tutorialAdventurePending;
             try
             {
                 EarthDB.Results readResults = await new EarthDB.Query(false)
                     .Get("inventory", playerId, typeof(DB.Models.Player.Inventory))
+                    .Get("tokens", playerId, typeof(DB.Models.Player.Tokens))
                     .ExecuteAsync(earthDB, cancellationToken);
                 inventory = readResults.Get<DB.Models.Player.Inventory>("inventory");
+                tutorialAdventurePending = readResults.Get<DB.Models.Player.Tokens>("tokens").GetTokens().Any(token => token.Token is DB.Models.Player.Tokens.OobeToken { ClientType: ClientTokenTypes.OobeInAr });
             }
             catch (EarthDB.DatabaseException exception)
             {
@@ -816,7 +819,7 @@ internal sealed class BuildplatesController : ApaceControllerBase
                 return TypedResults.NotFound();
             }
 
-            TutorialCrystal.Activation? activation = TutorialCrystal.Resolve(catalogItem, Program.TutorialEnabled, Program.staticData, Random.Shared);
+            TutorialCrystal.Activation? activation = TutorialCrystal.Resolve(catalogItem, Program.TutorialEnabled, Program.staticData, Random.Shared, tutorialAdventurePending);
             if (activation is null)
             {
                 return TypedResults.NotFound();
