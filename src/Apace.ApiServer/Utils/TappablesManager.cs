@@ -300,6 +300,22 @@ public sealed class TappablesManager
         return adventureIds;
     }
 
+    public bool EndPlayerAdventure(string playerId, string adventureId)
+    {
+        if (!_adventureOwnersById.TryGetValue(adventureId, out string? ownerId) || ownerId != playerId)
+        {
+            return false;
+        }
+
+        RemoveAdventure(adventureId);
+        if (_recentAdventureIdsByPlayer.TryGetValue(playerId, out string? recentId) && recentId == adventureId)
+        {
+            _recentAdventureIdsByPlayer.Remove(playerId);
+        }
+
+        return true;
+    }
+
     private void RemoveRecentPlayerAdventure(string playerId)
     {
         if (!_recentAdventureIdsByPlayer.TryGetValue(playerId, out string? adventureId))
@@ -307,13 +323,18 @@ public sealed class TappablesManager
             return;
         }
 
+        RemoveAdventure(adventureId);
+        _recentAdventureIdsByPlayer.Remove(playerId);
+    }
+
+    private void RemoveAdventure(string adventureId)
+    {
         foreach (var tileAdventures in _adventures.Values)
         {
             tileAdventures.Remove(adventureId);
         }
 
         _adventureOwnersById.Remove(adventureId);
-        _recentAdventureIdsByPlayer.Remove(playerId);
     }
 
 #pragma warning disable IDE0060 // Remove unused parameter

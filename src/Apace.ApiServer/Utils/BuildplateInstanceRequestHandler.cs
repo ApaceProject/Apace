@@ -1102,6 +1102,8 @@ public sealed class BuildplateInstanceRequestHandler
 
         await RecordAdventurePlayedAsync(playerId, instanceId, instanceInfo.Type, timestamp, items);
 
+        TutorialAdventure.EndAfterChest(Program.tappablesManager, Program.staticData, instanceInfo);
+
         return true;
     }
 
