@@ -151,6 +151,23 @@ public sealed class WorkshopBoostTests : IDisposable
     }
 
     [Fact]
+    public void ABoostedJobReportsItsRateSoTheClientShowsTheBolt()
+    {
+        SpeedWindow[] windows = [new(Start, WorkshopSpeed.UntilJobEnds, 150), new(Start + 10_000, WorkshopSpeed.UntilJobEnds, 200)];
+
+        Assert.Null(WorkshopSpeed.ToBoostState(null, Start, Start + 40_000));
+        Assert.Null(WorkshopSpeed.ToBoostState([new(Start + 10_000, WorkshopSpeed.UntilJobEnds, 200)], Start, Start + 40_000));
+
+        Apace.ApiServer.Types.Workshop.BoostState? state = WorkshopSpeed.ToBoostState(windows, Start + 20_000, Start + 40_000);
+
+        Assert.NotNull(state);
+        Apace.ApiServer.Types.Workshop.BoostState.TimedRate rate = Assert.Single(state.Rates);
+        Assert.Equal(2.0, rate.Rate);
+        Assert.Equal(TimeFormatter.FormatTime(Start + 10_000), rate.StartTime);
+        Assert.Equal(TimeFormatter.FormatTime(Start + 40_000), rate.EndTime);
+    }
+
+    [Fact]
     public void AnExpiredBoostDoesNotSpeedUpANewJob()
     {
         Catalog catalog = Load();

@@ -2,6 +2,7 @@ using Apace.DB.Models.Player;
 using Apace.DB.Models.Player.Workshop;
 using Apace.StaticData;
 
+using BoostState = Apace.ApiServer.Types.Workshop.BoostState;
 using CICIBIEActivation = Apace.StaticData.Catalog.ItemsCatalogR.Item.BoostInfoR.Effect.ActivationE;
 using CICIBIEType = Apace.StaticData.Catalog.ItemsCatalogR.Item.BoostInfoR.Effect.TypeE;
 
@@ -119,6 +120,23 @@ public static class WorkshopSpeed
         }
 
         return changed;
+    }
+
+    public static BoostState? ToBoostState(SpeedWindow[]? windows, long currentTime, long endTime)
+    {
+        if (windows is not { Length: > 0 })
+        {
+            return null;
+        }
+
+        int speed = SpeedAt(currentTime, windows);
+        if (speed <= NormalSpeed)
+        {
+            return null;
+        }
+
+        long startTime = windows.Where(window => window.StartTime <= currentTime && window.SpeedPercent == speed).Min(window => window.StartTime);
+        return new BoostState([new BoostState.TimedRate(speed / (double)NormalSpeed, TimeFormatter.FormatTime(startTime), TimeFormatter.FormatTime(endTime))]);
     }
 
     public static SpeedWindow[] Add(SpeedWindow[]? windows, SpeedWindow[] added)

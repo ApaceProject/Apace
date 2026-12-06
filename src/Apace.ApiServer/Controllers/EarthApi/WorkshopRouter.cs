@@ -1177,7 +1177,7 @@ internal sealed class WorkshopRouter : ApaceControllerBase
                 !state.Completed ? TimeFormatter.FormatTime(state.NextCompletionTime) : null,
                 !state.Completed ? TimeFormatter.FormatTime(state.TotalCompletionTime) : null,
                 state.Completed ? State.COMPLETED : State.ACTIVE,
-                null,
+                WorkshopSpeed.ToBoostState(activeJob.SpeedWindows, currentTime, state.TotalCompletionTime),
                 null,
                 streamVersion
             );
@@ -1253,7 +1253,7 @@ internal sealed class WorkshopRouter : ApaceControllerBase
                 !state.Completed ? TimeFormatter.FormatTime(state.NextCompletionTime) : null,
                 !state.Completed ? TimeFormatter.FormatTime(state.TotalCompletionTime) : null,
                 state.Completed ? State.COMPLETED : State.ACTIVE,
-                null,
+                WorkshopSpeed.ToBoostState(activeJob.SpeedWindows, currentTime, state.TotalCompletionTime),
                 null,
                 streamVersion
             );
