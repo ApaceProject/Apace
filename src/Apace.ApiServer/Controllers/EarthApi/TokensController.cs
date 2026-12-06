@@ -175,6 +175,13 @@ internal sealed class TokensController : ApaceControllerBase
             case Tokens.AdventureRewardToken adventureReward:
                 properties["instanceId"] = adventureReward.InstanceId;
                 break;
+            case Tokens.OobeToken oobe:
+                foreach ((string key, string value) in oobe.ClientProperties ?? [])
+                {
+                    properties[key] = value;
+                }
+
+                break;
         }
 
         Rewards rewards = token switch

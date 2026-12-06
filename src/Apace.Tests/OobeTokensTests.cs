@@ -129,6 +129,36 @@ public sealed class OobeTokensTests : IDisposable
     }
 
     [Fact]
+    public async Task EachFakeTappableIsItsOwnTokenWithItsIconAndItem()
+    {
+        EarthDB db = Open();
+        _data.Write("oobe/oobe-tokens.json", $$"""
+            {
+              "tokens": [
+                { "clientType": "oobe.fake_tappable", "clientProperties": { "icon": "genoa:tree_oak_a_tappable_map" }, "items": { "{{Shovel}}": 1 } },
+                { "clientType": "oobe.fake_tappable", "clientProperties": { "icon": "genoa:chicken_tappable_map" }, "items": { "{{Chicken}}": 1 } },
+                { "clientType": "oobe.fake_tappable", "clientProperties": { "icon": "genoa:chicken_tappable_map" }, "items": { "{{Chicken}}": 1 } },
+                { "clientType": "oobe.journal" },
+                { "clientType": "oobe.journal" }
+              ]
+            }
+            """);
+        await MarkEligible(db, NewPlayer);
+
+        await Grant(db, NewPlayer);
+
+        ApiToken[] served = [.. TokensController.ServedTokens(await TokensOf(db, NewPlayer), true).Select(token => TokensController.TokenToApiResponse(token.Token))];
+        ApiToken[] fake = [.. served.Where(token => ClientTypeOf(token) == "oobe.fake_tappable")];
+        Assert.Equal(["genoa:chicken_tappable_map", "genoa:tree_oak_a_tappable_map"], fake.Select(token => token.ClientProperties["icon"]).Order());
+        Assert.All(fake, token => Assert.Single(token.Rewards.Inventory));
+        Assert.Single(served, token => ClientTypeOf(token) == "oobe.journal");
+
+        Tokens.TokenWithId first = (await TokensOf(db, NewPlayer)).GetTokens().First(token => token.Token is Tokens.OobeToken { ClientType: "oobe.fake_tappable" });
+        await Redeem(db, NewPlayer, first.Id);
+        Assert.Single((await TokensOf(db, NewPlayer)).GetTokens(), token => token.Token is Tokens.OobeToken { ClientType: "oobe.fake_tappable" });
+    }
+
+    [Fact]
     public void EveryClientTypeHashesToTheClientTable()
     {
         Assert.Equal(12, ClientTokenTypes.OobeHashes.Count);

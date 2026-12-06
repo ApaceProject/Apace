@@ -27,7 +27,33 @@
     },
     {
       "clientType": "oobe.fake_tappable",
-      "note": "No reward (guess). The tree, chicken and chest on the tutorial map are spawned by the client itself."
+      "note": "Tree. The client draws one map tappable per token, its model from clientProperties.icon, and counts collected as 3 minus the tokens left. The tap shows the token's own rewards, so each needs an item. Guess: the items come from the real tappables of the same kind; the original loot is not archived.",
+      "clientProperties": {
+        "icon": "genoa:tree_oak_a_tappable_map"
+      },
+      "items": {
+        "a1bf49f9-1f1f-2a4d-5f7b-c0c5ba833068": 3
+      }
+    },
+    {
+      "clientType": "oobe.fake_tappable",
+      "note": "Chicken.",
+      "clientProperties": {
+        "icon": "genoa:chicken_tappable_map"
+      },
+      "items": {
+        "d78d2bdc-766f-e977-f0fb-15edc49d01e9": 1
+      }
+    },
+    {
+      "clientType": "oobe.fake_tappable",
+      "note": "Chest.",
+      "clientProperties": {
+        "icon": "genoa:chest_tappable_map"
+      },
+      "items": {
+        "ab844b9a-055f-55c2-a708-40245a6d81cb": 4
+      }
     },
     {
       "clientType": "oobe.journal",
