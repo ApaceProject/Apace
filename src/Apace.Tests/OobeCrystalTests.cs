@@ -15,6 +15,7 @@ public sealed class OobeCrystalTests : IDisposable
     private const string Shovel = "b6dd1cb9-cd05-4a90-ba32-7b18246dd5f1";
     private const string CommonCrystal = "4f16a053-4929-263a-c91a-29663e29df76";
     private const string TutorialCrystalId = "b46ac8e2-6a31-5fb4-2217-cf9ff019d05c";
+    private const string TutorialWorldTemplate = "42c2d6a1-23a0-5d0b-961f-2ae40335c84f";
     private const string Birch = "299f2c37-ddb8-a165-1b62-42a2100ef3b9";
     private const string OtherCommon = "5796a1ba-4a48-5241-9d36-ef149b1c491f";
     private const string Cluck = "e6e84ab3-7374-3445-e57a-14457f0aa51c";
@@ -258,8 +259,51 @@ public sealed class OobeCrystalTests : IDisposable
         StaticData.OobeTokens.Entry step = shipped.Tokens.Single(entry => entry.ClientType == ClientTokenTypes.OobeSpawnCrystal);
         Assert.Empty(step.Items!);
         Assert.Equal(new Dictionary<string, int> { [TutorialCrystalId] = 1 }, step.ItemsOnGrant);
-        Assert.Equal(Birch, shipped.CrystalAdventure?.TemplateId);
+        Assert.Equal(TutorialWorldTemplate, shipped.CrystalAdventure?.TemplateId);
+        Assert.Equal("oobe", shipped.CrystalAdventure?.Folder);
         Assert.Equal("COMMON", shipped.CrystalAdventure?.Rarity);
+        Assert.Contains(shipped.Tokens, entry => entry.ClientType == ClientTokenTypes.OobeInAr);
         Assert.All(shipped.Tokens, entry => Assert.True(ClientTokenTypes.IsOobe(entry.ClientType)));
+    }
+
+    [Fact]
+    public void ShippedTutorialWorldIsInTheTutorialFolderAndInNoPool()
+    {
+        DirectoryInfo? dir = new(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Apace.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
+        Assert.NotNull(dir);
+        string extras = Path.Combine(dir.FullName, "staticdata-extras");
+        Assert.True(File.Exists(Path.Combine(extras, "buildplates", "adventures", $"{TutorialWorldTemplate}.zip")));
+        Assert.Contains($"\"{TutorialWorldTemplate}\"", File.ReadAllText(Path.Combine(extras, "adventures", "footprints.json")));
+
+        foreach (string folder in new[] { "common", "uncommon", "rare", "epic", "legendary" })
+        {
+            foreach (string root in new[] { extras, Path.Combine(dir.FullName, "staticdata") })
+            {
+                string pool = Path.Combine(root, "adventures", folder, $"{folder}-buildplates.json");
+                if (File.Exists(pool))
+                {
+                    Assert.DoesNotContain(TutorialWorldTemplate, File.ReadAllText(pool));
+                }
+            }
+        }
+
+        Open();
+        _data.Write("adventures/oobe/oobe-buildplates.json", File.ReadAllText(Path.Combine(extras, "adventures", "oobe", "oobe-buildplates.json")));
+        _data.Write("adventures/oobe/oobe-loot.json", File.ReadAllText(Path.Combine(extras, "adventures", "oobe", "oobe-loot.json")));
+        StaticData.StaticData shipped = _data.Load();
+        Assert.Equal("oobe", shipped.AdventuresConfig.GetBuildplateFolder(TutorialWorldTemplate));
+        Assert.Equal("Tutorial Reconstruction", shipped.AdventuresConfig.GetBuildplateName(TutorialWorldTemplate));
+
+        Assert.Empty(shipped.AdventureLoot.Errors);
+        StaticData.AdventureLoot.Table table = shipped.AdventureLoot.GetTable("oobe")!;
+        for (int seed = 0; seed < 50; seed++)
+        {
+            Assert.Contains(table.RollDrops(new Random(seed)), drop => drop.Item.Id == CommonCrystal);
+        }
     }
 }

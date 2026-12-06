@@ -1,0 +1,18 @@
+{
+  "footprints": {
+    "42c2d6a1-23a0-5d0b-961f-2ae40335c84f": {
+      "x": 4,
+      "z": 4,
+      "offset": {
+        "x": 0,
+        "z": 0
+      },
+      "world": "42c2d6a1-23a0-5d0b-961f-2ae40335c84f",
+      "name": "Tutorial Reconstruction",
+      "ring": {
+        "x": 12,
+        "z": 12
+      }
+    }
+  }
+}

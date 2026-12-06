@@ -20,12 +20,16 @@
       "itemsOnGrant": {
         "b46ac8e2-6a31-5fb4-2217-cf9ff019d05c": 1
       }
+    },
+    {
+      "clientType": "oobe.adventure.in_ar",
+      "note": "No reward. Given with the other tokens; the client redeems it when the tutorial adventure has been played to the exit. The tutorial adventure is a reconstruction, so how far a player gets before a stall is part of the test."
     }
   ],
   "crystalAdventure": {
-    "note": "Interim until the tutorial world exists: the tutorial crystal opens Three Birch, a small common adventure, shown as a common adventure on the map. Falls back to any adventure in the folder below if the template is not imported.",
-    "templateId": "299f2c37-ddb8-a165-1b62-42a2100ef3b9",
-    "folder": "common",
+    "note": "The tutorial crystal opens the reconstructed tutorial adventure (the world is rebuilt from the client's step script, not an archived one). Shown as a common adventure on the map; COMMON is known to work, OOBE is untested. Falls back to any adventure in the folder below if the template is not imported.",
+    "templateId": "42c2d6a1-23a0-5d0b-961f-2ae40335c84f",
+    "folder": "oobe",
     "rarity": "COMMON"
   }
 }
