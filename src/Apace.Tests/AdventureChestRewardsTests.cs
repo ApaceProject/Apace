@@ -188,6 +188,25 @@ public sealed class AdventureChestRewardsTests : IDisposable
         Assert.Null(await AdventureChestRewards.RollAndGiveAsync(_earthDB, _data.Load(), new Random(1), PlayerId, "instance-a", "legendary", 1_000));
     }
 
+    [Fact]
+    public async Task TheTutorialChestRollsTheTutorialTableWhateverItsRarity()
+    {
+        const string TutorialTemplate = "42c2d6a1-23a0-5d0b-961f-2ae40335c84f";
+        const string OtherTemplate = "0b141f08-cf2e-569a-aeed-f7787eeaef17";
+        WriteLoot("rare", $$"""{ "id": "{{Cookie}}", "chance": 100 }""");
+        WriteLoot("oobe", $$"""{ "id": "{{CommonCrystal}}", "chance": 100, "group": "crystal" }""");
+        _data.Write("adventures/oobe/oobe-buildplates.json", $$"""{ "buildplates": [ { "templateId": "{{TutorialTemplate}}", "weight": 10 } ] }""");
+        _data.Write("adventures/rare/rare-buildplates.json", $$"""{ "buildplates": [ { "templateId": "{{OtherTemplate}}", "weight": 10 } ] }""");
+
+        IReadOnlyDictionary<string, int>? tutorial = await AdventureChestRewards.RollAndGiveAsync(_earthDB, _data.Load(), new Random(1), PlayerId, "instance-a", "RARE", 1_000, TutorialTemplate);
+        IReadOnlyDictionary<string, int>? other = await AdventureChestRewards.RollAndGiveAsync(_earthDB, _data.Load(), new Random(1), PlayerId, "instance-b", "RARE", 1_000, OtherTemplate);
+        IReadOnlyDictionary<string, int>? unknown = await AdventureChestRewards.RollAndGiveAsync(_earthDB, _data.Load(), new Random(1), PlayerId, "instance-c", "RARE", 1_000);
+
+        Assert.Equal(new Dictionary<string, int> { [CommonCrystal] = 1 }, tutorial);
+        Assert.Equal(new Dictionary<string, int> { [Cookie] = 1 }, other);
+        Assert.Equal(new Dictionary<string, int> { [Cookie] = 1 }, unknown);
+    }
+
     private Task<bool> GiveAsync(string instanceId, string rarity)
         => AdventureChestRewards.GiveAsync(_earthDB, _data.Load(), new Random(1), PlayerId, instanceId, rarity, 1_000);
 

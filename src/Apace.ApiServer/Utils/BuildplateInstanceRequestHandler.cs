@@ -1094,7 +1094,7 @@ public sealed class BuildplateInstanceRequestHandler
             await ChallengeEvents.RecordChallengeEventAsync(playerId, "adventure_rare_chest", rareChestRule, _earthDB);
         }
 
-        IReadOnlyDictionary<string, int>? items = await AdventureChestRewards.RollAndGiveAsync(playerId, instanceId, rarity.Value.ToString(), timestamp);
+        IReadOnlyDictionary<string, int>? items = await AdventureChestRewards.RollAndGiveAsync(playerId, instanceId, rarity.Value.ToString(), timestamp, instanceInfo.BuildplateId);
         if (items is not null)
         {
             await PublishAdventureChestLoot(instanceId, AdventureChestLootMessage.Create(playerId, rarity.Value.ToString().ToLowerInvariant(), items));

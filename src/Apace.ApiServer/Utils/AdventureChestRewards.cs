@@ -9,7 +9,14 @@ public static class AdventureChestRewards
     private static readonly HashSet<string> raritiesWithoutLoot = [];
     private static readonly Lock raritiesWithoutLootLock = new();
 
-    public static Task<IReadOnlyDictionary<string, int>?> RollAndGiveAsync(string playerId, string instanceId, string rarity, long currentTime)
+    public const string TutorialFolder = "oobe";
+
+    internal static string LootTableOf(StaticData.StaticData staticData, string? templateId, string rarity)
+        => templateId is not null && staticData.AdventuresConfig.GetBuildplateFolder(templateId) == TutorialFolder && staticData.AdventureLoot.GetTable(TutorialFolder) is not null
+            ? TutorialFolder
+            : rarity;
+
+    public static Task<IReadOnlyDictionary<string, int>?> RollAndGiveAsync(string playerId, string instanceId, string rarity, long currentTime, string? templateId = null)
         => RollAndGiveAsync(
             Program.DB,
             Program.staticData,
@@ -17,16 +24,17 @@ public static class AdventureChestRewards
             playerId,
             instanceId,
             rarity,
-            currentTime);
+            currentTime,
+            templateId);
 
-    internal static async Task<bool> GiveAsync(EarthDB earthDB, StaticData.StaticData staticData, Random random, string playerId, string instanceId, string rarity, long currentTime)
-        => await RollAndGiveAsync(earthDB, staticData, random, playerId, instanceId, rarity, currentTime) is not null;
+    internal static async Task<bool> GiveAsync(EarthDB earthDB, StaticData.StaticData staticData, Random random, string playerId, string instanceId, string rarity, long currentTime, string? templateId = null)
+        => await RollAndGiveAsync(earthDB, staticData, random, playerId, instanceId, rarity, currentTime, templateId) is not null;
 
-    internal static async Task<IReadOnlyDictionary<string, int>?> RollAndGiveAsync(EarthDB earthDB, StaticData.StaticData staticData, Random random, string playerId, string instanceId, string rarity, long currentTime)
+    internal static async Task<IReadOnlyDictionary<string, int>?> RollAndGiveAsync(EarthDB earthDB, StaticData.StaticData staticData, Random random, string playerId, string instanceId, string rarity, long currentTime, string? templateId = null)
     {
         try
         {
-            AdventureLoot.Table? table = staticData.AdventureLoot.GetTable(rarity);
+            AdventureLoot.Table? table = staticData.AdventureLoot.GetTable(LootTableOf(staticData, templateId, rarity));
             if (table is null)
             {
                 bool firstTime;
