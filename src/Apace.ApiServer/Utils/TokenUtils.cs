@@ -118,7 +118,7 @@ public static class TokenUtils
 
     internal static readonly TimeSpan OobeDailyLoginHoldBack = TimeSpan.FromHours(48);
 
-    internal static readonly TimeSpan TutorialChallengeStepTimeout = TimeSpan.FromMinutes(5);
+    internal static readonly TimeSpan TutorialChallengeStepTimeout = TimeSpan.FromMinutes(10);
 
     internal static bool CompleteTutorialChallengeAfterTappables(Tokens tokens, TokenClaims tokenClaims, long nowUtc)
     {
@@ -136,7 +136,6 @@ public static class TokenUtils
     {
         Tokens.TokenWithId? step = tokens.GetTokens().FirstOrDefault(token => token.Token is Tokens.OobeToken { ClientType: ClientTokenTypes.OobeChallenges });
         if (step is null ||
-            tokenClaims.OobeChallengeClaimed ||
             tokenClaims.OobeChallengeCompletedAtUtc is not long completedAt ||
             nowUtc - completedAt < (long)TutorialChallengeStepTimeout.TotalSeconds)
         {
