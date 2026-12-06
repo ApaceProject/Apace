@@ -294,8 +294,15 @@ public static class TokenUtils
 
                 Rewards itemsOnGrant = new();
                 int granted = 0;
+                bool started = tokenClaims.OobeStartAt is not { } startAt || !config.Tokens.Any(entry => entry.ClientType == startAt);
                 foreach (StaticData.OobeTokens.Entry entry in config.Tokens)
                 {
+                    started |= entry.ClientType == tokenClaims.OobeStartAt;
+                    if (!started)
+                    {
+                        continue;
+                    }
+
                     if (!IsValidOobeEntry(staticData, entry, out string problem))
                     {
                         Log.Warning("Tutorial token {ClientType} {Problem}, skipping it", entry.ClientType, problem);
@@ -319,6 +326,7 @@ public static class TokenUtils
                 tokenClaims.OobeVersion = 1;
                 tokenClaims.OobeGrantedAtUtc = nowUtc;
                 tokenClaims.OobeRegrant = false;
+                tokenClaims.OobeStartAt = null;
                 return new EarthDB.Query(true)
                     .Update("tokens", playerId, tokens)
                     .Update("tokenClaims", playerId, tokenClaims)

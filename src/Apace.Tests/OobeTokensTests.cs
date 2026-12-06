@@ -244,6 +244,42 @@ public sealed class OobeTokensTests : IDisposable
     }
 
     [Fact]
+    public async Task AResetFromAStepGrantsOnlyThatStepAndTheOnesAfterIt()
+    {
+        EarthDB db = Open();
+        _data.Write("oobe/oobe-tokens.json", """{ "tokens": [ { "clientType": "oobe.adventure.in_ar" }, { "clientType": "oobe.journal" }, { "clientType": "oobe.map_permissions" }, { "clientType": "oobe.complete" } ] }""");
+        await MarkEligible(db, NewPlayer);
+        await Grant(db, NewPlayer);
+        foreach (string step in new[] { "oobe.adventure.in_ar", "oobe.journal", "oobe.map_permissions", "oobe.complete" })
+        {
+            await RedeemOobe(db, NewPlayer, step);
+        }
+
+        await TutorialReset.Query(NewPlayer, "oobe.journal").ExecuteAsync(db);
+        await Grant(db, NewPlayer);
+        Assert.Equal(["oobe.journal", "oobe.map_permissions", "oobe.complete"], OobeClientTypes(await TokensOf(db, NewPlayer)));
+        Assert.Null((await ClaimsOf(db, NewPlayer)).OobeStartAt);
+
+        await ResetTutorial(db, NewPlayer);
+        await Grant(db, NewPlayer);
+        Assert.Equal(["oobe.adventure.in_ar", "oobe.journal", "oobe.map_permissions", "oobe.complete"], OobeClientTypes(await TokensOf(db, NewPlayer)));
+    }
+
+    [Fact]
+    public async Task AResetFromAStepTheTutorialDoesNotHaveGrantsTheWholeTutorial()
+    {
+        EarthDB db = Open();
+        _data.Write("oobe/oobe-tokens.json", """{ "tokens": [ { "clientType": "oobe.adventure.in_ar" }, { "clientType": "oobe.complete" } ] }""");
+        await MarkEligible(db, NewPlayer);
+        await TutorialReset.Query(NewPlayer, "oobe.journal").ExecuteAsync(db);
+        await Grant(db, NewPlayer);
+        Assert.Equal(["oobe.adventure.in_ar", "oobe.complete"], OobeClientTypes(await TokensOf(db, NewPlayer)));
+    }
+
+    private static string[] OobeClientTypes(Tokens tokens)
+        => [.. tokens.GetTokens().Select(token => token.Token).OfType<Tokens.OobeToken>().Select(token => token.ClientType)];
+
+    [Fact]
     public async Task AResetRunDropsALeftoverTutorialChallengeTokenAndTheStepCanBeSwitchedOff()
     {
         EarthDB db = Open();
