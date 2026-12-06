@@ -13,6 +13,7 @@ public static class CraftingCalculator
 
         long roundDuration = recipe.Duration * 1000;
         int completedRounds = activeJob.FinishedEarly ? activeJob.TotalRounds : int.Min((int)((currentTime - activeJob.StartTime) / roundDuration), activeJob.TotalRounds);
+        completedRounds = int.Max(completedRounds, activeJob.CollectedRounds);
         int availableRounds = completedRounds - activeJob.CollectedRounds;
 
         LinkedList<InputItem> input = [];
