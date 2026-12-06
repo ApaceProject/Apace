@@ -30,6 +30,11 @@
     <div class="alert alert-danger">⚠ @_errorMessage</div>
 }
 
+@if (!string.IsNullOrEmpty(_infoMessage))
+{
+    <div class="alert alert-success">@_infoMessage</div>
+}
+
 @if (_players is null)
 {
     <div class="d-flex justify-content-center py-5">
@@ -102,7 +107,10 @@ else
                                             <img class="nav-icon" src="/ApaceUI/Icons/paint_item.png" alt="" />
                                         </a>
                                         <button class="btn btn-secondary btn-sm" @onclick="() => StartEdit(player)">Edit</button>
-                                        <button class="btn btn-secondary btn-sm" @onclick="() => SkipTutorialAsync(player.Id, player.Username)">Skip tutorial</button>
+                                        @if (_tutorialPlayers.Contains(player.Id))
+                                        {
+                                            <button class="btn btn-secondary btn-sm" @onclick="() => SkipTutorialAsync(player.Id, player.Username)">Skip tutorial</button>
+                                        }
                                         <button class="btn btn-danger btn-sm" @onclick="() => DeletePlayerAsync(player.Id, player.Username)">Delete</button>
                                     }
                                 </td>
@@ -164,7 +172,10 @@ else
                                 <a href="/Admin/Players/@player.Id/Inventory" class="btn btn-secondary btn-sm flex-grow-1">Inventory</a>
                                 <a href="/Admin/Players/@player.Id/Skins" class="btn btn-secondary btn-sm flex-grow-1">Skins</a>
                                 <button class="btn btn-secondary btn-sm flex-grow-1" @onclick="() => StartEdit(player)">Edit</button>
-                                <button class="btn btn-secondary btn-sm flex-grow-1" @onclick="() => SkipTutorialAsync(player.Id, player.Username)">Skip tutorial</button>
+                                @if (_tutorialPlayers.Contains(player.Id))
+                                {
+                                    <button class="btn btn-secondary btn-sm flex-grow-1" @onclick="() => SkipTutorialAsync(player.Id, player.Username)">Skip tutorial</button>
+                                }
                                 <button class="btn btn-danger btn-sm flex-grow-1" @onclick="() => DeletePlayerAsync(player.Id, player.Username)">Delete</button>
                             </div>
                         }
@@ -180,6 +191,8 @@ else
     private EarthDB? _earthDB;
     private List<(string Id, string? Username, Profile Profile)>? _players;
     private string? _errorMessage;
+    private string? _infoMessage;
+    private HashSet<string> _tutorialPlayers = [];
     
     // Edit State
     private string? _editingId;
@@ -199,6 +212,7 @@ else
             _earthDB = EarthDB.Open(Settings.Instance.EarthDatabaseConnectionString ?? "");
             using var liveDb = DataUtils.OpenLiveDB(Settings.Instance);
             _players = await DataUtils.GetFullProfilesAsync(_earthDB, liveDb, default).ToListAsync();
+            _tutorialPlayers = await DataUtils.GetPlayersInTutorialAsync(_earthDB, _players.Select(player => player.Id));
             _displayNames = liveDb is null ? [] : await DataUtils.GetDisplayNamesAsync(liveDb);
         }
         catch (Exception ex)
@@ -320,6 +334,9 @@ else
         try
         {
             int removed = await DataUtils.SkipTutorialAsync(_earthDB, id);
+            _tutorialPlayers.Remove(id);
+            _errorMessage = null;
+            _infoMessage = $"Tutorial skipped for {username ?? id}, {removed} steps removed.";
             Log.Information("Skipped the tutorial for player {PlayerId}, removed {Removed} tokens", id, removed);
         }
         catch (Exception ex)

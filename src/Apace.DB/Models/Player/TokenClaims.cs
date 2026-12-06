@@ -37,6 +37,7 @@ public sealed class TokenClaims
     [JsonInclude]
     public HashSet<string> RedeemedChallengeRewardKeys { get; set; } = [];
 
+    [JsonIgnore]
     public bool OobeGrantPending => OobeEligible && OobeVersion == 0 && !OobeSkipped;
 
     public void SkipOobe()

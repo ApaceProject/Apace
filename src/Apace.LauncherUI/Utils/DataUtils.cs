@@ -295,6 +295,25 @@ internal static class DataUtils
         }
     }
 
+    public static async Task<HashSet<string>> GetPlayersInTutorialAsync(EarthDB db, IEnumerable<string> userIds, CancellationToken cancellationToken = default)
+    {
+        HashSet<string> inTutorial = [];
+        foreach (string userId in userIds)
+        {
+            var results = await new EarthDB.Query(false)
+                .Get("tokenClaims", userId, typeof(TokenClaims))
+                .Get("tokens", userId, typeof(Tokens))
+                .ExecuteAsync(db, cancellationToken);
+            TokenClaims tokenClaims = results.Get<TokenClaims>("tokenClaims");
+            if (tokenClaims.OobeVersion > 0 && !tokenClaims.OobeSkipped && results.Get<Tokens>("tokens").HasOobeTokens())
+            {
+                inTutorial.Add(userId);
+            }
+        }
+
+        return inTutorial;
+    }
+
     public static async Task<int> SkipTutorialAsync(EarthDB db, string userId, CancellationToken cancellationToken = default)
     {
         var results = await new EarthDB.Query(true)

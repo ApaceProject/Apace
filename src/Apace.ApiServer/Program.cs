@@ -695,13 +695,13 @@ public static class Program
 
             foreach (OobeTokens.Entry entry in oobeTokens.Tokens)
             {
-                if (!ClientTokenTypes.IsOobe(entry.ClientType))
+                if (!TokenUtils.IsValidOobeEntry(staticData, entry, out string problem))
                 {
-                    Log.Error($"Tutorial token {entry.ClientType} is not a type the client knows, it is skipped");
+                    Log.Warning($"Tutorial token {entry.ClientType} {problem}, it is skipped");
                 }
             }
 
-            Log.Information($"Tutorial is on for new accounts: {string.Join(", ", oobeTokens.Tokens.Select(entry => entry.ClientType))}");
+            Log.Information($"Tutorial is on for new accounts: {string.Join(", ", oobeTokens.Tokens.Where(entry => TokenUtils.IsValidOobeEntry(staticData, entry, out _)).Select(entry => entry.ClientType))}");
         }
         catch (Exception ex)
         {

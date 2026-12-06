@@ -107,7 +107,7 @@ public static class TokenUtils
     {
         try
         {
-            await EnsureOobeTokensQuery(playerId, Program.staticData.OobeTokens, DateTimeOffset.UtcNow.ToUnixTimeSeconds()).ExecuteAsync(Program.DB, cancellationToken);
+            await EnsureOobeTokensQuery(playerId, Program.staticData, DateTimeOffset.UtcNow.ToUnixTimeSeconds()).ExecuteAsync(Program.DB, cancellationToken);
         }
         catch (EarthDB.DatabaseException exception)
         {
@@ -115,17 +115,54 @@ public static class TokenUtils
         }
     }
 
-    // only accounts that were marked eligible when they were created get the tutorial, and only once
-    internal static EarthDB.Query EnsureOobeTokensQuery(string playerId, StaticData.OobeTokens config, long nowUtc)
+    internal static readonly TimeSpan OobeDailyLoginHoldBack = TimeSpan.FromHours(48);
+
+    private static bool HasSavedPlayerData(EarthDB.Results results)
+        => results.GetResult("profile").Version > 1
+            || results.GetResult("inventory").Version > 1
+            || results.GetResult("journal").Version > 1;
+
+    internal static bool IsValidOobeEntry(StaticData.StaticData staticData, StaticData.OobeTokens.Entry entry, out string problem)
+    {
+        problem = "";
+        if (!ClientTokenTypes.IsOobe(entry.ClientType))
+        {
+            problem = "is not a type the client knows";
+            return false;
+        }
+
+        foreach ((string itemId, int count) in entry.Items ?? [])
+        {
+            if (count <= 0 || staticData.Catalog.ItemsCatalog.GetItem(itemId) is null)
+            {
+                problem = $"has item {itemId} that is not in the catalog or has no count";
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    internal static EarthDB.Query EnsureOobeTokensQuery(string playerId, StaticData.StaticData staticData, long nowUtc)
         => new EarthDB.Query(true)
             .Get("tokenClaims", playerId, typeof(TokenClaims))
             .Get("tokens", playerId, typeof(Tokens))
+            .Get("profile", playerId, typeof(Profile))
+            .Get("inventory", playerId, typeof(Inventory))
+            .Get("journal", playerId, typeof(Journal))
             .Then(results =>
             {
+                StaticData.OobeTokens config = staticData.OobeTokens;
                 TokenClaims tokenClaims = results.Get<TokenClaims>("tokenClaims");
                 if (!tokenClaims.OobeGrantPending)
                 {
                     return EarthDB.Query.Empty;
+                }
+
+                if (HasSavedPlayerData(results))
+                {
+                    tokenClaims.OobeEligible = false;
+                    return new EarthDB.Query(true).Update("tokenClaims", playerId, tokenClaims);
                 }
 
                 if (config.Error is not null)
@@ -138,9 +175,9 @@ public static class TokenUtils
                 int granted = 0;
                 foreach (StaticData.OobeTokens.Entry entry in config.Tokens)
                 {
-                    if (!ClientTokenTypes.IsOobe(entry.ClientType))
+                    if (!IsValidOobeEntry(staticData, entry, out string problem))
                     {
-                        Log.Error("Tutorial token {ClientType} is not a type the client knows, skipping it", entry.ClientType);
+                        Log.Warning("Tutorial token {ClientType} {Problem}, skipping it", entry.ClientType, problem);
                         continue;
                     }
 
@@ -163,20 +200,11 @@ public static class TokenUtils
     internal static DB.Models.Common.Rewards EntryRewards(StaticData.OobeTokens.Entry entry)
         => new(entry.Rubies, entry.ExperiencePoints, null, entry.Items?.ToDictionary(item => item.Key, item => (int?)item.Value) ?? [], [], []);
 
-    // marks a freshly created account so its first sign-in grants the tutorial
     public static async Task MarkOobeEligible(string playerId, CancellationToken cancellationToken)
     {
         try
         {
-            await new EarthDB.Query(true)
-                .Get("tokenClaims", playerId, typeof(TokenClaims))
-                .Then(results =>
-                {
-                    TokenClaims tokenClaims = results.Get<TokenClaims>("tokenClaims");
-                    tokenClaims.OobeEligible = true;
-                    return new EarthDB.Query(true).Update("tokenClaims", playerId, tokenClaims);
-                })
-                .ExecuteAsync(Program.DB, cancellationToken);
+            await MarkOobeEligibleQuery(playerId).ExecuteAsync(Program.DB, cancellationToken);
         }
         catch (EarthDB.DatabaseException exception)
         {
@@ -184,7 +212,25 @@ public static class TokenUtils
         }
     }
 
-    internal static EarthDB.Query EnsureDailyLoginTokenQuery(string playerId, string today, bool holdForTutorial = false)
+    internal static EarthDB.Query MarkOobeEligibleQuery(string playerId)
+        => new EarthDB.Query(true)
+            .Get("tokenClaims", playerId, typeof(TokenClaims))
+            .Get("profile", playerId, typeof(Profile))
+            .Get("inventory", playerId, typeof(Inventory))
+            .Get("journal", playerId, typeof(Journal))
+            .Then(results =>
+            {
+                if (HasSavedPlayerData(results))
+                {
+                    return EarthDB.Query.Empty;
+                }
+
+                TokenClaims tokenClaims = results.Get<TokenClaims>("tokenClaims");
+                tokenClaims.OobeEligible = true;
+                return new EarthDB.Query(true).Update("tokenClaims", playerId, tokenClaims);
+            });
+
+    internal static EarthDB.Query EnsureDailyLoginTokenQuery(string playerId, string today, bool holdForTutorial = false, long? nowUtc = null)
         => new EarthDB.Query(true)
                 .Get("tokenClaims", playerId, typeof(TokenClaims))
                 .Get("tokens", playerId, typeof(Tokens))
@@ -222,7 +268,9 @@ public static class TokenUtils
                             : EarthDB.Query.Empty;
                     }
 
-                    if (holdForTutorial && tokenClaims.OobeVersion > 0 && !tokenClaims.OobeSkipped && tokens.HasOobeTokens())
+                    long now = nowUtc ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                    if (holdForTutorial && tokenClaims.OobeVersion > 0 && !tokenClaims.OobeSkipped && tokens.HasOobeTokens()
+                        && now - (tokenClaims.OobeGrantedAtUtc ?? 0) < OobeDailyLoginHoldBack.TotalSeconds)
                     {
                         return changed
                             ? new EarthDB.Query(true).Update("tokens", playerId, tokens)

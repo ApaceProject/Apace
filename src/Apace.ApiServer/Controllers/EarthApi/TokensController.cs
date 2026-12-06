@@ -124,7 +124,21 @@ internal sealed class TokensController : ApaceControllerBase
     }
 
     internal static IEnumerable<Tokens.TokenWithId> ServedTokens(Tokens tokens, bool tutorialEnabled)
-        => tokens.GetTokens().Where(token => tutorialEnabled || token.Token is not Tokens.OobeToken);
+        => tokens.GetTokens().Where(token =>
+        {
+            if (token.Token is not Tokens.OobeToken oobe)
+            {
+                return true;
+            }
+
+            if (!OobeClientTypes.ContainsKey(oobe.ClientType))
+            {
+                Log.Warning("Skipping tutorial token {TokenId} with unknown clientType {ClientType}", token.Id, oobe.ClientType);
+                return false;
+            }
+
+            return tutorialEnabled;
+        });
 
     internal static Dictionary<string, object?> RedeemResponse(Tokens.Token token)
         => new()
@@ -191,7 +205,9 @@ internal sealed class TokensController : ApaceControllerBase
             // 0.33's native client has no `daily.login` clientType parser. Reuse the
             // sign-in challenge notification path so the token is visible and redeemable.
             Tokens.DailyLoginToken => Token.Type.CHALLENGE_COMPLETED,
-            Tokens.OobeToken oobe => OobeClientTypes[oobe.ClientType],
+            Tokens.OobeToken oobe => OobeClientTypes.TryGetValue(oobe.ClientType, out Token.Type oobeType)
+                ? oobeType
+                : throw new InvalidDataException($"Unknown tutorial token type '{oobe.ClientType}'"),
             _ => Enum.Parse<Token.Type>(token.Type.ToString()),
         };
 
