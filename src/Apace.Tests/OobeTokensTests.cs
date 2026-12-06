@@ -274,12 +274,13 @@ public sealed class OobeTokensTests : IDisposable
         TokenClaims claims = await ClaimsOf(db, NewPlayer);
         long completedAt = claims.OobeChallengeCompletedAtUtc!.Value;
         Assert.False(TokenUtils.DropStalledTutorialChallengeStep(tokens, claims, completedAt + 60));
-        Assert.True(TokenUtils.DropStalledTutorialChallengeStep(tokens, claims, completedAt + 301));
+        Assert.True(TokenUtils.DropStalledTutorialChallengeStep(tokens, claims, completedAt + 601));
         Assert.DoesNotContain(tokens.GetTokens(), token => token.Token is Tokens.OobeToken { ClientType: "oobe.challenges" });
 
         claims.OobeChallengeClaimed = true;
         Tokens fresh = await TokensOf(db, NewPlayer);
-        Assert.False(TokenUtils.DropStalledTutorialChallengeStep(fresh, claims, completedAt + 301));
+        Assert.False(TokenUtils.DropStalledTutorialChallengeStep(fresh, claims, completedAt + 60));
+        Assert.True(TokenUtils.DropStalledTutorialChallengeStep(fresh, claims, completedAt + 601));
     }
 
     [Fact]
