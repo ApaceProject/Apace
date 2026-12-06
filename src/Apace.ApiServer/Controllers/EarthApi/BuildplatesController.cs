@@ -1377,6 +1377,10 @@ internal sealed class BuildplatesController : ApaceControllerBase
                 throw new UnreachableException();
         }
 
+        int blocksPerMeter = instanceInfo.Type is BuildplateInstancesManager.InstanceType.PLAY
+            ? Program.PlayableScale
+            : !fullsize ? scale : 1;
+
         // WHY: the client dials IpV4Address:Port directly (RakNet/UDP) and ignores the
         // fqdn, but reporting the hardcoded Vienna-era placeholder "67e.duckdns.org"
         // made the API lie about where the system is reachable. The launcher reports
@@ -1402,10 +1406,8 @@ internal sealed class BuildplatesController : ApaceControllerBase
                 "2020.1217.02",
                 buildplateInstancesManager.GetJoinCode(instanceInfo.InstanceId),
                 InstanceDimension(instanceInfo.Type, instanceInfo.BuildplateId, size, adventureFootprints.Value),
-                InstanceOffset(instanceInfo.Type, instanceInfo.BuildplateId, offset, adventureFootprints.Value),
-                instanceInfo.Type is BuildplateInstancesManager.InstanceType.PLAY
-                    ? Program.PlayableScale
-                    : !fullsize ? scale : 1,
+                InstanceOffset(instanceInfo.Type, instanceInfo.BuildplateId, offset, adventureFootprints.Value, blocksPerMeter),
+                blocksPerMeter,
                 fullsize,
                 gameplayMode,
                 SurfaceOrientation.HORIZONTAL,
@@ -1443,12 +1445,19 @@ internal sealed class BuildplatesController : ApaceControllerBase
         return new Dimension(size, size);
     }
 
-    internal static Offset InstanceOffset(BuildplateInstancesManager.InstanceType type, string buildplateId, int offset, AdventureFootprints? footprints)
+    internal const double LifeSizeFloorClearanceMeters = 0.1;
+
+    internal static Offset InstanceOffset(BuildplateInstancesManager.InstanceType type, string buildplateId, int offset, AdventureFootprints? footprints, int blocksPerMeter = 1)
     {
         if (type is BuildplateInstancesManager.InstanceType.ENCOUNTER or BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE
             && footprints?.GetFootprint(buildplateId)?.Offset is { } footprintOffset)
         {
             return new Offset(footprintOffset.X, offset + footprintOffset.Y, footprintOffset.Z);
+        }
+
+        if (type is BuildplateInstancesManager.InstanceType.PLAY or BuildplateInstancesManager.InstanceType.SHARED_PLAY or BuildplateInstancesManager.InstanceType.SHARED_BUILD)
+        {
+            return new Offset(0, offset + LifeSizeFloorClearanceMeters * blocksPerMeter, 0);
         }
 
         return new Offset(0, offset, 0);

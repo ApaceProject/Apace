@@ -174,6 +174,38 @@ public sealed class AdventureFootprintsTests
         var footprints = Load(Footprints);
 
         Assert.Equal(new Dimension(16, 16), BuildplatesController.InstanceDimension(type, TinySheepFarm, 16, footprints));
-        Assert.Equal(new Offset(0, 35, 0), BuildplatesController.InstanceOffset(type, SheepFarm, 35, footprints));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(14)]
+    [InlineData(33)]
+    public void BuildModeKeepsTheGroundOnTheAnchor(int blocksPerMeter)
+    {
+        Assert.Equal(new Offset(0, 34, 0), BuildplatesController.InstanceOffset(InstanceType.BUILD, SheepFarm, 34, Load(Footprints), blocksPerMeter));
+    }
+
+    [Theory]
+    [InlineData(InstanceType.PLAY)]
+    [InlineData(InstanceType.SHARED_BUILD)]
+    [InlineData(InstanceType.SHARED_PLAY)]
+    public void LifeSizePlayPutsTheGroundJustBelowTheFloor(InstanceType type)
+    {
+        Assert.Equal(new Offset(0, 34.1, 0), BuildplatesController.InstanceOffset(type, SheepFarm, 34, Load(Footprints), 1));
+        Assert.Equal("{\"x\":0,\"y\":34.1,\"z\":0}", Apace.Common.Json.Serialize(BuildplatesController.InstanceOffset(type, SheepFarm, 34, null, 1)));
+    }
+
+    [Fact]
+    public void FloorClearanceStaysTenCentimetresAtOtherPlayScales()
+    {
+        Assert.Equal(new Offset(0, 34.4, 0), BuildplatesController.InstanceOffset(InstanceType.PLAY, SheepFarm, 34, null, 4));
+    }
+
+    [Theory]
+    [InlineData(InstanceType.ENCOUNTER)]
+    [InlineData(InstanceType.PLAYER_ADVENTURE)]
+    public void AdventuresKeepTheirHeight(InstanceType type)
+    {
+        Assert.Equal(new Offset(0, 35, 0), BuildplatesController.InstanceOffset(type, SheepFarm, 35, null, 1));
     }
 }
