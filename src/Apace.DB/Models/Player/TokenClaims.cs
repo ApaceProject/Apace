@@ -43,6 +43,9 @@ public sealed class TokenClaims
     [JsonInclude]
     public bool OobeChallengeClaimed { get; set; }
 
+    [JsonInclude]
+    public long? OobeChallengeCompletedAtUtc { get; set; }
+
     public bool IsOobeDue(bool forEveryone)
         => OobeVersion == 0 && !OobeSkipped && (OobeEligible || OobeRegrant || forEveryone);
 
@@ -58,6 +61,7 @@ public sealed class TokenClaims
         OobeRegrant = true;
         OobeRedeemed.Clear();
         OobeChallengeClaimed = false;
+        OobeChallengeCompletedAtUtc = null;
     }
 
     public void SkipOobe()

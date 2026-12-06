@@ -118,6 +118,60 @@ public static class TokenUtils
 
     internal static readonly TimeSpan OobeDailyLoginHoldBack = TimeSpan.FromHours(48);
 
+    internal static readonly TimeSpan TutorialChallengeStepTimeout = TimeSpan.FromMinutes(5);
+
+    internal static bool CompleteTutorialChallengeAfterTappables(Tokens tokens, TokenClaims tokenClaims, long nowUtc)
+    {
+        if (tokenClaims.OobeChallengeCompletedAtUtc is not null ||
+            tokens.GetTokens().Any(token => token.Token is Tokens.OobeToken { ClientType: ClientTokenTypes.OobeFakeTappable }))
+        {
+            return false;
+        }
+
+        tokenClaims.OobeChallengeCompletedAtUtc = nowUtc;
+        return IssueTutorialChallengeToken(tokens, tokenClaims);
+    }
+
+    internal static bool DropStalledTutorialChallengeStep(Tokens tokens, TokenClaims tokenClaims, long nowUtc)
+    {
+        Tokens.TokenWithId? step = tokens.GetTokens().FirstOrDefault(token => token.Token is Tokens.OobeToken { ClientType: ClientTokenTypes.OobeChallenges });
+        if (step is null ||
+            tokenClaims.OobeChallengeClaimed ||
+            tokenClaims.OobeChallengeCompletedAtUtc is not long completedAt ||
+            nowUtc - completedAt < (long)TutorialChallengeStepTimeout.TotalSeconds)
+        {
+            return false;
+        }
+
+        tokens.RemoveToken(step.Id);
+        Log.Warning("The tutorial challenges step did not start within {Minutes} minutes, it is dropped", TutorialChallengeStepTimeout.TotalMinutes);
+        return true;
+    }
+
+    internal static async Task DropStalledTutorialChallengeStepAsync(string playerId, long nowUtc, CancellationToken cancellationToken)
+    {
+        EarthDB.Results results = await new EarthDB.Query(false)
+            .Get("tokenClaims", playerId, typeof(TokenClaims))
+            .Get("tokens", playerId, typeof(Tokens))
+            .ExecuteAsync(Program.DB, cancellationToken);
+        if (!DropStalledTutorialChallengeStep(results.Get<Tokens>("tokens"), results.Get<TokenClaims>("tokenClaims"), nowUtc))
+        {
+            return;
+        }
+
+        await new EarthDB.Query(true)
+            .Get("tokenClaims", playerId, typeof(TokenClaims))
+            .Get("tokens", playerId, typeof(Tokens))
+            .Then(results1 =>
+            {
+                Tokens tokens = results1.Get<Tokens>("tokens");
+                return DropStalledTutorialChallengeStep(tokens, results1.Get<TokenClaims>("tokenClaims"), nowUtc)
+                    ? new EarthDB.Query(true).Update("tokens", playerId, tokens)
+                    : EarthDB.Query.Empty;
+            })
+            .ExecuteAsync(Program.DB, cancellationToken);
+    }
+
     internal static bool IssueTutorialChallengeToken(Tokens tokens, TokenClaims tokenClaims)
     {
         if (!ChallengesController.ShowsTutorialChallenge(tokenClaims) ||
@@ -496,7 +550,8 @@ public static class TokenUtils
                             .Update("tokenClaims", playerId, tokenClaims);
 
                         Tokens tokens = results.Get<Tokens>("tokens");
-                        if (IssueTutorialChallengeToken(tokens, tokenClaims))
+                        if (oobeToken.ClientType == ClientTokenTypes.OobeFakeTappable &&
+                            CompleteTutorialChallengeAfterTappables(tokens, tokenClaims, currentTime / 1000))
                         {
                             updateQuery.Update("tokens", playerId, tokens);
                         }

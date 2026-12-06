@@ -360,7 +360,7 @@ internal sealed class ChallengesController : ControllerBase
             (!tokenClaims.OobeRedeemed.Contains(ClientTokenTypes.OobeComplete) || TutorialChallengeComplete(tokenClaims));
 
     internal static bool TutorialChallengeComplete(TokenClaims tokenClaims)
-        => tokenClaims.OobeRedeemed.Contains(ClientTokenTypes.OobeInAr);
+        => tokenClaims.OobeChallengeCompletedAtUtc is not null;
 
     internal static Rewards TutorialChallengeRewards()
         => new(0, 50, null, [], [], [], [], []);
