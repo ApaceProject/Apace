@@ -7,7 +7,7 @@ using Apace.DB.Models.Player;
 
 namespace Apace.Tests;
 
-[Collection("Database")]
+[Collection(AdventureCrystalCapCollection.Name)]
 public sealed class AdventureCrystalCapTests : IDisposable
 {
     private const string PlayerId = "0a1b2c3d4e5f6071";
