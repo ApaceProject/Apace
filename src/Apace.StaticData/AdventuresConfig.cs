@@ -7,7 +7,7 @@ namespace Apace.StaticData;
 
 public sealed class AdventuresConfig
 {
-    private static readonly string[] DefaultFolders = ["common", "uncommon", "rare", "epic", "legendary", "oobe"];
+    private static readonly string[] DefaultFolders = ["common", "uncommon", "rare", "epic", "legendary", "oobe", "tutorial"];
 
     public readonly AdventureSpawnConfig SpawnConfig;
     private readonly Dictionary<string, ImmutableArray<AdventureBuildplate>> _buildplatesByFolder = [];

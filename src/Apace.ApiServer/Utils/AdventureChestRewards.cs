@@ -9,7 +9,7 @@ public static class AdventureChestRewards
     private static readonly HashSet<string> raritiesWithoutLoot = [];
     private static readonly Lock raritiesWithoutLootLock = new();
 
-    public const string TutorialFolder = "oobe";
+    public const string TutorialFolder = "tutorial";
 
     internal static string LootTableOf(StaticData.StaticData staticData, string? templateId, string rarity)
         => templateId is not null && staticData.AdventuresConfig.GetBuildplateFolder(templateId) == TutorialFolder && staticData.AdventureLoot.GetTable(TutorialFolder) is not null

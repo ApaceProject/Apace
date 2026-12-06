@@ -1414,7 +1414,9 @@ internal sealed class BuildplatesController : ApaceControllerBase
             : null;
 
     internal static Rarity? AdventureFolderToRarity(string folder)
-        => Enum.GetNames<Rarity>().Contains(folder, StringComparer.OrdinalIgnoreCase)
+        => folder.Equals(AdventureChestRewards.TutorialFolder, StringComparison.OrdinalIgnoreCase)
+            ? Rarity.COMMON
+            : Enum.GetNames<Rarity>().Contains(folder, StringComparer.OrdinalIgnoreCase)
             ? Enum.Parse<Rarity>(folder, true)
             : null;
 

@@ -70,6 +70,7 @@ public sealed class AdventureInstanceRarityTests
     [InlineData("epic", Rarity.EPIC)]
     [InlineData("legendary", Rarity.LEGENDARY)]
     [InlineData("oobe", Rarity.OOBE)]
+    [InlineData("tutorial", Rarity.COMMON)]
     [InlineData("Epic", Rarity.EPIC)]
     [InlineData("RARE", Rarity.RARE)]
     public void FolderNamedAfterARarityGivesThatRarity(string folder, Rarity rarity)
