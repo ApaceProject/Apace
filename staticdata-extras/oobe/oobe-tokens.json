@@ -6,10 +6,10 @@
     },
     {
       "clientType": "oobe.adventure.tappable_reward",
-      "note": "Guess: the starter pack is a shovel, a pickaxe, a sword and food, as the tutorial texts name them. The tier and the amounts are not known. Replace the items here.",
+      "note": "Guess: the starter pack is a shovel, a pickaxe, a sword and food, as the tutorial texts name them. The tier and the amounts are not known. The order is the hotbar order: the pickaxe first, as the tester saw the tutorial expects it in slot 1. Replace the items here.",
       "items": {
-        "b6dd1cb9-cd05-4a90-ba32-7b18246dd5f1": 1,
         "730573d1-ba59-4fd4-89e0-85d4647466c2": 1,
+        "b6dd1cb9-cd05-4a90-ba32-7b18246dd5f1": 1,
         "cd132152-9966-4050-904e-6ae6ffb885bb": 1,
         "20dbd5fc-06b7-1aa1-5943-7ddaa2061e6a": 2
       }
