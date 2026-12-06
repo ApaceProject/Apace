@@ -131,7 +131,7 @@ public static class TokenUtils
             return false;
         }
 
-        foreach ((string itemId, int count) in entry.Items ?? [])
+        foreach ((string itemId, int count) in (entry.Items ?? []).Concat(entry.ItemsOnGrant ?? []))
         {
             if (count <= 0 || staticData.Catalog.ItemsCatalog.GetItem(itemId) is null)
             {
@@ -172,6 +172,7 @@ public static class TokenUtils
                 }
 
                 Tokens tokens = results.Get<Tokens>("tokens");
+                Rewards itemsOnGrant = new();
                 int granted = 0;
                 foreach (StaticData.OobeTokens.Entry entry in config.Tokens)
                 {
@@ -182,6 +183,11 @@ public static class TokenUtils
                     }
 
                     tokens.AddToken(U.RandomUuid().ToString(), new Tokens.OobeToken(entry.ClientType, EntryRewards(entry)));
+                    foreach ((string itemId, int count) in entry.ItemsOnGrant ?? [])
+                    {
+                        itemsOnGrant.AddItem(itemId, count);
+                    }
+
                     granted++;
                 }
 
@@ -195,7 +201,8 @@ public static class TokenUtils
                 tokenClaims.OobeRegrant = false;
                 return new EarthDB.Query(true)
                     .Update("tokens", playerId, tokens)
-                    .Update("tokenClaims", playerId, tokenClaims);
+                    .Update("tokenClaims", playerId, tokenClaims)
+                    .Then(itemsOnGrant.ToRedeemQuery(playerId, nowUtc * 1000, staticData), false);
             });
 
     internal static DB.Models.Common.Rewards EntryRewards(StaticData.OobeTokens.Entry entry)

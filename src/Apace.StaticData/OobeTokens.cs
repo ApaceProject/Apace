@@ -21,6 +21,7 @@ public sealed class OobeTokens
         {
             using var stream = File.OpenRead(file);
             OobeFile? oobeFile = Json.Deserialize<OobeFile>(stream);
+            CrystalAdventure = oobeFile?.CrystalAdventure;
             foreach (Entry entry in oobeFile?.Tokens ?? [])
             {
                 if (string.IsNullOrWhiteSpace(entry.ClientType))
@@ -33,12 +34,13 @@ public sealed class OobeTokens
                     continue;
                 }
 
-                _entries.Add(entry with { Items = entry.Items ?? [] });
+                _entries.Add(entry with { Items = entry.Items ?? [], ItemsOnGrant = entry.ItemsOnGrant ?? [] });
             }
         }
         catch (Exception exception)
         {
             _entries.Clear();
+            CrystalAdventure = null;
             Error = $"{file}: {exception.Message}";
         }
     }
@@ -47,13 +49,23 @@ public sealed class OobeTokens
 
     public IReadOnlyList<Entry> Tokens => _entries;
 
+    public CrystalAdventureEntry? CrystalAdventure { get; private set; }
+
     public sealed record Entry(
         [property: JsonRequired] string ClientType,
         Dictionary<string, int>? Items = null,
         int Rubies = 0,
         int ExperiencePoints = 0,
+        string? Note = null,
+        Dictionary<string, int>? ItemsOnGrant = null
+    );
+
+    public sealed record CrystalAdventureEntry(
+        string? TemplateId = null,
+        string? Folder = null,
+        string? Rarity = null,
         string? Note = null
     );
 
-    private sealed record OobeFile(Entry[]? Tokens);
+    private sealed record OobeFile(Entry[]? Tokens, CrystalAdventureEntry? CrystalAdventure = null);
 }

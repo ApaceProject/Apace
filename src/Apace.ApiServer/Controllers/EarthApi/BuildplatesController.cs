@@ -816,11 +816,13 @@ internal sealed class BuildplatesController : ApaceControllerBase
                 return TypedResults.NotFound();
             }
 
-            string? templateId = Program.staticData.AdventuresConfig.TryPickTemplateForCrystalItem(catalogItem.Name, Random.Shared);
-            if (templateId is null)
+            TutorialCrystal.Activation? activation = TutorialCrystal.Resolve(catalogItem, Program.TutorialEnabled, Program.staticData, Random.Shared);
+            if (activation is null)
             {
                 return TypedResults.NotFound();
             }
+
+            string templateId = activation.TemplateId;
 
             TappablesManager.Adventure? recentAdventure = tappablesManager.GetRecentPlayerAdventure(playerId, lat, lon, templateId, requestStartedOn, scrollsToDeactivate);
             if (recentAdventure is not null)
@@ -848,7 +850,7 @@ internal sealed class BuildplatesController : ApaceControllerBase
                 throw new ServerErrorException(exception);
             }
 
-            string rarity = catalogItem.Rarity.ToString();
+            string rarity = activation.Rarity;
 
             // the new crystal replaces the player's current adventure(s), remember which ones before PlacePlayerAdventure drops the recent one
             string[] previousAdventureIds = [.. tappablesManager.GetAllPlayerAdventures(playerId).Select(previous => previous.Id), .. scrollsToDeactivate];

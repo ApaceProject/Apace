@@ -13,6 +13,19 @@
         "cd132152-9966-4050-904e-6ae6ffb885bb": 1,
         "20dbd5fc-06b7-1aa1-5943-7ddaa2061e6a": 2
       }
+    },
+    {
+      "clientType": "oobe.adventure.spawn_crystal",
+      "note": "No reward. Guess: the tutorial crystal (adventure_crystal_oobe) is put in the inventory when the tokens are given, so it is there for the crystal step. It may belong in the starter pack instead; move it to the items of oobe.adventure.tappable_reward if a test shows that.",
+      "itemsOnGrant": {
+        "b46ac8e2-6a31-5fb4-2217-cf9ff019d05c": 1
+      }
     }
-  ]
+  ],
+  "crystalAdventure": {
+    "note": "Interim until the tutorial world exists: the tutorial crystal opens Three Birch, a small common adventure, shown as a common adventure on the map. Falls back to any adventure in the folder below if the template is not imported.",
+    "templateId": "299f2c37-ddb8-a165-1b62-42a2100ef3b9",
+    "folder": "common",
+    "rarity": "COMMON"
+  }
 }
