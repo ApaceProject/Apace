@@ -66,7 +66,7 @@ Landed on the [`dev`](https://github.com/ApaceProject/Apace/tree/dev) branch, no
 * **Buildplate import** — `.buildplate` files from the [Apace Creator Mod](https://github.com/ApaceProject/Apace-Creator-Mod) import via **Admin → Import Buildplate**: fully passive (starts nothing, applies on server start), stores only the clean plate, and imported buildplates are visible in the panel and can be sold at a settable price.
 * **Life-size buildplates** — buildplates play at life size by default; a player's login routes to the new instance they were given.
 * **Patcher fixes** — AR session exit on Android, 60&nbsp;FPS on the map with Battery Saver off, sunset popup skipped, five crystal slots.
-* **Adventure chests mod** — the server-side adventure chests Fabric mod is bundled at 0.9.1.
+* **Adventure chests mod** — the server-side adventure chests Fabric mod is bundled at 0.9.2.
 
 See the [dev site preview](https://apaceproject.github.io/dev/) for the live feature status of this branch.
 
