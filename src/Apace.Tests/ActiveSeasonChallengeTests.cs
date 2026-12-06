@@ -56,6 +56,23 @@ public sealed class ActiveSeasonChallengeTests
         Assert.False(ListWith(claims).ContainsKey(ChallengesController.TutorialChallengeId));
     }
 
+    [Fact]
+    public void TheTutorialChallengeFieldsCanBeSetFromTheTutorialFile()
+    {
+        long now = At("2026-12-05T01:00:00Z");
+        var progress = new ChallengeProgressVersion();
+        progress.EnsureDate(now);
+        string end = TimeFormatter.FormatTime(progress.GetSeasonEndsAt());
+        var fields = new Apace.StaticData.OobeTokens.TutorialChallengeEntry(Duration: "OOBE", Category: "tutorial", Rarity: "Rare");
+
+        JsonNode record = JsonNode.Parse(Json.Serialize(ChallengesController.BuildChallengeListing(PlayerId, progress, new TokenClaims { OobeVersion = 1 }, now, end, end, fields).Challenges))![ChallengesController.TutorialChallengeId]!;
+
+        Assert.Equal("OOBE", record["duration"]!.GetValue<string>());
+        Assert.Equal("tutorial", record["category"]!.GetValue<string>());
+        Assert.Equal("Rare", record["rarity"]!.GetValue<string>());
+        Assert.Equal("Regular", record["type"]!.GetValue<string>());
+    }
+
     private static int Count(ChallengeProgressVersion progress, long now, string challengeId)
         => List(progress, now)[challengeId]!["currentCount"]!.GetValue<int>();
 
