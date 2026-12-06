@@ -17,7 +17,7 @@ public sealed class RecipeDurationsTests : IDisposable
     public void Dispose()
         => _data.Dispose();
 
-    private Catalog Load(string? durations)
+    private Catalog Load(string? durations, bool enabled = true)
     {
         _data.Write("catalog/items.json", "[]");
         _data.Write("catalog/itemEfficiencyCategories.json", "[]");
@@ -39,7 +39,7 @@ public sealed class RecipeDurationsTests : IDisposable
             _data.Write("catalog/recipeDurations.json", durations);
         }
 
-        return _data.Load().Catalog;
+        return _data.Load(enabled).Catalog;
     }
 
     private static string Durations(string id, int seconds)
@@ -60,6 +60,15 @@ public sealed class RecipeDurationsTests : IDisposable
         Assert.Equal(5, recipes.GetCraftingRecipe(DiamondPickaxe)!.Duration);
         Assert.Equal(625, recipes.GetSmeltingRecipe(IronIngot)!.HeatRequired);
         Assert.Equal(625, recipes.GetSmeltingRecipe(IronIngot)!.CatalogHeatRequired);
+    }
+
+    [Fact]
+    public void WithTheSwitchOffTheDurationFileIsNotRead()
+    {
+        Catalog.RecipesCatalogR recipes = Load("""{"crafting": {"no-such-recipe": {"duration": 0} }, "smelting": {"no-such-recipe": {"heatRequired": 0} } }""", false).RecipesCatalog;
+
+        Assert.Equal(5, recipes.GetCraftingRecipe(DiamondPickaxe)!.Duration);
+        Assert.Equal(625, recipes.GetSmeltingRecipe(IronIngot)!.HeatRequired);
     }
 
     [Fact]

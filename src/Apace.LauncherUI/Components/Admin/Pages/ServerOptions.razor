@@ -187,6 +187,16 @@ else
                     </div>
                     <div class="col-12 mt-3">
                         <div class="form-check form-switch">
+                            <InputCheckbox @bind-Value="SettingsModel.RecipeDurations" class="form-check-input"
+                                           id="recipeDurations" />
+                            <label class="form-check-label" for="recipeDurations">Crafting and smelting times</label>
+                            <div class="form-text text-white">
+                                Uses the crafting times and smelting heat of catalog/recipeDurations.json. Off, every recipe takes the 5 seconds of the last game version. Crafting jobs already running are counted on the new time, smelting jobs keep the heat they started with. Takes effect after the Api server restarts.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 mt-3">
+                        <div class="form-check form-switch">
                             <InputCheckbox @bind-Value="SettingsModel.OnlyAllowLocalLogin" class="form-check-input"
                                            id="onlyAllowLocalLogin" />
                             <label class="form-check-label" for="onlyAllowLocalLogin">Only Allow Local Login</label>
@@ -591,6 +601,7 @@ else
         SettingsModel.FriendsScreens = source.FriendsScreens ?? false;
         SettingsModel.TutorialEnabled = source.TutorialEnabled is not false;
         SettingsModel.TutorialForEveryone = source.TutorialForEveryone ?? false;
+        SettingsModel.RecipeDurations = source.RecipeDurations ?? false;
     }
 
     private void HandleSave()
@@ -632,6 +643,7 @@ else
         settings.FriendsScreens = SettingsModel.FriendsScreens;
         settings.TutorialEnabled = SettingsModel.TutorialEnabled;
         settings.TutorialForEveryone = SettingsModel.TutorialForEveryone;
+        settings.RecipeDurations = SettingsModel.RecipeDurations;
 
         settings.Save(Settings.DefaultPath);
         Log.Information("Settings Saved Successfully!");
@@ -722,6 +734,8 @@ else
         public bool TutorialForEveryone { get; set; }
 
         public bool HealthResetsEachSession { get; set; }
+
+        public bool RecipeDurations { get; set; }
 
         public bool CapAdventureCrystals { get; set; }
 

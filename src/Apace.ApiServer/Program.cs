@@ -129,6 +129,9 @@ public static class Program
         [Option("tutorial-for-everyone", Default = false, Required = false, HelpText = "With the tutorial on, also give it to existing accounts that have not finished or skipped it, once, at their next sign-in")]
         public bool TutorialForEveryone { get; set; }
 
+        [Option("recipe-durations", Default = false, Required = false, HelpText = "Use the crafting times and smelting heat of catalog/recipeDurations.json instead of the 5 seconds every recipe has in the catalog")]
+        public bool RecipeDurations { get; set; }
+
         [Option("skinpack-cache-budget-mb", Default = 0, Required = false, HelpText = "Disk budget in MB for the live skin pack zips under <mojang-assets>/playfab/skinpacks; least recently used packs that can be fetched again are deleted above it (0 = unlimited)")]
         public long SkinPackCacheBudgetMb { get; set; }
     }
@@ -438,7 +441,7 @@ public static class Program
         Log.Information("Loading static data");
         try
         {
-            staticData = new SData(options.StaticDataPath);
+            staticData = new SData(options.StaticDataPath, options.RecipeDurations);
         }
         catch (StaticDataException staticDataException)
         {

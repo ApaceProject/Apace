@@ -95,6 +95,11 @@ internal static class ApiServer
             }
         }
 
+        if (settings.RecipeDurations is true)
+        {
+            arguments.Add("--recipe-durations");
+        }
+
         // The assets dir is always passed so the CDN controllers can serve the
         // persona binaries, thumbnails and skin packs from the data volume.
         // Startup never depends on these assets — their download sources are
