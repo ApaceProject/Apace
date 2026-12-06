@@ -12,7 +12,8 @@ public static class CraftingCalculator
         Catalog.RecipesCatalogR.CraftingRecipe recipe = catalog.RecipesCatalog.Crafting.Where(craftingRecipe => craftingRecipe.Id == activeJob.RecipeId).First();
 
         long roundDuration = recipe.Duration * 1000;
-        int completedRounds = activeJob.FinishedEarly ? activeJob.TotalRounds : int.Min((int)((currentTime - activeJob.StartTime) / roundDuration), activeJob.TotalRounds);
+        long elapsed = WorkshopSpeed.EffectiveElapsed(activeJob.StartTime, currentTime, activeJob.SpeedWindows);
+        int completedRounds = activeJob.FinishedEarly ? activeJob.TotalRounds : int.Min((int)(elapsed / roundDuration), activeJob.TotalRounds);
         completedRounds = int.Max(completedRounds, activeJob.CollectedRounds);
         int availableRounds = completedRounds - activeJob.CollectedRounds;
 
@@ -63,8 +64,8 @@ public static class CraftingCalculator
             activeJob.TotalRounds,
             [.. input],
             new State.OutputItem(recipe.Output.ItemId, recipe.Output.Count),
-            activeJob.StartTime + roundDuration * (completedRounds + 1),
-            activeJob.StartTime + roundDuration * activeJob.TotalRounds,
+            WorkshopSpeed.RealTime(activeJob.StartTime, roundDuration * (completedRounds + 1), activeJob.SpeedWindows),
+            WorkshopSpeed.RealTime(activeJob.StartTime, roundDuration * activeJob.TotalRounds, activeJob.SpeedWindows),
             completedRounds == activeJob.TotalRounds
         );
     }

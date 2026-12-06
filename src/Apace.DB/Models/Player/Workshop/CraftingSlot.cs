@@ -18,6 +18,7 @@ public sealed class CraftingSlot
         InputItem[][] Input,
         int TotalRounds,
         int CollectedRounds,
-        bool FinishedEarly
+        bool FinishedEarly,
+        SpeedWindow[]? SpeedWindows = null
     );
 }

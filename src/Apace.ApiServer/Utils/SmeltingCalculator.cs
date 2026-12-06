@@ -12,6 +12,7 @@ public static class SmeltingCalculator
         Catalog.RecipesCatalogR.SmeltingRecipe? recipe = catalog.RecipesCatalog.GetSmeltingRecipe(activeJob.RecipeId);
         Debug.Assert(recipe is not null);
 
+        long effectiveTime = activeJob.StartTime + WorkshopSpeed.EffectiveElapsed(activeJob.StartTime, currentTime, activeJob.SpeedWindows);
         int heatPerRound = activeJob.HeatRequired ?? recipe.CatalogHeatRequired;
         int totalHeatRequired = heatPerRound * activeJob.TotalRounds;
         long totalCompletionTime = activeJob.StartTime + CalculateDurationForHeat(totalHeatRequired, burning, activeJob.AddedFuel);
@@ -26,7 +27,7 @@ public static class SmeltingCalculator
             for (completedRounds = 0; completedRounds < activeJob.TotalRounds; completedRounds++)
             {
                 nextCompletionTime = activeJob.StartTime + CalculateDurationForHeat(heatPerRound * (completedRounds + 1), burning, activeJob.AddedFuel);
-                if (nextCompletionTime >= currentTime)
+                if (nextCompletionTime >= effectiveTime)
                 {
                     break;
                 }
@@ -62,7 +63,7 @@ public static class SmeltingCalculator
         }
 
         int consumedAddedFuelCount = 0;
-        long fuelEndTime = completed ? totalCompletionTime : currentTime;
+        long fuelEndTime = completed ? totalCompletionTime : effectiveTime;
         SmeltingSlot.Fuel currentFuel;
         int currentFuelTotalHeat;
         long burnStartTime;
@@ -179,13 +180,13 @@ public static class SmeltingCalculator
             activeJob.TotalRounds,
             input,
             new State.OutputItem(recipe.Output, 1),
-            nextCompletionTime,
-            totalCompletionTime,
+            WorkshopSpeed.ToRealTime(activeJob.StartTime, nextCompletionTime, activeJob.SpeedWindows),
+            WorkshopSpeed.ToRealTime(activeJob.StartTime, totalCompletionTime, activeJob.SpeedWindows),
             remainingAddedFuel,
             currentBurningFuel,
             remainingHeat,
-            burnStartTime,
-            burnEndTime,
+            WorkshopSpeed.ToRealTime(activeJob.StartTime, burnStartTime, activeJob.SpeedWindows),
+            WorkshopSpeed.ToRealTime(activeJob.StartTime, burnEndTime, activeJob.SpeedWindows),
             completed
         );
     }

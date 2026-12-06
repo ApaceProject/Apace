@@ -24,7 +24,8 @@ public sealed class SmeltingSlot
         int TotalRounds,
         int CollectedRounds,
         bool FinishedEarly,
-        int? HeatRequired = null
+        int? HeatRequired = null,
+        SpeedWindow[]? SpeedWindows = null
     );
 
     public sealed record Fuel(
