@@ -34,37 +34,20 @@ public sealed record WorldData(
                         continue;
                     }
 
-                    var entryPath = entry.FullName.AsSpan().Trim(['/', '\\']);
-
-                    if (entryPath is not MetadataFileName)
-                    {
-                        // must be allocated here because of await
-#pragma warning disable CA2014 // Do not use stackalloc in loops
-                        Span<Range> parts = stackalloc Range[3];
-#pragma warning restore CA2014 // Do not use stackalloc in loops
-                        int partCount = entryPath.SplitAny(parts, ['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
-
-                        if (partCount != 2)
-                        {
-                            continue;
-                        }
-
-                        if (entryPath[parts[0]] is not ("region" or "entities"))
-                        {
-                            continue;
-                        }
-
-                        if (entryPath[parts[1]] is not ("r.0.0.mca" or "r.0.-1.mca" or "r.-1.0.mca" or "r.-1.-1.mca"))
-                        {
-                            continue;
-                        }
-                    }
-
+                    // The .buildplate format allows extra entries beyond the
+                    // documented set (extra data, future improvements — e.g.
+                    // preview.png or a future adventure JSON). Every entry is
+                    // read: unknown content is carried over into the stored
+                    // world data below, so an import loses nothing. The required
+                    // region/entities files are validated when the server data
+                    // is rebuilt.
                     using (var entryStream = entry.Open())
                     using (var ms = new MemoryStream())
                     {
                         await entryStream.CopyToAsync(ms, cancellationToken);
 
+                        // Indexer, not Add: a repeated entry name in the ZIP is
+                        // not a reason to fail the whole import — the last one wins.
                         worldFileContents[entry.FullName] = ms.ToArray();
                     }
                 }
@@ -83,6 +66,9 @@ public sealed record WorldData(
             {
                 using (var zip = new ZipArchive(zipStream, ZipArchiveMode.Create, true))
                 {
+                    // The canonical world files first — the exact set the server
+                    // world loader expects (unchanged contract: a world missing
+                    // any of them is refused).
                     foreach (string dirName in (IEnumerable<string>)["region", "entities"])
                     {
                         foreach (string fileName in (IEnumerable<string>)["r.0.0.mca", "r.0.-1.mca", "r.-1.0.mca", "r.-1.-1.mca"])
@@ -100,6 +86,24 @@ public sealed record WorldData(
                             {
                                 entryStream.Write(data);
                             }
+                        }
+                    }
+
+                    // Every other entry is carried over as-is (nothing is
+                    // lost): extra data such as preview.png, a future adventure
+                    // JSON, the metadata and unexpected region/entities files —
+                    // consumers ignore what they do not know.
+                    foreach (var (name, data) in worldFileContents)
+                    {
+                        if (IsCanonicalWorldFile(name))
+                        {
+                            continue;
+                        }
+
+                        var entry = zip.CreateEntry(name, CompressionLevel.SmallestSize);
+                        using (var entryStream = entry.Open())
+                        {
+                            await entryStream.WriteAsync(data, cancellationToken);
                         }
                     }
                 }
@@ -121,6 +125,10 @@ public sealed record WorldData(
         return WorldData.Load(serverData, buildplateMetadataString, logger);
 
     }
+
+    private static bool IsCanonicalWorldFile(string name)
+        => name is "region/r.0.0.mca" or "region/r.0.-1.mca" or "region/r.-1.0.mca" or "region/r.-1.-1.mca"
+            or "entities/r.0.0.mca" or "entities/r.0.-1.mca" or "entities/r.-1.0.mca" or "entities/r.-1.-1.mca";
 
     public static WorldData? Load(byte[] serverData, string? buildplateMetadataString, ILogger logger)
     {

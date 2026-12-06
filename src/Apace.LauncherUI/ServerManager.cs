@@ -431,6 +431,227 @@ public sealed class ServerManager : IDisposable
         }
     }
 
+    // ── Import-scoped temporary component starts ──
+    //
+    // The buildplate import is the ONE panel flow that may start a component
+    // on its own behalf: whatever the import itself needs (the object store)
+    // is started when it is not already running and stopped again once the
+    // import is finished — success or error — restoring the state from before
+    // the import. A component that was already running is never touched by it,
+    // and the preview-only components (the event bus, the Buildplate Launcher
+    // which boots the persistent Fabric java server with it) are never started
+    // by the import: a preview-less import waits in the pending-preview queue
+    // instead. Every other page stays passive (pure detection, no start, no
+    // supervised restart — ff6ff9c).
+    //
+    // The panel session tracks which components IT started with the
+    // AutoRestart flag: only a component this session launched (Start All, a
+    // per-component Start button, the enabled autostart, a crash restart) is
+    // respawned by the crash supervisor when it dies. An import start sets
+    // AutoRestart to false on purpose: the component is temporary, so a crash
+    // during or after the import is NOT followed by a respawn — otherwise the
+    // supervisor would silently resurrect a component the import was about to
+    // stop again, or one the user never started.
+
+    /// <summary>
+    /// Whether the object store's process is running right now — pure
+    /// process-list detection (no status change, no supervision, no start):
+    /// the pre-import snapshot of the store the import lifecycle builds on.
+    /// </summary>
+    public bool IsObjectStoreRunning()
+        => ProcessUtils.GetProgramProcesses(ObjectStoreServer.ExeName).Any();
+
+    /// <summary>
+    /// Starts the object store for one buildplate import. Returns
+    /// <list type="bullet">
+    /// <item><c>true</c> — the store was NOT running before the import; the
+    /// import started it and must stop it again afterwards
+    /// (<see cref="StopObjectStoreAfterImportAsync"/> restores the
+    /// pre-import state),</item>
+    /// <item><c>false</c> — the store was already running before the import;
+    /// the import uses it and leaves it running,</item>
+    /// <item><c>null</c> — the start was refused (a start lock or client patch
+    /// job is active) or failed; nothing was left behind, the import cannot
+    /// run.</item>
+    /// </list>
+    /// The import's start is temporary: <see cref="ServerComponent.AutoRestart"/>
+    /// stays false, so the crash supervisor never respawns it. The start waits
+    /// until the store actually accepts connections (the process existing is
+    /// not enough — the import connects the moment this returns).
+    /// </summary>
+    public async Task<bool?> StartObjectStoreForImportAsync()
+    {
+        var comp = Components.Single(c => c.ExeName == ObjectStoreServer.ExeName);
+
+        var logger = Log.Logger;
+
+        // Pre-import snapshot — pure process-list detection: a store that is
+        // already running belongs to the state BEFORE the import, so the
+        // import uses it and leaves it exactly as it is.
+        if (ProcessUtils.GetProgramProcesses(comp.ExeName).Any())
+        {
+            comp.Status = ServerStatus.Online;
+            return false;
+        }
+
+        lock (_statusLock)
+        {
+            if (StartLocked || PatchLocked)
+            {
+                logger.Warning("The Object Store cannot be started for the import: a start lock or a client patch job is active.");
+                return null;
+            }
+
+            if (Status is ServerStatus.Stopping)
+            {
+                logger.Warning("The Object Store cannot be started for the import: the stack is stopping.");
+                return null;
+            }
+        }
+
+        comp.Status = ServerStatus.Starting;
+        OnStatusChanged?.Invoke();
+
+        try
+        {
+            logger.Information("Temporarily starting the Object Store for the buildplate import — it is stopped again when the import finishes");
+            var settings = Settings.Instance;
+            comp.StartAction(settings, logger);
+
+            bool processUp = await WaitForProcessStartAsync(comp.ExeName, CancellationToken.None);
+            if (!processUp || !await WaitForObjectStorePortAsync(settings, logger))
+            {
+                throw new IOException(processUp
+                    ? "The Object Store process did not open its port within the timeout."
+                    : "The Object Store process did not come up within the timeout.");
+            }
+
+            lock (_statusLock)
+            {
+                comp.Status = ServerStatus.Online;
+            }
+
+            // We launched it ourselves, but it is the IMPORT's temporary
+            // start: a crash is not ours to fix — no supervised respawn.
+            comp.AutoRestart = false;
+            ClearRestartState(comp);
+
+            RefreshComponentStatuses(superviseComponents: false);
+            OnStatusChanged?.Invoke();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            logger.Error(ex, "Could not temporarily start the Object Store for the import — stopping whatever was started and restoring the state from before the import");
+            await StopObjectStoreAfterImportAsync();
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Stops the object store again after an import that started it — restores
+    /// the state from before the import (the store was offline then). Safe to
+    /// call when the store already died during the import: an import start has
+    /// <see cref="ServerComponent.AutoRestart"/> false, so nothing was
+    /// respawned — the method only normalizes the status back. AutoRestart is
+    /// re-asserted false (never left true for an import start) so a later
+    /// supervised refresh can never resurrect the store either.
+    /// </summary>
+    public async Task StopObjectStoreAfterImportAsync()
+    {
+        var comp = Components.Single(c => c.ExeName == ObjectStoreServer.ExeName);
+
+        var logger = Log.Logger;
+
+        // Defense in depth: what the import stops on purpose must never be
+        // respawned by the crash supervisor, and an import start must never
+        // leave AutoRestart behind.
+        comp.AutoRestart = false;
+        ClearRestartState(comp);
+
+        if (!ProcessUtils.GetProgramProcesses(comp.ExeName).Any())
+        {
+            // Already gone (crashed during the import — no respawn happened):
+            // just normalize the status back to the pre-import state.
+            comp.Status = ServerStatus.Offline;
+            RefreshComponentStatuses(superviseComponents: false);
+            OnStatusChanged?.Invoke();
+            return;
+        }
+
+        comp.Status = ServerStatus.Stopping;
+        OnStatusChanged?.Invoke();
+
+        logger.Information("Stopping the Object Store again — restoring the state from before the import");
+        await StopProgram(comp.ExeName, logger, CancellationToken.None);
+
+        comp.Status = ServerStatus.Offline;
+        RefreshComponentStatuses(superviseComponents: false);
+        OnStatusChanged?.Invoke();
+    }
+
+    private void ClearRestartState(ServerComponent comp)
+    {
+        lock (_restartLock)
+        {
+            _restartStates.Remove(comp.ExeName);
+        }
+    }
+
+    /// <summary>
+    /// Waits until the object store accepts connections on its configured port.
+    /// The import connects the moment its component scope opens, so the start
+    /// must wait for the port — the process merely existing is not enough
+    /// ("connection refused", the same race the old delete flow had).
+    /// </summary>
+    private static async Task<bool> WaitForObjectStorePortAsync(Settings settings, Serilog.ILogger logger)
+    {
+        int port = settings.ObjectStorePort ?? Settings.Default.ObjectStorePort ?? 5396;
+        var timeoutSource = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+
+        try
+        {
+            while (!timeoutSource.Token.IsCancellationRequested)
+            {
+                if (await ProbePortAsync(port, timeoutSource.Token))
+                {
+                    return true;
+                }
+
+                await Task.Delay(250, timeoutSource.Token);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // timed out
+        }
+        catch (Exception ex)
+        {
+            logger.Warning(ex, "Error while waiting for the Object Store port");
+        }
+        finally
+        {
+            timeoutSource.Dispose();
+        }
+
+        return false;
+    }
+
+    private static async Task<bool> ProbePortAsync(int port, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var probe = new TcpClient();
+            await probe.ConnectAsync(IPAddress.Loopback, port, cancellationToken);
+            return probe.Connected;
+        }
+        catch (Exception exception) when (exception is SocketException or OperationCanceledException or ObjectDisposedException)
+        {
+            // Refused, timed out or filtered - not ready (yet).
+            return false;
+        }
+    }
+
     /// <summary>
     /// Held for the whole duration of a client patch job (queued or running).
     /// While held, starting the Earth server or any of its components is refused:

@@ -4,9 +4,11 @@ using Serilog;
 namespace Apace.Tests;
 
 // Creator Mod exports carry a preview.png at the ZIP root next to region/
-// entities/buildplate_metadata.json. The importer must load such ZIPs fine and
-// simply ignore the image (and any other extra entries) — it only consumes the
-// metadata and the region/entities .mca files.
+// entities/buildplate_metadata.json. The .buildplate format allows additional
+// entries (extra data, future improvements — e.g. a future adventure JSON), and
+// the importer must not lose any of them: extra entries are carried over into
+// the stored world data, byte-identical (the import only consumes the
+// metadata and the region/entities .mca files).
 public sealed class WorldDataZipTests
 {
     private static readonly (string Dir, string Name)[] McaFiles =
@@ -25,10 +27,8 @@ public sealed class WorldDataZipTests
             foreach (var (dir, name) in McaFiles)
             {
                 var entry = zip.CreateEntry($"{dir}/{name}");
-                using (var entryStream = entry.Open())
-                {
-                    entryStream.Write([1, 2, 3, 4]);
-                }
+                using var entryStream = entry.Open();
+                entryStream.Write([1, 2, 3, 4]);
             }
 
             var metadataEntry = zip.CreateEntry("buildplate_metadata.json");
@@ -50,6 +50,12 @@ public sealed class WorldDataZipTests
                 {
                     junkStream.Write([106, 117, 110, 107]);
                 }
+
+                var adventureEntry = zip.CreateEntry("adventure.json");
+                using (var adventureStream = adventureEntry.Open())
+                {
+                    adventureStream.Write(System.Text.Encoding.UTF8.GetBytes("""{"future":true}"""));
+                }
             }
         }
 
@@ -58,17 +64,34 @@ public sealed class WorldDataZipTests
     }
 
     [Fact]
-    public async Task ZipWithPreviewImageImportsAndIgnoresTheImage()
+    public async Task ZipWithPreviewImageImportsAndKeepsEveryExtraEntry()
     {
         using var zip = BuildZip(withPreviewImage: true);
 
         WorldData? worldData = await WorldData.LoadFromZipAsync(zip, Log.Logger);
 
         Assert.NotNull(worldData);
-        Assert.Equal(16, worldData.Size);
+        Assert.Equal(16, worldData!.Size);
         Assert.Equal(63, worldData.Offset);
         Assert.False(worldData.Night);
         Assert.NotEmpty(worldData.ServerData);
+
+        // The stored world data keeps every unknown entry byte-identical — the
+        // import consumes only the metadata and the .mca files, but it loses
+        // nothing (extra data and a future adventure JSON included).
+        using var serverData = new MemoryStream(worldData.ServerData);
+        using var serverDataZip = new System.IO.Compression.ZipArchive(serverData);
+        Assert.Equal([137, 80, 78, 71, 13, 10, 26, 10], ReadEntry(serverDataZip, "preview.png"));
+        Assert.Equal([106, 117, 110, 107], ReadEntry(serverDataZip, "extra/junk.txt"));
+        Assert.Equal("""{"future":true}""", System.Text.Encoding.UTF8.GetString(ReadEntry(serverDataZip, "adventure.json")));
+        Assert.Equal(Metadata, System.Text.Encoding.UTF8.GetString(ReadEntry(serverDataZip, "buildplate_metadata.json")));
+        Assert.Equal([1, 2, 3, 4], ReadEntry(serverDataZip, "region/r.0.0.mca"));
+
+        // Loading the stored world data again (the preview regeneration path)
+        // is idempotent: the same entries round-trip and the metadata parses.
+        WorldData? reloaded = await WorldData.LoadFromZipAsync(new MemoryStream(worldData.ServerData), Log.Logger);
+        Assert.NotNull(reloaded);
+        Assert.Equal(16, reloaded!.Size);
     }
 
     [Fact]
@@ -79,6 +102,14 @@ public sealed class WorldDataZipTests
         WorldData? worldData = await WorldData.LoadFromZipAsync(zip, Log.Logger);
 
         Assert.NotNull(worldData);
-        Assert.Equal(16, worldData.Size);
+        Assert.Equal(16, worldData!.Size);
+    }
+
+    private static byte[] ReadEntry(System.IO.Compression.ZipArchive zip, string name)
+    {
+        using var ms = new MemoryStream();
+        using var entryStream = zip.GetEntry(name)!.Open();
+        entryStream.CopyTo(ms);
+        return ms.ToArray();
     }
 }

@@ -63,7 +63,11 @@ public sealed class BuildplateMeshGenerator
         {
             foreach (var entry in zip.Entries)
             {
-                if (!entry.IsDirectory && entry.FullName.StartsWith("region"))
+                // Only well-formed region files are meshed: the stored world
+                // data carries unknown/extra entries over as well (extra data,
+                // future improvements), so a loose "starts with region" check
+                // could feed a non-region entry into the region parser.
+                if (!entry.IsDirectory && RegionUtils.IsRegionFileName(entry.FullName))
                 {
                     var entryStream = await entry.OpenAsync(cancellationToken);
                     byte[] regionData = GC.AllocateUninitializedArray<byte>(checked((int)entry.Length));

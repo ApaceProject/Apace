@@ -3,7 +3,9 @@ namespace Apace.Tests;
 // The panel's global rule: NO page or panel-side service may start a
 // component on its own (not on init, not on load, not as a side effect of an
 // action) — components are started only by the explicit Start buttons on the
-// Server Status page and by the enabled autostart. This locks the rule where
+// Server Status page and by the enabled autostart. The buildplate import is
+// the single exception: it starts the object store IT needs for its own
+// duration and stops it again after (restore). This locks the rule where
 // regressions come from (the UI layer): every LauncherUI source file outside
 // the allowlist must be free of component-start calls, and a page-triggered
 // status refresh must always disable the crash supervisor so it can never
@@ -19,13 +21,19 @@ public sealed class PanelPagesStartNothingTests
     // - ServerStatus.razor — the user's explicit Start / Start All buttons,
     //   plus the crash supervision driven from the component status page
     // - Program.cs — the APACE_AUTOSTART / settings autostart boot
-    // - ServerManager.cs — the manager the buttons and autostart delegate to
+    // - ServerManager.cs — the manager the buttons and autostart delegate to,
+    //   including the import's temporary Object Store start/stop pair
+    // - ImportBuildplate.razor — the ONE page exception: the import starts the
+    //   Object Store it needs for its own duration and stops it again after
+    //   (restore), see the temporary-start test below; never the preview-only
+    //   components (event bus / Buildplate Launcher)
     private static readonly string[] AllowedFiles =
     [
         "ServerStatus.razor",
         "ServerStatus.razor.cs",
         "Program.cs",
         "ServerManager.cs",
+        "ImportBuildplate.razor",
     ];
 
     // Call patterns that launch or (re)start a component. Searched with the
@@ -42,6 +50,11 @@ public sealed class PanelPagesStartNothingTests
         "ApiServer.Run(",
         "TappablesGenerator.Run(",
         "TileRenderer.Run(",
+        // The import-scoped temporary start/stop pair — only the import page
+        // (allowlisted above) and ServerManager itself may use them.
+        "StartObjectStoreForImportAsync(",
+        "StopObjectStoreAfterImportAsync(",
+        "ImportComponentScope.OpenAsync(",
     ];
 
     private static string FindLauncherUiSourceDir()
@@ -134,5 +147,28 @@ public sealed class PanelPagesStartNothingTests
             "A page-triggered status refresh must disable the crash supervisor (superviseComponents: false),\n"
             + "otherwise a page can (re)start a dead panel-started component via the supervised refresh:\n"
             + string.Join("\n", violations));
+    }
+
+    // The import may start the object store, but ONLY as a temporary,
+    // import-scoped start: whatever it starts must be stopped again —
+    // symmetrically, on every path (success, per-file errors, a failing
+    // import). Acquiring the scope with `await using` is what guarantees the
+    // restore runs in finally semantics; a bare call without the using would
+    // leave the store running after a failed import.
+    [Fact]
+    public void ImportBuildplateTemporaryStartIsPairedWithTheStop()
+    {
+        string page = Directory
+            .EnumerateFiles(FindLauncherUiSourceDir(), "ImportBuildplate.razor", SearchOption.AllDirectories)
+            .Single();
+
+        string[] lines = File.ReadAllLines(page);
+        List<string> acquisitions = lines.Where(line => line.Contains("ImportComponentScope.OpenAsync(")).ToList();
+
+        Assert.True(acquisitions.Count == 1,
+            $"ImportBuildplate must acquire exactly one import component scope (the object store), found {acquisitions.Count}.");
+        Assert.True(acquisitions[0].Contains("await using"),
+            $"The import scope must be acquired with `await using` so its restore (stop) runs on every path: {acquisitions[0].Trim()}");
+        Assert.Contains(lines, line => line.Contains("await using (importComponents)"));
     }
 }

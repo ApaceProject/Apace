@@ -151,6 +151,13 @@ public sealed class Instance
                 return;
             }
 
+            // Minecraft Earth mobs must move on their own, whatever the
+            // .buildplate contains: a creator's NoAI (mobs frozen for the build
+            // session) is stripped from the world data before it reaches the
+            // server. Defensive and best effort — a failure applies the
+            // original data instead of failing the apply.
+            serverData = MobAi.StripNoAi(serverData, _logger);
+
             try
             {
                 var worldDataDir = await SetupServerFiles(serverData);
@@ -702,7 +709,22 @@ public sealed class Instance
                     continue;
                 }
 
-                string path = Path.Combine(worldDir.FullName, entry.FullName);
+                // The .buildplate format allows extra entries beyond the
+                // documented set (extra data, future improvements — the import
+                // preserves them all), so the world data ZIP can contain more
+                // than the region/entities files. Extract every file, creating
+                // parent directories as needed (a nested entry is not a reason
+                // to fail the apply), and skip entries that would escape the
+                // world directory (zip slip) — the server-side world data
+                // importer does the same.
+                string? path = SafeWorldEntryPath(worldDir, entry.FullName);
+                if (path is null)
+                {
+                    _logger.Warning("Skipping suspicious zip entry {Entry}", entry.FullName);
+                    continue;
+                }
+
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
 
                 using (Stream zipStream = entry.Open())
                 using (FileStream fs = File.OpenWriteNew(path))
@@ -713,6 +735,29 @@ public sealed class Instance
         }
 
         return worldDir;
+    }
+
+    /// <summary>
+    /// Resolves a world data ZIP entry to a file path inside the world
+    /// directory, or null when the entry would escape it (zip slip — absolute
+    /// or traversing entry names from an untrusted .buildplate) or would not
+    /// resolve to a file at all.
+    /// </summary>
+    internal static string? SafeWorldEntryPath(DirectoryInfo worldDir, string entryName)
+    {
+        string path = Path.GetFullPath(Path.Combine(worldDir.FullName, entryName.Replace('\\', '/')));
+
+        string relative = Path.GetRelativePath(worldDir.FullName, path);
+        if (relative.Length == 0 ||
+            relative == "." ||
+            relative.StartsWith("..", StringComparison.Ordinal) ||
+            relative.EndsWith(Path.DirectorySeparatorChar) ||
+            Path.IsPathRooted(relative))
+        {
+            return null;
+        }
+
+        return path;
     }
 
     private void CleanupBaseDir()

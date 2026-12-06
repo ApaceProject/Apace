@@ -52,11 +52,20 @@
         <div class="section-title" style="margin-top: 16px;">Apace buildplate format</div>
         <p class="text-muted">
             Imports a <strong>.buildplate</strong> file — the Apace buildplate format exported by
-            the Apace Creator Mod (a world-data ZIP; extra entries such as preview.png are ignored).
+            the Apace Creator Mod (a world-data ZIP; extra entries such as preview.png are carried
+            over, nothing is lost).
         </p>
         <InputFile OnChange="HandleBuildplateFileSelection" accept=".buildplate" class="form-control"
                    disabled="@isImporting" />
     </div>
+
+    @if (!string.IsNullOrEmpty(importNotice))
+    {
+        <div class="alert alert-info py-2" style="font-size: 0.85rem; margin-top: 12px;">
+            <i class="bi bi-info-circle me-1"></i>
+            @importNotice
+        </div>
+    }
 
     @if (selectedFiles.Any())
     {
@@ -150,6 +159,10 @@
     private bool isSuccess;
     private string dialogMessage = string.Empty;
 
+    // Shown while the import runs: the temporary Object Store start for the
+    // import, and afterwards the note that the pre-import state was restored.
+    private string? importNotice;
+
     private const long MaxFileSize = 1024 * 1024 * 100; // 100MB
     private List<FileUploadState> selectedFiles = new();
 
@@ -158,9 +171,10 @@
         // Fresh component statuses so the preview-generator hint reflects reality
         // instead of whenever the ServerManager last refreshed. Supervision is
         // disabled on purpose: a status refresh runs the crash supervisor, which
-        // (re)starts components this panel session had started — from the import
-        // page nothing may ever be started, not even a supervised restart of a
-        // dead panel-started component (the ApiServer included).
+        // (re)starts components this panel session had started — a refresh must
+        // never start anything (the import's temporary Object Store start is a
+        // deliberate, one-off start of its own, not a status-refresh side
+        // effect).
         ServerManager.RefreshComponentStatuses(superviseComponents: false);
     }
 
@@ -337,155 +351,177 @@
         }
 
         isImporting = true;
+        importNotice = null;
         StateHasChanged();
 
-        // The import is a pure "store + enqueue": it never starts anything —
-        // not the Buildplate Launcher (which boots the persistent Fabric java
-        // server with it), not the event bus, not the object store, not the
-        // ApiServer. It only connects to services that are already running;
-        // everything that needs a service that is down goes to a queue instead
-        // (the pending-preview queue below).
+        // A client patch job swaps the working directory, which breaks the DB
+        // and object store access the import needs — and it forbids starting
+        // components — so the import (which starts the store below) waits for
+        // it to finish.
         if (ServerManager.PatchLocked)
         {
-            // Same refusal the old EnsureComponentsOnline gate produced (the
-            // patch lock forbids starting things) — kept as a passive check:
-            // a patch job swaps the working directory, which breaks the DB and
-            // object store access the import needs.
             ShowDialog(false, "A client patch job is running — import buildplates after it finishes.");
             isImporting = false;
             return;
         }
 
-        // The only service the store step needs is the object store (the earth
-        // DB is a SQLite file). Refuse — do NOT start it — when it is not
-        // already running; pure process-list detection, never a start.
-        bool objectStoreOnline = ServerManager.Components
-            .FirstOrDefault(c => c.ExeName == ObjectStoreServer.ExeName)?
-            .Status == Apace.LauncherUI.ServerStatus.Online;
+        // Fresh passive statuses so the preview-generator check below reflects
+        // reality instead of whenever the ServerManager last refreshed.
+        ServerManager.RefreshComponentStatuses(superviseComponents: false);
 
-        if (!objectStoreOnline)
+        // Preview generation is the only import step that needs the Buildplate
+        // Launcher — and it is deliberately NOT started by the import: when the
+        // launcher is not running the preview waits in the pending-preview
+        // queue like any other preview-less import.
+        bool previewGeneratorOnline = PreviewGeneratorOnline;
+
+        // The object store is the only component the import itself needs. It is
+        // started TEMPORARILY when it is not running yet and stopped again when
+        // the import finishes — also when it fails (the `await using` below runs
+        // the restore in a finally) — restoring the state from before the
+        // import. When the store is already running, the import uses it and
+        // leaves it exactly as it was.
+        await using ImportComponentScope? importComponents = await ImportComponentScope.OpenAsync(
+            ServerManager.StartObjectStoreForImportAsync,
+            ServerManager.StopObjectStoreAfterImportAsync,
+            Log.Logger);
+
+        if (importComponents is null)
         {
-            ShowDialog(false, "The Object Store must be running to import buildplates — start it on the Server Status page. Importing never starts anything itself.");
+            ShowDialog(false, "The Object Store was not running and could not be started for the import — check the Launcher logs and try again.");
             isImporting = false;
             return;
         }
 
-        // Preview generation is the only import step that needs the Buildplate
-        // Launcher — skip it entirely (no event bus client, no preview
-        // request) when the launcher is not running instead of starting it.
-        bool previewGeneratorOnline = PreviewGeneratorOnline;
+        if (importComponents.StartedByImport)
+        {
+            importNotice = "Temporarily starting the Object Store for the import — it is stopped again when the import finishes.";
+            StateHasChanged();
+        }
 
         try
         {
-            await using var importer = await CreateImporterAsync(previewGeneratorOnline);
-            int successCount = 0;
-
-            foreach (var fileState in filesToImport)
+            await using (importComponents)
             {
-                fileState.IsProcessing = true;
-                StateHasChanged();
+                await using var importer = await CreateImporterAsync(previewGeneratorOnline);
+                int successCount = 0;
 
-                try
+                foreach (var fileState in filesToImport)
                 {
-                    var rawName = Path.GetFileNameWithoutExtension(fileState.File.Name);
-                    var displayName = string.IsNullOrWhiteSpace(rawName) ? "imported buildplate" : rawName;
-                    string templateId = Guid.NewGuid().ToString();
-
-                    await using var tempFileStream = new FileStream(fileState.TempFilePath, FileMode.Open, FileAccess.Read);
-                    using var memoryStream = new MemoryStream();
-                    await tempFileStream.CopyToAsync(memoryStream, fileState.Cts.Token);
-                    memoryStream.Position = 0;
-
-                    Apace.BuildplateImporter.ImportResult result;
-                    if (ImportFileFormats.IsProjectEarthJson(fileState.File.Name))
-                    {
-                        MCeToJava.Converter.InitRegistry(Log.Logger);
-                        var mceBuildplate = await MCeToJava.Utils.JsonUtils.DeserializeJsonAsync<MCeToJava.Models.MCE.Buildplate>(memoryStream);
-
-                        if (mceBuildplate is null)
-                        {
-                            throw new Exception("Failed to parse the buildplate JSON.");
-                        }
-
-                        var options = new MCeToJava.Converter.Options(
-                            Log.Logger,
-                            MCeToJava.Models.ConvertTarget.Vienna,
-                            "minecraft:plains",
-                            displayName
-                        );
-
-                        MCeToJava.WorldData worldData = await MCeToJava.Converter.Convert(mceBuildplate, null, options);
-
-                        using var zipStream = new MemoryStream();
-                        using (var archive = new System.IO.Compression.ZipArchive(zipStream, System.IO.Compression.ZipArchiveMode.Create, true))
-                        {
-                            foreach (var worldFile in worldData.Files)
-                            {
-                                var entry = archive.CreateEntry(worldFile.Key);
-                                using var entryStream = entry.Open();
-                                await entryStream.WriteAsync(worldFile.Value, 0, worldFile.Value.Length, fileState.Cts.Token);
-                            }
-                        }
-
-                        zipStream.Position = 0;
-                        result = await importer.ImportTemplateAsync(templateId, displayName, zipStream);
-                    }
-                    else
-                    {
-                        result = await importer.ImportTemplateAsync(templateId, displayName, memoryStream);
-                    }
-
-                    if (!result.Stored)
-                    {
-                        // the row was not written (bad world data, object store or database
-                        // failure) — report it instead of claiming success with no card to show
-                        throw new Exception("The import failed — check the Launcher logs for details.");
-                    }
-
-                    fileState.IsComplete = true;
-                    fileState.PreviewGenerated = result.PreviewGenerated;
-
-                    if (!result.PreviewGenerated)
-                    {
-                        // No preview could be generated (the Buildplate Launcher
-                        // was not running). The import itself already succeeded —
-                        // queue the template so its world data is applied for
-                        // preview generation the next time the launcher is
-                        // online. Not surfaced anywhere in the UI on purpose.
-                        PendingPreviews.Enqueue(templateId);
-                    }
-                    successCount++;
-                }
-                catch (Exception ex)
-                {
-                    Log.Error(ex, "Failed to import buildplate");
-                    fileState.HasError = true;
-                    fileState.ErrorMessage = $"Failed: {ex.Message}";
-                }
-                finally
-                {
-                    fileState.IsProcessing = false;
+                    fileState.IsProcessing = true;
                     StateHasChanged();
-                }
-            }
 
-            int totalAttempted = filesToImport.Count;
-            if (successCount == totalAttempted)
-            {
-                ShowDialog(true, $"Successfully imported {successCount} buildplate(s).");
-            }
-            else
-            {
-                ShowDialog(false, $"Finished. {successCount} succeeded, {totalAttempted - successCount} failed.");
+                    try
+                    {
+                        var rawName = Path.GetFileNameWithoutExtension(fileState.File.Name);
+                        var displayName = string.IsNullOrWhiteSpace(rawName) ? "imported buildplate" : rawName;
+                        string templateId = Guid.NewGuid().ToString();
+
+                        await using var tempFileStream = new FileStream(fileState.TempFilePath, FileMode.Open, FileAccess.Read);
+                        using var memoryStream = new MemoryStream();
+                        await tempFileStream.CopyToAsync(memoryStream, fileState.Cts.Token);
+                        memoryStream.Position = 0;
+
+                        Apace.BuildplateImporter.ImportResult result;
+                        if (ImportFileFormats.IsProjectEarthJson(fileState.File.Name))
+                        {
+                            MCeToJava.Converter.InitRegistry(Log.Logger);
+                            var mceBuildplate = await MCeToJava.Utils.JsonUtils.DeserializeJsonAsync<MCeToJava.Models.MCE.Buildplate>(memoryStream);
+
+                            if (mceBuildplate is null)
+                            {
+                                throw new Exception("Failed to parse the buildplate JSON.");
+                            }
+
+                            var options = new MCeToJava.Converter.Options(
+                                Log.Logger,
+                                MCeToJava.Models.ConvertTarget.Vienna,
+                                "minecraft:plains",
+                                displayName
+                            );
+
+                            MCeToJava.WorldData worldData = await MCeToJava.Converter.Convert(mceBuildplate, null, options);
+
+                            using var zipStream = new MemoryStream();
+                            using (var archive = new System.IO.Compression.ZipArchive(zipStream, System.IO.Compression.ZipArchiveMode.Create, true))
+                            {
+                                foreach (var worldFile in worldData.Files)
+                                {
+                                    var entry = archive.CreateEntry(worldFile.Key);
+                                    using var entryStream = entry.Open();
+                                    await entryStream.WriteAsync(worldFile.Value, 0, worldFile.Value.Length, fileState.Cts.Token);
+                                }
+                            }
+
+                            zipStream.Position = 0;
+                            result = await importer.ImportTemplateAsync(templateId, displayName, zipStream);
+                        }
+                        else
+                        {
+                            result = await importer.ImportTemplateAsync(templateId, displayName, memoryStream);
+                        }
+
+                        if (!result.Stored)
+                        {
+                            // the row was not written (bad world data, object store or database
+                            // failure) — report it instead of claiming success with no card to show
+                            throw new Exception("The import failed — check the Launcher logs for details.");
+                        }
+
+                        fileState.IsComplete = true;
+                        fileState.PreviewGenerated = result.PreviewGenerated;
+
+                        if (!result.PreviewGenerated)
+                        {
+                            // No preview could be generated (the Buildplate Launcher
+                            // was not running). The import itself already succeeded —
+                            // queue the template so its world data is applied for
+                            // preview generation the next time the launcher is
+                            // online. Not surfaced anywhere in the UI on purpose.
+                            PendingPreviews.Enqueue(templateId);
+                        }
+                        successCount++;
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Error(ex, "Failed to import buildplate");
+                        fileState.HasError = true;
+                        fileState.ErrorMessage = $"Failed: {ex.Message}";
+                    }
+                    finally
+                    {
+                        fileState.IsProcessing = false;
+                        StateHasChanged();
+                    }
+                }
+
+                int totalAttempted = filesToImport.Count;
+                if (successCount == totalAttempted)
+                {
+                    ShowDialog(true, $"Successfully imported {successCount} buildplate(s).");
+                }
+                else
+                {
+                    ShowDialog(false, $"Finished. {successCount} succeeded, {totalAttempted - successCount} failed.");
+                }
             }
         }
         catch (Exception ex)
         {
             Log.Error(ex, "Failed to connect to backend services");
-            ShowDialog(false, "Could not connect to services. Please check if they are running.");
+            ShowDialog(false, "The Object Store stopped responding during the import — check the Launcher logs and try again.");
         }
         finally
         {
+            // The scope's dispose already ran here (finally semantics of the
+            // `await using` above), so the state from before the import is
+            // restored on every path — surface the restore when the import had
+            // started the store itself.
+            if (importComponents.StartedByImport)
+            {
+                importNotice = "The Object Store was stopped again — it was not running before the import.";
+            }
+
             isImporting = false;
             StateHasChanged();
         }
