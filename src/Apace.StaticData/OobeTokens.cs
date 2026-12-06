@@ -28,6 +28,11 @@ public sealed class OobeTokens
                     throw new InvalidDataException("A token has no clientType");
                 }
 
+                if (_entries.Any(existing => existing.ClientType == entry.ClientType))
+                {
+                    continue;
+                }
+
                 _entries.Add(entry with { Items = entry.Items ?? [] });
             }
         }
