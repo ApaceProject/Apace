@@ -334,9 +334,9 @@ internal static class DataUtils
         return (int)results.GetExtra("removed");
     }
 
-    public static async Task ResetTutorialAsync(EarthDB db, string userId, CancellationToken cancellationToken = default)
+    public static async Task ResetTutorialAsync(EarthDB db, string userId, string? startAt = null, CancellationToken cancellationToken = default)
     {
-        await TutorialReset.Query(userId).ExecuteAsync(db, cancellationToken);
+        await TutorialReset.Query(userId, startAt).ExecuteAsync(db, cancellationToken);
     }
 
     public static async Task DeletePlayerAsync(EarthDB earthDB, SqliteConnection? liveConnection, string userId, CancellationToken cancellationToken = default)

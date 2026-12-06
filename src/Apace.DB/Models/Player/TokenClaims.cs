@@ -46,14 +46,18 @@ public sealed class TokenClaims
     [JsonInclude]
     public long? OobeChallengeCompletedAtUtc { get; set; }
 
+    [JsonInclude]
+    public string? OobeStartAt { get; set; }
+
     public bool IsOobeDue(bool forEveryone)
         => OobeVersion == 0 && !OobeSkipped && (OobeEligible || OobeRegrant || forEveryone);
 
     public bool SkipsSavedDataCheck(bool forEveryone)
         => OobeRegrant || forEveryone;
 
-    public void ResetOobe()
+    public void ResetOobe(string? startAt = null)
     {
+        OobeStartAt = startAt;
         OobeVersion = 0;
         OobeGrantedAtUtc = null;
         OobeSkipped = false;

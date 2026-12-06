@@ -112,6 +112,7 @@ else
                                             <button class="btn btn-secondary btn-sm" @onclick="() => SkipTutorialAsync(player.Id, player.Username)">Skip tutorial</button>
                                         }
                                         <button class="btn btn-secondary btn-sm" @onclick="() => ResetTutorialAsync(player.Id, player.Username)">Give tutorial again</button>
+                                        <button class="btn btn-secondary btn-sm" @onclick='() => ResetTutorialAsync(player.Id, player.Username, "oobe.journal")'>Tutorial from the journal</button>
                                         <button class="btn btn-danger btn-sm" @onclick="() => DeletePlayerAsync(player.Id, player.Username)">Delete</button>
                                     }
                                 </td>
@@ -178,6 +179,7 @@ else
                                     <button class="btn btn-secondary btn-sm flex-grow-1" @onclick="() => SkipTutorialAsync(player.Id, player.Username)">Skip tutorial</button>
                                 }
                                 <button class="btn btn-secondary btn-sm flex-grow-1" @onclick="() => ResetTutorialAsync(player.Id, player.Username)">Give tutorial again</button>
+                                <button class="btn btn-secondary btn-sm flex-grow-1" @onclick='() => ResetTutorialAsync(player.Id, player.Username, "oobe.journal")'>Tutorial from the journal</button>
                                 <button class="btn btn-danger btn-sm flex-grow-1" @onclick="() => DeletePlayerAsync(player.Id, player.Username)">Delete</button>
                             </div>
                         }
@@ -348,7 +350,7 @@ else
         }
     }
 
-    private async Task ResetTutorialAsync(string id, string? username)
+    private async Task ResetTutorialAsync(string id, string? username, string? startAt = null)
     {
         if (!HasPermission(Permissions.ManagePlayers))
         {
@@ -360,7 +362,7 @@ else
             return;
         }
 
-        bool confirmed = await JS.InvokeAsync<bool>("confirm", $"Give '{username ?? id}' the tutorial again? They get it at their next sign-in and keep everything they have. The Tutorial setting must be on.");
+        bool confirmed = await JS.InvokeAsync<bool>("confirm", $"Give '{username ?? id}' the tutorial again{(startAt is null ? "" : $" from {startAt}")}? They get it at their next sign-in and keep everything they have. The Tutorial setting must be on.");
         if (!confirmed)
         {
             return;
@@ -368,7 +370,7 @@ else
 
         try
         {
-            await DataUtils.ResetTutorialAsync(_earthDB, id);
+            await DataUtils.ResetTutorialAsync(_earthDB, id, startAt);
             _tutorialPlayers.Remove(id);
             _errorMessage = null;
             _infoMessage = $"{username ?? id} gets the tutorial at their next sign-in.";
