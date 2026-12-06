@@ -105,6 +105,54 @@ public sealed class WorldDataZipTests
         Assert.Equal(16, worldData!.Size);
     }
 
+    // The Creator Mod export carries an authoring/ part (the plate as built:
+    // command blocks, barrier markers, the chest as placed) for re-importing
+    // into the mod — that copy is the mod's, not the panel's. The panel plays
+    // the clean plate: an import stores the top-level world only, and the
+    // authoring part never reaches the stored world data.
+    [Fact]
+    public async Task ZipWithAnAuthoringPartStoresOnlyTheCleanWorld()
+    {
+        var stream = new MemoryStream();
+        using (var zip = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Create, true))
+        {
+            foreach (var (dir, name) in McaFiles)
+            {
+                var entry = zip.CreateEntry($"{dir}/{name}");
+                using var entryStream = entry.Open();
+                entryStream.Write([1, 2, 3, 4]);
+            }
+
+            var metadataEntry = zip.CreateEntry("buildplate_metadata.json");
+            using (var metadataStream = metadataEntry.Open())
+            {
+                metadataStream.Write(System.Text.Encoding.UTF8.GetBytes(Metadata));
+            }
+
+            var authoringRegion = zip.CreateEntry("authoring/region/r.0.0.mca");
+            using (var authoringRegionStream = authoringRegion.Open())
+            {
+                authoringRegionStream.Write([9, 9, 9, 9]);
+            }
+
+            var authoringEntities = zip.CreateEntry("authoring/entities/r.0.0.mca");
+            using (var authoringEntitiesStream = authoringEntities.Open())
+            {
+                authoringEntitiesStream.Write([7, 7, 7, 7]);
+            }
+        }
+
+        stream.Position = 0;
+        WorldData? worldData = await WorldData.LoadFromZipAsync(stream, Log.Logger);
+
+        Assert.NotNull(worldData);
+        using var serverData = new MemoryStream(worldData!.ServerData);
+        using var serverDataZip = new System.IO.Compression.ZipArchive(serverData);
+        Assert.DoesNotContain(serverDataZip.Entries, entry => entry.FullName.StartsWith("authoring/", StringComparison.Ordinal));
+        Assert.Equal(8 + 1, serverDataZip.Entries.Count); // the .mca files + metadata, no authoring part
+        Assert.Equal([1, 2, 3, 4], ReadEntry(serverDataZip, "region/r.0.0.mca"));
+    }
+
     private static byte[] ReadEntry(System.IO.Compression.ZipArchive zip, string name)
     {
         using var ms = new MemoryStream();

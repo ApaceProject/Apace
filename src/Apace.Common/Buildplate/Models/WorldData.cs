@@ -34,6 +34,18 @@ public sealed record WorldData(
                         continue;
                     }
 
+                    // The Creator Mod export embeds the authoring copy of the
+                    // plate under authoring/ (command blocks with their NBT,
+                    // the barrier marker, the chest as placed) — that part is
+                    // for re-importing into the mod for editing. The panel
+                    // plays the plate: only the clean top-level world is read
+                    // and stored, the authoring copy never reaches the stored
+                    // world data.
+                    if (entry.FullName.StartsWith("authoring/", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
                     // The .buildplate format allows extra entries beyond the
                     // documented set (extra data, future improvements — e.g.
                     // preview.png or a future adventure JSON). Every entry is
