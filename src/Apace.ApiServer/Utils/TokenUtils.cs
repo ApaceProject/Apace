@@ -270,7 +270,7 @@ public static class TokenUtils
                     }
 
                     long now = nowUtc ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-                    if (holdForTutorial && tokenClaims.OobeVersion > 0 && !tokenClaims.OobeSkipped && tokens.HasOobeTokens()
+                    if (holdForTutorial && tokenClaims.OobeEligible && tokenClaims.OobeVersion > 0 && !tokenClaims.OobeSkipped && tokens.HasOobeTokens()
                         && now - (tokenClaims.OobeGrantedAtUtc ?? 0) < OobeDailyLoginHoldBack.TotalSeconds)
                     {
                         return changed
