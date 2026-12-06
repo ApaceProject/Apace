@@ -111,7 +111,7 @@ public static class SmeltingCalculator
         int remainingHeat;
         if (!completed)
         {
-            remainingHeat = (int)(currentFuelTotalHeat * (burnEndTime - fuelEndTime)) / (currentFuel.BurnDuration * 1000);
+            remainingHeat = (int)((burnEndTime - fuelEndTime) * currentFuel.HeatPerSecond / 1000);
         }
         else
         {
