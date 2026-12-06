@@ -83,7 +83,7 @@ public static class Generator
                                                 data++;
                                             }
 
-                                            return new PreviewModel.SubChunk.PaletteEntry(name, data);
+                                            return new PreviewModel.SubChunk.PaletteEntry(BedrockBlocks.ClientName(name), data);
                                         })],
                                 blocks
                             );
