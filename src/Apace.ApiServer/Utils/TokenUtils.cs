@@ -103,11 +103,11 @@ public static class TokenUtils
         }
     }
 
-    public static async Task EnsureOobeTokens(string playerId, CancellationToken cancellationToken)
+    public static async Task EnsureOobeTokens(string playerId, bool forEveryone, CancellationToken cancellationToken)
     {
         try
         {
-            await EnsureOobeTokensQuery(playerId, Program.staticData, DateTimeOffset.UtcNow.ToUnixTimeSeconds()).ExecuteAsync(Program.DB, cancellationToken);
+            await EnsureOobeTokensQuery(playerId, Program.staticData, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), forEveryone).ExecuteAsync(Program.DB, cancellationToken);
         }
         catch (EarthDB.DatabaseException exception)
         {
@@ -143,7 +143,7 @@ public static class TokenUtils
         return true;
     }
 
-    internal static EarthDB.Query EnsureOobeTokensQuery(string playerId, StaticData.StaticData staticData, long nowUtc)
+    internal static EarthDB.Query EnsureOobeTokensQuery(string playerId, StaticData.StaticData staticData, long nowUtc, bool forEveryone = false)
         => new EarthDB.Query(true)
             .Get("tokenClaims", playerId, typeof(TokenClaims))
             .Get("tokens", playerId, typeof(Tokens))
@@ -154,12 +154,12 @@ public static class TokenUtils
             {
                 StaticData.OobeTokens config = staticData.OobeTokens;
                 TokenClaims tokenClaims = results.Get<TokenClaims>("tokenClaims");
-                if (!tokenClaims.OobeGrantPending)
+                if (!tokenClaims.IsOobeDue(forEveryone))
                 {
                     return EarthDB.Query.Empty;
                 }
 
-                if (HasSavedPlayerData(results))
+                if (!tokenClaims.SkipsSavedDataCheck(forEveryone) && HasSavedPlayerData(results))
                 {
                     tokenClaims.OobeEligible = false;
                     return new EarthDB.Query(true).Update("tokenClaims", playerId, tokenClaims);
@@ -192,6 +192,7 @@ public static class TokenUtils
 
                 tokenClaims.OobeVersion = 1;
                 tokenClaims.OobeGrantedAtUtc = nowUtc;
+                tokenClaims.OobeRegrant = false;
                 return new EarthDB.Query(true)
                     .Update("tokens", playerId, tokens)
                     .Update("tokenClaims", playerId, tokenClaims);

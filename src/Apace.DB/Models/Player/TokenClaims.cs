@@ -37,8 +37,24 @@ public sealed class TokenClaims
     [JsonInclude]
     public HashSet<string> RedeemedChallengeRewardKeys { get; set; } = [];
 
-    [JsonIgnore]
-    public bool OobeGrantPending => OobeEligible && OobeVersion == 0 && !OobeSkipped;
+    [JsonInclude]
+    public bool OobeRegrant { get; set; }
+
+    public bool IsOobeDue(bool forEveryone)
+        => OobeVersion == 0 && !OobeSkipped && (OobeEligible || OobeRegrant || forEveryone);
+
+    public bool SkipsSavedDataCheck(bool forEveryone)
+        => OobeRegrant || forEveryone;
+
+    public void ResetOobe()
+    {
+        OobeVersion = 0;
+        OobeGrantedAtUtc = null;
+        OobeSkipped = false;
+        OobeEligible = false;
+        OobeRegrant = true;
+        OobeRedeemed.Clear();
+    }
 
     public void SkipOobe()
     {

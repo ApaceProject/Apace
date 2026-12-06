@@ -111,6 +111,7 @@ else
                                         {
                                             <button class="btn btn-secondary btn-sm" @onclick="() => SkipTutorialAsync(player.Id, player.Username)">Skip tutorial</button>
                                         }
+                                        <button class="btn btn-secondary btn-sm" @onclick="() => ResetTutorialAsync(player.Id, player.Username)">Give tutorial again</button>
                                         <button class="btn btn-danger btn-sm" @onclick="() => DeletePlayerAsync(player.Id, player.Username)">Delete</button>
                                     }
                                 </td>
@@ -176,6 +177,7 @@ else
                                 {
                                     <button class="btn btn-secondary btn-sm flex-grow-1" @onclick="() => SkipTutorialAsync(player.Id, player.Username)">Skip tutorial</button>
                                 }
+                                <button class="btn btn-secondary btn-sm flex-grow-1" @onclick="() => ResetTutorialAsync(player.Id, player.Username)">Give tutorial again</button>
                                 <button class="btn btn-danger btn-sm flex-grow-1" @onclick="() => DeletePlayerAsync(player.Id, player.Username)">Delete</button>
                             </div>
                         }
@@ -343,6 +345,39 @@ else
         {
             Log.Error(ex, "Failed to skip the tutorial for player {PlayerId}", id);
             _errorMessage = "Failed to skip the tutorial. Check logs for details.";
+        }
+    }
+
+    private async Task ResetTutorialAsync(string id, string? username)
+    {
+        if (!HasPermission(Permissions.ManagePlayers))
+        {
+            return;
+        }
+
+        if (_earthDB is null)
+        {
+            return;
+        }
+
+        bool confirmed = await JS.InvokeAsync<bool>("confirm", $"Give '{username ?? id}' the tutorial again? They get it at their next sign-in and keep everything they have. The Tutorial setting must be on.");
+        if (!confirmed)
+        {
+            return;
+        }
+
+        try
+        {
+            await DataUtils.ResetTutorialAsync(_earthDB, id);
+            _tutorialPlayers.Remove(id);
+            _errorMessage = null;
+            _infoMessage = $"{username ?? id} gets the tutorial at their next sign-in.";
+            Log.Information("Reset the tutorial for player {PlayerId}", id);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Failed to reset the tutorial for player {PlayerId}", id);
+            _errorMessage = "Failed to reset the tutorial. Check logs for details.";
         }
     }
 

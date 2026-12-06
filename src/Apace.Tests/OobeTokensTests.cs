@@ -53,8 +53,28 @@ public sealed class OobeTokensTests : IDisposable
     private static Task<EarthDB.Results> MarkEligible(EarthDB db, string playerId)
         => TokenUtils.MarkOobeEligibleQuery(playerId).ExecuteAsync(db);
 
-    private Task<EarthDB.Results> Grant(EarthDB db, string playerId)
-        => TokenUtils.EnsureOobeTokensQuery(playerId, _data.Load(), 1_700_000_000).ExecuteAsync(db);
+    private Task<EarthDB.Results> Grant(EarthDB db, string playerId, bool forEveryone = false)
+        => TokenUtils.EnsureOobeTokensQuery(playerId, _data.Load(), 1_700_000_000, forEveryone).ExecuteAsync(db);
+
+    private static Task SaveData(EarthDB db, string playerId)
+        => new EarthDB.Query(true)
+            .Get("inventory", playerId, typeof(Inventory))
+            .Then(results => new EarthDB.Query(true).Update("inventory", playerId, results.Get<Inventory>("inventory")))
+            .ExecuteAsync(db);
+
+    private static Task ResetTutorial(EarthDB db, string playerId)
+        => new EarthDB.Query(true)
+            .Get("tokenClaims", playerId, typeof(TokenClaims))
+            .Get("tokens", playerId, typeof(Tokens))
+            .Then(results =>
+            {
+                TokenClaims claims = results.Get<TokenClaims>("tokenClaims");
+                Tokens tokens = results.Get<Tokens>("tokens");
+                claims.ResetOobe();
+                tokens.RemoveOobeTokens();
+                return new EarthDB.Query(true).Update("tokenClaims", playerId, claims).Update("tokens", playerId, tokens);
+            })
+            .ExecuteAsync(db);
 
     private static async Task<Tokens> TokensOf(EarthDB db, string playerId)
         => (await new EarthDB.Query(false).Get("tokens", playerId, typeof(Tokens)).ExecuteAsync(db)).Get<Tokens>("tokens");
@@ -278,6 +298,142 @@ public sealed class OobeTokensTests : IDisposable
         TokenClaims after = await ClaimsOf(db, OldPlayer);
         Assert.False(after.OobeEligible);
         Assert.Equal(0, after.OobeVersion);
+    }
+
+    [Fact]
+    public async Task ExistingAccountWithSavedDataGetsTheTokensWhenTheSettingIsOn()
+    {
+        EarthDB db = Open();
+        await SaveData(db, OldPlayer);
+
+        await Grant(db, OldPlayer, true);
+
+        Assert.Equal(2, (await TokensOf(db, OldPlayer)).GetTokens().Length);
+        TokenClaims claims = await ClaimsOf(db, OldPlayer);
+        Assert.Equal(1, claims.OobeVersion);
+        Assert.Equal(1_700_000_000, claims.OobeGrantedAtUtc);
+        Inventory inventory = (await new EarthDB.Query(false).Get("inventory", OldPlayer, typeof(Inventory)).ExecuteAsync(db)).Get<Inventory>("inventory");
+        Assert.Equal(0, inventory.GetItemCount(Shovel));
+    }
+
+    [Fact]
+    public async Task EveryoneGrantHappensOnlyOnce()
+    {
+        EarthDB db = Open();
+        await SaveData(db, OldPlayer);
+        await Grant(db, OldPlayer, true);
+        Tokens.TokenWithId pack = (await TokensOf(db, OldPlayer)).GetTokens().Single(token => ((Tokens.OobeToken)token.Token).ClientType == ClientTokenTypes.OobeTappableReward);
+        await Redeem(db, OldPlayer, pack.Id);
+
+        await Grant(db, OldPlayer, true);
+        await Grant(db, OldPlayer, true);
+
+        Tokens.TokenWithId left = Assert.Single((await TokensOf(db, OldPlayer)).GetTokens());
+        Assert.Equal(ClientTokenTypes.OobePermissions, ((Tokens.OobeToken)left.Token).ClientType);
+    }
+
+    [Fact]
+    public async Task SkippedPlayersStaySkippedWithTheSettingOn()
+    {
+        EarthDB db = Open();
+        await SaveData(db, OldPlayer);
+        await new EarthDB.Query(true)
+            .Get("tokenClaims", OldPlayer, typeof(TokenClaims))
+            .Then(results =>
+            {
+                TokenClaims claims = results.Get<TokenClaims>("tokenClaims");
+                claims.SkipOobe();
+                return new EarthDB.Query(true).Update("tokenClaims", OldPlayer, claims);
+            })
+            .ExecuteAsync(db);
+
+        await Grant(db, OldPlayer, true);
+
+        Assert.Empty((await TokensOf(db, OldPlayer)).GetTokens());
+        Assert.Equal(0, (await ClaimsOf(db, OldPlayer)).OobeVersion);
+    }
+
+    [Fact]
+    public async Task SettingOffBehavesLikeBefore()
+    {
+        EarthDB db = Open();
+        await SaveData(db, OldPlayer);
+
+        await Grant(db, OldPlayer, false);
+
+        Assert.Empty((await TokensOf(db, OldPlayer)).GetTokens());
+        Assert.False((await ClaimsOf(db, OldPlayer)).OobeEligible);
+    }
+
+    [Fact]
+    public async Task EveryoneGrantStillHoldsBackTheDailyLoginForFortyEightHoursOnly()
+    {
+        EarthDB db = Open();
+        await SaveData(db, OldPlayer);
+        await Grant(db, OldPlayer, true);
+
+        await TokenUtils.EnsureDailyLoginTokenQuery(OldPlayer, Today, true, 1_700_000_000 + 47 * 3600).ExecuteAsync(db);
+        Assert.DoesNotContain((await TokensOf(db, OldPlayer)).GetTokens(), token => token.Token is Tokens.DailyLoginToken);
+
+        await TokenUtils.EnsureDailyLoginTokenQuery(OldPlayer, Today, true, 1_700_000_000 + 49 * 3600).ExecuteAsync(db);
+        Assert.Single((await TokensOf(db, OldPlayer)).GetTokens(), token => token.Token is Tokens.DailyLoginToken);
+    }
+
+    [Fact]
+    public async Task ResetGivesTheTutorialAgainToAnExistingPlayerEvenWithTheEveryoneSettingOff()
+    {
+        EarthDB db = Open();
+        await SaveData(db, OldPlayer);
+        await Grant(db, OldPlayer, true);
+        foreach (Tokens.TokenWithId token in (await TokensOf(db, OldPlayer)).GetTokens())
+        {
+            await Redeem(db, OldPlayer, token.Id);
+        }
+
+        await Grant(db, OldPlayer, true);
+        Assert.Empty((await TokensOf(db, OldPlayer)).GetTokens());
+
+        await ResetTutorial(db, OldPlayer);
+        TokenClaims reset = await ClaimsOf(db, OldPlayer);
+        Assert.Equal(0, reset.OobeVersion);
+        Assert.Null(reset.OobeGrantedAtUtc);
+        Assert.Empty(reset.OobeRedeemed);
+        Assert.Empty((await TokensOf(db, OldPlayer)).GetTokens());
+
+        await Grant(db, OldPlayer, false);
+        Assert.Equal(2, (await TokensOf(db, OldPlayer)).GetTokens().Length);
+        TokenClaims after = await ClaimsOf(db, OldPlayer);
+        Assert.Equal(1, after.OobeVersion);
+        Assert.False(after.OobeRegrant);
+
+        await Grant(db, OldPlayer, false);
+        Assert.Equal(2, (await TokensOf(db, OldPlayer)).GetTokens().Length);
+    }
+
+    [Fact]
+    public async Task ResetBringsASkippedPlayerBackIntoTheTutorial()
+    {
+        EarthDB db = Open();
+        await MarkEligible(db, NewPlayer);
+        await Grant(db, NewPlayer);
+        await new EarthDB.Query(true)
+            .Get("tokenClaims", NewPlayer, typeof(TokenClaims))
+            .Get("tokens", NewPlayer, typeof(Tokens))
+            .Then(results =>
+            {
+                TokenClaims claims = results.Get<TokenClaims>("tokenClaims");
+                Tokens tokens = results.Get<Tokens>("tokens");
+                claims.SkipOobe();
+                tokens.RemoveOobeTokens();
+                return new EarthDB.Query(true).Update("tokenClaims", NewPlayer, claims).Update("tokens", NewPlayer, tokens);
+            })
+            .ExecuteAsync(db);
+
+        await ResetTutorial(db, NewPlayer);
+        await Grant(db, NewPlayer);
+
+        Assert.Equal(2, (await TokensOf(db, NewPlayer)).GetTokens().Length);
+        Assert.False((await ClaimsOf(db, NewPlayer)).OobeSkipped);
     }
 
     [Fact]
