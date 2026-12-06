@@ -12,6 +12,7 @@ public sealed class TappablesConfig
     {
         try
         {
+            Dictionary<string, Additions> additions = LoadAdditions(Path.Combine(dir, "workshop_boosts"));
             LinkedList<TappableConfig> tappables = [];
             foreach (string file in Directory.EnumerateFiles(dir))
             {
@@ -26,8 +27,22 @@ public sealed class TappablesConfig
 
                     Debug.Assert(tappable is not null);
 
+                    if (additions.Remove(Path.GetFileName(file), out Additions? addition))
+                    {
+                        tappable = tappable with
+                        {
+                            DropSets = [.. tappable.DropSets, .. addition.DropSets],
+                            ItemCounts = new(tappable.ItemCounts.Concat(addition.ItemCounts)),
+                        };
+                    }
+
                     tappables.AddLast(tappable);
                 }
+            }
+
+            if (additions.Count > 0)
+            {
+                throw new StaticDataException($"No tappable config for {string.Join(", ", additions.Keys)} in {dir}");
             }
 
             Tappables = [.. tappables];
@@ -56,6 +71,34 @@ public sealed class TappablesConfig
             throw new StaticDataException(null, exception);
         }
     }
+
+    private static Dictionary<string, Additions> LoadAdditions(string dir)
+    {
+        Dictionary<string, Additions> additions = [];
+        if (!Directory.Exists(dir))
+        {
+            return additions;
+        }
+
+        foreach (string file in Directory.EnumerateFiles(dir, "*.json"))
+        {
+            using (var stream = File.OpenRead(file))
+            {
+                var addition = Json.Deserialize<Additions>(stream);
+
+                Debug.Assert(addition is not null);
+
+                additions[Path.GetFileName(file)] = addition;
+            }
+        }
+
+        return additions;
+    }
+
+    private sealed record Additions(
+        TappableConfig.DropSetR[] DropSets,
+        Dictionary<string, TappableConfig.ItemCount> ItemCounts
+    );
 
     public record TappableConfig(
         string Icon,

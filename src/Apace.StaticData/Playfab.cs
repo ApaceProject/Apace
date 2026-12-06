@@ -17,6 +17,7 @@ public sealed class Playfab
     {
         try
         {
+            Dictionary<string, TabLayouts> boostLayouts = ReadBoosts<TabLayouts>(dir, "shop_tabs").ToDictionary(layouts => layouts.TabId);
             var shopTabs = ImmutableArray.CreateBuilder<Tab>(2);
             foreach (string file in Directory.EnumerateFiles(Path.Combine(dir, "shop_tabs"))
                 .OrderBy(file => Path.GetFileName(file)))
@@ -32,8 +33,18 @@ public sealed class Playfab
 
                     Debug.Assert(tab is not null);
 
+                    if (boostLayouts.Remove(tab.TabId, out TabLayouts? layouts))
+                    {
+                        tab = WithLayouts(tab, layouts);
+                    }
+
                     shopTabs.Add(tab);
                 }
+            }
+
+            if (boostLayouts.Count > 0)
+            {
+                throw new StaticDataException($"No shop tab {string.Join(", ", boostLayouts.Keys)}");
             }
 
             ShopTabs = shopTabs.DrainToImmutable();
@@ -57,6 +68,11 @@ public sealed class Playfab
 
                     items.AddLast(item);
                 }
+            }
+
+            foreach (Item item in ReadBoosts<Item>(dir, "items"))
+            {
+                items.AddLast(item);
             }
 
             items.AddLast(new Item(
@@ -99,6 +115,44 @@ public sealed class Playfab
             throw new StaticDataException(null, exception);
         }
     }
+
+    private static IEnumerable<T> ReadBoosts<T>(string dir, string name)
+    {
+        string boostsDir = Path.Combine(dir, "workshop_boosts", name);
+        if (!Directory.Exists(boostsDir))
+        {
+            yield break;
+        }
+
+        foreach (string file in Directory.EnumerateFiles(boostsDir, "*.json").Order())
+        {
+            using (var stream = File.OpenRead(file))
+            {
+                var value = JsonSerializer.Deserialize<T>(stream);
+
+                Debug.Assert(value is not null);
+
+                yield return value;
+            }
+        }
+    }
+
+    private static Tab WithLayouts(Tab tab, TabLayouts layouts)
+    {
+        int anchor = tab.ScreenLayoutQueries.Select(query => query.ComponentId).ToList().IndexOf(layouts.InsertAfter);
+        if (anchor < 0)
+        {
+            throw new StaticDataException($"Shop tab {tab.TabId} has no layout {layouts.InsertAfter}");
+        }
+
+        return tab with { ScreenLayoutQueries = [.. tab.ScreenLayoutQueries.Take(anchor + 1), .. layouts.ScreenLayoutQueries, .. tab.ScreenLayoutQueries.Skip(anchor + 1)] };
+    }
+
+    private sealed record TabLayouts(
+        string TabId,
+        Guid InsertAfter,
+        IReadOnlyList<Tab.ScreenLayoutQuery> ScreenLayoutQueries
+    );
 
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public enum ContentType

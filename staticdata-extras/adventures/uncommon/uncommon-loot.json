@@ -618,6 +618,42 @@
       "min": 1,
       "max": 1,
       "uncertain": false
+    },
+    {
+      "id": "77103bc4-d7ba-4d1b-8e5e-16e6f61ef2f1",
+      "name": "crafting_1",
+      "chance": 2.5,
+      "min": 1,
+      "max": 1,
+      "group": "workshop_boost",
+      "uncertain": false
+    },
+    {
+      "id": "b0633e20-bc3c-4b5f-a0e4-b5b3b20eb38e",
+      "name": "smelting_1",
+      "chance": 2.5,
+      "min": 1,
+      "max": 1,
+      "group": "workshop_boost",
+      "uncertain": false
+    },
+    {
+      "id": "bbc49cb2-7fc3-4a28-896c-53738333e9be",
+      "name": "crafting_2",
+      "chance": 1.0,
+      "min": 1,
+      "max": 1,
+      "group": "workshop_boost",
+      "uncertain": false
+    },
+    {
+      "id": "cc576bfd-8ad5-4ae2-a05b-75e9a1805593",
+      "name": "smelting_2",
+      "chance": 1.0,
+      "min": 1,
+      "max": 1,
+      "group": "workshop_boost",
+      "uncertain": false
     }
   ]
 }

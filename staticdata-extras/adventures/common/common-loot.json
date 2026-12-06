@@ -554,6 +554,24 @@
       "min": 1,
       "max": 1,
       "uncertain": false
+    },
+    {
+      "id": "77103bc4-d7ba-4d1b-8e5e-16e6f61ef2f1",
+      "name": "crafting_1",
+      "chance": 2.0,
+      "min": 1,
+      "max": 1,
+      "group": "workshop_boost",
+      "uncertain": false
+    },
+    {
+      "id": "b0633e20-bc3c-4b5f-a0e4-b5b3b20eb38e",
+      "name": "smelting_1",
+      "chance": 2.0,
+      "min": 1,
+      "max": 1,
+      "group": "workshop_boost",
+      "uncertain": false
     }
   ]
 }
