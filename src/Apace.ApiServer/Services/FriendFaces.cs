@@ -31,6 +31,23 @@ public static class FriendFaces
         ("minecraft:sandstone", 3, 0xE0D6AA),
     ];
 
+    private static readonly Dictionary<Guid, string> AppPieceTypes = new()
+    {
+        [new("70be0801-a93f-4ce0-8e3f-7fdeac1e03b9")] = "persona_hair",
+        [new("2bb1473b-9a5c-4eae-9fd5-82302a6aa3da")] = "persona_hair",
+        [new("a0f263b3-e093-4c85-aadb-3759417898ff")] = "persona_eyes",
+        [new("83c940ce-d7b8-4603-8d73-c1234e322cce")] = "persona_mouth",
+        [new("52dd0726-cd68-4d7d-8561-515a4866de39")] = "persona_mouth",
+        [new("0948e089-6f9c-40c1-886b-cd37add03f69")] = "persona_skin",
+        [new("f1e4c577-19ba-4d77-9222-47f145857f78")] = "persona_skin",
+        [new("80eda582-cda7-4fce-9d6f-89a60f2448f1")] = "persona_top",
+        [new("b6702f0e-a4b5-497a-8820-6c8e3946bb55")] = "persona_top",
+        [new("96db6e5b-dc69-4ebc-bd36-cb1b08ffb0f4")] = "persona_bottom",
+        [new("49f93789-a512-4c47-95cb-0606cdc1c2be")] = "persona_bottom",
+        [new("5f64b737-b88a-40ea-be1f-559840237146")] = "persona_feet",
+        [new("68bfe60d-f30a-422f-b32c-72374ebdd057")] = "persona_feet",
+    };
+
     private static readonly ConcurrentDictionary<string, (long At, string? Model)> Cache = [];
 
     public static bool TryGetFresh(string playerId, long now, out string? model)
@@ -47,7 +64,7 @@ public static class FriendFaces
 
     public static string? ModelFor(string playerId, PersonaProfiles profiles, long now)
     {
-        FaceColors? colors = ReadColors(profiles, PieceTypeOf);
+        FaceColors? colors = ReadColors(profiles);
         string? model = colors is null ? null : BuildModel(colors);
         if (Cache.Count >= MaxCached)
         {
@@ -63,6 +80,9 @@ public static class FriendFaces
 
     public static void Forget(string playerId)
         => Cache.TryRemove(playerId, out _);
+
+    internal static FaceColors? ReadColors(PersonaProfiles profiles)
+        => ReadColors(profiles, PieceTypeOf);
 
     internal static FaceColors? ReadColors(PersonaProfiles profiles, Func<string, string?> pieceTypeOf)
     {
@@ -285,5 +305,13 @@ public static class FriendFaces
         => element.ValueKind == JsonValueKind.Object && element.TryGetProperty(property, out JsonElement value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
     private static string? PieceTypeOf(string id)
-        => PersonaPieceTypes.TryResolvePiece(id, out PersonaPieceTypes.ResolvedPiece piece) ? piece.PieceType : null;
+    {
+        if (PersonaPieceTypes.TryResolvePiece(id, out PersonaPieceTypes.ResolvedPiece piece))
+        {
+            return piece.PieceType;
+        }
+
+        int end = id.IndexOf('/');
+        return Guid.TryParse(end < 0 ? id : id[..end], out Guid pieceId) && AppPieceTypes.TryGetValue(pieceId, out string? type) ? type : null;
+    }
 }

@@ -49,6 +49,22 @@ public sealed class FriendFacesTests
         Assert.Null(colors.Beard);
     }
 
+    private const string BuiltInSelected = """{"personaCollection":{"universalApp":[{"id":"00000000-0000-0000-0000-000000000000_","isPlatformLocked":false,"isTitleLocked":false,"lastUsedPersonaSlot":"persona_profile_persona1","packId":"00000000-0000-0000-0000-000000000000","typeId":"skin"}]},"version":"0.0.1"}""";
+
+    private const string BuiltInSlot1 = """{"personaCollection":{"universalApp":[{"arm":"slim","skcol":"#fff2dbbd","skin":false},{"id":"8f96d1f8-e9bb-40d2-acc8-eb79746c5d7c/d"},{"id":"1042557f-d1f9-44e3-ba78-f404e8fb7363/d"},{"id":"0948e089-6f9c-40c1-886b-cd37add03f69/d"},{"id":"96db6e5b-dc69-4ebc-bd36-cb1b08ffb0f4/d"},{"id":"80eda582-cda7-4fce-9d6f-89a60f2448f1/d"},{"col":["#0","#0","#ffefbbb1","#0"],"id":"83c940ce-d7b8-4603-8d73-c1234e322cce/d"},{"col":["#ff236224","#0","#0","#0"],"id":"a0f263b3-e093-4c85-aadb-3759417898ff/d"},{"col":["#ffe89d4c","#0","#0","#0"],"id":"70be0801-a93f-4ce0-8e3f-7fdeac1e03b9/d"},{"id":"cc0f5418-cdbf-baa2-6658-1d11cc586e7d"},{"id":"a21616a0-023d-f192-1dd0-b0632637b7fa"},{"id":"e0248c10-c675-5e58-7c50-47e2ebd5d980"}]},"version":"0.0.1"}""";
+
+    [Fact]
+    public void ThePiecesBuiltIntoTheAppGiveTheirOwnColors()
+    {
+        FaceColors? colors = FriendFaces.ReadColors(Profiles(BuiltInSelected, ("personaProfile1", BuiltInSlot1)));
+
+        Assert.NotNull(colors);
+        Assert.Equal(0xF2DBBD, colors.Skin);
+        Assert.Equal(0xE89D4C, colors.Hair);
+        Assert.Equal(0x236224, colors.Eyes);
+        Assert.Equal(0xEFBBB1, colors.Mouth);
+    }
+
     [Fact]
     public void AMissingSlotFallsBackToTheFirstStoredPersona()
     {
