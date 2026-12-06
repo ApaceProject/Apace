@@ -23,7 +23,8 @@ public sealed class SmeltingSlot
         Fuel? AddedFuel,
         int TotalRounds,
         int CollectedRounds,
-        bool FinishedEarly
+        bool FinishedEarly,
+        int? HeatRequired = null
     );
 
     public sealed record Fuel(

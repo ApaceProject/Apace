@@ -474,7 +474,7 @@ internal sealed class WorkshopRouter : ApaceControllerBase
 
                     hotbar.LimitToInventory(inventory);
 
-                    smeltingSlot.ActiveJob = new SmeltingSlot.ActiveJobR(startRequest.SessionId, recipe.Id, requestStartedOn, input, fuel, startRequest.Multiplier, 0, false);
+                    smeltingSlot.ActiveJob = new SmeltingSlot.ActiveJobR(startRequest.SessionId, recipe.Id, requestStartedOn, input, fuel, startRequest.Multiplier, 0, false, recipe.HeatRequired);
 
                     query.Update("smelting", playerId, smeltingSlots).Update("inventory", playerId, inventory).Update("hotbar", playerId, hotbar);
 
@@ -602,7 +602,7 @@ internal sealed class WorkshopRouter : ApaceControllerBase
                         else
                         {
                             SmeltingSlot.ActiveJobR activeJob = smeltingSlot.ActiveJob;
-                            smeltingSlot.ActiveJob = new SmeltingSlot.ActiveJobR(activeJob.SessionId, activeJob.RecipeId, activeJob.StartTime, activeJob.Input, activeJob.AddedFuel, activeJob.TotalRounds, activeJob.CollectedRounds + state.AvailableRounds, activeJob.FinishedEarly);
+                            smeltingSlot.ActiveJob = activeJob with { CollectedRounds = activeJob.CollectedRounds + state.AvailableRounds };
                         }
                     }
 
@@ -939,7 +939,7 @@ internal sealed class WorkshopRouter : ApaceControllerBase
                     }
 
                     SmeltingSlot.ActiveJobR activeJob = smeltingSlot.ActiveJob;
-                    smeltingSlot.ActiveJob = new SmeltingSlot.ActiveJobR(activeJob.SessionId, activeJob.RecipeId, activeJob.StartTime, activeJob.Input, activeJob.AddedFuel, activeJob.TotalRounds, activeJob.CollectedRounds, true);
+                    smeltingSlot.ActiveJob = activeJob with { FinishedEarly = true };
 
                     query.Update("smelting", playerId, smeltingSlots).Update("profile", playerId, profile);
 

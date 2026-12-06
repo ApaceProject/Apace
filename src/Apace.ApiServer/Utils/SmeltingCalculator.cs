@@ -12,7 +12,8 @@ public static class SmeltingCalculator
         Catalog.RecipesCatalogR.SmeltingRecipe? recipe = catalog.RecipesCatalog.GetSmeltingRecipe(activeJob.RecipeId);
         Debug.Assert(recipe is not null);
 
-        int totalHeatRequired = recipe.HeatRequired * activeJob.TotalRounds;
+        int heatPerRound = activeJob.HeatRequired ?? recipe.HeatRequired;
+        int totalHeatRequired = heatPerRound * activeJob.TotalRounds;
         long totalCompletionTime = activeJob.StartTime + CalculateDurationForHeat(totalHeatRequired, burning, activeJob.AddedFuel);
         long nextCompletionTime = 0;
         int completedRounds;
@@ -24,7 +25,7 @@ public static class SmeltingCalculator
         {
             for (completedRounds = 0; completedRounds < activeJob.TotalRounds; completedRounds++)
             {
-                nextCompletionTime = activeJob.StartTime + CalculateDurationForHeat(recipe.HeatRequired * (completedRounds + 1), burning, activeJob.AddedFuel);
+                nextCompletionTime = activeJob.StartTime + CalculateDurationForHeat(heatPerRound * (completedRounds + 1), burning, activeJob.AddedFuel);
                 if (nextCompletionTime >= currentTime)
                 {
                     break;
