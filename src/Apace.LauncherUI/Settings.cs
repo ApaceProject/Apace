@@ -45,7 +45,7 @@ public sealed class Settings
         FriendsEnabled = false,
         FriendsOwnPlateTitles = false,
         FriendsScreens = false,
-        TutorialEnabled = false,
+        TutorialEnabled = true,
         TutorialForEveryone = false,
         BridgePort = 19132,
         LivePersonaCatalog = true,

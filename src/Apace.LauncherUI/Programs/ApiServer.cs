@@ -80,7 +80,7 @@ internal static class ApiServer
             arguments.Add("--resource-pack-prefixed-route");
         }
 
-        if (settings.TutorialEnabled is true)
+        if (settings.TutorialEnabled is not false)
         {
             arguments.Add("--tutorial-enabled");
             if (settings.TutorialForEveryone is true)
