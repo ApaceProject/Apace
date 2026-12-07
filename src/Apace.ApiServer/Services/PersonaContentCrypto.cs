@@ -28,9 +28,9 @@ public static class PersonaContentCrypto
     // boundary exactly like the proven-working builder — the client stops
     // parsing at the JSON end / file end, so the unaligned tails are fine.
     // (The .NET 10 cipher-mode enum members are uppercase: CipherMode.CFB.)
-    public static byte[] Encrypt(byte[] key, byte[] data)
+    public static byte[] Encrypt(byte[] key, byte[] data, bool padToBlock = true)
     {
-        int pad = (16 - data.Length % 16) % 16;
+        int pad = padToBlock ? (16 - data.Length % 16) % 16 : 0;
         if (pad > 0)
         {
             byte[] padded = new byte[data.Length + pad];
@@ -148,7 +148,7 @@ public static class PersonaContentCrypto
     /// header (u32@0x00 = 0, u32@0x04 = 0x9BCFB9FC LE, uuid ASCII at 0x11,
     /// zero padding) plus the AES-256-CFB8-encrypted body listing every entry
     /// ({"key","path"} for per-file-encrypted files, {"path"} for raw ones).</summary>
-    public static byte[] BuildContentsJson(string headerUuid, List<(string Path, string? FileKey)> entries)
+    public static byte[] BuildContentsJson(string headerUuid, List<(string Path, string? FileKey)> entries, bool padToBlock = true)
     {
         var header = new byte[ContentsHeaderBytes];
         header[0x04] = 0xFC;
@@ -168,7 +168,7 @@ public static class PersonaContentCrypto
         }
 
         string body = JsonSerializer.Serialize(new ContentsFile(1, content), JsonOptions);
-        return [.. header, .. Encrypt(KeyBytes, Encoding.UTF8.GetBytes(body))];
+        return [.. header, .. Encrypt(KeyBytes, Encoding.UTF8.GetBytes(body), padToBlock)];
     }
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);

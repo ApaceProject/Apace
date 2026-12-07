@@ -105,6 +105,12 @@ public class SkinPackCdnController : ControllerBase
             return TypedResults.NotFound();
         }
 
+        if (SkinPackPremiumLayout.TryGetWrapped(filePath, out byte[] wrapped))
+        {
+            pin?.Dispose();
+            return TypedResults.Stream(new MemoryStream(wrapped, writable: false), "application/zip", fileDownloadName: fileName);
+        }
+
         Stream stream = new PinnedFileStream(filePath, pin);
         return TypedResults.Stream(stream, "application/zip", fileDownloadName: fileName);
     }

@@ -1,9 +1,15 @@
+using System.IO.Compression;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Apace.ApiServer;
+using SkinPackCdnController = Apace.ApiServer.Controllers.EarthApi.SkinPackCdnController;
 using Apace.ApiServer.Controllers.PlayfabApi;
 using Apace.ApiServer.Services;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 
 namespace Apace.Tests;
 
@@ -12,6 +18,7 @@ public sealed class ClassicSkinPackTests : IDisposable
 {
     private const string DefaultSkinsPackUuid = "acf11539-f3ca-4ac6-b3a9-fdd1c2cf3806";
     private const string CollidingOfferId = "b3099ceb-a9f0-466e-80af-6ab9b3a84909";
+    private const string DefaultSkinsOfferId = "90860f69-bcc5-46c4-9e76-b56b9db5d729";
 
     private readonly string _assets = Path.Combine(Path.GetTempPath(), $"apace-skinpacks-{Guid.NewGuid():N}");
     private readonly string _previousAssets;
@@ -86,6 +93,109 @@ public sealed class ClassicSkinPackTests : IDisposable
             .ToList();
 
         Assert.Contains(DefaultSkinsPackUuid, friendlyIds);
+    }
+
+    [Fact]
+    public async Task The_default_skins_pack_is_served_in_the_layout_the_client_loads()
+    {
+        byte[] manifest = Encoding.UTF8.GetBytes($$"""{"format_version":1,"header":{"name":"Minecraft Default Skins","uuid":"{{DefaultSkinsPackUuid}}","version":[1,1,0]},"modules":[{"type":"skin_pack","uuid":"023c897b-9573-4f1b-b5cd-19445b70a08b","version":[1,1,0]}]}""");
+        byte[] skins = Encoding.UTF8.GetBytes("""{"skins":[{"localization_name":"Blacksmith","geometry":"geometry.humanoid.custom","texture":"Blacksmith.png","type":"free"}],"serialize_name":"MinecraftDefaultSkins","localization_name":"MinecraftDefaultSkins"}""");
+        byte[] texture = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3];
+        byte[] lang = Encoding.UTF8.GetBytes("skin.MinecraftDefaultSkins.Blacksmith=Blacksmith\n");
+        WriteSkinPackZip(DefaultSkinsOfferId, ("manifest.json", manifest), ("skins.json", skins), ("Blacksmith.png", texture), ("texts/en_US.lang", lang));
+
+        byte[] served = await Serve(DefaultSkinsOfferId + ".zip");
+
+        Dictionary<string, byte[]> outer = ZipFiles(served);
+        Assert.Equal(new[] { "spack0.zip" }, outer.Keys);
+        Dictionary<string, byte[]> inner = ZipFiles(outer["spack0.zip"]);
+        byte[] contents = inner["contents.json"];
+        Assert.Equal(DefaultSkinsPackUuid, Encoding.ASCII.GetString(contents, 0x11, contents[0x10]));
+        Dictionary<string, string?> listing = ContentsListing(contents);
+
+        Assert.Null(listing["manifest.json"]);
+        Assert.Equal(manifest, inner["manifest.json"]);
+        Assert.Null(listing["texts/en_US.lang"]);
+        Assert.Equal(lang, inner["texts/en_US.lang"]);
+        Assert.Null(listing["texts/languages.json"]);
+        Assert.Contains("texts/", listing.Keys);
+        Assert.Equal(skins, Decrypt(inner["skins.json"], listing["skins.json"]));
+        Assert.Equal(texture, Decrypt(inner["Blacksmith.png"], listing["Blacksmith.png"]));
+
+        using JsonDocument signatures = JsonDocument.Parse(Decrypt(inner["signatures.json"], listing["signatures.json"]));
+        JsonElement signed = Assert.Single(signatures.RootElement.EnumerateArray().ToList());
+        Assert.Equal("manifest.json", signed.GetProperty("path").GetString());
+        Assert.Equal(Convert.ToBase64String(SHA256.HashData(manifest)), signed.GetProperty("hash").GetString());
+
+        Assert.Equal(served, await Serve(DefaultSkinsOfferId + ".zip"));
+    }
+
+    [Fact]
+    public async Task A_skin_pack_already_in_the_premium_layout_is_served_unchanged()
+    {
+        WriteSkinPackZip(DefaultSkinsOfferId, ("spack0.zip", new byte[] { 1, 2, 3 }));
+        byte[] onDisk = File.ReadAllBytes(Path.Combine(_assets, "playfab", "skinpacks", DefaultSkinsOfferId + ".zip"));
+
+        Assert.Equal(onDisk, await Serve(DefaultSkinsOfferId + ".zip"));
+    }
+
+    private void WriteSkinPackZip(string offerId, params (string Name, byte[] Data)[] entries)
+    {
+        string directory = Path.Combine(_assets, "playfab", "skinpacks");
+        Directory.CreateDirectory(directory);
+        using ZipArchive zip = ZipFile.Open(Path.Combine(directory, offerId + ".zip"), ZipArchiveMode.Create);
+        foreach ((string name, byte[] data) in entries)
+        {
+            using Stream stream = zip.CreateEntry(name).Open();
+            stream.Write(data);
+        }
+    }
+
+    private static async Task<byte[]> Serve(string fileName)
+    {
+        var controller = new SkinPackCdnController { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() } };
+        var result = Assert.IsType<FileStreamHttpResult>((await controller.Get(fileName)).Result);
+        using var copy = new MemoryStream();
+        await using (Stream stream = result.FileStream)
+        {
+            await stream.CopyToAsync(copy);
+        }
+
+        return copy.ToArray();
+    }
+
+    private static Dictionary<string, byte[]> ZipFiles(byte[] zipBytes)
+    {
+        using var zip = new ZipArchive(new MemoryStream(zipBytes), ZipArchiveMode.Read);
+        var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        foreach (ZipArchiveEntry entry in zip.Entries)
+        {
+            using var copy = new MemoryStream();
+            using (Stream stream = entry.Open())
+            {
+                stream.CopyTo(copy);
+            }
+
+            files[entry.FullName] = copy.ToArray();
+        }
+
+        return files;
+    }
+
+    private static Dictionary<string, string?> ContentsListing(byte[] contents)
+    {
+        byte[] body = PersonaContentCrypto.Decrypt(Encoding.ASCII.GetBytes(PersonaContentCrypto.SkinPersonaKey), contents[256..]);
+        using JsonDocument document = JsonDocument.Parse(body);
+        return document.RootElement.GetProperty("content").EnumerateArray().ToDictionary(
+            entry => entry.GetProperty("path").GetString()!,
+            entry => entry.TryGetProperty("key", out JsonElement key) ? key.GetString() : null);
+    }
+
+    private static byte[] Decrypt(byte[] data, string? key)
+    {
+        Assert.NotNull(key);
+        Assert.Equal(32, key.Length);
+        return PersonaContentCrypto.Decrypt(Encoding.ASCII.GetBytes(key), data);
     }
 
     private static LivePersonaCatalog.LiveSkinPack Pack(string offerId, string packUuid, string version)
