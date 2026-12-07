@@ -13,35 +13,41 @@ public static class SkinPackPremiumLayout
     private const string SignaturesPath = "signatures.json";
     private const string LanguagesPath = "texts/languages.json";
     private const string TextsDirectory = "texts/";
+    private const int FileAttributes = 0x1800000;
+    private const int DirectoryAttributes = 0x41FD0010;
 
     private static readonly DateTimeOffset EntryTimestamp = new(2020, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
-    private static readonly ConcurrentDictionary<string, (long Length, DateTime Written, byte[]? Bytes)> Cache = new(StringComparer.Ordinal);
+    private static readonly ConcurrentDictionary<string, (long Length, DateTime Written, string? PackUuid, byte[]? Bytes)> Cache = new(StringComparer.Ordinal);
 
-    public static bool TryGetWrapped(string zipPath, out byte[] wrapped)
+    public static bool TryGetWrapped(string zipPath, string keyedPackUuid, out byte[] wrapped)
     {
         wrapped = [];
         var info = new FileInfo(zipPath);
-        if (Cache.TryGetValue(zipPath, out var cached) && cached.Length == info.Length && cached.Written == info.LastWriteTimeUtc)
+        if (!Cache.TryGetValue(zipPath, out var cached) || cached.Length != info.Length || cached.Written != info.LastWriteTimeUtc)
         {
-            wrapped = cached.Bytes ?? [];
-            return cached.Bytes is not null;
+            cached = (info.Length, info.LastWriteTimeUtc, null, null);
+            try
+            {
+                if (ReadFlatPack(File.ReadAllBytes(zipPath)) is { } files)
+                {
+                    cached = (info.Length, info.LastWriteTimeUtc, ReadPackUuid(files["manifest.json"]), Wrap(files));
+                }
+            }
+            catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)
+            {
+            }
+
+            Cache[zipPath] = cached;
         }
 
-        byte[]? bytes;
-        try
+        if (cached.Bytes is null || !string.Equals(cached.PackUuid, keyedPackUuid, StringComparison.OrdinalIgnoreCase))
         {
-            Dictionary<string, byte[]>? files = ReadFlatPack(File.ReadAllBytes(zipPath));
-            bytes = files is null ? null : Wrap(files);
-        }
-        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)
-        {
-            bytes = null;
+            return false;
         }
 
-        Cache[zipPath] = (info.Length, info.LastWriteTimeUtc, bytes);
-        wrapped = bytes ?? [];
-        return bytes is not null;
+        wrapped = cached.Bytes;
+        return true;
     }
 
     public static byte[] Wrap(Dictionary<string, byte[]> files)
@@ -82,7 +88,9 @@ public static class SkinPackPremiumLayout
         using var inner = new MemoryStream();
         using (var zip = new ZipArchive(inner, ZipArchiveMode.Create, leaveOpen: true))
         {
-            zip.CreateEntry(TextsDirectory).LastWriteTime = EntryTimestamp;
+            ZipArchiveEntry texts = zip.CreateEntry(TextsDirectory);
+            texts.LastWriteTime = EntryTimestamp;
+            texts.ExternalAttributes = DirectoryAttributes;
             foreach ((string path, byte[] data) in entries)
             {
                 AddEntry(zip, path, data, CompressionLevel.Optimal);
@@ -162,6 +170,7 @@ public static class SkinPackPremiumLayout
     {
         ZipArchiveEntry entry = zip.CreateEntry(path, level);
         entry.LastWriteTime = EntryTimestamp;
+        entry.ExternalAttributes = FileAttributes;
         using Stream stream = entry.Open();
         stream.Write(data);
     }

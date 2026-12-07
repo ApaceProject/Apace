@@ -105,7 +105,7 @@ public class SkinPackCdnController : ControllerBase
             return TypedResults.NotFound();
         }
 
-        if (SkinPackPremiumLayout.TryGetWrapped(filePath, out byte[] wrapped))
+        if (SkinPackPremiumLayout.TryGetWrapped(filePath, PlayfabApi.InventoryController.DefaultSkinsPackUuid, out byte[] wrapped))
         {
             pin?.Dispose();
             return TypedResults.Stream(new MemoryStream(wrapped, writable: false), "application/zip", fileDownloadName: fileName);

@@ -37,7 +37,7 @@ namespace Apace.ApiServer.Controllers.PlayfabApi;
 internal sealed class InventoryController : ApaceControllerBase
 {
     private const string ApaceContentKey = "s5s5ejuDru4uchuF2drUFuthaspAbepE";
-    private const string DefaultSkinsPackUuid = "acf11539-f3ca-4ac6-b3a9-fdd1c2cf3806";
+    internal const string DefaultSkinsPackUuid = "acf11539-f3ca-4ac6-b3a9-fdd1c2cf3806";
 
     private static string BuildReceiptToken(out int entitlementCount, out int customCount, out int liveCount)
     {

@@ -139,6 +139,34 @@ public sealed class ClassicSkinPackTests : IDisposable
         Assert.Equal(onDisk, await Serve(DefaultSkinsOfferId + ".zip"));
     }
 
+    [Fact]
+    public async Task The_wrapped_default_skins_pack_carries_the_entry_attributes_of_the_proven_pack()
+    {
+        WriteFlatSkinPack(DefaultSkinsOfferId, DefaultSkinsPackUuid);
+
+        using var outer = new ZipArchive(new MemoryStream(await Serve(DefaultSkinsOfferId + ".zip")), ZipArchiveMode.Read);
+        ZipArchiveEntry pack = Assert.Single(outer.Entries);
+        Assert.Equal(0x1800000, pack.ExternalAttributes);
+        using var innerBytes = new MemoryStream();
+        using (Stream stream = pack.Open())
+        {
+            stream.CopyTo(innerBytes);
+        }
+
+        using var inner = new ZipArchive(innerBytes, ZipArchiveMode.Read);
+        Assert.All(inner.Entries, entry => Assert.Equal(entry.FullName == "texts/" ? 0x41FD0010 : 0x1800000, entry.ExternalAttributes));
+    }
+
+    [Fact]
+    public async Task A_flat_skin_pack_the_receipt_has_no_key_for_is_served_unchanged()
+    {
+        const string apaceSkinsOfferId = "42a5f927-0369-47f4-b271-e64e814fa47f";
+        WriteFlatSkinPack(apaceSkinsOfferId, "3724ccc4-f959-41f5-a877-6cad824b08b7");
+        byte[] onDisk = File.ReadAllBytes(Path.Combine(_assets, "playfab", "skinpacks", apaceSkinsOfferId + ".zip"));
+
+        Assert.Equal(onDisk, await Serve(apaceSkinsOfferId + ".zip"));
+    }
+
     private void WriteSkinPackZip(string offerId, params (string Name, byte[] Data)[] entries)
     {
         string directory = Path.Combine(_assets, "playfab", "skinpacks");
@@ -149,6 +177,13 @@ public sealed class ClassicSkinPackTests : IDisposable
             using Stream stream = zip.CreateEntry(name).Open();
             stream.Write(data);
         }
+    }
+
+    private void WriteFlatSkinPack(string offerId, string packUuid)
+    {
+        byte[] manifest = Encoding.UTF8.GetBytes($$"""{"format_version":1,"header":{"name":"Pack","uuid":"{{packUuid}}","version":[1,0,0]},"modules":[{"type":"skin_pack","uuid":"6a1b7e2c-1f0d-4c3e-9a55-0b7c2d9e4f10","version":[1,0,0]}]}""");
+        byte[] skins = Encoding.UTF8.GetBytes("""{"skins":[{"localization_name":"Skin","geometry":"geometry.humanoid.custom","texture":"skin.png","type":"free"}],"serialize_name":"Pack","localization_name":"Pack"}""");
+        WriteSkinPackZip(offerId, ("manifest.json", manifest), ("skins.json", skins), ("skin.png", new byte[] { 0x89, 0x50, 0x4E, 0x47 }), ("texts/en_US.lang", Encoding.UTF8.GetBytes("skin.Pack.Skin=Skin\n")));
     }
 
     private static async Task<byte[]> Serve(string fileName)
