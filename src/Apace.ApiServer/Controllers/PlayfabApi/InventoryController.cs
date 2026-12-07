@@ -37,6 +37,7 @@ namespace Apace.ApiServer.Controllers.PlayfabApi;
 internal sealed class InventoryController : ApaceControllerBase
 {
     private const string ApaceContentKey = "s5s5ejuDru4uchuF2drUFuthaspAbepE";
+    private const string DefaultSkinsPackUuid = "acf11539-f3ca-4ac6-b3a9-fdd1c2cf3806";
 
     private static string BuildReceiptToken(out int entitlementCount, out int customCount, out int liveCount)
     {
@@ -50,6 +51,10 @@ internal sealed class InventoryController : ApaceControllerBase
         }
 
         customCount = entitlements.Count;
+
+        // a saved classic skin the client cannot find fails the whole figure when
+        // its pack is not owned; an owned pack falls back to the persona instead
+        entitlements.TryAdd(DefaultSkinsPackUuid, (ApaceContentKey, StableInstanceId(DefaultSkinsPackUuid)));
 
         // every live persona piece the offer can serve (stub OR real binary —
         // both encrypt contents.json with the same built-in Skin&Persona key)

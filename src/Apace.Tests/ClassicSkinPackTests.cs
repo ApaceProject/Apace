@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text;
 using System.Text.Json;
 using Apace.ApiServer;
 using Apace.ApiServer.Controllers.PlayfabApi;
@@ -67,6 +68,24 @@ public sealed class ClassicSkinPackTests : IDisposable
 
         Assert.Contains(otherOfferId, offered);
         Assert.DoesNotContain(CollidingOfferId, offered);
+    }
+
+    [Fact]
+    public void The_receipt_owns_the_default_skins_pack()
+    {
+        object?[] args = [null, null, null];
+        string token = (string)typeof(InventoryController)
+            .GetMethod("BuildReceiptToken", BindingFlags.Static | BindingFlags.NonPublic)!
+            .Invoke(null, args)!;
+
+        string payload = token.Split('.')[1].Replace('-', '+').Replace('_', '/');
+        payload = payload.PadRight(payload.Length + ((4 - (payload.Length % 4)) % 4), '=');
+        using var receipt = JsonDocument.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(payload)));
+        var friendlyIds = receipt.RootElement.GetProperty("Receipt").GetProperty("Entitlements").EnumerateArray()
+            .Select(entitlement => entitlement.GetProperty("FriendlyId").GetString())
+            .ToList();
+
+        Assert.Contains(DefaultSkinsPackUuid, friendlyIds);
     }
 
     private static LivePersonaCatalog.LiveSkinPack Pack(string offerId, string packUuid, string version)
