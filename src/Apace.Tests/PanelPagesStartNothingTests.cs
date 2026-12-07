@@ -30,6 +30,7 @@ public sealed class PanelPagesStartNothingTests
     // - Buildplates.razor — the community import ("Import by community code")
     //   is an import flow too and uses the same import-scoped temporary
     //   Object Store start/stop pair as the import page (restore after)
+    // - ComponentSupervisor.cs — crash supervision, restarts only auto-restart components
     private static readonly string[] AllowedFiles =
     [
         "ServerStatus.razor",
@@ -38,6 +39,7 @@ public sealed class PanelPagesStartNothingTests
         "ServerManager.cs",
         "ImportBuildplate.razor",
         "Buildplates.razor",
+        "ComponentSupervisor.cs",
     ];
 
     // Call patterns that launch or (re)start a component. Searched with the

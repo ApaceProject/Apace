@@ -30,11 +30,44 @@ public sealed class ServerComponent
     /// </summary>
     public bool AutoRestart { get; internal set; }
 
+    public Process? LastProcess { get; private set; }
+
+    public string DescribeLastExit()
+    {
+        var process = LastProcess;
+        if (process is null)
+        {
+            return "exit code unknown";
+        }
+
+        try
+        {
+            if (!process.HasExited)
+            {
+                return "exit code unknown";
+            }
+
+            int code = process.ExitCode;
+            return code > 128 && !OperatingSystem.IsWindows()
+                ? $"exit code {code}, signal {code - 128}"
+                : $"exit code {code}";
+        }
+        catch (InvalidOperationException)
+        {
+            return "exit code unknown";
+        }
+    }
+
     public ServerComponent(string name, string exeName, Func<Settings, Serilog.ILogger, Process?> startAction, int startupDelayMs = 0, Func<Settings, bool>? isEnabled = null)
     {
         Name = name;
         ExeName = exeName;
-        StartAction = startAction;
+        StartAction = (settings, logger) =>
+        {
+            var process = startAction(settings, logger);
+            LastProcess = process;
+            return process;
+        };
         StartupDelayMs = startupDelayMs;
         IsEnabled = isEnabled ?? (_ => true);
     }
@@ -253,9 +286,8 @@ public sealed class ServerManager : IDisposable
 
     /// <summary>
     /// Watches a component for an unexpected death and schedules an automatic
-    /// restart for it. Called from <see cref="RefreshComponentStatuses"/> (driven
-    /// by the ServerStatus page refresh timer), so a component is only
-    /// supervised while the panel is actually looking at component statuses.
+    /// restart for it. Called from <see cref="RefreshComponentStatuses"/>, which
+    /// <see cref="ComponentSupervisor"/> runs every few seconds.
     /// </summary>
     private void SuperviseComponent(ServerComponent comp, Settings settings)
     {
@@ -338,7 +370,7 @@ public sealed class ServerManager : IDisposable
                 delayMs = failures <= RestartBackoffMs.Length ? RestartBackoffMs[failures - 1] : RestartBackoffCapMs;
             }
 
-            logger.Information($"{comp.Name} exited unexpectedly, restarting (attempt {failures})");
+            logger.Warning($"{comp.Name} exited unexpectedly ({comp.DescribeLastExit()}), restarting (attempt {failures})");
 
             await Task.Delay(delayMs);
 

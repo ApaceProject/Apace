@@ -69,6 +69,7 @@ public partial class Program
         Log.Logger = log;
 
         builder.Services.AddSingleton<ServerManager>();
+        builder.Services.AddHostedService<Apace.LauncherUI.Services.ComponentSupervisor>();
         builder.Services.AddSingleton<PatcherService>();
         // Signed, cookie-less download URLs for patched clients (the Android
         // launcher hands them to the system browser; see PatcherDownloadTokens).
