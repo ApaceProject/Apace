@@ -174,6 +174,9 @@ internal sealed class CatalogController : ApaceControllerBase
             created: new(2026, 11, 21, 20, 0, 0, DateTimeKind.Utc)),
     ];
 
+    internal static readonly IReadOnlySet<string> BuiltinSkinPackUuids =
+        new HashSet<string>(BuiltinSkinPackItems.Select(item => item.Tags[1]), StringComparer.OrdinalIgnoreCase);
+
     // One CItem shaped exactly like the staticdata-extras item JSON it twins
     // (MarketplaceDurableCatalog_V1.2 bundle, verbatim displayProperties,
     // skinbinary Contents pointing at the SkinPackCdnController proxy path).
@@ -1006,7 +1009,9 @@ internal sealed class CatalogController : ApaceControllerBase
             long stamp = LivePersonaCatalog.IndexStamp;
             if (_liveSkinPackStamp != stamp)
             {
-                var source = LivePersonaCatalog.GetSkinPacks();
+                // a live pack under one of our own pack uuids shadows our pack and its
+                // zip never downloads
+                var source = LivePersonaCatalog.GetSkinPacks().Where(pack => !BuiltinSkinPackUuids.Contains(pack.PackUuid));
                 _liveSkinPackItems = source.Select(LivePersonaCatalog.BuildSkinPackOfferItem).Select(CIItemToItem).ToArray();
                 _liveSkinPackById = _liveSkinPackItems.ToDictionary(item => item.Id);
                 _liveSkinPackStamp = stamp;
