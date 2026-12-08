@@ -28,6 +28,7 @@ public sealed class BuildplateInstanceRequestHandler
     private readonly Publisher? _publisher;
     private readonly BrokenAdventureChests _brokenAdventureChests = new(TimeSpan.FromHours(2));
     private readonly AdventureBackpacks _adventureBackpacks = new();
+    private readonly DiscardInventories _discardInventories = new();
     private readonly AdventureExperienceTotals _adventureExperienceTotals = new();
     private readonly PlayerStatsSessions _statsSessions = new();
     private static BuildplateInstancesManager BuildplateInstancesManager => Program.buildplateInstancesManager;
@@ -49,6 +50,7 @@ public sealed class BuildplateInstanceRequestHandler
         Program.buildplateInstancesManager.InstanceOpenToJoin = buildplateInstanceRequestHandler._statsSessions.IsOccupiedOrUnvisited;
         Program.buildplateInstancesManager.InstanceVisitedBy = buildplateInstanceRequestHandler._statsSessions.HasVisited;
         Program.buildplateInstancesManager.InstanceStopped += buildplateInstanceRequestHandler._adventureBackpacks.CloseInstance;
+        Program.buildplateInstancesManager.InstanceStopped += buildplateInstanceRequestHandler._discardInventories.CloseInstance;
         Program.buildplateInstancesManager.InstanceStopped += AdventureDeathLoss.ForgetInstance;
         Program.buildplateInstancesManager.InstanceStopped += buildplateInstanceRequestHandler._adventureExperienceTotals.CloseInstance;
         Program.buildplateInstancesManager.MobKilledByPlayer += (playerId, stat, kills) => buildplateInstanceRequestHandler.OnMobKilled(playerId, stat, kills).Forget();
@@ -634,6 +636,11 @@ public sealed class BuildplateInstanceRequestHandler
                 break;
         }
 
+        if (DiscardInventories.UsesDiscard(instanceInfo.Type) && initialInventoryContents is not null)
+        {
+            _discardInventories.Open(instanceId, playerConnectedRequest.Uuid, initialInventoryContents);
+        }
+
         var playerConnectedResponse = new PlayerConnectedResponse(
             true,
             initialInventoryContents
@@ -679,6 +686,8 @@ public sealed class BuildplateInstanceRequestHandler
                 Log.Warning(exception, "Could not persist player health after disconnect");
             }
         }
+
+        _discardInventories.Close(instanceId, playerDisconnectedRequest.PlayerId);
 
         bool usesBackpack = instanceInfo.Type is BuildplateInstancesManager.InstanceType.ENCOUNTER or BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE;
         if (usesBackpack)
@@ -929,6 +938,11 @@ public sealed class BuildplateInstanceRequestHandler
     private async Task<InventoryResponse?> HandleGetInventory(string instanceId, string requestedInventoryPlayerId)
 #pragma warning restore IDE0060 // Remove unused parameter
     {
+        if (_discardInventories.Get(instanceId, requestedInventoryPlayerId) is { } discardSession)
+        {
+            return discardSession.Contents();
+        }
+
         EarthDB.Results results = await new EarthDB.Query(false)
             .Get("inventory", requestedInventoryPlayerId, typeof(Inventory))
             .Get("hotbar", requestedInventoryPlayerId, typeof(Hotbar))
@@ -943,7 +957,11 @@ public sealed class BuildplateInstanceRequestHandler
             hotbar.LimitToInventory(inventory);
         }
 
-        return new InventoryResponse(
+        return ToInventoryResponse(inventory, hotbar);
+    }
+
+    internal static InventoryResponse ToInventoryResponse(Inventory inventory, Hotbar hotbar)
+        => new(
             [.. Enumerable.Concat(
                 inventory.StackableItems
                     .Select(item => new InventoryResponse.Item(item.Id, item.Count ?? 1, null, 0)),
@@ -953,7 +971,6 @@ public sealed class BuildplateInstanceRequestHandler
             ).Where(item => item.Count > 0)],
             [.. hotbar.Items.Select(item => item is not null && item.Count > 0 ? new InventoryResponse.HotbarItem(item.Uuid, item.Count, item.InstanceId) : null)]
         );
-    }
 
 #pragma warning disable IDE0060 // Remove unused parameter
     private async Task<bool> HandleInventoryAdd(string instanceId, InventoryAddItemMessage inventoryAddItemMessage, long timestamp)
@@ -973,6 +990,12 @@ public sealed class BuildplateInstanceRequestHandler
         if (AdventureDeathLoss.IsDead(instanceId, inventoryAddItemMessage.PlayerId))
         {
             Log.Information($"Dropping {inventoryAddItemMessage.Count} {inventoryAddItemMessage.ItemId} for player {inventoryAddItemMessage.PlayerId}, who died in instance {instanceId}");
+            return true;
+        }
+
+        if (_discardInventories.Get(instanceId, inventoryAddItemMessage.PlayerId) is { } discardSession)
+        {
+            discardSession.Add(inventoryAddItemMessage.ItemId, inventoryAddItemMessage.Count, inventoryAddItemMessage.InstanceId, inventoryAddItemMessage.Wear);
             return true;
         }
 
@@ -1035,6 +1058,11 @@ public sealed class BuildplateInstanceRequestHandler
             return AdventureDeathLoss.RemovedFromDeadPlayer(inventoryRemoveItemRequest.InstanceId, inventoryRemoveItemRequest.Count);
         }
 
+        if (_discardInventories.Get(instanceId, inventoryRemoveItemRequest.PlayerId) is { } discardSession)
+        {
+            return discardSession.Remove(inventoryRemoveItemRequest.ItemId, inventoryRemoveItemRequest.Count, inventoryRemoveItemRequest.InstanceId);
+        }
+
         EarthDB.Results results = await new EarthDB.Query(true)
             .Get("inventory", inventoryRemoveItemRequest.PlayerId, typeof(Inventory))
             .Get("hotbar", inventoryRemoveItemRequest.PlayerId, typeof(Hotbar))
@@ -1043,36 +1071,10 @@ public sealed class BuildplateInstanceRequestHandler
                 Inventory inventory = results1.Get<Inventory>("inventory");
                 Hotbar hotbar = results1.Get<Hotbar>("hotbar");
 
-                object result;
-                if (inventoryRemoveItemRequest.InstanceId is not null)
+                object result = TakeFromInventory(inventory, inventoryRemoveItemRequest.ItemId, inventoryRemoveItemRequest.Count, inventoryRemoveItemRequest.InstanceId, out bool missing);
+                if (missing)
                 {
-                    if (inventory.TakeItems(inventoryRemoveItemRequest.ItemId, [inventoryRemoveItemRequest.InstanceId]) is null)
-                    {
-                        Log.Warning($"Buildplate instance {instanceId} attempted to remove item {inventoryRemoveItemRequest.ItemId} {inventoryRemoveItemRequest.InstanceId} from player {inventoryRemoveItemRequest.PlayerId} that is not in inventory");
-                        result = false;
-                    }
-                    else
-                    {
-                        result = true;
-                    }
-                }
-                else
-                {
-                    if (inventory.TakeItems(inventoryRemoveItemRequest.ItemId, inventoryRemoveItemRequest.Count))
-                    {
-                        result = inventoryRemoveItemRequest.Count;
-                    }
-                    else
-                    {
-                        int count = inventory.GetItemCount(inventoryRemoveItemRequest.ItemId);
-                        if (!inventory.TakeItems(inventoryRemoveItemRequest.ItemId, count))
-                        {
-                            count = 0;
-                        }
-
-                        Log.Warning($"Buildplate instance {instanceId} attempted to remove item {inventoryRemoveItemRequest.ItemId} {inventoryRemoveItemRequest.Count - count} from player {inventoryRemoveItemRequest.PlayerId} that is not in inventory");
-                        result = count;
-                    }
+                    Log.Warning($"Buildplate instance {instanceId} attempted to remove item {inventoryRemoveItemRequest.ItemId} {(inventoryRemoveItemRequest.InstanceId is not null ? inventoryRemoveItemRequest.InstanceId : inventoryRemoveItemRequest.Count - (int)result)} from player {inventoryRemoveItemRequest.PlayerId} that is not in inventory");
                 }
 
                 hotbar.LimitToInventory(inventory);
@@ -1089,26 +1091,75 @@ public sealed class BuildplateInstanceRequestHandler
         return results.GetExtra("result");
     }
 
+    internal static object TakeFromInventory(Inventory inventory, string itemId, int count, string? instanceId, out bool missing)
+    {
+        if (instanceId is not null)
+        {
+            missing = inventory.TakeItems(itemId, [instanceId]) is null;
+            return !missing;
+        }
+
+        if (inventory.TakeItems(itemId, count))
+        {
+            missing = false;
+            return count;
+        }
+
+        int available = inventory.GetItemCount(itemId);
+        if (!inventory.TakeItems(itemId, available))
+        {
+            available = 0;
+        }
+
+        missing = true;
+        return available;
+    }
+
+    internal static bool SetWear(Inventory inventory, string itemId, string instanceId, int wear)
+    {
+        if (inventory.GetItemInstance(itemId, instanceId) is null)
+        {
+            return false;
+        }
+
+        if (inventory.TakeItems(itemId, [instanceId]) is null)
+        {
+            throw new InvalidOperationException();
+        }
+
+        inventory.AddItems(itemId, [new NonStackableItemInstance(instanceId, wear)]);
+        return true;
+    }
+
+    internal static Hotbar HotbarFromMessage(Inventory inventory, InventorySetHotbarMessage message)
+    {
+        var hotbar = new Hotbar();
+        InventorySetHotbarMessage.Item[] requestedItems = message.Items ?? [];
+        for (int index = 0; index < hotbar.Items.Length; index++)
+        {
+            InventorySetHotbarMessage.Item? item = index < requestedItems.Length ? requestedItems[index] : null;
+            hotbar.Items[index] = item is not null ? new Hotbar.Item(item.ItemId, item.Count, item.InstanceId) : null;
+        }
+
+        hotbar.LimitToInventory(inventory);
+        return hotbar;
+    }
+
     private async Task<bool> HandleInventoryUpdateWear(string instanceId, InventoryUpdateItemWearMessage inventoryUpdateItemWearMessage)
     {
+        if (_discardInventories.Get(instanceId, inventoryUpdateItemWearMessage.PlayerId) is { } discardSession)
+        {
+            discardSession.UpdateWear(inventoryUpdateItemWearMessage.ItemId, inventoryUpdateItemWearMessage.InstanceId, inventoryUpdateItemWearMessage.Wear);
+            return true;
+        }
+
         EarthDB.Results results = await new EarthDB.Query(true)
             .Get("inventory", inventoryUpdateItemWearMessage.PlayerId, typeof(Inventory))
             .Then(results1 =>
             {
                 Inventory inventory = results1.Get<Inventory>("inventory");
 
-                NonStackableItemInstance? nonStackableItemInstance = inventory.GetItemInstance(inventoryUpdateItemWearMessage.ItemId, inventoryUpdateItemWearMessage.InstanceId);
-                if (nonStackableItemInstance is not null)
-                {
-                    // TODO: make NonStackableItemInstance mutable instead of doing this
-                    if (inventory.TakeItems(inventoryUpdateItemWearMessage.ItemId, [inventoryUpdateItemWearMessage.InstanceId]) is null)
-                    {
-                        throw new InvalidOperationException();
-                    }
-
-                    inventory.AddItems(inventoryUpdateItemWearMessage.ItemId, [new NonStackableItemInstance(inventoryUpdateItemWearMessage.InstanceId, inventoryUpdateItemWearMessage.Wear)]);
-                }
-                else
+                if (!SetWear(inventory, inventoryUpdateItemWearMessage.ItemId, inventoryUpdateItemWearMessage.InstanceId, inventoryUpdateItemWearMessage.Wear))
                 {
                     Log.Warning($"Buildplate instance {instanceId} attempted to update item wear for item {inventoryUpdateItemWearMessage.ItemId} {inventoryUpdateItemWearMessage.InstanceId} player {inventoryUpdateItemWearMessage.PlayerId} that is not in inventory");
                 }
@@ -1127,21 +1178,18 @@ public sealed class BuildplateInstanceRequestHandler
             return true;
         }
 
+        if (_discardInventories.Get(instanceId, inventorySetHotbarMessage.PlayerId) is { } discardSession)
+        {
+            discardSession.SetHotbar(inventorySetHotbarMessage);
+            return true;
+        }
+
         EarthDB.Results results = await new EarthDB.Query(true)
             .Get("inventory", inventorySetHotbarMessage.PlayerId, typeof(Inventory))
             .Then(results1 =>
             {
                 Inventory inventory = results1.Get<Inventory>("inventory");
-
-                var hotbar = new Hotbar();
-                InventorySetHotbarMessage.Item[] requestedItems = inventorySetHotbarMessage.Items ?? [];
-                for (int index = 0; index < hotbar.Items.Length; index++)
-                {
-                    InventorySetHotbarMessage.Item? item = index < requestedItems.Length ? requestedItems[index] : null;
-                    hotbar.Items[index] = item is not null ? new Hotbar.Item(item.ItemId, item.Count, item.InstanceId) : null;
-                }
-
-                hotbar.LimitToInventory(inventory);
+                Hotbar hotbar = HotbarFromMessage(inventory, inventorySetHotbarMessage);
 
                 return new EarthDB.Query(true)
                     .Update("hotbar", inventorySetHotbarMessage.PlayerId, hotbar);
