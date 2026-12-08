@@ -218,7 +218,17 @@ public sealed class Importer : IAsyncDisposable
         bool blocksChanged = !WorldBlocks.SameBlocks(oldServerData, worldData.ServerData);
         Logger.Information($"World of template {templateId} changed, storing the new world");
 
-        byte[] preview = await GeneratePreview(worldData with { Size = template.Size, Offset = template.Offset, Night = template.Night });
+        byte[] preview = [];
+        for (int attempt = 0; attempt < 6 && preview.Length == 0; attempt++)
+        {
+            if (attempt > 0)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken);
+            }
+
+            preview = await GeneratePreview(worldData with { Size = template.Size, Offset = template.Offset, Night = template.Night });
+        }
+
         if (preview.Length == 0)
         {
             Logger.Error($"Could not generate preview for template '{templateId}', keeping the old world");
