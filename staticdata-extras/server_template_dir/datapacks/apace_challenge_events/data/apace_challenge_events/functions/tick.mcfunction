@@ -75,7 +75,7 @@ execute as @a[scores={ap_salmon=1..}] run function apace_challenge_events:ev/sal
 execute as @e[type=minecraft:creeper,tag=!ap_lit,nbt={ignited:1b}] at @s run function apace_challenge_events:ev/creeper_lit
 execute as @a[scores={ap_slab_m=1..}] run function apace_challenge_events:ev/slab_mined
 execute as @a[scores={ap_slab_c=1..}] run function apace_challenge_events:ev/slab_crafted
-execute as @a at @s if predicate apace_challenge_events:rare if entity @e[type=#apace_challenge_events:rare_mobs,tag=!advmob,tag=!ap_counted,distance=..80] run function apace_challenge_events:ev/placed_rare
+execute as @a at @s if entity @e[type=#apace_challenge_events:rare_mobs,tag=!advmob,tag=!ap_counted,distance=..80] run function apace_challenge_events:ev/placed_rare
 tag @a[tag=ap_tnt] remove ap_tnt
 function apace_challenge_events:stat/tick
 function apace_challenge_events:stat/kills

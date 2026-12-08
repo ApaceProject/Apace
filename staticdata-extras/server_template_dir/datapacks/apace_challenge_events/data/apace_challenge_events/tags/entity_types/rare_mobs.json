@@ -1,19 +1,35 @@
 {
   "values": [
     {
-      "id": "minecraft:llama",
+      "id": "genoa:cluck_shroom",
       "required": false
     },
     {
-      "id": "minecraft:wolf",
+      "id": "genoa:fancy_chicken",
       "required": false
     },
     {
-      "id": "minecraft:iron_golem",
+      "id": "genoa:moo_bloom",
       "required": false
     },
     {
-      "id": "genoa:wooly_cow",
+      "id": "genoa:moolip",
+      "required": false
+    },
+    {
+      "id": "genoa:furnace_golem",
+      "required": false
+    },
+    {
+      "id": "genoa:jolly_llama",
+      "required": false
+    },
+    {
+      "id": "genoa:mud_pig",
+      "required": false
+    },
+    {
+      "id": "genoa:horned_sheep",
       "required": false
     },
     {
@@ -21,23 +37,27 @@
       "required": false
     },
     {
+      "id": "genoa:bone_spider",
+      "required": false
+    },
+    {
+      "id": "genoa:skeleton_wolf",
+      "required": false
+    },
+    {
       "id": "genoa:tropical_slime",
       "required": false
     },
     {
-      "id": "minecraft:husk",
+      "id": "genoa:viler_witch",
       "required": false
     },
     {
-      "id": "minecraft:drowned",
+      "id": "genoa:lobber_zombie",
       "required": false
     },
     {
-      "id": "minecraft:zombie_villager",
-      "required": false
-    },
-    {
-      "id": "minecraft:cave_spider",
+      "id": "genoa:bouldering_zombie",
       "required": false
     }
   ]
