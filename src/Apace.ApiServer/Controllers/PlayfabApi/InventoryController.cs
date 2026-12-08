@@ -39,8 +39,48 @@ internal sealed class InventoryController : ApaceControllerBase
     private const string ApaceContentKey = "s5s5ejuDru4uchuF2drUFuthaspAbepE";
     internal const string DefaultSkinsPackUuid = "acf11539-f3ca-4ac6-b3a9-fdd1c2cf3806";
 
-    private static string BuildReceiptToken(out int entitlementCount, out int customCount, out int liveCount)
+    private static readonly Lock InventoryResponseLock = new();
+    private static (object StaticData, bool LiveCatalog, long IndexStamp, ulong CustomStamp)? _inventoryResponseKey;
+    private static string? _inventoryResponse;
+    private static (int Entitlements, int Custom, int Live) _inventoryResponseCounts;
+
+    internal static string GetInventoryResponse(out int entitlementCount, out int customCount, out int liveCount)
     {
+        var key = ((object)Program.staticData, LivePersonaCatalog.IsAvailable, LivePersonaCatalog.IndexStamp, CustomCosmetics.Stamp);
+        lock (InventoryResponseLock)
+        {
+            if (_inventoryResponse is null || _inventoryResponseKey != key)
+            {
+                string receipt = BuildReceiptToken(out int entitlements, out int custom, out int live, out bool complete);
+                _inventoryResponse = JsonSerializer.Serialize(new PlayfabOkResponse(
+                    200,
+                    "OK",
+                    new Dictionary<string, object>()
+                    {
+                        ["Items"] = Array.Empty<object>(),
+                        // bumped from 1/MQ== when live-piece entitlements first shipped
+                        // and from 2/MQ== when the receipt became RS256-signed: the
+                        // client persists inventory responses (premium_cache/*.ent),
+                        // so a fresh ETag value forces any cached receipt to be treated
+                        // as stale — nothing server-side consumes this value
+                        ["ETag"] = "3/MQ==",
+                        ["ItemMetadata"] = Array.Empty<object>(),
+                        ["Subscriptions"] = Array.Empty<object>(),
+                        ["Receipt"] = receipt,
+                    }
+                ));
+                _inventoryResponseCounts = (entitlements, custom, live);
+                _inventoryResponseKey = complete ? key : null;
+            }
+
+            (entitlementCount, customCount, liveCount) = _inventoryResponseCounts;
+            return _inventoryResponse;
+        }
+    }
+
+    private static string BuildReceiptToken(out int entitlementCount, out int customCount, out int liveCount, out bool complete)
+    {
+        complete = true;
         // custom cosmetics first, then every live persona piece — the merge
         // dedupes by FriendlyId (pack uuid) with the panel's custom entries
         // taking precedence over a same-named built-in pack
@@ -103,6 +143,7 @@ internal sealed class InventoryController : ApaceControllerBase
         }
         catch (Exception ex)
         {
+            complete = false;
             Log.Warning(ex, "could not enumerate live persona pieces for receipt entitlements");
         }
 
@@ -213,26 +254,10 @@ internal sealed class InventoryController : ApaceControllerBase
     public async Task<ContentHttpResult> GetInventoryItems()
     {
         await ReadBodyAsync();
-        var receipt = BuildReceiptToken(out int entitlementCount, out int customCount, out int liveCount);
+        string response = GetInventoryResponse(out int entitlementCount, out int customCount, out int liveCount);
         Log.Information("inventory GetInventoryItems serving {Count} content-key entitlements ({Custom} custom cosmetic(s), {Live} live persona piece(s))",
             entitlementCount, customCount, liveCount);
-        return JsonPascalCase(new PlayfabOkResponse(
-            200,
-            "OK",
-            new Dictionary<string, object>()
-            {
-                ["Items"] = Array.Empty<object>(),
-                // bumped from 1/MQ== when live-piece entitlements first shipped
-                // and from 2/MQ== when the receipt became RS256-signed: the
-                // client persists inventory responses (premium_cache/*.ent),
-                // so a fresh ETag value forces any cached receipt to be treated
-                // as stale — nothing server-side consumes this value
-                ["ETag"] = "3/MQ==",
-                ["ItemMetadata"] = Array.Empty<object>(),
-                ["Subscriptions"] = Array.Empty<object>(),
-                ["Receipt"] = receipt,
-            }
-        ));
+        return TypedResults.Content(response, "application/json");
     }
 
     // The receipt issuer certificate the client fetches while validating the

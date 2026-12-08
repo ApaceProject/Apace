@@ -80,7 +80,7 @@ public sealed class ClassicSkinPackTests : IDisposable
     [Fact]
     public void The_receipt_owns_the_default_skins_pack()
     {
-        object?[] args = [null, null, null];
+        object?[] args = [null, null, null, null];
         string token = (string)typeof(InventoryController)
             .GetMethod("BuildReceiptToken", BindingFlags.Static | BindingFlags.NonPublic)!
             .Invoke(null, args)!;
@@ -93,6 +93,34 @@ public sealed class ClassicSkinPackTests : IDisposable
             .ToList();
 
         Assert.Contains(DefaultSkinsPackUuid, friendlyIds);
+    }
+
+    [Fact]
+    public void The_inventory_response_is_built_once_while_the_catalog_is_unchanged()
+    {
+        string first = InventoryController.GetInventoryResponse(out int entitlements, out _, out _);
+        string second = InventoryController.GetInventoryResponse(out int again, out _, out _);
+
+        Assert.Same(first, second);
+        Assert.Equal(entitlements, again);
+        using var response = JsonDocument.Parse(first);
+        string token = response.RootElement.GetProperty("data").GetProperty("Receipt").GetString()!;
+        string payload = token.Split('.')[1].Replace('-', '+').Replace('_', '/');
+        payload = payload.PadRight(payload.Length + ((4 - (payload.Length % 4)) % 4), '=');
+        using var receipt = JsonDocument.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(payload)));
+        Assert.Contains(DefaultSkinsPackUuid, receipt.RootElement.GetProperty("Receipt").GetProperty("Entitlements").EnumerateArray()
+            .Select(entitlement => entitlement.GetProperty("FriendlyId").GetString()));
+    }
+
+    [Fact]
+    public void A_new_static_data_load_rebuilds_the_inventory_response()
+    {
+        string first = InventoryController.GetInventoryResponse(out _, out _, out _);
+        Program.staticData = _data.Load();
+        string second = InventoryController.GetInventoryResponse(out _, out _, out _);
+
+        Assert.NotSame(first, second);
+        Assert.Equal(first, second);
     }
 
     [Fact]
