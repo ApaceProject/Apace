@@ -173,6 +173,253 @@ public sealed class Importer : IAsyncDisposable
         }
     }
 
+    public sealed record TemplateWorldRefresh(bool Updated, int PlayerCopiesReplaced, int PlayerCopiesKept);
+
+    public async Task<TemplateWorldRefresh?> RefreshTemplateWorldAsync(string templateId, Stream stream, CancellationToken cancellationToken = default)
+    {
+        TemplateBuildplate? template;
+        try
+        {
+            var results = await new EarthDB.ObjectQuery(false)
+               .GetBuildplate(templateId)
+               .ExecuteAsync(EarthDB, cancellationToken);
+
+            template = results.GetBuildplate(templateId);
+        }
+        catch (EarthDB.DatabaseException ex)
+        {
+            Logger.Error($"Failed to fetch template {templateId}: {ex}");
+            return null;
+        }
+
+        if (template is null)
+        {
+            return new TemplateWorldRefresh(false, 0, 0);
+        }
+
+        var worldData = await WorldData.LoadFromZipAsync(stream, Logger, cancellationToken);
+        if (worldData is null)
+        {
+            return null;
+        }
+
+        byte[]? oldServerData = await ObjectStoreClient.GetAsync(template.ServerDataObjectId);
+        if (oldServerData is null)
+        {
+            Logger.Error($"Could not get world data for template '{templateId}'");
+            return null;
+        }
+
+        if (WorldBlocks.SameFiles(oldServerData, worldData.ServerData))
+        {
+            return new TemplateWorldRefresh(false, 0, 0);
+        }
+
+        bool blocksChanged = !WorldBlocks.SameBlocks(oldServerData, worldData.ServerData);
+        Logger.Information($"World of template {templateId} changed, storing the new world");
+
+        byte[] preview = await GeneratePreview(worldData with { Size = template.Size, Offset = template.Offset, Night = template.Night });
+        if (preview.Length == 0)
+        {
+            Logger.Error($"Could not generate preview for template '{templateId}', keeping the old world");
+            return null;
+        }
+
+        int replaced = 0;
+        int kept = 0;
+        if (blocksChanged)
+        {
+            var copies = await FindPlayerCopiesAsync(EarthDB, templateId, Logger, cancellationToken);
+            if (copies is null)
+            {
+                return null;
+            }
+
+            foreach (var (playerId, buildplateId) in copies)
+            {
+                bool replacedCopy;
+                try
+                {
+                    replacedCopy = await ReplaceUntouchedCopyAsync(playerId, buildplateId, oldServerData, worldData.ServerData, preview, cancellationToken);
+                }
+                catch (Exception ex)
+                {
+                    Logger.Error($"Failed to check buildplate {buildplateId} of player {playerId}, keeping it: {ex}");
+                    replacedCopy = false;
+                }
+
+                if (replacedCopy)
+                {
+                    replaced++;
+                }
+                else
+                {
+                    kept++;
+                }
+            }
+        }
+
+        string? serverDataObjectId = await ObjectStoreClient.StoreAsync(worldData.ServerData);
+        string? previewObjectId = serverDataObjectId is null ? null : await ObjectStoreClient.StoreAsync(preview);
+        if (serverDataObjectId is null || previewObjectId is null)
+        {
+            Logger.Error($"Could not store the new world of template '{templateId}' in object store");
+            if (serverDataObjectId is not null)
+            {
+                await ObjectStoreClient.DeleteAsync(serverDataObjectId);
+            }
+
+            return null;
+        }
+
+        try
+        {
+            await new EarthDB.ObjectQuery(true)
+               .UpdateBuildplate(templateId, template with { ServerDataObjectId = serverDataObjectId, PreviewObjectId = previewObjectId })
+               .ExecuteAsync(EarthDB, cancellationToken);
+        }
+        catch (EarthDB.DatabaseException ex)
+        {
+            Logger.Error($"Failed to update template {templateId}: {ex}");
+            await ObjectStoreClient.DeleteAsync(serverDataObjectId);
+            await ObjectStoreClient.DeleteAsync(previewObjectId);
+            return null;
+        }
+
+        await ObjectStoreClient.DeleteAsync(template.ServerDataObjectId);
+        await ObjectStoreClient.DeleteAsync(template.PreviewObjectId);
+
+        Logger.Information($"Template {templateId} has the new world; player copies replaced: {replaced}, kept because they were built on: {kept}");
+        return new TemplateWorldRefresh(true, replaced, kept);
+    }
+
+    private async Task<bool> ReplaceUntouchedCopyAsync(string playerId, string buildplateId, byte[] oldTemplateData, byte[] newServerData, byte[] preview, CancellationToken cancellationToken)
+    {
+        Buildplates.Buildplate? copy;
+        try
+        {
+            copy = (await new EarthDB.Query(false)
+                .Get("buildplates", playerId, typeof(Buildplates))
+                .ExecuteAsync(EarthDB, cancellationToken))
+                .Get<Buildplates>("buildplates")
+                .GetBuildplate(buildplateId);
+        }
+        catch (EarthDB.DatabaseException ex)
+        {
+            Logger.Error($"Failed to get buildplate {buildplateId} of player {playerId}: {ex}");
+            return false;
+        }
+
+        if (copy is null)
+        {
+            return false;
+        }
+
+        byte[]? copyData = await ObjectStoreClient.GetAsync(copy.ServerDataObjectId);
+        if (copyData is null || !WorldBlocks.OnlySettled(oldTemplateData, copyData))
+        {
+            return false;
+        }
+
+        string? serverDataObjectId = await ObjectStoreClient.StoreAsync(newServerData);
+        string? previewObjectId = serverDataObjectId is null ? null : await ObjectStoreClient.StoreAsync(preview);
+        if (serverDataObjectId is null || previewObjectId is null)
+        {
+            if (serverDataObjectId is not null)
+            {
+                await ObjectStoreClient.DeleteAsync(serverDataObjectId);
+            }
+
+            return false;
+        }
+
+        bool updated = false;
+        try
+        {
+            await new EarthDB.Query(true)
+                .Get("buildplates", playerId, typeof(Buildplates))
+                .Then(results =>
+                {
+                    Buildplates buildplates = results.Get<Buildplates>("buildplates");
+                    var current = buildplates.GetBuildplate(buildplateId);
+                    if (current is null || current.ServerDataObjectId != copy.ServerDataObjectId)
+                    {
+                        return null;
+                    }
+
+                    buildplates.RemoveBuildplate(buildplateId);
+                    buildplates.AddBuildplate(buildplateId, current with
+                    {
+                        ServerDataObjectId = serverDataObjectId,
+                        PreviewObjectId = previewObjectId,
+                        LastModified = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                    });
+                    updated = true;
+
+                    return new EarthDB.Query(true)
+                        .Update("buildplates", playerId, buildplates);
+                })
+                .ExecuteAsync(EarthDB, cancellationToken);
+        }
+        catch (EarthDB.DatabaseException ex)
+        {
+            Logger.Error($"Failed to replace buildplate {buildplateId} of player {playerId}: {ex}");
+            updated = false;
+        }
+
+        if (!updated)
+        {
+            await ObjectStoreClient.DeleteAsync(serverDataObjectId);
+            await ObjectStoreClient.DeleteAsync(previewObjectId);
+            return false;
+        }
+
+        await ObjectStoreClient.DeleteAsync(copy.ServerDataObjectId);
+        if (!string.IsNullOrEmpty(copy.PreviewObjectId))
+        {
+            await ObjectStoreClient.DeleteAsync(copy.PreviewObjectId);
+        }
+
+        Logger.Information($"Replaced untouched buildplate {buildplateId} of player {playerId} with the new world");
+        return true;
+    }
+
+    private static async Task<List<(string PlayerId, string BuildplateId)>?> FindPlayerCopiesAsync(EarthDB earthDB, string templateId, ILogger logger, CancellationToken cancellationToken)
+    {
+        var instances = new List<(string PlayerId, string BuildplateId)>();
+
+        try
+        {
+            using var connection = earthDB.OpenConnection(false);
+            using var command = connection.CreateCommand();
+
+            command.CommandText = """
+                SELECT objects.id, json_each.key 
+                FROM objects, json_each(objects.value, '$.buildplates')
+                WHERE objects.type = 'buildplates' 
+                AND json_extract(json_each.value, '$.templateId') = $templateId
+                """;
+
+            var param = command.CreateParameter();
+            param.ParameterName = "$templateId";
+            param.Value = templateId;
+            command.Parameters.Add(param);
+
+            using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                instances.Add((reader.GetString(0), reader.GetString(1)));
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.Error($"Error scanning players for template {templateId}: {ex}");
+            return null;
+        }
+
+        return instances;
+    }
+
     /// <summary>
     /// Removes a template buildplate (and optionally every player instance of it) from
     /// the earth database ONLY — no object store client, no event bus, no running
@@ -212,34 +459,9 @@ public sealed class Importer : IAsyncDisposable
 
         if (removeFromPlayers)
         {
-            var instances = new List<(string PlayerId, string BuildplateId)>();
-
-            try
+            var instances = await FindPlayerCopiesAsync(earthDB, templateId, logger, cancellationToken);
+            if (instances is null)
             {
-                using var connection = earthDB.OpenConnection(false);
-                using var command = connection.CreateCommand();
-
-                command.CommandText = """
-                    SELECT objects.id, json_each.key 
-                    FROM objects, json_each(objects.value, '$.buildplates')
-                    WHERE objects.type = 'buildplates' 
-                    AND json_extract(json_each.value, '$.templateId') = $templateId
-                    """;
-
-                var param = command.CreateParameter();
-                param.ParameterName = "$templateId";
-                param.Value = templateId;
-                command.Parameters.Add(param);
-
-                using var reader = await command.ExecuteReaderAsync(cancellationToken);
-                while (await reader.ReadAsync(cancellationToken))
-                {
-                    instances.Add((reader.GetString(0), reader.GetString(1)));
-                }
-            }
-            catch (Exception ex)
-            {
-                logger.Error($"Error scanning players for template {templateId}: {ex}");
                 return null;
             }
 

@@ -526,6 +526,19 @@ public static class Program
             Log.Error($"Failed to correct shop buildplate sizes: {ex}");
         }
 
+        foreach (var buildplate in staticData.Buildplates.ShopBuildplates)
+        {
+            try
+            {
+                using var buildplateData = buildplate.OpenRead();
+                await importer.RefreshTemplateWorldAsync(buildplate.Id, buildplateData);
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"Failed to refresh world of shop buildplate {buildplate.Id}: {ex}");
+            }
+        }
+
         await ImportAdventureBuildplatesAsync();
         await RemoveMissingAdventureTemplatesAsync();
 
