@@ -1,4 +1,5 @@
 scoreboard objectives add ap_spider minecraft.killed:minecraft.spider
+scoreboard objectives add ap_bone_spider minecraft.killed:genoa.bone_spider
 scoreboard objectives add ap_sap_oak minecraft.used:minecraft.oak_sapling
 scoreboard objectives add ap_leaf_oak minecraft.mined:minecraft.oak_leaves
 scoreboard objectives add ap_sap_spruce minecraft.used:minecraft.spruce_sapling

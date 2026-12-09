@@ -1,6 +1,7 @@
 execute as @a at @s if predicate apace_challenge_events:rare if entity @e[type=minecraft:chicken,tag=!advmob,distance=..80] run say [apace-placed-chicken]
 execute as @a at @s if predicate apace_challenge_events:rare if entity @e[type=minecraft:cow,tag=!advmob,distance=..80] run say [apace-placed-cow]
 execute as @a[scores={ap_spider=1..}] run function apace_challenge_events:ev/spider
+execute as @a[scores={ap_bone_spider=1..}] run function apace_challenge_events:ev/bone_spider
 execute as @a[scores={ap_sap_oak=1..}] run function apace_challenge_events:ev/sap_oak
 execute as @a[scores={ap_leaf_oak=1..}] run function apace_challenge_events:ev/leaf_oak
 execute as @a[scores={ap_sap_spruce=1..}] run function apace_challenge_events:ev/sap_spruce
