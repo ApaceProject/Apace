@@ -1,0 +1,26 @@
+{
+  "criteria": {
+    "lit": {
+      "trigger": "minecraft:player_interacted_with_entity",
+      "conditions": {
+        "item": {
+          "items": [
+            "minecraft:flint_and_steel"
+          ]
+        },
+        "entity": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "type": "minecraft:creeper"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "rewards": {
+    "function": "apace_challenge_events:ev/creeper_flint"
+  }
+}
