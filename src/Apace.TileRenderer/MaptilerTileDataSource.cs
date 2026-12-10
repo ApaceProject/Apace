@@ -1,4 +1,5 @@
-﻿using NetTopologySuite.IO.VectorTiles.Mapbox;
+﻿using System.Net;
+using NetTopologySuite.IO.VectorTiles.Mapbox;
 using Serilog;
 using Apace.TileRenderer.Wkb;
 
@@ -9,12 +10,21 @@ internal sealed class MaptilerTileDataSource : ITileDataSource
     private readonly string _apiKey;
     private readonly int _maxZoom;
     private readonly HttpClient _httpClient;
+    private readonly PbfCache _cache;
+    private readonly SemaphoreSlim _requestSlots;
+    private readonly TimeSpan _retryDelay;
 
-    public MaptilerTileDataSource(string apiKey, int maxZoom, HttpClient? httpClient)
+    private const int MaxRateLimitRetries = 4;
+    private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromSeconds(30);
+
+    public MaptilerTileDataSource(string apiKey, int maxZoom, HttpClient? httpClient, PbfCache? cache = null, int maxConcurrentRequests = 2, TimeSpan? retryDelay = null)
     {
         _apiKey = apiKey;
         _maxZoom = maxZoom;
         _httpClient = httpClient ?? new HttpClient();
+        _cache = cache ?? new PbfCache(null);
+        _requestSlots = new SemaphoreSlim(Math.Max(1, maxConcurrentRequests));
+        _retryDelay = retryDelay ?? TimeSpan.FromSeconds(1);
     }
 
     public string GetTagMapJson(StaticData.TileRenderer tileRenderer)
@@ -24,23 +34,22 @@ internal sealed class MaptilerTileDataSource : ITileDataSource
     {
         if (zoom > _maxZoom)
         {
-            // TODO: cache surrounding data - return which tiles were fetched?
             tileX = tileX / (1 << (zoom - _maxZoom));
             tileY = tileY / (1 << (zoom - _maxZoom));
 
             zoom = _maxZoom;
         }
 
-        var response = await _httpClient.GetAsync($"https://api.maptiler.com/tiles/v3/{zoom}/{tileX}/{tileY}.pbf?key={_apiKey}", cancellationToken);
-        response.EnsureSuccessStatusCode();
-        
+        int fetchZoom = zoom, fetchX = tileX, fetchY = tileY;
+        byte[] pbf = await _cache.GetOrFetchAsync(zoom, tileX, tileY, () => FetchAsync(fetchZoom, fetchX, fetchY), cancellationToken);
+
         try
         {
             var reader = new MapboxTileReader();
 
             var tileDefinition = new NetTopologySuite.IO.VectorTiles.Tiles.Tile(tileX, tileY, zoom);
 
-            var tile = reader.Read(await response.Content.ReadAsStreamAsync(cancellationToken), tileDefinition);
+            var tile = reader.Read(new MemoryStream(pbf), tileDefinition);
 
             List<List<IWKBObject>> layers = [];
             for (int i = 0; i <= (int)RenderLayer.LAYER_NONE; i++)
@@ -99,6 +108,7 @@ internal sealed class MaptilerTileDataSource : ITileDataSource
         catch (Exception ex)
         {
             Log.Error(ex.ToString());
+            _cache.Invalidate(zoom, tileX, tileY);
 
             List<List<IWKBObject>> layers = [];
             for (int i = 0; i <= (int)RenderLayer.LAYER_NONE; i++)
@@ -107,6 +117,35 @@ internal sealed class MaptilerTileDataSource : ITileDataSource
             }
 
             return layers;
+        }
+    }
+
+    private async Task<byte[]> FetchAsync(int zoom, int tileX, int tileY)
+    {
+        string url = $"https://api.maptiler.com/tiles/v3/{zoom}/{tileX}/{tileY}.pbf?key={_apiKey}";
+
+        await _requestSlots.WaitAsync();
+        try
+        {
+            for (int attempt = 0; ; attempt++)
+            {
+                using var response = await _httpClient.GetAsync(url);
+                if (response.StatusCode == HttpStatusCode.TooManyRequests && attempt < MaxRateLimitRetries)
+                {
+                    TimeSpan delay = response.Headers.RetryAfter?.Delta ?? _retryDelay * Math.Pow(2, attempt);
+                    delay = delay < MaxRetryDelay ? delay : MaxRetryDelay;
+                    Log.Warning("Maptiler rate limit hit for tile {Zoom}/{TileX}/{TileY}, retrying in {Delay}", zoom, tileX, tileY, delay);
+                    await Task.Delay(delay);
+                    continue;
+                }
+
+                response.EnsureSuccessStatusCode();
+                return await response.Content.ReadAsByteArrayAsync();
+            }
+        }
+        finally
+        {
+            _requestSlots.Release();
         }
     }
 

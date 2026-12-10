@@ -34,6 +34,7 @@ internal static class TileRenderer
                 Settings.TileDataSourceE.PostgreSQL => $"--tileDB={settings.TileDatabaseConnectionString}",
                 _ => throw new UnreachableException(),
             },
+            $"--tile-cache-dir={Path.GetFullPath(Path.Combine(Program.DataDir, "tile_cache"))}",
             $"--eventbus=localhost:{settings.EventBusPort}",
             $"--logger-url={Program.LoggerAddress}",
             $"--dir={Program.StaticDataDir}",
