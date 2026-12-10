@@ -15,7 +15,7 @@ internal sealed class CdnTileController : ApaceControllerBase
     {
         // Fast path: tiles are immutable, so an If-None-Match hit is answered with 304
         // straight from the in-memory cache — no event-bus render, no body.
-        TileUtils.CachedTileHit? cached = TileUtils.LookupCachedTile(tilePos1, tilePos2);
+        TileService.CachedTileHit? cached = TileUtils.LookupCachedTile(tilePos1, tilePos2);
         if (cached is not null && cached.Value.ETag == Request.Headers.IfNoneMatch)
         {
             Response.StatusCode = StatusCodes.Status304NotModified;
