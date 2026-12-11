@@ -56,6 +56,11 @@ internal static class ApiServer
             arguments.Add("--cap-adventure-crystals");
         }
 
+        if (settings.LoseItemsOnAdventureDeath is true)
+        {
+            arguments.Add("--lose-items-on-adventure-death");
+        }
+
         if (settings.FriendsEnabled is true)
         {
             arguments.Add("--friends-enabled");

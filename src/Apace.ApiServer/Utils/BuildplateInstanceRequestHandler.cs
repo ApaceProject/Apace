@@ -792,8 +792,7 @@ public sealed class BuildplateInstanceRequestHandler
         bool respawn = instanceInfo.Type is BuildplateInstancesManager.InstanceType.BUILD or BuildplateInstancesManager.InstanceType.SHARED_BUILD;
         if (!respawn)
         {
-            if (instanceInfo.Type is BuildplateInstancesManager.InstanceType.ENCOUNTER or BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE &&
-                AdventureDeathLoss.MarkDead(instanceId, playerId))
+            if (AdventureDeathLoss.RecordDeath(Program.staticData, instanceInfo, playerId))
             {
                 if (!AdventureDeathLoss.LosesItems(Program.staticData, instanceInfo))
                 {
