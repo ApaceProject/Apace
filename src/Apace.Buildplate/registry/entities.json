@@ -778,7 +778,7 @@
   },
   {
     "id": "genoa:moo_bloom",
-    "bid": "minecraft:",
+    "bid": "minecraft:cow",
     "rid": 5002,
     "summonable": true,
     "hasSpawnEgg": true
@@ -813,7 +813,7 @@
   },
   {
     "id": "genoa:jolly_llama",
-    "bid": "minecraft:",
+    "bid": "minecraft:llama",
     "rid": 5007,
     "summonable": true,
     "hasSpawnEgg": true
@@ -834,7 +834,7 @@
   },
   {
     "id": "genoa:moolip",
-    "bid": "minecraft:",
+    "bid": "minecraft:cow",
     "rid": 5010,
     "summonable": true,
     "hasSpawnEgg": true
