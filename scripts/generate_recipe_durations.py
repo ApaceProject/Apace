@@ -60,7 +60,7 @@ RARITY_SECONDS = {
 
 # seconds per round where the rarity gives a time that makes no sense, keyed by output item name
 CRAFTING_SECONDS = {
-    "redstone_torch": (120, "a stick and one redstone, same as uncommon"),
+    "redstone_torch": (600, "a stick and one redstone, same as rare like the redstone itself"),
 }
 
 # seconds per piece of the tool's material

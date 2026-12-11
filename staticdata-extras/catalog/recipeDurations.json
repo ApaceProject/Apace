@@ -590,9 +590,9 @@
     },
     "09119474-d3f1-47eb-8d7c-7ac91e8d7bd0": {
       "item": "redstone_torch:0 x1",
-      "duration": 120,
+      "duration": 600,
       "source": "guess",
-      "basis": "a stick and one redstone, same as uncommon"
+      "basis": "a stick and one redstone, same as rare like the redstone itself"
     },
     "353b0c32-db72-4ad9-9a50-5165697a3b57": {
       "item": "diamond_sword:0 x1",
@@ -2756,9 +2756,9 @@
     },
     "5f9adfa9-7d38-49fb-8cf5-b1b6040b0d87": {
       "item": "redstone_torch:0 x1",
-      "duration": 120,
+      "duration": 600,
       "source": "guess",
-      "basis": "a stick and one redstone, same as uncommon"
+      "basis": "a stick and one redstone, same as rare like the redstone itself"
     },
     "ae537c6b-70f3-466b-93cf-daf470cc9622": {
       "item": "diamond_block:0 x1",
