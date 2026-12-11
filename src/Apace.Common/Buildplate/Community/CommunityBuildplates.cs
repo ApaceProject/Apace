@@ -49,11 +49,12 @@ public static class CommunityBuildplateCode
 
     // The site base for site-relative index URLs (spec §4) is the PARENT of
     // the community/ folder the index lives in (spec §5: the index sits at
-    // <site base>community/index.json). The S3-published catalog
-    // ("https://apace-buildplates.s3.filebase.io/dev/index.json") sits in no
-    // community/ folder, so it falls back to the index's own directory →
-    // "https://apace-buildplates.s3.filebase.io/dev/". Only a fallback in
-    // practice: the S3 index entries carry absolute file/thumbnail URLs.
+    // <site base>community/index.json). The GitHub-published catalog
+    // ("https://raw.githubusercontent.com/ApaceProject/buildplates/dev/index.json")
+    // sits in no community/ folder, so it falls back to the index's own
+    // directory → "https://raw.githubusercontent.com/ApaceProject/buildplates/dev/".
+    // Only a fallback in practice: the index entries carry absolute
+    // file/thumbnail URLs.
     public static string SiteBaseFromIndexUrl(string indexUrl)
     {
         int communityIndex = indexUrl.LastIndexOf("community/index.json", StringComparison.OrdinalIgnoreCase);
