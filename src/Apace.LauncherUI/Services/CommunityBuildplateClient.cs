@@ -7,9 +7,11 @@ namespace Apace.LauncherUI.Services;
 // (Apace.Buildplate.Community) so every consumer shares one source of truth.
 public static class CommunityBuildplateClient
 {
-    // The default community index (spec §8) — the public website's dev
-    // deployment. Configurable via the panel settings (CommunityIndexUrl).
-    public const string DefaultIndexUrl = "https://apaceproject.github.io/dev/community/index.json";
+    // The default community index (spec §8): the catalog the community bot
+    // publishes to the S3 bucket (Filebase) under <branch>/index.json — the
+    // dev branch here. Its entries carry absolute file/thumbnail URLs.
+    // Configurable via the panel settings (CommunityIndexUrl).
+    public const string DefaultIndexUrl = "https://apace-buildplates.s3.filebase.io/dev/index.json";
 
     private static readonly HttpClient HttpClient = new() { Timeout = TimeSpan.FromSeconds(30) };
 

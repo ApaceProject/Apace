@@ -259,7 +259,8 @@ public sealed class Settings
     /// The community buildplate index the "Import by community code" field on
     /// the Buildplates page fetches (spec §8) — the catalog of approved
     /// community buildplates with their copyable XXX-XXX codes. Default
-    /// https://apaceproject.github.io/dev/community/index.json.
+    /// https://apace-buildplates.s3.filebase.io/dev/index.json (the catalog
+    /// the community bot publishes to the S3 bucket for the dev branch).
     /// </summary>
     public string? CommunityIndexUrl { get; set; }
 
@@ -536,6 +537,14 @@ public sealed class Settings
         else if (!settings.CommunityIndexUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase))
         {
             Log.Warning($"CommunityIndexUrl must be an absolute http(s) URL, using default: '{Default.CommunityIndexUrl}'");
+            settings.CommunityIndexUrl = Default.CommunityIndexUrl;
+        }
+        else if (string.Equals(settings.CommunityIndexUrl, "https://apaceproject.github.io/dev/community/index.json", StringComparison.OrdinalIgnoreCase))
+        {
+            // The catalog moved to the S3 bucket the community bot publishes
+            // to; migrate installs that persisted the old website-repo default
+            // (a user-edited custom URL is never touched).
+            Log.Information($"CommunityIndexUrl holds the retired catalog URL, migrating to default: '{Default.CommunityIndexUrl}'");
             settings.CommunityIndexUrl = Default.CommunityIndexUrl;
         }
 
