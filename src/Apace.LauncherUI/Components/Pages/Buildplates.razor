@@ -15,6 +15,7 @@
 @using Microsoft.EntityFrameworkCore
 @using Serilog
 @using Apace.Buildplate.Model
+@using Apace.Buildplate.Community
 @using Apace.BuildplateImporter
 @using Apace.BuildplateRenderer
 @using Apace.DB
@@ -51,6 +52,25 @@
 
     @if (HasPermission(Permissions.ManageBuildplates))
     {
+        <div class="input-group" style="max-width: 300px;"
+             title="Download and import a community buildplate by its XXX-XXX code">
+            <input type="text" class="form-control text-uppercase" placeholder="Community code (1BF-1H9)"
+                   maxlength="7" @bind="_communityCodeInput" @bind:event="oninput"
+                   @onkeyup="HandleCommunityCodeKeyPress" disabled="@IsCommunityImportBusy" />
+            <button class="btn btn-secondary" type="button" @onclick="ImportByCommunityCodeAsync"
+                    disabled="@IsCommunityImportBusy">
+                @if (_isResolvingCommunityCode)
+                {
+                    <span class="spinner-border spinner-border-sm"></span>
+                }
+                else
+                {
+                    <i class="bi bi-cloud-download me-1"></i>
+                }
+                Import by Code
+            </button>
+        </div>
+
         <a href="/Admin/ImportBuildplate" class="btn btn-primary">
             <img class="nav-icon" src="/ApaceUI/Icons/buildplate_icon.png" alt="" /> Import Buildplate(s)
         </a>
@@ -70,6 +90,15 @@
         </div>
     }
 </div>
+
+@if (!string.IsNullOrEmpty(_communityImportError))
+{
+    <div class="alert alert-warning py-2 px-3 mb-3 d-flex align-items-center justify-content-between gap-3"
+         style="font-size: 0.85rem;">
+        <span><i class="bi bi-exclamation-triangle me-1"></i> @_communityImportError</span>
+        <button type="button" class="btn-close" @onclick="() => _communityImportError = null"></button>
+    </div>
+}
 
 <div class="row gap-4">
     @if (_loading)
@@ -120,6 +149,41 @@
                                    @bind="bp.Name" @bind:event="oninput"
                                    disabled="@(!HasPermission(Permissions.ManageBuildplates) || bp.IsBusy)" />
                         </div>
+
+                        @if (!string.IsNullOrEmpty(bp.Description))
+                        {
+                            <p class="text-muted small mb-2 buildplate-description" title="@bp.Description">
+                                @bp.Description
+                            </p>
+                        }
+
+                        @if (!string.IsNullOrEmpty(bp.Type) || (bp.Tags?.Any() ?? false) || bp.Author?.Name is not null)
+                        {
+                            <div class="d-flex flex-wrap gap-1 align-items-center mb-2">
+                                @if (!string.IsNullOrEmpty(bp.Type))
+                                {
+                                    <span class="badge bg-secondary-subtle text-dark">@(bp.Type)</span>
+                                }
+                                @if (bp.Tags is not null)
+                                {
+                                    @foreach (string tag in bp.Tags)
+                                    {
+                                        <span class="badge bg-secondary-subtle text-dark">@(tag)</span>
+                                    }
+                                }
+                                @if (bp.Author?.Name is { } authorName)
+                                {
+                                    <span class="d-inline-flex align-items-center gap-1 small text-muted"
+                                          title="@(string.IsNullOrEmpty(bp.Author.DiscordId) ? null : $"Discord ID: {bp.Author.DiscordId}")">
+                                        @if (bp.Author.AvatarUrl is { } avatarUrl)
+                                        {
+                                            <img src="@avatarUrl" alt="" style="width: 16px; height: 16px; border-radius: 50%;" />
+                                        }
+                                        by @authorName
+                                    </span>
+                                }
+                            </div>
+                        }
 
                         <div class="row text-muted small">
                             <div class="col-6 mb-2">
@@ -314,42 +378,148 @@
                         <option value="Earth">Project Earth (.json)</option>
                     </select>
 
-                    @if (_isExporting)
-                    {
-                        <div class="mt-3">
-                            <span class="spinner-border spinner-border-sm me-2"></span>
-                            <span>Generating file...</span>
-                        </div>
-                    }
+    @if (_isExporting)
+    {
+        <div class="mt-3">
+            <span class="spinner-border spinner-border-sm me-2"></span>
+            <span>Generating file...</span>
+        </div>
+    }
 
-                    @if (!string.IsNullOrEmpty(_exportErrorMessage))
+    @if (!string.IsNullOrEmpty(_exportErrorMessage))
+    {
+        <div class="alert alert-danger py-2 small mt-3 mb-0">
+            ⚠ @_exportErrorMessage
+            <button type="button" class="btn-close" style="float: right;"
+                    @onclick="() => _exportErrorMessage = null"></button>
+        </div>
+    }
+</div>
+<div class="modal-footer bg-light">
+    <button type="button" class="btn btn-secondary" @onclick="CancelExport"
+            disabled="@_isExporting">Cancel</button>
+    <button type="button" class="btn btn-primary" @onclick="ConfirmExport" disabled="@_isExporting"
+            style="min-width: 100px;">
+        @if (_isExporting)
+        {
+            <span class="spinner-border spinner-border-sm"></span>
+            <span>Exporting...</span>
+        }
+        else
+        {
+            <span>Export</span>
+        }
+    </button>
+</div>
+</div>
+</div>
+</div>
+}
+
+@if (_showCommunityImportModal && _communityEntry is not null)
+{
+<div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.6); position: fixed; inset: 0; z-index: 1050;">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 560px; margin: 10vh auto;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Import Community Buildplate</h5>
+                <button type="button" class="btn-close" @onclick="CancelCommunityImport"
+                        disabled="@_isCommunityImporting"></button>
+            </div>
+            <div class="modal-body" style="padding: 20px;">
+                <p class="mb-2">
+                    <strong>@(_communityEntry.Name ?? _communityFileName)</strong>
+                    @if (!string.IsNullOrEmpty(_communityEntry.Type))
                     {
-                        <div class="alert alert-danger py-2 small mt-3 mb-0">
-                            ⚠ @_exportErrorMessage
-                            <button type="button" class="btn-close" style="float: right;"
-                                    @onclick="() => _exportErrorMessage = null"></button>
-                        </div>
+                        <span class="badge bg-secondary-subtle text-dark ms-2">@(_communityEntry.Type)</span>
                     }
-                </div>
-                <div class="modal-footer bg-light">
-                    <button type="button" class="btn btn-secondary" @onclick="CancelExport"
-                            disabled="@_isExporting">Cancel</button>
-                    <button type="button" class="btn btn-primary" @onclick="ConfirmExport" disabled="@_isExporting"
-                            style="min-width: 100px;">
-                        @if (_isExporting)
+                    <span class="badge bg-info text-dark ms-2">@_communityCode</span>
+                </p>
+
+                @if (!string.IsNullOrEmpty(_communityEntry.Description))
+                {
+                    <p class="text-muted small">@(_communityEntry.Description)</p>
+                }
+
+                @if (_communityEntry.Tags?.Any() ?? false)
+                {
+                    <div class="d-flex flex-wrap gap-1 mb-2">
+                        @foreach (string tag in _communityEntry.Tags)
                         {
-                            <span class="spinner-border spinner-border-sm"></span>
-                            <span>Exporting...</span>
+                            <span class="badge bg-secondary-subtle text-dark">@(tag)</span>
                         }
-                        else
+                    </div>
+                }
+
+                @if (_communityEntry.Author?.Name is { } authorName)
+                {
+                    <p class="small text-muted mb-2 d-flex align-items-center gap-2">
+                        @if (_communityEntry.Author.AvatarUrl is { } avatarUrl)
                         {
-                            <span>Export</span>
+                            <img src="@avatarUrl" alt="" style="width: 18px; height: 18px; border-radius: 50%;" />
                         }
-                    </button>
+                        <span>by @authorName</span>
+                        @if (!string.IsNullOrEmpty(_communityEntry.Author.DiscordId))
+                        {
+                            <span class="text-secondary">(@(_communityEntry.Author.DiscordId))</span>
+                        }
+                    </p>
+                }
+
+                @if (_communityEntry.SizeBytes is { } sizeBytes)
+                {
+                    <p class="small text-muted mb-2">File size: @(sizeBytes / 1024.0 >= 1 ? $"{sizeBytes / 1024.0:0.#} KB" : $"{sizeBytes} B")</p>
+                }
+
+                <div class="mb-2">
+                    <label class="form-label d-block fw-bold text-uppercase" style="font-size: 0.6rem; letter-spacing: 1px;">
+                        Shop price (rubies)
+                    </label>
+                    <input type="number" min="0" class="form-control" style="padding: 4px 8px;"
+                           placeholder="Not in shop" title="Ruby price that puts this buildplate on the in-game shop — 0 = free, empty keeps it off the shop"
+                           @bind="_communityShopPrice" @bind:event="oninput" disabled="@_isCommunityImporting" />
                 </div>
+
+                @if (_isCommunityImporting)
+                {
+                    <div class="mt-3">
+                        <span class="spinner-border spinner-border-sm me-2"></span>
+                        <span>Importing...</span>
+                    </div>
+                    @if (!string.IsNullOrEmpty(_communityImportNotice))
+                    {
+                        <p class="text-muted small mt-2 mb-0">@(_communityImportNotice)</p>
+                    }
+                }
+
+                @if (!string.IsNullOrEmpty(_communityImportError))
+                {
+                    <div class="alert alert-danger py-2 small mt-3 mb-0">
+                        ⚠ @_communityImportError
+                        <button type="button" class="btn-close" style="float: right;"
+                                @onclick="() => _communityImportError = null"></button>
+                    </div>
+                }
+            </div>
+            <div class="modal-footer bg-light">
+                <button type="button" class="btn btn-secondary" @onclick="CancelCommunityImport"
+                        disabled="@_isCommunityImporting">Cancel</button>
+                <button type="button" class="btn btn-primary" @onclick="ConfirmCommunityImportAsync"
+                        disabled="@_isCommunityImporting" style="min-width: 100px;">
+                    @if (_isCommunityImporting)
+                    {
+                        <span class="spinner-border spinner-border-sm"></span>
+                        <span>Importing...</span>
+                    }
+                    else
+                    {
+                        <span>Import</span>
+                    }
+                </button>
             </div>
         </div>
     </div>
+</div>
 }
 
 @code {
@@ -382,6 +552,27 @@
     private Buildplate? _exportBp;
     private string _exportFormat = "Apace";
     private string? _exportErrorMessage;
+
+    // Import by community code state (spec §8): the field + the resolve →
+    // download → confirm → import flow.
+    private const long MaxCommunityFileSize = 1024 * 1024 * 100; // 100MB, same cap as file imports
+
+    private string _communityCodeInput = string.Empty;
+    private bool _isResolvingCommunityCode;
+    private bool _isCommunityImporting;
+    private string? _communityImportError;
+
+    // Shown while the community import runs: the temporary Object Store start.
+    private string? _communityImportNotice;
+
+    private bool _showCommunityImportModal;
+    private string _communityCode = string.Empty; // normalized (XXX-XXX)
+    private CommunityBuildplateIndexEntry? _communityEntry;
+    private byte[]? _communityFileBytes; // the downloaded .buildplate
+    private string _communityFileName = string.Empty; // fallback display name
+    private int? _communityShopPrice; // editable ruby price, defaulted from the suggested price
+
+    private bool IsCommunityImportBusy => _isResolvingCommunityCode || _isCommunityImporting;
 
     protected override async Task OnInitializedAsync()
     {
@@ -455,6 +646,10 @@
                     ServerDataObjectId = dbBuildplate.ServerDataObjectId,
                     PreviewObjectId = dbBuildplate.PreviewObjectId,
                     ShopPrice = dbBuildplate.ShopPrice,
+                    Description = dbBuildplate.Description,
+                    Tags = dbBuildplate.Tags,
+                    Type = dbBuildplate.Type,
+                    Author = dbBuildplate.Author,
                 };
 
                 buildplate.AcceptChanges();
@@ -627,7 +822,8 @@
 
             await new EarthDB.ObjectQuery(true)
                 .UpdateBuildplate(bp.Id, new DB.Models.Global.TemplateBuildplate(bp.Name, bp.Size, bp.Offset, bp.BlocksPerMeter,
-        bp.IsNight, bp.ServerDataObjectId, bp.PreviewObjectId, bp.ShopPrice, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()))
+        bp.IsNight, bp.ServerDataObjectId, bp.PreviewObjectId, bp.ShopPrice, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+        Description: bp.Description, Tags: bp.Tags, Type: bp.Type, Author: bp.Author))
                 .ExecuteAsync(earthDB, default);
 
             await Task.Delay(250);
@@ -862,6 +1058,247 @@
     private bool HasPermission(string permission)
         => _user?.HasPermission(permission) ?? false;
 
+    // The Buildplate Launcher answers the event-bus "preview" request during
+    // import, so when it is not running the community import still stores —
+    // only without a preview (it then waits in the pending-preview queue).
+    private bool PreviewGeneratorOnline
+        => ServerManager.Components.FirstOrDefault(c => c.ExeName == BuildplateLauncher.ExeName)?.Status
+           == Apace.LauncherUI.ServerStatus.Online;
+
+    // --- Import by community code (spec §8) ---
+
+    private async Task HandleCommunityCodeKeyPress(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await ImportByCommunityCodeAsync();
+        }
+    }
+
+    // Resolves the entered code against the community index (spec §3-§5) and
+    // downloads the plate file; the import itself only runs on confirm.
+    private async Task ImportByCommunityCodeAsync()
+    {
+        if (IsCommunityImportBusy)
+        {
+            return;
+        }
+
+        _communityImportError = null;
+
+        string? communityCode = CommunityBuildplateCode.Normalize(_communityCodeInput);
+
+        if (communityCode is null)
+        {
+            _communityImportError = "Enter a 6-character community code (e.g. 1BF-1H9).";
+            return;
+        }
+
+        _isResolvingCommunityCode = true;
+        StateHasChanged();
+
+        try
+        {
+            string indexUrl = Settings.Instance.CommunityIndexUrl ?? CommunityBuildplateClient.DefaultIndexUrl;
+
+            CommunityBuildplateIndexEntry? entry;
+            try
+            {
+                entry = await CommunityBuildplateClient.FindEntryAsync(communityCode, indexUrl);
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"Could not fetch the community buildplate index '{indexUrl}': {ex}");
+                _communityImportError = "Could not fetch the community buildplate index — check the panel's internet connection and the Community Buildplate Index URL in Server Options.";
+                return;
+            }
+
+            if (entry?.File is null)
+            {
+                // 404, an index without the code or an entry without a file —
+                // all mean the code is not a published community buildplate.
+                _communityImportError = "Unknown community code.";
+                return;
+            }
+
+            string fileUrl = CommunityBuildplateCode.ResolveUrl(entry.File, CommunityBuildplateCode.SiteBaseFromIndexUrl(indexUrl));
+
+            byte[] fileBytes;
+            try
+            {
+                fileBytes = await CommunityBuildplateClient.DownloadFileAsync(fileUrl, MaxCommunityFileSize);
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"Could not download the community buildplate file '{fileUrl}': {ex}");
+                _communityImportError = $"Could not download the community buildplate file ({entry.File}).";
+                return;
+            }
+
+            // The suggested ruby price: the index entry first, the file's own
+            // suggestion as the fallback (spec §2) — the field stays editable
+            // before the import is confirmed.
+            int? suggestedPrice = entry.Price;
+
+            if (suggestedPrice is null)
+            {
+                using var fileStream = new MemoryStream(fileBytes);
+                suggestedPrice = (await WorldData.ReadMetadataAsync(fileStream, Log.Logger))?.Price;
+            }
+
+            _communityCode = communityCode;
+            _communityEntry = entry;
+            _communityFileBytes = fileBytes;
+            _communityFileName = $"{communityCode}.buildplate";
+            _communityShopPrice = suggestedPrice;
+            _showCommunityImportModal = true;
+        }
+        finally
+        {
+            _isResolvingCommunityCode = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private void CancelCommunityImport()
+    {
+        if (_isCommunityImporting)
+        {
+            return;
+        }
+
+        CloseCommunityImportModal();
+    }
+
+    private void CloseCommunityImportModal()
+    {
+        _showCommunityImportModal = false;
+        _communityEntry = null;
+        _communityFileBytes = null;
+        _communityImportError = null;
+        _communityImportNotice = null;
+    }
+
+    private async Task ConfirmCommunityImportAsync()
+    {
+        if (_communityEntry is null || _communityFileBytes is null || _isCommunityImporting)
+        {
+            return;
+        }
+
+        _isCommunityImporting = true;
+        _communityImportError = null;
+        StateHasChanged();
+
+        // A client patch job swaps the working directory, which breaks the DB
+        // and object store access the import needs — so the import waits for
+        // it to finish (same guard as the import page).
+        if (ServerManager.PatchLocked)
+        {
+            _communityImportError = "A client patch job is running — import the community buildplate after it finishes.";
+            _isCommunityImporting = false;
+            return;
+        }
+
+        // Fresh passive statuses so the preview-generator check reflects
+        // reality instead of whenever the ServerManager last refreshed.
+        ServerManager.RefreshComponentStatuses(superviseComponents: false);
+
+        bool previewGeneratorOnline = PreviewGeneratorOnline;
+
+        // The object store is the only component the import itself needs. It is
+        // started TEMPORARILY when it is not running yet and stopped again when
+        // the import finishes — also when it fails — restoring the state from
+        // before the import (same scope the import page uses).
+        await using ImportComponentScope? importComponents = await ImportComponentScope.OpenAsync(
+            ServerManager.StartObjectStoreForImportAsync,
+            ServerManager.StopObjectStoreAfterImportAsync,
+            Log.Logger);
+
+        if (importComponents is null)
+        {
+            _communityImportError = "The Object Store was not running and could not be started for the import — check the Launcher logs and try again.";
+            _isCommunityImporting = false;
+            return;
+        }
+
+        if (importComponents.StartedByImport)
+        {
+            _communityImportNotice = "Temporarily starting the Object Store for the import — it is stopped again when the import finishes.";
+            StateHasChanged();
+        }
+
+        try
+        {
+            await using (importComponents)
+            {
+                await using var importer = await CreateImporterAsync(previewGeneratorOnline);
+
+                string templateId = Guid.NewGuid().ToString();
+
+                // The pipeline prefers the file's own metadata name (spec §2);
+                // the entry name is the fallback for files without one.
+                string name = _communityEntry.Name ?? _communityFileName;
+
+                using var fileStream = new MemoryStream(_communityFileBytes);
+                var result = await importer.ImportTemplateAsync(templateId, name, fileStream, shopPrice: _communityShopPrice);
+
+                if (!result.Stored)
+                {
+                    _communityImportError = "The import failed — the file is not a valid buildplate or the backend refused it. Check the Launcher logs for details.";
+                    return;
+                }
+
+                if (!result.PreviewGenerated)
+                {
+                    // No preview could be generated (the Buildplate Launcher
+                    // was not running). The import itself already succeeded —
+                    // queue the template so its world data is applied for
+                    // preview generation the next time the launcher is online.
+                    PendingPreviews.Enqueue(templateId);
+                }
+
+                Log.Information($"Successfully imported community buildplate {_communityCode} as template {templateId}");
+
+                CloseCommunityImportModal();
+                await LoadBuildplates();
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Failed to import the community buildplate '{_communityCode}': {ex}");
+            _communityImportError = $"Failed to import the community buildplate: {ex.Message}";
+        }
+        finally
+        {
+            // The scope's dispose already ran here (finally semantics of the
+            // `await using` above), so the state from before the import is
+            // restored on every path.
+            _communityImportNotice = null;
+            _isCommunityImporting = false;
+            StateHasChanged();
+        }
+    }
+
+    // Creates the importer by connecting to whatever is already running — it
+    // never starts anything. The event bus client (preview generation only) is
+    // created when the Buildplate Launcher is online; if that connection is
+    // refused anyway (the bus died in between), the import downgrades to "no
+    // preview" instead of failing — the preview then waits in the
+    // pending-preview queue like any other preview-less import.
+    private static async Task<Apace.BuildplateImporter.Importer> CreateImporterAsync(bool createEventBus)
+    {
+        try
+        {
+            return await Importer.CreateFromSettings(Settings.Instance, Log.Logger, createEventBus: createEventBus);
+        }
+        catch (Exception ex) when (createEventBus)
+        {
+            Log.Warning(ex, "Could not connect to the event bus — importing without a preview (it is applied once the Buildplate Launcher is online again)");
+            return await Importer.CreateFromSettings(Settings.Instance, Log.Logger, createEventBus: false);
+        }
+    }
+
     // Pure detection — NEVER a start. Refreshes the component statuses the
     // passive way (supervision off, so a page-triggered refresh can never
     // (re)start a dead panel-started component) and checks the process-list
@@ -888,6 +1325,12 @@
 
         // null = not on the in-game shop; a number = ruby price of the shop offer
         public int? ShopPrice { get; set; }
+
+        // Community metadata v2 (spec §2) — null on plain v1 plates.
+        public string? Description { get; set; }
+        public IReadOnlyList<string>? Tags { get; set; }
+        public string? Type { get; set; }
+        public BuildplateAuthor? Author { get; set; }
 
         public required string ServerDataObjectId { get; set; }
         public required string PreviewObjectId { get; set; }

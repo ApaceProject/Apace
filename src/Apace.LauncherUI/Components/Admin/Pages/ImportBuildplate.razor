@@ -4,6 +4,7 @@
 @using Serilog
 @using System.Buffers
 @using System.Text.Json
+@using Apace.Buildplate.Model
 @using Apace.BuildplateImporter
 @using Apace.DB
 @using Apace.EventBus.Client
@@ -119,6 +120,24 @@
                         </div>
                         <span class="file-status">Uploading: @(Math.Round(file.ProgressPercentage))%</span>
                     }
+
+                    @if (!file.HasError && !file.IsComplete && file.IsUploadedToTemp && !file.IsProcessing)
+                    {
+                        <div class="d-flex align-items-center gap-2 mt-1">
+                            <label class="small text-muted text-nowrap mb-0"
+                                   for="@($"shop-price-{file.File.Name}")">Shop price (rubies)</label>
+                            <input type="number" min="0" class="form-control form-control-sm" style="max-width: 110px;"
+                                   id="@($"shop-price-{file.File.Name}")" placeholder="Not in shop"
+                                   title="Ruby price that puts this buildplate on the in-game shop — 0 = free, empty keeps it off the shop"
+                                   @bind="file.ShopPrice" @bind:event="oninput" disabled="@isImporting" />
+                            @if (file.SuggestedPrice is not null)
+                            {
+                                <span class="small text-muted">
+                                    suggested: @(file.SuggestedPrice.Value == 0 ? "free" : file.SuggestedPrice.Value)
+                                </span>
+                            }
+                        </div>
+                    }
                 </div>
             }
         </div>
@@ -192,12 +211,18 @@
         public string TempFilePath { get; set; } = string.Empty;
         public long UploadedBytes { get; set; }
         public double ProgressPercentage => File.Size == 0 ? 0 : ((double)UploadedBytes / File.Size) * 100;
-        
+
+        // Metadata v2 (spec §2): the suggested ruby price the file's metadata
+        // carries (null when it carries none). ShopPrice is the editable field
+        // the import persists — it defaults to the suggestion.
+        public int? SuggestedPrice { get; set; }
+        public int? ShopPrice { get; set; }
+
         public bool IsUploadedToTemp { get; set; }
         public bool IsProcessing { get; set; }
         public bool IsComplete { get; set; }
         public bool PreviewGenerated { get; set; }
-        
+
         public bool HasError { get; set; }
         public string ErrorMessage { get; set; } = string.Empty;
         public CancellationTokenSource Cts { get; set; } = new();
@@ -207,12 +232,14 @@
             HasError = false;
             ErrorMessage = string.Empty;
             UploadedBytes = 0;
+            SuggestedPrice = null;
+            ShopPrice = null;
             IsUploadedToTemp = false;
             IsProcessing = false;
             IsComplete = false;
             PreviewGenerated = false;
             Cts = new CancellationTokenSource();
-            
+
             if (!string.IsNullOrEmpty(TempFilePath) && System.IO.File.Exists(TempFilePath))
             {
                 System.IO.File.Delete(TempFilePath);
@@ -297,7 +324,13 @@
             }
 
             ArrayPool<byte>.Shared.Return(buffer);
-            
+
+            // Read the file's suggested ruby price (metadata v2, spec §2) so
+            // the editable price field can default to it once the file is
+            // ready. A plain v1 file (or a .json) simply has no suggestion.
+            fileState.SuggestedPrice = await ReadSuggestedPriceAsync(fileState);
+            fileState.ShopPrice = fileState.SuggestedPrice;
+
             fileState.IsUploadedToTemp = true;
         }
         catch (OperationCanceledException)
@@ -313,6 +346,30 @@
         finally
         {
             await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    // Metadata v2 (spec §2): a .buildplate/.zip world-data file may carry a
+    // suggested ruby price. Read it tolerantly — a plain v1 file (no v2
+    // section, or one the parser does not understand) has no suggestion, and
+    // an unreadable price never fails the upload.
+    private static async Task<int?> ReadSuggestedPriceAsync(FileUploadState fileState)
+    {
+        if (!ImportFileFormats.IsWorldDataZip(fileState.File.Name) || string.IsNullOrEmpty(fileState.TempFilePath))
+        {
+            return null;
+        }
+
+        try
+        {
+            await using var fs = new FileStream(fileState.TempFilePath, FileMode.Open, FileAccess.Read);
+
+            return (await WorldData.ReadMetadataAsync(fs, Log.Logger))?.Price;
+        }
+        catch (Exception ex)
+        {
+            Log.Warning($"Could not read the suggested price from {fileState.File.Name}: {ex.Message}");
+            return null;
         }
     }
 
@@ -454,11 +511,11 @@
                             }
 
                             zipStream.Position = 0;
-                            result = await importer.ImportTemplateAsync(templateId, displayName, zipStream);
+                            result = await importer.ImportTemplateAsync(templateId, displayName, zipStream, shopPrice: fileState.ShopPrice);
                         }
                         else
                         {
-                            result = await importer.ImportTemplateAsync(templateId, displayName, memoryStream);
+                            result = await importer.ImportTemplateAsync(templateId, displayName, memoryStream, shopPrice: fileState.ShopPrice);
                         }
 
                         if (!result.Stored)

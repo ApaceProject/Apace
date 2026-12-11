@@ -12,6 +12,8 @@
 @using Apace.Buildplate.Model
 @using Apace.BuildplateImporter
 @using Apace.BuildplateRenderer
+@using Apace.DB
+@using Apace.DB.Models.Player
 @using Apace.LauncherUI.Data
 @using Apace.LauncherUI.Programs
 @using Apace.LauncherUI.Utils
@@ -30,6 +32,13 @@
         <div class="spinner-border text-light" role="status">
             <span class="visually-hidden">Loading 3D preview...</span>
         </div>
+    }
+    else if (_thumbnailDataUri is not null)
+    {
+        // 3D preview is off, but the plate carries the community thumbnail
+        // (the zip's preview.png entry, spec §2) — show that instead of the
+        // plain "Preview disabled" placeholder.
+        <img src="@_thumbnailDataUri" alt="Buildplate preview" class="w-100 h-100" style="object-fit: contain;" />
     }
     else if (_previewDisabled)
     {
@@ -95,6 +104,11 @@
     private bool _isPreviewFailed = false;
     private bool _previewDisabled = false;
     private string? _previewDataUri;
+
+    // The plate's embedded preview.png (spec §2) as a data URI — shown while
+    // the 3D preview is off. Null when the plate carries no thumbnail.
+    private string? _thumbnailDataUri;
+
     private bool _isModelImported = false;
     private bool _isCurrentlyLoadingTask = false;
     private IJSObjectReference? _jsModule;
@@ -191,7 +205,8 @@
         _isPreviewFailed = false;
         _isModelImported = false;
         _previewDataUri = null;
-        
+        _thumbnailDataUri = null;
+
         StateHasChanged();
 
         await LoadPreviewAsync(getFromCache: false);
@@ -203,8 +218,18 @@
         {
             _isPreviewLoading = false;
             _previewDisabled = true;
+
+            // 3D preview is off — the plate's embedded community thumbnail
+            // (preview.png, spec §2) still shows when the stored zip carries
+            // one; without it the plain "Preview disabled" placeholder stays.
+            await TryLoadThumbnailAsync();
+
             return;
         }
+
+        // 3D preview is on — a thumbnail from an earlier off-state (if any)
+        // no longer applies.
+        _thumbnailDataUri = null;
 
         // Passive detection only — NEVER a start: the object store backs the
         // preview meshes, but a page/component must not launch it on the
@@ -253,6 +278,66 @@ getFromCache);
         {
             _isPreviewLoading = false;
             await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    // Loads the plate's embedded community thumbnail (the preview.png entry
+    // of the stored world-data zip, spec §2) as a data URI — the same data
+    // the 3D preview mesh is generated from, served the same way (a data URI,
+    // no extra static-file pipeline). Passive: when the object store is not
+    // reachable there is simply no thumbnail and the placeholder stays.
+    private async Task TryLoadThumbnailAsync()
+    {
+        if (!IsObjectStoreOnline())
+        {
+            return;
+        }
+
+        try
+        {
+            await using var importer = await Importer.CreateFromSettings(Settings.Instance, Log.Logger, createEventBus: false);
+
+            string? serverDataObjectId;
+
+            if (IsTemplate)
+            {
+                var results = await new EarthDB.ObjectQuery(false)
+                    .GetBuildplate(BuildplateId)
+                    .ExecuteAsync(importer.EarthDB);
+
+                serverDataObjectId = results.GetBuildplate(BuildplateId)?.ServerDataObjectId;
+            }
+            else
+            {
+                var results = await new EarthDB.Query(false)
+                    .Get("buildplates", PlayerId!, typeof(Buildplates))
+                    .ExecuteAsync(importer.EarthDB);
+
+                serverDataObjectId = results.Get<Buildplates>("buildplates")?.GetBuildplate(BuildplateId)?.ServerDataObjectId;
+            }
+
+            if (string.IsNullOrEmpty(serverDataObjectId))
+            {
+                return;
+            }
+
+            byte[]? serverData = await importer.ObjectStoreClient.GetAsync(serverDataObjectId);
+
+            if (serverData is null)
+            {
+                return;
+            }
+
+            byte[]? previewImage = WorldData.ReadPreviewImage(new MemoryStream(serverData));
+
+            if (previewImage is { Length: > 0 } image)
+            {
+                _thumbnailDataUri = $"data:image/png;base64,{Convert.ToBase64String(image)}";
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Debug("Could not load the preview thumbnail for {Id}: {Msg}", BuildplateId, ex.Message);
         }
     }
 

@@ -339,7 +339,7 @@ else
                     }
                 }
 
-                @if (_showResourcePackDialog)
+                    @if (_showResourcePackDialog)
                 {
                     <div class="modal d-block" tabindex="-1" style="background: rgba(0,0,0,0.5);">
                         <div class="modal-dialog">
@@ -354,7 +354,7 @@ else
                                     <div class="form-check mb-2">
                                         <input class="form-check-input" type="checkbox" id="ownMinecraft" @bind="_ownsMinecraft" />
                                         <label class="form-check-label" for="ownMinecraft">
-                                            <strong>I confirm I own a licensed copy of Minecraft: Java Edition</strong> and accept Mojang's 
+                                            <strong>I confirm I own a licensed copy of Minecraft: Java Edition</strong> and accept Mojang's
                                             <a href="https://www.minecraft.net/en-us/eula" target="_blank">EULA</a>.
                                         </label>
                                     </div>
@@ -371,6 +371,16 @@ else
                         </div>
                     </div>
                 }
+
+                <div class="mb-3">
+                    <label class="form-label">Community Buildplate Index URL</label>
+                    <InputText @bind-Value="SettingsModel.CommunityIndexUrl" class="form-control" />
+                    <ValidationMessage For="@(() => SettingsModel.CommunityIndexUrl)" />
+                    <div class="form-text text-white">
+                        The catalog the Buildplates page's "Import by community code" field fetches
+                        (the approved community buildplates with their copyable XXX-XXX codes).
+                    </div>
+                </div>
             </div>
             }
 
@@ -538,6 +548,7 @@ else
         SettingsModel.PersonaCatalogSyncIntervalHours = source.PersonaCatalogSyncIntervalHours ?? Settings.Default.PersonaCatalogSyncIntervalHours ?? 24;
         SettingsModel.StaticDataPath = source.StaticDataPath;
         SettingsModel.LauncherBuildplatePreview = source.LauncherBuildplatePreview ?? false;
+        SettingsModel.CommunityIndexUrl = source.CommunityIndexUrl ?? Settings.Default.CommunityIndexUrl;
         SettingsModel.PlayableScale = source.PlayableScale ?? Settings.Default.PlayableScale;
         SettingsModel.SkinPackCacheBudgetMb = source.SkinPackCacheBudgetMb ?? Settings.Default.SkinPackCacheBudgetMb;
         SettingsModel.LogLines = source.LogLines ?? Settings.Default.LogLines;
@@ -575,6 +586,7 @@ else
         settings.PersonaCatalogSyncIntervalHours = SettingsModel.PersonaCatalogSyncIntervalHours;
         settings.StaticDataPath = SettingsModel.StaticDataPath;
         settings.LauncherBuildplatePreview = SettingsModel.LauncherBuildplatePreview;
+        settings.CommunityIndexUrl = string.IsNullOrWhiteSpace(SettingsModel.CommunityIndexUrl) ? Settings.Default.CommunityIndexUrl : SettingsModel.CommunityIndexUrl;
         settings.PlayableScale = SettingsModel.PlayableScale;
         settings.SkinPackCacheBudgetMb = SettingsModel.SkinPackCacheBudgetMb;
         settings.LogLines = SettingsModel.LogLines;
@@ -658,6 +670,8 @@ else
 
         public bool LauncherBuildplatePreview { get; set; }
 
+        public string? CommunityIndexUrl { get; set; }
+
         [Required, Range(1, 32, ErrorMessage = "PlayableScale must be between 1 and 32 blocks per meter.")]
         public int? PlayableScale { get; set; }
 
@@ -714,6 +728,12 @@ nameof(IPv4) });
                     // Only warn — don't block save. User can download after saving.
                     Log.Warning("Buildplate preview enabled but resource pack not installed. Use 'Download from Mojang' button.");
                 }
+            }
+
+            if (!string.IsNullOrWhiteSpace(CommunityIndexUrl) && !CommunityIndexUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            {
+                yield return new ValidationResult("The community buildplate index URL must be an absolute http(s) URL (or empty for the default).", new[] {
+nameof(CommunityIndexUrl) });
             }
         }
     }

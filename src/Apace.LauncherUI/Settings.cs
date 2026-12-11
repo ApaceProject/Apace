@@ -2,6 +2,7 @@
 using System.Net;
 using System.Text.Json;
 using Apace.Common.Utils;
+using Apace.LauncherUI.Services;
 
 namespace Apace.LauncherUI;
 
@@ -53,6 +54,7 @@ public sealed class Settings
         PatcherRejectNonOriginalApk = true,
         LogLines = 2500,
         AutostartComponents = false,
+        CommunityIndexUrl = CommunityBuildplateClient.DefaultIndexUrl,
     };
 
     public static Settings Instance { get; set; } = Default;
@@ -240,6 +242,14 @@ public sealed class Settings
     /// who knowingly patch a different build.
     /// </summary>
     public bool? PatcherRejectNonOriginalApk { get; set; }
+
+    /// <summary>
+    /// The community buildplate index the "Import by community code" field on
+    /// the Buildplates page fetches (spec §8) — the catalog of approved
+    /// community buildplates with their copyable XXX-XXX codes. Default
+    /// https://apaceproject.github.io/dev/community/index.json.
+    /// </summary>
+    public string? CommunityIndexUrl { get; set; }
 
     /// <summary>
     /// "Log lines displayed" (Server Options): how many of the latest log
@@ -493,6 +503,17 @@ public sealed class Settings
         {
             Log.Information($"AutostartComponents is not set, using default: '{Default.AutostartComponents}'");
             settings.AutostartComponents = Default.AutostartComponents;
+        }
+
+        if (string.IsNullOrWhiteSpace(settings.CommunityIndexUrl))
+        {
+            Log.Warning($"CommunityIndexUrl is invalid, using default: '{Default.CommunityIndexUrl}'");
+            settings.CommunityIndexUrl = Default.CommunityIndexUrl;
+        }
+        else if (!settings.CommunityIndexUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+        {
+            Log.Warning($"CommunityIndexUrl must be an absolute http(s) URL, using default: '{Default.CommunityIndexUrl}'");
+            settings.CommunityIndexUrl = Default.CommunityIndexUrl;
         }
 
         Log.Information("Loaded settings");

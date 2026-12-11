@@ -1,4 +1,6 @@
-﻿namespace Apace.DB.Models.Global;
+﻿using Apace.Buildplate.Model;
+
+namespace Apace.DB.Models.Global;
 
 public sealed record TemplateBuildplate(
     string Name,
@@ -17,5 +19,12 @@ public sealed record TemplateBuildplate(
     // sorting by id. Drives the panel's newest-first buildplate ordering so a
     // freshly imported template shows up immediately instead of landing
     // wherever its random GUID id sorts.
-    long? LastModified = null
+    long? LastModified = null,
+    // Community metadata v2 (spec §2) — the optional fields a .buildplate's
+    // metadata may carry. All of them are null on plain v1 plates and on rows
+    // stored before the fields existed.
+    string? Description = null,
+    IReadOnlyList<string>? Tags = null,
+    string? Type = null,
+    BuildplateAuthor? Author = null
 );

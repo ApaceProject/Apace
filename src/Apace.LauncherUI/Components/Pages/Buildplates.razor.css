@@ -7,3 +7,13 @@
 .hover-opacity-100:hover {
     opacity: 1 !important;
 }
+
+/* Community metadata v2: the free-text description is clamped to a couple of
+   lines so a long one cannot stretch the card — the full text is the title. */
+.buildplate-description {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-bottom: 0.5rem;
+}

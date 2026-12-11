@@ -53,7 +53,7 @@ public sealed class Importer : IAsyncDisposable
             _ => 33,
         };
 
-    public async Task<ImportResult> ImportTemplateAsync(string templateId, string name, Stream stream, bool requirePreview = false, int? sizeOverride = null, CancellationToken cancellationToken = default)
+    public async Task<ImportResult> ImportTemplateAsync(string templateId, string name, Stream stream, bool requirePreview = false, int? sizeOverride = null, int? shopPrice = null, CancellationToken cancellationToken = default)
     {
         var worldData = await WorldData.LoadFromZipAsync(stream, Logger, cancellationToken);
 
@@ -69,7 +69,12 @@ public sealed class Importer : IAsyncDisposable
             return new ImportResult(false, false);
         }
 
-        bool stored = await StoreTemplate(templateId, name, preview, worldData, sizeOverride ?? worldData.Size, cancellationToken);
+        // Metadata v2 (spec §2): the plate's own display name wins over the
+        // caller's fallback (the file name); the suggested price is NOT taken
+        // from here — the panel's price field is the authoritative one.
+        name = worldData.Metadata?.Name ?? name;
+
+        bool stored = await StoreTemplate(templateId, name, preview, worldData, sizeOverride ?? worldData.Size, shopPrice, cancellationToken);
 
         return new ImportResult(stored, preview.Length > 0);
     }
@@ -527,7 +532,7 @@ public sealed class Importer : IAsyncDisposable
         return preview is not null ? Encoding.ASCII.GetBytes(preview) : [];
     }
 
-    private async Task<bool> StoreTemplate(string templateId, string name, byte[] preview, WorldData worldData, int size, CancellationToken cancellationToken)
+    private async Task<bool> StoreTemplate(string templateId, string name, byte[] preview, WorldData worldData, int size, int? shopPrice, CancellationToken cancellationToken)
     {
         TemplateBuildplate? template;
         try
@@ -613,7 +618,20 @@ public sealed class Importer : IAsyncDisposable
                 return false;
             }
 
-            template = new TemplateBuildplate(name, size, worldData.Offset, ScaleFor(size), worldData.Night, serverDataObjectId, previewObjectId, LastModified: DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            template = new TemplateBuildplate(
+                name,
+                size,
+                worldData.Offset,
+                ScaleFor(size),
+                worldData.Night,
+                serverDataObjectId,
+                previewObjectId,
+                shopPrice,
+                LastModified: DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                Description: worldData.Metadata?.Description,
+                Tags: worldData.Metadata?.Tags,
+                Type: worldData.Metadata?.Type,
+                Author: worldData.Metadata?.Author);
 
             try
             {

@@ -27,6 +27,9 @@ public sealed class PanelPagesStartNothingTests
     //   Object Store it needs for its own duration and stops it again after
     //   (restore), see the temporary-start test below; never the preview-only
     //   components (event bus / Buildplate Launcher)
+    // - Buildplates.razor — the community import ("Import by community code")
+    //   is an import flow too and uses the same import-scoped temporary
+    //   Object Store start/stop pair as the import page (restore after)
     private static readonly string[] AllowedFiles =
     [
         "ServerStatus.razor",
@@ -34,6 +37,7 @@ public sealed class PanelPagesStartNothingTests
         "Program.cs",
         "ServerManager.cs",
         "ImportBuildplate.razor",
+        "Buildplates.razor",
     ];
 
     // Call patterns that launch or (re)start a component. Searched with the
@@ -155,18 +159,20 @@ public sealed class PanelPagesStartNothingTests
     // import). Acquiring the scope with `await using` is what guarantees the
     // restore runs in finally semantics; a bare call without the using would
     // leave the store running after a failed import.
-    [Fact]
-    public void ImportBuildplateTemporaryStartIsPairedWithTheStop()
+    [Theory]
+    [InlineData("ImportBuildplate.razor")] // the file-upload import page
+    [InlineData("Buildplates.razor")] // the community (import by code) import
+    public void ImportTemporaryStartIsPairedWithTheStop(string pageName)
     {
         string page = Directory
-            .EnumerateFiles(FindLauncherUiSourceDir(), "ImportBuildplate.razor", SearchOption.AllDirectories)
+            .EnumerateFiles(FindLauncherUiSourceDir(), pageName, SearchOption.AllDirectories)
             .Single();
 
         string[] lines = File.ReadAllLines(page);
         List<string> acquisitions = lines.Where(line => line.Contains("ImportComponentScope.OpenAsync(")).ToList();
 
         Assert.True(acquisitions.Count == 1,
-            $"ImportBuildplate must acquire exactly one import component scope (the object store), found {acquisitions.Count}.");
+            $"{pageName} must acquire exactly one import component scope (the object store), found {acquisitions.Count}.");
         Assert.True(acquisitions[0].Contains("await using"),
             $"The import scope must be acquired with `await using` so its restore (stop) runs on every path: {acquisitions[0].Trim()}");
         Assert.Contains(lines, line => line.Contains("await using (importComponents)"));

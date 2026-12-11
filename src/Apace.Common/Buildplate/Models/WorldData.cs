@@ -14,10 +14,19 @@ public sealed record WorldData(
     byte[] ServerData,
     int Size,
     int Offset,
-    bool Night
+    bool Night,
+    // Optional metadata v2 fields (spec §2) read from the same
+    // buildplate_metadata.json that carries the v1 size/offset/night — null
+    // when the file carries no v2 fields at all (a plain v1 plate).
+    BuildplateMetadataV2? Metadata = null
 )
 {
     public const string MetadataFileName = "buildplate_metadata.json";
+
+    // The community thumbnail (spec §2): a .buildplate zip may embed a
+    // preview.png at its root next to the metadata and the world files. This
+    // IS the community thumbnail — there is no other thumbnail file.
+    public const string PreviewImageFileName = "preview.png";
 
     public static async Task<WorldData?> LoadFromZipAsync(Stream stream, ILogger logger, CancellationToken cancellationToken = default)
     {
@@ -142,6 +151,66 @@ public sealed record WorldData(
         => name is "region/r.0.0.mca" or "region/r.0.-1.mca" or "region/r.-1.0.mca" or "region/r.-1.-1.mca"
             or "entities/r.0.0.mca" or "entities/r.0.-1.mca" or "entities/r.-1.0.mca" or "entities/r.-1.-1.mca";
 
+    // Light metadata-only read for callers that want the v2 fields (e.g. the
+    // suggested import price) WITHOUT running the full world-data validation:
+    // opens the zip, reads buildplate_metadata.json and parses it tolerantly
+    // (v1-only and malformed v2 metadata both parse to what they can). The
+    // world files are not touched.
+    public static async Task<BuildplateMetadataV2?> ReadMetadataAsync(Stream stream, ILogger logger, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            using var zip = new ZipArchive(stream, ZipArchiveMode.Read, true);
+
+            var entry = zip.GetEntry(MetadataFileName);
+
+            if (entry is null)
+            {
+                return null;
+            }
+
+            using var entryStream = entry.Open();
+            using var ms = new MemoryStream();
+            await entryStream.CopyToAsync(ms, cancellationToken);
+
+            return BuildplateMetadataV2.Parse(Encoding.UTF8.GetString(ms.ToArray()), logger);
+        }
+        catch (InvalidDataException ex)
+        {
+            logger.Error($"Could not read buildplate metadata from zip: {ex.Message}");
+            return null;
+        }
+    }
+
+    // The community thumbnail read (spec §2): the preview.png entry embedded
+    // at the zip root, or null when the plate carries none. Works on the
+    // stored server data too — the world-data loader carries preview.png over
+    // into the stored zip byte-identically.
+    public static byte[]? ReadPreviewImage(Stream stream)
+    {
+        try
+        {
+            using var zip = new ZipArchive(stream, ZipArchiveMode.Read, true);
+
+            var entry = zip.GetEntry(PreviewImageFileName);
+
+            if (entry is null)
+            {
+                return null;
+            }
+
+            using var entryStream = entry.Open();
+            using var ms = new MemoryStream();
+            entryStream.CopyTo(ms);
+
+            return ms.ToArray();
+        }
+        catch (InvalidDataException)
+        {
+            return null;
+        }
+    }
+
     public static WorldData? Load(byte[] serverData, string? buildplateMetadataString, ILogger logger)
     {
         int size;
@@ -205,7 +274,14 @@ public sealed record WorldData(
             return null;
         }
 
-        return new WorldData(serverData, size, offset, night);
+        // The v2 fields ride along in the same metadata file (spec §2) — read
+        // them next to the v1 values; a malformed v2 section never breaks the
+        // import (it parses to null instead).
+        BuildplateMetadataV2? metadata = buildplateMetadataString is not null
+            ? BuildplateMetadataV2.Parse(buildplateMetadataString, logger)
+            : null;
+
+        return new WorldData(serverData, size, offset, night, metadata);
     }
 
     public static void WriteMetadata(Stream stream, BuildplateMetadataV1 data, JsonSerializerOptions? options = null)
