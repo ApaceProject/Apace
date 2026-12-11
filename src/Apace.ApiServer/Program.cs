@@ -132,6 +132,9 @@ public static class Program
         [Option("recipe-durations", Default = false, Required = false, HelpText = "Use the crafting times and smelting heat of catalog/recipeDurations.json instead of the 5 seconds every recipe has in the catalog")]
         public bool RecipeDurations { get; set; }
 
+        [Option("workshop-boosts", Default = false, Required = false, HelpText = "Sell the crafting and smelting boosts in the shop, let chests and adventure chests drop them, and let an active one speed up crafting and smelting jobs")]
+        public bool WorkshopBoosts { get; set; }
+
         [Option("skinpack-cache-budget-mb", Default = 0, Required = false, HelpText = "Disk budget in MB for the live skin pack zips under <mojang-assets>/playfab/skinpacks; least recently used packs that can be fetched again are deleted above it (0 = unlimited)")]
         public long SkinPackCacheBudgetMb { get; set; }
     }
@@ -201,6 +204,7 @@ public static class Program
         HealthResetsEachSession = options.HealthResetsEachSession;
         AdventureCrystals.Enabled = options.CapAdventureCrystals;
         AdventureDeathLoss.Enabled = options.LoseItemsOnAdventureDeath;
+        WorkshopSpeed.Enabled = options.WorkshopBoosts;
         FriendsEnabled = options.FriendsEnabled;
         FriendsOwnPlateTitles = options.FriendsOwnPlateTitles;
         FriendsScreens = options.FriendsEnabled && options.FriendsScreens;
@@ -441,7 +445,7 @@ public static class Program
         Log.Information("Loading static data");
         try
         {
-            staticData = new SData(options.StaticDataPath, options.RecipeDurations);
+            staticData = new SData(options.StaticDataPath, options.RecipeDurations, options.WorkshopBoosts);
         }
         catch (StaticDataException staticDataException)
         {

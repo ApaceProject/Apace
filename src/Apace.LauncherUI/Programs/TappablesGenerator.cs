@@ -27,12 +27,19 @@ internal static class TappablesGenerator
     public static Process? Run(Settings settings, ILogger logger)
     {
         logger.Debug($"Running {DispName}");
-        return Process.Start(new ProcessStartInfo(Path.GetFullPath(Path.Combine(Program.ProgramsDir, ExeName)),
+        List<string> arguments =
         [
             $"--eventbus=localhost:{settings.EventBusPort}",
             $"--logger-url={Program.LoggerAddress}",
             $"--dir={Program.StaticDataDir}",
-        ])
+        ];
+
+        if (settings.WorkshopBoosts is true)
+        {
+            arguments.Add("--workshop-boosts");
+        }
+
+        return Process.Start(new ProcessStartInfo(Path.GetFullPath(Path.Combine(Program.ProgramsDir, ExeName)), arguments)
         {
             WorkingDirectory = Path.GetFullPath(Program.ProgramsDir),
             CreateNoWindow = false,

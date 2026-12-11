@@ -8,11 +8,11 @@ public sealed class TappablesConfig
 {
     public readonly ImmutableArray<TappableConfig> Tappables;
 
-    internal TappablesConfig(string dir)
+    internal TappablesConfig(string dir, bool workshopBoosts)
     {
         try
         {
-            Dictionary<string, Additions> additions = LoadAdditions(Path.Combine(dir, "workshop_boosts"));
+            Dictionary<string, Additions> additions = workshopBoosts ? LoadAdditions(Path.Combine(dir, "workshop_boosts")) : [];
             LinkedList<TappableConfig> tappables = [];
             foreach (string file in Directory.EnumerateFiles(dir))
             {

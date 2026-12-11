@@ -11,7 +11,7 @@ public sealed class AdventureLoot
     private readonly Dictionary<string, string> _errors = new(StringComparer.OrdinalIgnoreCase);
 
     // a broken loot file only takes out its own rarity
-    internal AdventureLoot(string dir)
+    internal AdventureLoot(string dir, IReadOnlySet<string> hiddenItemIds)
     {
         try
         {
@@ -31,7 +31,7 @@ public sealed class AdventureLoot
 
                 try
                 {
-                    _tables[rarity] = Table.Load(lootFile);
+                    _tables[rarity] = Table.Load(lootFile, hiddenItemIds);
                 }
                 catch (Exception exception)
                 {
@@ -65,7 +65,7 @@ public sealed class AdventureLoot
             _rolls = rolls;
         }
 
-        internal static Table Load(string file)
+        internal static Table Load(string file, IReadOnlySet<string> hiddenItemIds)
         {
             LootFile? lootFile;
             using (var stream = File.OpenRead(file))
@@ -78,7 +78,7 @@ public sealed class AdventureLoot
                 throw new InvalidDataException("No items");
             }
 
-            return FromItems(items);
+            return FromItems(items.Where(item => item.Id is null || !hiddenItemIds.Contains(item.Id)));
         }
 
         public static Table FromItems(IEnumerable<Item> items)

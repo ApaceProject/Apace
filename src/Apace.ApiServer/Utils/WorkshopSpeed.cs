@@ -14,6 +14,8 @@ public static class WorkshopSpeed
 
     public const long UntilJobEnds = long.MaxValue;
 
+    public static bool Enabled { get; set; }
+
     public static long EffectiveElapsed(long startTime, long time, SpeedWindow[]? windows)
     {
         if (windows is not { Length: > 0 } || time <= startTime)
@@ -82,7 +84,7 @@ public static class WorkshopSpeed
 
     public static SpeedWindow[] ForBoost(Catalog.ItemsCatalogR.Item item, long startTime, long endTime, CICIBIEType effectType)
     {
-        if (item.BoostInfo is null || endTime <= startTime)
+        if (!Enabled || item.BoostInfo is null || endTime <= startTime)
         {
             return [];
         }

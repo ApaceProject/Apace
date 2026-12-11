@@ -20,6 +20,9 @@ internal static class Program
 
         [Option("logger-url", Default = null, Required = false, HelpText = "Url to send logs to")]
         public string? LoggerUrl { get; set; }
+
+        [Option("workshop-boosts", Default = false, Required = false, HelpText = "Let chests drop the crafting and smelting boosts")]
+        public bool WorkshopBoosts { get; set; }
     }
 #pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider declaring as nullable.
 
@@ -81,7 +84,7 @@ internal static class Program
         StaticData.StaticData staticData;
         try
         {
-            staticData = new StaticData.StaticData(options.StaticDataPath);
+            staticData = new StaticData.StaticData(options.StaticDataPath, workshopBoosts: options.WorkshopBoosts);
         }
         catch (StaticDataException staticDataException)
         {

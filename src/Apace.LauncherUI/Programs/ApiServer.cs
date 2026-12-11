@@ -100,6 +100,11 @@ internal static class ApiServer
             arguments.Add("--recipe-durations");
         }
 
+        if (settings.WorkshopBoosts is true)
+        {
+            arguments.Add("--workshop-boosts");
+        }
+
         // The assets dir is always passed so the CDN controllers can serve the
         // persona binaries, thumbnails and skin packs from the data volume.
         // Startup never depends on these assets — their download sources are

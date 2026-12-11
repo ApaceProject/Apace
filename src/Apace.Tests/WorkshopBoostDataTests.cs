@@ -47,7 +47,7 @@ public sealed class WorkshopBoostDataTests : IDisposable
         }
     }
 
-    private SData Load(bool boostFiles = true)
+    private SData Load(bool boostFiles = true, bool workshopBoosts = true)
     {
         TempStaticData data = new();
         _data.Add(data);
@@ -73,11 +73,42 @@ public sealed class WorkshopBoostDataTests : IDisposable
             Copy(data, Repo("staticdata-extras", "tappables", "workshop_boosts"), "tappables/workshop_boosts");
         }
 
-        return data.Load();
+        return data.Load(workshopBoosts: workshopBoosts);
     }
 
     private static Playfab.Tab BoostsTab(SData staticData)
         => staticData.Playfab.ShopTabs.Single(tab => tab.TabId == "boosts");
+
+    [Fact]
+    public void TheHiddenItemsAreTheCatalogsCraftingAndSmeltingBoosts()
+    {
+        string[] boosts = [.. Load().Catalog.ItemsCatalog.Items
+            .Where(item => item.BoostInfo is not null && item.BoostInfo.Effects.Any(effect => effect.Type is Catalog.ItemsCatalogR.Item.BoostInfoR.Effect.TypeE.CRAFTING or Catalog.ItemsCatalogR.Item.BoostInfoR.Effect.TypeE.SMELTING))
+            .Select(item => item.Id)];
+
+        Assert.Equal(WorkshopBoosts.ItemIds.Order(), boosts.Order());
+    }
+
+    [Fact]
+    public void WithTheOptionOffTheShopAndTheChestsAreTheBaseOnes()
+    {
+        SData staticData = Load(workshopBoosts: false);
+        SData baseData = Load(boostFiles: false);
+
+        Assert.DoesNotContain(staticData.Playfab.Items.Values, item => item.Data is Playfab.Item.InventoryItemData data && Boosts.ContainsKey(data.Id.ToString()));
+        Assert.Equal(baseData.Playfab.Items.Keys.Order(), staticData.Playfab.Items.Keys.Order());
+        Assert.Equal(JsonSerializer.Serialize(baseData.Playfab.ShopTabs), JsonSerializer.Serialize(staticData.Playfab.ShopTabs));
+        Playfab.Item.QueryManifestData manifest = staticData.Playfab.Items.Values.Select(item => item.Data).OfType<Playfab.Item.QueryManifestData>().Single();
+        Assert.Equal(JsonSerializer.Serialize(baseData.Playfab.ShopTabs), JsonSerializer.Serialize(manifest.Tabs));
+
+        Assert.Equal(JsonSerializer.Serialize(baseData.TappablesConfig.Tappables), JsonSerializer.Serialize(staticData.TappablesConfig.Tappables));
+
+        Assert.Empty(staticData.AdventureLoot.Errors);
+        foreach (string rarity in new[] { "common", "uncommon", "rare", "epic" })
+        {
+            Assert.DoesNotContain(staticData.AdventureLoot.GetTable(rarity)!.Items, item => Boosts.ContainsKey(item.Id));
+        }
+    }
 
     [Fact]
     public void TheCatalogKeepsTheOriginalSpeedsAndDurations()

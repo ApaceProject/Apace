@@ -197,6 +197,16 @@ else
                     </div>
                     <div class="col-12 mt-3">
                         <div class="form-check form-switch">
+                            <InputCheckbox @bind-Value="SettingsModel.WorkshopBoosts" class="form-check-input"
+                                           id="workshopBoosts" />
+                            <label class="form-check-label" for="workshopBoosts">Crafting and smelting boosts</label>
+                            <div class="form-text text-white">
+                                Sells the crafting and smelting boosts in the boosts tab of the shop and lets chests and adventure chests drop them. An active boost speeds up crafting and smelting jobs. The game app only lists these boosts in its boost menu when it is patched for it. Takes effect after the Api server and the tappable generator restart.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 mt-3">
+                        <div class="form-check form-switch">
                             <InputCheckbox @bind-Value="SettingsModel.OnlyAllowLocalLogin" class="form-check-input"
                                            id="onlyAllowLocalLogin" />
                             <label class="form-check-label" for="onlyAllowLocalLogin">Only Allow Local Login</label>
@@ -602,6 +612,7 @@ else
         SettingsModel.TutorialEnabled = source.TutorialEnabled is not false;
         SettingsModel.TutorialForEveryone = source.TutorialForEveryone ?? false;
         SettingsModel.RecipeDurations = source.RecipeDurations ?? false;
+        SettingsModel.WorkshopBoosts = source.WorkshopBoosts ?? false;
     }
 
     private void HandleSave()
@@ -644,6 +655,7 @@ else
         settings.TutorialEnabled = SettingsModel.TutorialEnabled;
         settings.TutorialForEveryone = SettingsModel.TutorialForEveryone;
         settings.RecipeDurations = SettingsModel.RecipeDurations;
+        settings.WorkshopBoosts = SettingsModel.WorkshopBoosts;
 
         settings.Save(Settings.DefaultPath);
         Log.Information("Settings Saved Successfully!");
@@ -736,6 +748,8 @@ else
         public bool HealthResetsEachSession { get; set; }
 
         public bool RecipeDurations { get; set; }
+
+        public bool WorkshopBoosts { get; set; }
 
         public bool CapAdventureCrystals { get; set; }
 

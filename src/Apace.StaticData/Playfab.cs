@@ -13,11 +13,11 @@ public sealed class Playfab
 
     public readonly ImmutableArray<string> ShopNotSearchQueryTags;
 
-    internal Playfab(string dir)
+    internal Playfab(string dir, bool workshopBoosts)
     {
         try
         {
-            Dictionary<string, TabLayouts> boostLayouts = ReadBoosts<TabLayouts>(dir, "shop_tabs").ToDictionary(layouts => layouts.TabId);
+            Dictionary<string, TabLayouts> boostLayouts = ReadBoosts<TabLayouts>(dir, "shop_tabs", workshopBoosts).ToDictionary(layouts => layouts.TabId);
             var shopTabs = ImmutableArray.CreateBuilder<Tab>(2);
             foreach (string file in Directory.EnumerateFiles(Path.Combine(dir, "shop_tabs"))
                 .OrderBy(file => Path.GetFileName(file)))
@@ -70,7 +70,7 @@ public sealed class Playfab
                 }
             }
 
-            foreach (Item item in ReadBoosts<Item>(dir, "items"))
+            foreach (Item item in ReadBoosts<Item>(dir, "items", workshopBoosts))
             {
                 items.AddLast(item);
             }
@@ -116,10 +116,10 @@ public sealed class Playfab
         }
     }
 
-    private static IEnumerable<T> ReadBoosts<T>(string dir, string name)
+    private static IEnumerable<T> ReadBoosts<T>(string dir, string name, bool workshopBoosts)
     {
         string boostsDir = Path.Combine(dir, "workshop_boosts", name);
-        if (!Directory.Exists(boostsDir))
+        if (!workshopBoosts || !Directory.Exists(boostsDir))
         {
             yield break;
         }

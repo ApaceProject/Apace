@@ -8,6 +8,7 @@ using BoostEffectType = Apace.StaticData.Catalog.ItemsCatalogR.Item.BoostInfoR.E
 
 namespace Apace.Tests;
 
+[Collection(WorkshopBoostCollection.Name)]
 public sealed class WorkshopBoostTests : IDisposable
 {
     private const long Start = 1_800_000_000_000;
@@ -17,8 +18,16 @@ public sealed class WorkshopBoostTests : IDisposable
 
     private readonly TempStaticData _data = new();
 
+    public WorkshopBoostTests()
+    {
+        WorkshopSpeed.Enabled = true;
+    }
+
     public void Dispose()
-        => _data.Dispose();
+    {
+        WorkshopSpeed.Enabled = false;
+        _data.Dispose();
+    }
 
     private Catalog Load()
     {
@@ -109,6 +118,20 @@ public sealed class WorkshopBoostTests : IDisposable
         Assert.NotNull(job);
         Assert.Null(job.SpeedWindows);
         Assert.Equal(Start + 80_000, CraftingCalculator.CalculateState(Start, job, Load()).TotalCompletionTime);
+    }
+
+    [Fact]
+    public void ABoostSpeedsUpNothingWhenTheOptionIsOff()
+    {
+        WorkshopSpeed.Enabled = false;
+        Catalog catalog = Load();
+        var boosts = new Boosts();
+        boosts.ActiveBoosts[0] = new Boosts.ActiveBoost("instance", CraftingBoost3, Start - 3_560_000, 3_600_000);
+        CraftingSlots slots = CraftingSlotsWith(CraftingJob());
+
+        Assert.Empty(WorkshopSpeed.ForActiveBoosts(boosts, Start, catalog.ItemsCatalog, BoostEffectType.CRAFTING));
+        Assert.False(WorkshopSpeed.AddToRunningJobs(slots, WorkshopSpeed.ForBoost(catalog.ItemsCatalog.GetItem(CraftingBoost1)!, Start, WorkshopSpeed.UntilJobEnds, BoostEffectType.CRAFTING), Start, catalog));
+        Assert.Null(slots.Slots[0].ActiveJob!.SpeedWindows);
     }
 
     [Fact]
