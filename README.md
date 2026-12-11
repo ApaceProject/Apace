@@ -27,25 +27,26 @@ The easiest and fastest way to play Minecraft Earth™ again — a Minecraft Ear
 
 | Feature        | Status             | Notes                                                                                     |
 |----------------|--------------------|-------------------------------------------------------------------------------------------|
-| Map            | :white_check_mark: |                                                                                           |
+| Map            | :white_check_mark: | Tiles render in parallel and are cached on disk; backs off when MapTiler rate-limits |
 | Profile       | :white_check_mark: | Activity log, settings, player statistics — play time, crafted, smelted, blocks placed, tools broken, mobs killed, deaths, adventures |
 | Dressing Room  | :white_check_mark: | Pack-gated marketplace pieces, skin packs, custom cosmetics — [docs/marketplace-management.md](docs/marketplace-management.md) |
 | Journal       | :white_check_mark: | Challenge, adventure and death entries in the activity log (`dev`) |
 | Activity Log   | :white_check_mark: |                                                                                           |
 | Inventory      | :white_check_mark: |                                                                                           |
-| Crafting       | :white_check_mark: |                                                                                           |
-| Smelting       | :white_check_mark: |                                                                                           |
+| Crafting       | :white_check_mark: | Optional crafting times per recipe (`--recipe-durations`); finishing a job early costs rubies by the time left |
+| Smelting       | :white_check_mark: | Optional smelting heat per recipe (`--recipe-durations`) |
 | Boosts         | :white_check_mark: |                                                                                           |
 | Boost Minis    | :white_check_mark: | NFC minifig activation with Mattel tag decoding                                           |
 | Tappables      | :white_check_mark: |                                                                                           |
+| Mobs           | :white_check_mark: | Earth mobs including the muddy pig and mud, moobloom, moolip, jolly llama and bone spider |
 | Buildplates   | :white_check_mark: | Life-size by default; `.buildplate` import from the [Apace Creator Mod](https://github.com/ApaceProject/Apace-Creator-Mod) (`dev`) |
-| Multiplayer    | :white_check_mark: | Shared buildplates via QR join codes; remote players render as AR nametags                 |
+| Multiplayer    | :white_check_mark: | Shared buildplates via QR join codes; remote players render as AR nametags; arm swings and critical hits are shown; quick rejoin after leaving |
 | Friends        | :white_check_mark: | Friend codes, requests and search; live shared buildplate sessions with friends (`dev`) |
 | Store         | :white_check_mark: | Tab titles do not load; panel-imported buildplates purchasable with a settable price (`dev`) |
 | iOS Sign-in    | :white_check_mark: | XAL sisu flow served; confirmed working on patched installs                                |
-| Challenges     | :construction:     | Season 17 progress, challenge events and daily challenges with progress, claims and rewards; encounter-based objectives not yet |
+| Challenges     | :construction:     | Season 17 progress, challenge events and daily challenges with progress, claims and rewards; rare and epic mobs, bone spiders and flint and steel on creepers count; encounter-based objectives not yet |
 | Seasons        | :construction:     | Stub season endpoints (single tier, no rewards); active challenge selection persists      |
-| Adventures     | :construction:     | Adventure worlds, chests, loot, map adventures and experience; persistent encounter state and AR shared anchors not emulated |
+| Adventures     | :construction:     | Adventure worlds, chests, loot, map adventures and experience; play map adventures together with shared chest loot; optional item loss on death (`--lose-items-on-adventure-death`); persistent encounter state not emulated, AR shared anchors only relayed with `FOUNTAIN_RELAY_SHARE_ANCHOR` |
 | Daily Rewards | :white_check_mark: | Per-day login rewards with streak tracking and sign-in day challenges (`dev`) |
 | Tokens         | :white_check_mark: | Token claim/redeem system                                                                 |
 | Tutorial       | :white_check_mark: | New accounts get the client's tutorial (on by default); the tutorial world is a reconstruction |
@@ -66,6 +67,14 @@ Landed on the [`dev`](https://github.com/ApaceProject/Apace/tree/dev) branch, no
 * **Buildplate import** — `.buildplate` files from the [Apace Creator Mod](https://github.com/ApaceProject/Apace-Creator-Mod) import via **Admin → Import Buildplate**: fully passive (starts nothing, applies on server start), stores only the clean plate, and imported buildplates are visible in the panel and can be sold at a settable price.
 * **Life-size buildplates** — buildplates play at life size by default; a player's login routes to the new instance they were given.
 * **Patcher fixes** — AR session exit on Android, 60&nbsp;FPS on the map with Battery Saver off, sunset popup skipped, five crystal slots.
+* **Tutorial** — new accounts get the client's tutorial with the tutorial adventure, starter kit, crystal and challenges steps; the panel can give it again from a chosen step.
+* **Adventures together** — tapping a map adventure another player is in joins the running instance; chest loot is shared, visited adventures show as explored, and losing items on death is an option (`--lose-items-on-adventure-death`, off by default). Adventures appear less often on the map.
+* **Earth mobs** — the remaining Earth mobs are shown, the muddy pig looks for mud and rolls in it, the jolly llama eats ferns and prances, and the bone spider spits bone shards.
+* **Mining and sounds** — block cracks show while mining and stay until the block breaks; more block and mob sounds.
+* **Workshop** — optional crafting times and smelting heat per recipe (`--recipe-durations`); long jobs cost fewer rubies per minute to finish early.
+* **Stability** — components are supervised without the status page open, large responses are streamed, inventory responses are built once per catalog state, and map tiles render in parallel with a disk cache.
+* **Play mode** — pickups in Play mode stay out of the real inventory.
+* **Bridge and Fabric jars** — rebuilt from ApaceProject dev.
 * **Adventure chests mod** — the server-side adventure chests Fabric mod is bundled at 0.9.2.
 
 See the [dev site preview](https://apaceproject.github.io/dev/) for the live feature status of this branch.
