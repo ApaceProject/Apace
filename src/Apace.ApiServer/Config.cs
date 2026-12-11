@@ -24,7 +24,7 @@ public sealed record class Config(Config.LoginR Login, Config.XboxLiveR XboxLive
     (
         new LoginR(
             SoapHeaderValidityMinutes: 1,
-            UserTokenValidityMinutes: 7 * 24 * 60,
+            UserTokenValidityMinutes: 30 * 24 * 60,
             DeviceTokenValidityMinutes: 1,
             XboxTokenValidityMinutes: 7 * 24 * 60,
             UserTokenSecret: GenerateSecret(),

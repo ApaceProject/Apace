@@ -382,6 +382,12 @@ public static class Program
         }
 
         Log.Information("Loaded configuration");
+        if (config.Login.UserTokenValidityMinutes <= config.Login.XboxTokenValidityMinutes)
+        {
+            Log.Warning($"Login.UserTokenValidityMinutes ({config.Login.UserTokenValidityMinutes}) is not longer than Login.XboxTokenValidityMinutes ({config.Login.XboxTokenValidityMinutes}): " +
+                        "clients only renew the user token when their Xbox ticket expires, so players have to enter their password again each time it does");
+        }
+
         Log.Information(secretsReused
             ? $"Login secrets reused from {Path.GetFullPath(dataConfigPath)} — future redeploys keep all client sessions valid"
             : "Login secrets generated fresh — clients holding tickets from before this boot must sign in once through the login page");
