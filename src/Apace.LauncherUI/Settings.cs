@@ -37,7 +37,7 @@ public sealed class Settings
         GeneratePreviewOnImport = true,
         SkipFileChecks = false,
         StaticDataPath = "../staticdata",
-        LauncherBuildplatePreview = false,
+        LauncherBuildplatePreview = true,
         PlayableScale = 1,
         AdventureBlocksPerMeter = 1.0,
         SkinPackCacheBudgetMb = 0,

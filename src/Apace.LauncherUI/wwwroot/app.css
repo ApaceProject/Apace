@@ -354,6 +354,32 @@ img.bi, img.nav-icon {
     mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgZmlsbD0iY3VycmVudENvbG9yIiBjbGFzcz0iYmkgYmktZXllIiB2aWV3Qm94PSIwIDAgMTYgMTYiPgogIDxwYXRoIGQ9Ik0xNiA4cy0zLTUuNS04LTUuNVMwIDggMCA4czMgNS41IDggNS41UzE2IDggMTYgOE0xLjE3MyA4YTEzIDEzIDAgMCAxIDEuNjYtMi4wNDNDNC4xMiA0LjY2OCA1Ljg4IDMuNSA4IDMuNXMzLjg3OSAxLjE2OCA1LjE2OCAyLjQ1N0ExMyAxMyAwIDAgMSAxNC44MjggOHEtLjA4Ni4xMy0uMTk1LjI4OGMtLjMzNS40OC0uODMgMS4xMi0xLjQ2NSAxLjc1NUMxMS44NzkgMTEuMzMyIDEwLjExOSAxMi41IDggMTIuNXMtMy44NzktMS4xNjgtNS4xNjgtMi40NTdBMTMgMTMgMCAwIDEgMS4xNzIgOHoiLz4KICA8cGF0aCBkPSJNOCA1LjVhMi41IDIuNSAwIDEgMCAwIDUgMi41IDIuNSAwIDAgMCAwLTVNNC41IDhhMy41IDMuNSAwIDEgMSA3IDAgMy41IDMuNSAwIDAgMS03IDAiLz4KPC9zdmc+");
 }
 
+/* The six icons the panel uses that had no mask above — without a mask the
+   .bi chassis paints a solid currentColor square. Same source as every other
+   icon here: bootstrap-icons 1.11.3. */
+.bi-arrow-repeat {
+    mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgZmlsbD0iY3VycmVudENvbG9yIiBjbGFzcz0iYmkgYmktYXJyb3ctcmVwZWF0IiB2aWV3Qm94PSIwIDAgMTYgMTYiPgogIDxwYXRoIGQ9Ik0xMS41MzQgN2gzLjkzMmEuMjUuMjUgMCAwIDEgLjE5Mi40MWwtMS45NjYgMi4zNmEuMjUuMjUgMCAwIDEtLjM4NCAwbC0xLjk2Ni0yLjM2YS4yNS4yNSAwIDAgMSAuMTkyLS40MW0tMTEgMmgzLjkzMmEuMjUuMjUgMCAwIDAgLjE5Mi0uNDFMMi42OTIgNi4yM2EuMjUuMjUgMCAwIDAtLjM4NCAwTC4zNDIgOC41OUEuMjUuMjUgMCAwIDAgLjUzNCA5Ii8+CiAgPHBhdGggZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNOCAzYy0xLjU1MiAwLTIuOTQuNzA3LTMuODU3IDEuODE4YS41LjUgMCAxIDEtLjc3MS0uNjM2QTYuMDAyIDYuMDAyIDAgMCAxIDEzLjkxNyA3SDEyLjlBNSA1IDAgMCAwIDggM00zLjEgOWE1LjAwMiA1LjAwMiAwIDAgMCA4Ljc1NyAyLjE4Mi41LjUgMCAxIDEgLjc3MS42MzZBNi4wMDIgNi4wMDIgMCAwIDEgMi4wODMgOXoiLz4KPC9zdmc+");
+}
+
+.bi-cloud-download {
+    mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgZmlsbD0iY3VycmVudENvbG9yIiBjbGFzcz0iYmkgYmktY2xvdWQtZG93bmxvYWQiIHZpZXdCb3g9IjAgMCAxNiAxNiI+CiAgPHBhdGggZD0iTTQuNDA2IDEuMzQyQTUuNTMgNS41MyAwIDAgMSA4IDBjMi42OSAwIDQuOTIzIDIgNS4xNjYgNC41NzlDMTQuNzU4IDQuODA0IDE2IDYuMTM3IDE2IDcuNzczIDE2IDkuNTY5IDE0LjUwMiAxMSAxMi42ODcgMTFIMTBhLjUuNSAwIDAgMSAwLTFoMi42ODhDMTMuOTc5IDEwIDE1IDguOTg4IDE1IDcuNzczYzAtMS4yMTYtMS4wMi0yLjIyOC0yLjMxMy0yLjIyOGgtLjV2LS41QzEyLjE4OCAyLjgyNSAxMC4zMjggMSA4IDFhNC41MyA0LjUzIDAgMCAwLTIuOTQxIDEuMWMtLjc1Ny42NTItMS4xNTMgMS40MzgtMS4xNTMgMi4wNTV2LjQ0OGwtLjQ0NS4wNDlDMi4wNjQgNC44MDUgMSA1Ljk1MiAxIDcuMzE4IDEgOC43ODUgMi4yMyAxMCAzLjc4MSAxMEg2YS41LjUgMCAwIDEgMCAxSDMuNzgxQzEuNzA4IDExIDAgOS4zNjYgMCA3LjMxOGMwLTEuNzYzIDEuMjY2LTMuMjIzIDIuOTQyLTMuNTkzLjE0My0uODYzLjY5OC0xLjcyMyAxLjQ2NC0yLjM4MyIvPgogIDxwYXRoIGQ9Ik03LjY0NiAxNS44NTRhLjUuNSAwIDAgMCAuNzA4IDBsMy0zYS41LjUgMCAwIDAtLjcwOC0uNzA4TDguNSAxNC4yOTNWNS41YS41LjUgMCAwIDAtMSAwdjguNzkzbC0yLjE0Ni0yLjE0N2EuNS41IDAgMCAwLS43MDguNzA4eiIvPgo8L3N2Zz4=");
+}
+
+.bi-collection {
+    mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgZmlsbD0iY3VycmVudENvbG9yIiBjbGFzcz0iYmkgYmktY29sbGVjdGlvbiIgdmlld0JveD0iMCAwIDE2IDE2Ij4KICA8cGF0aCBkPSJNMi41IDMuNWEuNS41IDAgMCAxIDAtMWgxMWEuNS41IDAgMCAxIDAgMXptMi0yYS41LjUgMCAwIDEgMC0xaDdhLjUuNSAwIDAgMSAwIDF6TTAgMTNhMS41IDEuNSAwIDAgMCAxLjUgMS41aDEzQTEuNSAxLjUgMCAwIDAgMTYgMTNWNmExLjUgMS41IDAgMCAwLTEuNS0xLjVoLTEzQTEuNSAxLjUgMCAwIDAgMCA2em0xLjUuNUEuNS41IDAgMCAxIDEgMTNWNmEuNS41IDAgMCAxIC41LS41aDEzYS41LjUgMCAwIDEgLjUuNXY3YS41LjUgMCAwIDEtLjUuNXoiLz4KPC9zdmc+");
+}
+
+.bi-download {
+    mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgZmlsbD0iY3VycmVudENvbG9yIiBjbGFzcz0iYmkgYmktZG93bmxvYWQiIHZpZXdCb3g9IjAgMCAxNiAxNiI+CiAgPHBhdGggZD0iTS41IDkuOWEuNS41IDAgMCAxIC41LjV2Mi41YTEgMSAwIDAgMCAxIDFoMTJhMSAxIDAgMCAwIDEtMXYtMi41YS41LjUgMCAwIDEgMSAwdjIuNWEyIDIgMCAwIDEtMiAySDJhMiAyIDAgMCAxLTItMnYtMi41YS41LjUgMCAwIDEgLjUtLjUiLz4KICA8cGF0aCBkPSJNNy42NDYgMTEuODU0YS41LjUgMCAwIDAgLjcwOCAwbDMtM2EuNS41IDAgMCAwLS43MDgtLjcwOEw4LjUgMTAuMjkzVjEuNWEuNS41IDAgMCAwLTEgMHY4Ljc5M0w1LjM1NCA4LjE0NmEuNS41IDAgMSAwLS43MDguNzA4eiIvPgo8L3N2Zz4=");
+}
+
+.bi-image {
+    mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgZmlsbD0iY3VycmVudENvbG9yIiBjbGFzcz0iYmkgYmktaW1hZ2UiIHZpZXdCb3g9IjAgMCAxNiAxNiI+CiAgPHBhdGggZD0iTTYuMDAyIDUuNWExLjUgMS41IDAgMSAxLTMgMCAxLjUgMS41IDAgMCAxIDMgMCIvPgogIDxwYXRoIGQ9Ik0yLjAwMiAxYTIgMiAwIDAgMC0yIDJ2MTBhMiAyIDAgMCAwIDIgMmgxMmEyIDIgMCAwIDAgMi0yVjNhMiAyIDAgMCAwLTItMnptMTIgMWExIDEgMCAwIDEgMSAxdjYuNWwtMy43NzctMS45NDdhLjUuNSAwIDAgMC0uNTc3LjA5M2wtMy43MSAzLjcxLTIuNjYtMS43NzJhLjUuNSAwIDAgMC0uNjMuMDYyTDEuMDAyIDEyVjNhMSAxIDAgMCAxIDEtMXoiLz4KPC9zdmc+");
+}
+
+.bi-info-circle {
+    mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgZmlsbD0iY3VycmVudENvbG9yIiBjbGFzcz0iYmkgYmktaW5mby1jaXJjbGUiIHZpZXdCb3g9IjAgMCAxNiAxNiI+CiAgPHBhdGggZD0iTTggMTVBNyA3IDAgMSAxIDggMWE3IDcgMCAwIDEgMCAxNG0wIDFBOCA4IDAgMSAwIDggMGE4IDggMCAwIDAgMCAxNiIvPgogIDxwYXRoIGQ9Im04LjkzIDYuNTg4LTIuMjkuMjg3LS4wODIuMzguNDUuMDgzYy4yOTQuMDcuMzUyLjE3Ni4yODguNDY5bC0uNzM4IDMuNDY4Yy0uMTk0Ljg5Ny4xMDUgMS4zMTkuODA4IDEuMzE5LjU0NSAwIDEuMTc4LS4yNTIgMS40NjUtLjU5OGwuMDg4LS40MTZjLS4yLjE3Ni0uNDkyLjI0Ni0uNjg2LjI0Ni0uMjc1IDAtLjM3NS0uMTkzLS4zMDQtLjUzM3pNOSA0LjVhMSAxIDAgMSAxLTIgMCAxIDEgMCAwIDEgMiAwIi8+Cjwvc3ZnPg==");
+}
 
 /* ============================================================
    Apace UI - Layout
@@ -862,6 +888,27 @@ code {
 .btn-warning:active {
     background: #8F6400 !important;
     border-image-source: url('ApaceUI/UI/button-yellow-pressed.png');
+}
+
+/* Ghost — the site's quiet variant: transparent fill, the same stone edges.
+   Secondary actions that must read differently from the solid buttons
+   (the Gallery door on the Buildplates page). */
+.btn-ghost {
+    background: transparent !important;
+    color: #b9bcc2 !important;
+    border-image-source: url('ApaceUI/UI/button-default-default.png');
+}
+
+.btn-ghost:hover {
+    background: #2E2F31 !important;
+    color: #fff !important;
+    border-image-source: url('ApaceUI/UI/button-default-hover.png');
+}
+
+.btn-ghost:active {
+    background: #26272A !important;
+    border-image-source: url('ApaceUI/UI/checkbox-disabled.png');
+    margin-top: 4px;
 }
 
 .btn-link {
@@ -1629,10 +1676,68 @@ fieldset:disabled {
     margin-top: 4px;
 }
 
+/* The doors on the hero are one family: every button the same width so the
+   row reads as a set, and the logo sits LEVEL with the label — the flex
+   chassis centers them, the logo may never be squeezed. */
+.community-row .btn-pxl {
+    flex: 1 1 0;
+    justify-content: center;
+    min-width: 130px;
+    max-width: 210px;
+}
+
+.community-row .btn-pxl svg,
 .community-row .btn-pxl img {
-    width: 16px;
-    height: 16px;
+    width: 20px;
+    height: 20px;
+    flex: none;
+}
+
+.community-row .btn-pxl img {
     image-rendering: pixelated;
+}
+
+/* The buildplate card's quiet placeholder states — "No preview" with its
+   one-tap enable, and "Preview unavailable" with its one-line hint.
+   Everything centered, on purpose: the old wall of text sat flush left
+   whenever it wrapped. */
+.preview-fallback {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    width: 100%;
+    text-align: center;
+    padding: 12px 16px;
+    gap: 6px;
+}
+
+.preview-fallback-icon {
+    width: 48px;
+    height: 48px;
+    opacity: 0.45;
+    image-rendering: pixelated;
+}
+
+.preview-fallback-title {
+    font-size: 0.85rem;
+    color: #9a9ab0;
+}
+
+.preview-fallback-hint {
+    font-size: 0.75rem;
+    color: #8a8d94;
+    text-decoration: none;
+}
+
+.preview-fallback-hint:hover {
+    color: #c3c6cc;
+    text-decoration: underline;
+}
+
+.preview-fallback-btn {
+    margin-top: 4px;
 }
 
 .status-indicator, .status-dot {

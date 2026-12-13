@@ -564,7 +564,7 @@ else
         SettingsModel.LivePersonaCatalog = source.LivePersonaCatalog ?? Settings.Default.LivePersonaCatalog ?? true;
         SettingsModel.PersonaCatalogSyncIntervalHours = source.PersonaCatalogSyncIntervalHours ?? Settings.Default.PersonaCatalogSyncIntervalHours ?? 24;
         SettingsModel.StaticDataPath = source.StaticDataPath;
-        SettingsModel.LauncherBuildplatePreview = source.LauncherBuildplatePreview ?? false;
+        SettingsModel.LauncherBuildplatePreview = source.LauncherBuildplatePreview ?? Settings.Default.LauncherBuildplatePreview;
         SettingsModel.CommunityIndexUrl = source.CommunityIndexUrl ?? Settings.Default.CommunityIndexUrl;
         SettingsModel.PlayableScale = source.PlayableScale ?? Settings.Default.PlayableScale;
         SettingsModel.SkinPackCacheBudgetMb = source.SkinPackCacheBudgetMb ?? Settings.Default.SkinPackCacheBudgetMb;

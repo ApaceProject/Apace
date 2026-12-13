@@ -33,32 +33,46 @@
             <span class="visually-hidden">Loading 3D preview...</span>
         </div>
     }
-    else if (_thumbnailDataUri is not null)
-    {
-        // 3D preview is off, but the plate carries the community thumbnail
-        // (the zip's preview.png entry, spec §2) — show that instead of the
-        // plain "Preview disabled" placeholder.
-        <img src="@_thumbnailDataUri" alt="Buildplate preview" class="w-100 h-100" style="object-fit: contain;" />
-    }
-    else if (_previewDisabled)
-    {
-        <div class="d-flex flex-column align-items-center justify-content-center h-100 text-muted">
-            <img src="/ApaceUI/Icons/buildplate_icon.png" alt="Preview disabled" style="width: 64px; height: 64px; opacity: 0.5;" />
-            <span class="small mt-2">Preview disabled</span>
-            <span class="small text-secondary">Enable in Server Options → Data Handling</span>
-        </div>
-    }
-    else if (_isPreviewFailed)
-    {
-        <div class="text-danger d-flex flex-column align-items-center">
-            <i class="bi bi-x-circle fs-3 mb-1"></i>
-            <span class="small fw-bold">Preview unavailable</span>
-        </div>
-    }
     else if (_previewDataUri is not null)
     {
         <div class="w-100 h-100">
             <Viewer @ref="_viewer3D" ViewerSettings="@_settings" Scene="@_scene" />
+        </div>
+    }
+    else if (_thumbnailDataUri is not null)
+    {
+        // 3D preview is off or out of reach, but the plate carries the community
+        // thumbnail (the zip's preview.png entry, spec §2) — show that instead
+        // of a placeholder.
+        <img src="@_thumbnailDataUri" alt="Buildplate preview" class="w-100 h-100" style="object-fit: contain;" />
+    }
+    else if (_previewDisabled)
+    {
+        // Quiet and actionable: no wall of text — one button does what the
+        // old hint described (Server Options → Data, several taps away).
+        <div class="preview-fallback">
+            <img class="preview-fallback-icon" src="/ApaceUI/Icons/buildplate_icon.png" alt="" />
+            <span class="preview-fallback-title">No preview</span>
+            @if (_isEnablingPreview)
+            {
+                <span class="spinner-border spinner-border-sm preview-fallback-spinner"></span>
+            }
+            else
+            {
+                <button class="btn btn-sm btn-primary preview-fallback-btn" @onclick="EnablePreviewsAsync">
+                    Enable 3D previews
+                </button>
+            }
+        </div>
+    }
+    else if (_isPreviewFailed)
+    {
+        <div class="preview-fallback">
+            <img class="preview-fallback-icon" src="/ApaceUI/Icons/buildplate_icon.png" alt="" />
+            <span class="preview-fallback-title">Preview unavailable</span>
+            <a class="preview-fallback-hint" href="/Admin/ServerOptions?tab=data">
+                Needs the Minecraft resource pack — Server Options → Data
+            </a>
         </div>
     }
 
@@ -111,6 +125,7 @@
 
     private bool _isModelImported = false;
     private bool _isCurrentlyLoadingTask = false;
+    private bool _isEnablingPreview;
     private IJSObjectReference? _jsModule;
 
     private string DisplayScale
@@ -221,7 +236,7 @@
 
             // 3D preview is off — the plate's embedded community thumbnail
             // (preview.png, spec §2) still shows when the stored zip carries
-            // one; without it the plain "Preview disabled" placeholder stays.
+            // one; without it the quiet "No preview" placeholder stays.
             await TryLoadThumbnailAsync();
 
             return;
@@ -241,6 +256,12 @@
         {
             _isPreviewLoading = false;
             _isPreviewFailed = true;
+
+            // The 3D mesh is out of reach — the embedded thumbnail is still
+            // worth showing (TryLoadThumbnailAsync needs the store too, so
+            // when it just went away this simply finds nothing).
+            await TryLoadThumbnailAsync();
+
             return;
         }
 
@@ -248,6 +269,9 @@
         {
             _isPreviewLoading = false;
             _isPreviewFailed = true;
+
+            await TryLoadThumbnailAsync();
+
             return;
         }
 
@@ -264,6 +288,9 @@ getFromCache);
             if (previewData is null)
             {
                 _isPreviewFailed = true;
+
+                await TryLoadThumbnailAsync();
+
                 return;
             }
 
@@ -273,11 +300,48 @@ getFromCache);
         {
             Log.Error(ex, "Preview mesh generation failed for Buildplate ID {Id}", BuildplateId);
             _isPreviewFailed = true;
+
+            await TryLoadThumbnailAsync();
         }
         finally
         {
             _isPreviewLoading = false;
             await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    // One tap on the card — the same switch Server Options → Data exposes,
+    // without the detour: turn 3D previews on, persist, and run this card's
+    // preview load right away. Purely passive afterwards: if the resource
+    // pack or the components are missing the card falls back to its
+    // thumbnail or the "Preview unavailable" hint — nothing is started.
+    private async Task EnablePreviewsAsync()
+    {
+        if (_isEnablingPreview)
+        {
+            return;
+        }
+
+        _isEnablingPreview = true;
+        _previewDisabled = false;
+        _isPreviewFailed = false;
+        _isModelImported = false;
+        _previewDataUri = null;
+        _thumbnailDataUri = null;
+        StateHasChanged();
+
+        try
+        {
+            Settings.Instance.LauncherBuildplatePreview = true;
+            Settings.Instance.Save(Settings.DefaultPath);
+            Log.Information("Buildplate previews enabled from the buildplate card");
+
+            await LoadPreviewAsync(getFromCache: false);
+        }
+        finally
+        {
+            _isEnablingPreview = false;
+            StateHasChanged();
         }
     }
 
