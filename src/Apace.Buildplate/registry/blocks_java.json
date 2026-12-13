@@ -39198,7 +39198,7 @@
     "bedrock": {
       "name": "minecraft:chest",
       "state": {
-        "direction": 1
+        "facing_direction": 5
       }
     }
   },
@@ -39208,7 +39208,7 @@
     "bedrock": {
       "name": "minecraft:chest",
       "state": {
-        "direction": 1
+        "facing_direction": 5
       },
       "waterlogged": true
     }
@@ -39219,7 +39219,7 @@
     "bedrock": {
       "name": "minecraft:chest",
       "state": {
-        "direction": 1
+        "facing_direction": 5
       }
     }
   },
@@ -39229,7 +39229,7 @@
     "bedrock": {
       "name": "minecraft:chest",
       "state": {
-        "direction": 1
+        "facing_direction": 5
       },
       "waterlogged": true
     }
@@ -39240,7 +39240,7 @@
     "bedrock": {
       "name": "minecraft:chest",
       "state": {
-        "direction": 1
+        "facing_direction": 5
       }
     }
   },
@@ -39250,7 +39250,7 @@
     "bedrock": {
       "name": "minecraft:chest",
       "state": {
-        "direction": 1
+        "facing_direction": 5
       },
       "waterlogged": true
     }
@@ -39261,7 +39261,7 @@
     "bedrock": {
       "name": "minecraft:chest",
       "state": {
-        "direction": 0
+        "facing_direction": 2
       }
     }
   },
@@ -39271,7 +39271,7 @@
     "bedrock": {
       "name": "minecraft:chest",
       "state": {
-        "direction": 0
+        "facing_direction": 2
       },
       "waterlogged": true
     }
@@ -39282,7 +39282,7 @@
     "bedrock": {
       "name": "minecraft:chest",
       "state": {
-        "direction": 0
+        "facing_direction": 2
       }
     }
   },
@@ -39292,7 +39292,7 @@
     "bedrock": {
       "name": "minecraft:chest",
       "state": {
-        "direction": 0
+        "facing_direction": 2
       },
       "waterlogged": true
     }
@@ -39303,7 +39303,7 @@
     "bedrock": {
       "name": "minecraft:chest",
       "state": {
-        "direction": 0
+        "facing_direction": 2
       }
     }
   },
@@ -39313,7 +39313,7 @@
     "bedrock": {
       "name": "minecraft:chest",
       "state": {
-        "direction": 0
+        "facing_direction": 2
       },
       "waterlogged": true
     }
@@ -39324,7 +39324,7 @@
     "bedrock": {
       "name": "minecraft:chest",
       "state": {
-        "direction": 2
+        "facing_direction": 3
       }
     }
   },
@@ -39334,7 +39334,7 @@
     "bedrock": {
       "name": "minecraft:chest",
       "state": {
-        "direction": 2
+        "facing_direction": 3
       },
       "waterlogged": true
     }
@@ -39345,7 +39345,7 @@
     "bedrock": {
       "name": "minecraft:chest",
       "state": {
-        "direction": 2
+        "facing_direction": 3
       }
     }
   },
@@ -39355,7 +39355,7 @@
     "bedrock": {
       "name": "minecraft:chest",
       "state": {
-        "direction": 2
+        "facing_direction": 3
       },
       "waterlogged": true
     }
@@ -39366,7 +39366,7 @@
     "bedrock": {
       "name": "minecraft:chest",
       "state": {
-        "direction": 2
+        "facing_direction": 3
       }
     }
   },
@@ -39376,7 +39376,7 @@
     "bedrock": {
       "name": "minecraft:chest",
       "state": {
-        "direction": 2
+        "facing_direction": 3
       },
       "waterlogged": true
     }
@@ -39387,7 +39387,7 @@
     "bedrock": {
       "name": "minecraft:chest",
       "state": {
-        "direction": 3
+        "facing_direction": 4
       }
     }
   },
@@ -39397,7 +39397,7 @@
     "bedrock": {
       "name": "minecraft:chest",
       "state": {
-        "direction": 3
+        "facing_direction": 4
       },
       "waterlogged": true
     }
@@ -39408,7 +39408,7 @@
     "bedrock": {
       "name": "minecraft:chest",
       "state": {
-        "direction": 3
+        "facing_direction": 4
       }
     }
   },
@@ -39418,7 +39418,7 @@
     "bedrock": {
       "name": "minecraft:chest",
       "state": {
-        "direction": 3
+        "facing_direction": 4
       },
       "waterlogged": true
     }
@@ -39429,7 +39429,7 @@
     "bedrock": {
       "name": "minecraft:chest",
       "state": {
-        "direction": 3
+        "facing_direction": 4
       }
     }
   },
@@ -39439,7 +39439,7 @@
     "bedrock": {
       "name": "minecraft:chest",
       "state": {
-        "direction": 3
+        "facing_direction": 4
       },
       "waterlogged": true
     }
@@ -79523,7 +79523,7 @@
     "bedrock": {
       "name": "minecraft:ender_chest",
       "state": {
-        "direction": 1
+        "facing_direction": 5
       }
     }
   },
@@ -79533,7 +79533,7 @@
     "bedrock": {
       "name": "minecraft:ender_chest",
       "state": {
-        "direction": 1
+        "facing_direction": 5
       },
       "waterlogged": true
     }
@@ -79544,7 +79544,7 @@
     "bedrock": {
       "name": "minecraft:ender_chest",
       "state": {
-        "direction": 0
+        "facing_direction": 2
       }
     }
   },
@@ -79554,7 +79554,7 @@
     "bedrock": {
       "name": "minecraft:ender_chest",
       "state": {
-        "direction": 0
+        "facing_direction": 2
       },
       "waterlogged": true
     }
@@ -79565,7 +79565,7 @@
     "bedrock": {
       "name": "minecraft:ender_chest",
       "state": {
-        "direction": 2
+        "facing_direction": 3
       }
     }
   },
@@ -79575,7 +79575,7 @@
     "bedrock": {
       "name": "minecraft:ender_chest",
       "state": {
-        "direction": 2
+        "facing_direction": 3
       },
       "waterlogged": true
     }
@@ -79586,7 +79586,7 @@
     "bedrock": {
       "name": "minecraft:ender_chest",
       "state": {
-        "direction": 3
+        "facing_direction": 4
       }
     }
   },
@@ -79596,7 +79596,7 @@
     "bedrock": {
       "name": "minecraft:ender_chest",
       "state": {
-        "direction": 3
+        "facing_direction": 4
       },
       "waterlogged": true
     }
@@ -97404,8 +97404,7 @@
     "bedrock": {
       "name": "minecraft:jigsaw",
       "state": {
-        "facing_direction": 0,
-        "rotation": 0
+        "facing_direction": 0
       }
     }
   },
@@ -97415,8 +97414,7 @@
     "bedrock": {
       "name": "minecraft:jigsaw",
       "state": {
-        "facing_direction": 0,
-        "rotation": 0
+        "facing_direction": 0
       }
     }
   },
@@ -97426,8 +97424,7 @@
     "bedrock": {
       "name": "minecraft:jigsaw",
       "state": {
-        "facing_direction": 0,
-        "rotation": 0
+        "facing_direction": 0
       }
     }
   },
@@ -97437,8 +97434,7 @@
     "bedrock": {
       "name": "minecraft:jigsaw",
       "state": {
-        "facing_direction": 0,
-        "rotation": 0
+        "facing_direction": 0
       }
     }
   },
@@ -97448,8 +97444,7 @@
     "bedrock": {
       "name": "minecraft:jigsaw",
       "state": {
-        "facing_direction": 0,
-        "rotation": 0
+        "facing_direction": 5
       }
     }
   },
@@ -97459,8 +97454,7 @@
     "bedrock": {
       "name": "minecraft:jigsaw",
       "state": {
-        "facing_direction": 0,
-        "rotation": 0
+        "facing_direction": 2
       }
     }
   },
@@ -97470,8 +97464,7 @@
     "bedrock": {
       "name": "minecraft:jigsaw",
       "state": {
-        "facing_direction": 0,
-        "rotation": 0
+        "facing_direction": 3
       }
     }
   },
@@ -97481,8 +97474,7 @@
     "bedrock": {
       "name": "minecraft:jigsaw",
       "state": {
-        "facing_direction": 0,
-        "rotation": 0
+        "facing_direction": 1
       }
     }
   },
@@ -97492,8 +97484,7 @@
     "bedrock": {
       "name": "minecraft:jigsaw",
       "state": {
-        "facing_direction": 0,
-        "rotation": 0
+        "facing_direction": 1
       }
     }
   },
@@ -97503,8 +97494,7 @@
     "bedrock": {
       "name": "minecraft:jigsaw",
       "state": {
-        "facing_direction": 0,
-        "rotation": 0
+        "facing_direction": 1
       }
     }
   },
@@ -97514,8 +97504,7 @@
     "bedrock": {
       "name": "minecraft:jigsaw",
       "state": {
-        "facing_direction": 0,
-        "rotation": 0
+        "facing_direction": 1
       }
     }
   },
@@ -97525,8 +97514,7 @@
     "bedrock": {
       "name": "minecraft:jigsaw",
       "state": {
-        "facing_direction": 0,
-        "rotation": 0
+        "facing_direction": 4
       }
     }
   },
@@ -224778,7 +224766,7 @@
     "bedrock": {
       "name": "minecraft:stonecutter_block",
       "state": {
-        "direction": 1
+        "facing_direction": 5
       }
     }
   },
@@ -224788,7 +224776,7 @@
     "bedrock": {
       "name": "minecraft:stonecutter_block",
       "state": {
-        "direction": 0
+        "facing_direction": 2
       }
     }
   },
@@ -224798,7 +224786,7 @@
     "bedrock": {
       "name": "minecraft:stonecutter_block",
       "state": {
-        "direction": 2
+        "facing_direction": 3
       }
     }
   },
@@ -224808,7 +224796,7 @@
     "bedrock": {
       "name": "minecraft:stonecutter_block",
       "state": {
-        "direction": 3
+        "facing_direction": 4
       }
     }
   },
@@ -225919,7 +225907,7 @@
     "bedrock": {
       "name": "minecraft:trapped_chest",
       "state": {
-        "direction": 1
+        "facing_direction": 5
       }
     }
   },
@@ -225929,7 +225917,7 @@
     "bedrock": {
       "name": "minecraft:trapped_chest",
       "state": {
-        "direction": 1
+        "facing_direction": 5
       },
       "waterlogged": true
     }
@@ -225940,7 +225928,7 @@
     "bedrock": {
       "name": "minecraft:trapped_chest",
       "state": {
-        "direction": 1
+        "facing_direction": 5
       }
     }
   },
@@ -225950,7 +225938,7 @@
     "bedrock": {
       "name": "minecraft:trapped_chest",
       "state": {
-        "direction": 1
+        "facing_direction": 5
       },
       "waterlogged": true
     }
@@ -225961,7 +225949,7 @@
     "bedrock": {
       "name": "minecraft:trapped_chest",
       "state": {
-        "direction": 1
+        "facing_direction": 5
       }
     }
   },
@@ -225971,7 +225959,7 @@
     "bedrock": {
       "name": "minecraft:trapped_chest",
       "state": {
-        "direction": 1
+        "facing_direction": 5
       },
       "waterlogged": true
     }
@@ -225982,7 +225970,7 @@
     "bedrock": {
       "name": "minecraft:trapped_chest",
       "state": {
-        "direction": 0
+        "facing_direction": 2
       }
     }
   },
@@ -225992,7 +225980,7 @@
     "bedrock": {
       "name": "minecraft:trapped_chest",
       "state": {
-        "direction": 0
+        "facing_direction": 2
       },
       "waterlogged": true
     }
@@ -226003,7 +225991,7 @@
     "bedrock": {
       "name": "minecraft:trapped_chest",
       "state": {
-        "direction": 0
+        "facing_direction": 2
       }
     }
   },
@@ -226013,7 +226001,7 @@
     "bedrock": {
       "name": "minecraft:trapped_chest",
       "state": {
-        "direction": 0
+        "facing_direction": 2
       },
       "waterlogged": true
     }
@@ -226024,7 +226012,7 @@
     "bedrock": {
       "name": "minecraft:trapped_chest",
       "state": {
-        "direction": 0
+        "facing_direction": 2
       }
     }
   },
@@ -226034,7 +226022,7 @@
     "bedrock": {
       "name": "minecraft:trapped_chest",
       "state": {
-        "direction": 0
+        "facing_direction": 2
       },
       "waterlogged": true
     }
@@ -226045,7 +226033,7 @@
     "bedrock": {
       "name": "minecraft:trapped_chest",
       "state": {
-        "direction": 2
+        "facing_direction": 3
       }
     }
   },
@@ -226055,7 +226043,7 @@
     "bedrock": {
       "name": "minecraft:trapped_chest",
       "state": {
-        "direction": 2
+        "facing_direction": 3
       },
       "waterlogged": true
     }
@@ -226066,7 +226054,7 @@
     "bedrock": {
       "name": "minecraft:trapped_chest",
       "state": {
-        "direction": 2
+        "facing_direction": 3
       }
     }
   },
@@ -226076,7 +226064,7 @@
     "bedrock": {
       "name": "minecraft:trapped_chest",
       "state": {
-        "direction": 2
+        "facing_direction": 3
       },
       "waterlogged": true
     }
@@ -226087,7 +226075,7 @@
     "bedrock": {
       "name": "minecraft:trapped_chest",
       "state": {
-        "direction": 2
+        "facing_direction": 3
       }
     }
   },
@@ -226097,7 +226085,7 @@
     "bedrock": {
       "name": "minecraft:trapped_chest",
       "state": {
-        "direction": 2
+        "facing_direction": 3
       },
       "waterlogged": true
     }
@@ -226108,7 +226096,7 @@
     "bedrock": {
       "name": "minecraft:trapped_chest",
       "state": {
-        "direction": 3
+        "facing_direction": 4
       }
     }
   },
@@ -226118,7 +226106,7 @@
     "bedrock": {
       "name": "minecraft:trapped_chest",
       "state": {
-        "direction": 3
+        "facing_direction": 4
       },
       "waterlogged": true
     }
@@ -226129,7 +226117,7 @@
     "bedrock": {
       "name": "minecraft:trapped_chest",
       "state": {
-        "direction": 3
+        "facing_direction": 4
       }
     }
   },
@@ -226139,7 +226127,7 @@
     "bedrock": {
       "name": "minecraft:trapped_chest",
       "state": {
-        "direction": 3
+        "facing_direction": 4
       },
       "waterlogged": true
     }
@@ -226150,7 +226138,7 @@
     "bedrock": {
       "name": "minecraft:trapped_chest",
       "state": {
-        "direction": 3
+        "facing_direction": 4
       }
     }
   },
@@ -226160,7 +226148,7 @@
     "bedrock": {
       "name": "minecraft:trapped_chest",
       "state": {
-        "direction": 3
+        "facing_direction": 4
       },
       "waterlogged": true
     }
