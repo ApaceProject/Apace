@@ -1581,7 +1581,11 @@ fieldset:disabled {
     box-shadow: 0 8px 0 #1a3a0a, 0 0 40px rgba(139, 195, 74, 0.08);
 }
 
-.splash-hero img {
+/* The hero's Merl avatar only — direct child. The old bare ".splash-hero img"
+   also caught the favicon <img> inside the community-row's official-site
+   button (the row lives IN the hero), handing it a 12px bottom margin that
+   flex-centering turned into the icon floating several px above its label. */
+.splash-hero > img {
     width: 64px;
     height: 64px;
     image-rendering: pixelated;
@@ -1822,9 +1826,11 @@ fieldset:disabled {
 
 /* One square, one size for EVERY component start button. The card is a
    flex box, so the old fixed 34px buttons were shrinkable flex items —
-   long names squeezed them to ~31px while short ones kept 34px — and
-   .btn's asymmetric 9-slice border (4/4/8) made each one taller than wide.
-   No shrink, symmetric border, flex-centered glyph: identical squares. */
+   long names squeezed them to ~31px while short ones kept 34px.
+   .btn's own 4/4/8/4 9-slice is KEPT untouched: the accent texture's
+   bottom 8px slice is the 3D bevel (green into shadow). The previous
+   uniform 4px re-slice grabbed only the dark 4px of it — a flat dark
+   green "U" under every square instead of the Start-All look. */
 .comp-start {
     display: inline-flex;
     align-items: center;
@@ -1833,9 +1839,6 @@ fieldset:disabled {
     width: 38px;
     height: 38px;
     padding: 0;
-    border-width: 4px;
-    border-image-slice: 4;
-    border-image-width: 4px;
     font-size: 1.05rem;
     line-height: 1;
 }
