@@ -152,7 +152,11 @@ internal static class Program
             Log.Information("Minecraft EULA accepted");
         }
 
-        var starter = new Starter(eventBusClient, options.EventBusConnectionString, options.PublicAddress, options.BridgePort);
+        // The adventure-chests mod reads creator adventure definitions from
+        // <persistent Fabric dir>/config/adventure_chests — the launcher copies
+        // each adventure plate's adventure.json there when its instance starts.
+        string adventureDefinitionsDir = Path.Combine(options.PersistentFabricDir, "config", "adventure_chests");
+        var starter = new Starter(eventBusClient, options.EventBusConnectionString, options.PublicAddress, options.BridgePort, adventureDefinitionsDir);
         var instanceManager = await InstanceManager.CreateAsync(eventBusClient, starter, options.PublicAddress, persistentProcessManager);
 
         // Java-last start coordination (panel whole-stack start flow only,

@@ -19,14 +19,14 @@ public sealed class Instance
     // field in the "stopped" event payload (exception messages only, no stack traces).
     private const int MAX_LAST_ERROR_LENGTH = 300;
 
-    public static Instance Run(EventBusClient eventBusClient, string? playerId, string buildplateId, BuildplateSource buildplateSource, string instanceId, bool survival, bool night, bool saveEnabled, InventoryType inventoryType, long? shutdownTime, DirectoryInfo baseDir, string eventBusConnectionString)
+    public static Instance Run(EventBusClient eventBusClient, string? playerId, string buildplateId, BuildplateSource buildplateSource, string instanceId, bool survival, bool night, bool saveEnabled, InventoryType inventoryType, long? shutdownTime, DirectoryInfo baseDir, string eventBusConnectionString, string? adventureDefinitionsDir = null)
     {
         if (playerId is null && buildplateSource is BuildplateSource.PLAYER)
         {
             throw new ArgumentException($"{nameof(playerId)} cannot be null when {nameof(buildplateSource)} is {nameof(BuildplateSource.PLAYER)}");
         }
 
-        var instance = new Instance(eventBusClient, playerId, buildplateId, buildplateSource, instanceId, survival, night, saveEnabled, inventoryType, shutdownTime, baseDir, eventBusConnectionString);
+        var instance = new Instance(eventBusClient, playerId, buildplateId, buildplateSource, instanceId, survival, night, saveEnabled, inventoryType, shutdownTime, baseDir, eventBusConnectionString, adventureDefinitionsDir);
         instance._threadStartedSemaphore.Wait();
         instance._thread = instance.RunAsync();
         instance._threadStartedSemaphore.Wait();
@@ -51,6 +51,7 @@ public sealed class Instance
     private readonly DirectoryInfo _baseDir;
     private readonly string _eventBusAddress;
     private readonly string _eventBusQueueName;
+    private readonly string? _adventureDefinitionsDir;
 
     private Task? _thread;
     private readonly SemaphoreSlim _threadStartedSemaphore = new SemaphoreSlim(1, 1);
@@ -76,7 +77,7 @@ public sealed class Instance
 
     private volatile bool _hostPlayerConnected;
 
-    private Instance(EventBusClient eventBusClient, string? playerId, string buildplateId, BuildplateSource buildplateSource, string instanceId, bool survival, bool night, bool saveEnabled, InventoryType inventoryType, long? shutdownTime, DirectoryInfo baseDir, string eventBusConnectionString)
+    private Instance(EventBusClient eventBusClient, string? playerId, string buildplateId, BuildplateSource buildplateSource, string instanceId, bool survival, bool night, bool saveEnabled, InventoryType inventoryType, long? shutdownTime, DirectoryInfo baseDir, string eventBusConnectionString, string? adventureDefinitionsDir)
     {
         _eventBusClient = eventBusClient;
 
@@ -93,6 +94,7 @@ public sealed class Instance
         _baseDir = baseDir;
         _eventBusAddress = eventBusConnectionString;
         _eventBusQueueName = "buildplate_" + InstanceId;
+        _adventureDefinitionsDir = adventureDefinitionsDir;
 
         _logger = Log.Logger.ForContext("InstanceId", InstanceId);
     }
@@ -167,6 +169,17 @@ public sealed class Instance
                     SetLastError("Failed to set up server files: could not create server directories");
                     return;
                 }
+
+                // The Apace Creator Mod's adventures travel as an adventure.json
+                // entry inside the .buildplate (and so inside the stored server
+                // data — the import preserves every entry). The adventure-chests
+                // mod on the persistent Fabric server runs those rules, but it
+                // reads definitions from its config folder named for the
+                // buildplate id — so the entry is copied there BEFORE the
+                // instance is created (the mod loads it when the dimension's
+                // first tick comes around). Plates without an adventure.json
+                // (every Earth plate included) write nothing.
+                PublishAdventureDefinition(worldDataDir);
             }
             catch (IOException exception)
             {
@@ -679,6 +692,42 @@ public sealed class Instance
     // Startup failure reason surfaced via the "stopped" event; messages only, no stack traces.
     private void SetLastError(string reason)
         => _lastError = reason.Length <= MAX_LAST_ERROR_LENGTH ? reason : reason[..MAX_LAST_ERROR_LENGTH];
+
+    /// <summary>
+    /// Copies the plate's adventure.json (if it carries one) into the
+    /// adventure-chests mod's config folder, named for this buildplate id —
+    /// the id the mod sees in the instance's "started" notification, so its
+    /// lookup always matches. Best effort: a failure logs a warning and the
+    /// instance runs without rules (the plate itself still plays).
+    /// </summary>
+    private void PublishAdventureDefinition(DirectoryInfo worldDataDir)
+    {
+        if (_adventureDefinitionsDir is null)
+        {
+            return;
+        }
+
+        try
+        {
+            string adventureFile = Path.Combine(worldDataDir.FullName, "adventure.json");
+            if (!File.Exists(adventureFile))
+            {
+                return;
+            }
+
+            Directory.CreateDirectory(_adventureDefinitionsDir);
+            string destination = Path.Combine(_adventureDefinitionsDir, $"{_buildplateId}.json");
+            string temporary = destination + ".tmp";
+            File.Copy(adventureFile, temporary, overwrite: true);
+            File.Move(temporary, destination, overwrite: true);
+
+            _logger.Information("Published the adventure definition of buildplate {BuildplateId} to {Destination}", _buildplateId, destination);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _logger.Warning(exception, "Could not publish the adventure definition of buildplate {BuildplateId}; the instance runs without adventure rules", _buildplateId);
+        }
+    }
 
     private async Task<DirectoryInfo?> SetupServerFiles(byte[] serverData)
     {
