@@ -257,9 +257,9 @@
                         </div>
                         <div class="form-check">
                             <input type="checkbox" class="form-check-input" id="advFixQrPermission" @bind="fixQrPermission" />
-                            <label class="form-check-label" for="advFixQrPermission">Fix QR scanner permission crash (NPE on MainActivity.mInstance; NFC/DeviceOrientation guards)</label>
+                            <label class="form-check-label" for="advFixQrPermission">Fix QR scanner permission crash</label>
                             <p class="text-muted" style="font-size: 0.75rem;">
-                                Falls back to the application context when the activity instance is gone — fixes the QR scanner crash.
+                                Fixes the QR scanner crash on some phones.
                             </p>
                         </div>
                         <div class="form-check">
@@ -273,14 +273,14 @@
                             <input type="checkbox" class="form-check-input" id="advFixArSessionExit" @bind="fixArSessionExit" />
                             <label class="form-check-label" for="advFixArSessionExit">Keep the AR thread attached to Java (native libgenoa.so hex-patch)</label>
                             <p class="text-muted" style="font-size: 0.75rem;">
-                                NativeARSession::_tryInitialize() no longer detaches the AR thread — fixes the crash when going back to the map or opening an AR screen again.
+                                Fixes a native crash when reopening an AR screen.
                             </p>
                         </div>
                         <div class="form-check">
                             <input type="checkbox" class="form-check-input" id="advBatterySaverFramerate" @bind="batterySaverFramerate" />
                             <label class="form-check-label" for="advBatterySaverFramerate">60 FPS on the map when Battery Saver is off</label>
                             <p class="text-muted" style="font-size: 0.75rem;">
-                                The map and menus are capped at 30 FPS. With this, Battery Saver keeps the 30 FPS cap and turning it off gives 60 FPS. Battery Saver also defaults to off for new installs.
+                                The map runs at 60 FPS with Battery Saver off (30 FPS otherwise).
                             </p>
                         </div>
                     </div>

@@ -141,7 +141,7 @@ else
                                            id="friendsScreens" />
                             <label class="form-check-label" for="friendsScreens">Friends: separate screens</label>
                             <div class="form-text text-white">
-                                Keeps the buildplate list to the player's own buildplates and serves friends and friends online on their own lists. Needs a client with the friends screens.
+                                The player's own buildplates only; friends get their own screens. Needs a client with the friends screens.
                             </div>
                         </div>
                     </div>
@@ -161,7 +161,7 @@ else
                                            id="tutorialForEveryone" disabled="@(!SettingsModel.TutorialEnabled)" />
                             <label class="form-check-label" for="tutorialForEveryone">Tutorial for everyone</label>
                             <div class="form-text text-white">
-                                Needs Tutorial on. Every player who has not finished or skipped it gets it once at their next sign-in, existing accounts included. They see the permission screen and the starter pack, and keep everything they have. Takes effect after the Api server restarts.
+                                Needs Tutorial on. Everyone who has not finished or skipped it gets it once at their next sign-in — nothing they own is lost.
                             </div>
                         </div>
                     </div>
@@ -171,7 +171,7 @@ else
                                            id="workshopBoosts" />
                             <label class="form-check-label" for="workshopBoosts">Crafting and smelting boosts</label>
                             <div class="form-text text-white">
-                                Sells the crafting and smelting boosts in the boosts tab of the shop and lets chests and adventure chests drop them. An active boost speeds up crafting and smelting jobs. The game app only lists these boosts in its boost menu when it is patched for it. Takes effect after the Api server and the tappable generator restart.
+                                Sells crafting and smelting boosts in the shop; chests can drop them. Needs a patched client and a restart of the Api server and tappable generator.
                             </div>
                         </div>
                     </div>
@@ -250,7 +250,7 @@ else
                     <label class="form-label">PlayableScale</label>
                     <InputNumber @bind-Value="SettingsModel.PlayableScale" class="form-control" />
                     <div class="form-text text-white fw-bold">
-                        Larger values make easier to traverse buildplates when in playmode or in adventure. You can use this if you just want to stay stationary inside a adventure
+                        How big a plate looks in play mode — larger is easier to walk around on the phone.
                     </div>
                     <ValidationMessage For="@(() => SettingsModel.PlayableScale)" />
                 </div>
@@ -258,7 +258,7 @@ else
                     <label class="form-label">SkinPackCacheBudgetMb</label>
                     <InputNumber @bind-Value="SettingsModel.SkinPackCacheBudgetMb" class="form-control" />
                     <div class="form-text text-white fw-bold">
-                        Disk budget in MB for the downloaded skin packs. Above it the least recently used packs are deleted and fetched again when a player asks for them. 0 keeps everything.
+                        Disk budget in MB for downloaded skin packs — the oldest are dropped first. 0 keeps everything.
                     </div>
                     <ValidationMessage For="@(() => SettingsModel.SkinPackCacheBudgetMb)" />
                 </div>
@@ -282,9 +282,7 @@ else
                                    id="patcherRejectNonOriginalApk" />
                     <label class="form-check-label" for="patcherRejectNonOriginalApk">Reject non-original APK/IPA uploads</label>
                     <div class="form-text text-white">
-                        Patcher: fail the job immediately when the uploaded APK/IPA is not the supported
-                        original Minecraft Earth build (already-patched APKs and re-packed mirrors
-                        mismatch). Off = only a warning in the job log.
+                        Patcher: refuse APK/IPA files that are not the original Minecraft Earth build.
                     </div>
                 </div>
 
@@ -370,7 +368,7 @@ else
                                 </div>
                                 <div class="modal-body">
                                     <p>To use buildplate previews, the official Minecraft 1.20.4 resource pack is required.</p>
-                                    <p class="text-muted small">This downloads <code>client.jar</code> from Mojang's servers and extracts the <code>assets/minecraft/</code> folder. You must own a licensed copy of Minecraft: Java Edition to use these assets.</p>
+                                    <p class="text-muted small">Downloads the official assets from Mojang — you must own a licensed copy of Minecraft: Java Edition.</p>
                                     <div class="form-check mb-2">
                                         <input class="form-check-input" type="checkbox" id="ownMinecraft" @bind="_ownsMinecraft" />
                                         <label class="form-check-label" for="ownMinecraft">
@@ -397,8 +395,7 @@ else
                     <InputText @bind-Value="SettingsModel.CommunityIndexUrl" class="form-control" />
                     <ValidationMessage For="@(() => SettingsModel.CommunityIndexUrl)" />
                     <div class="form-text text-white">
-                        The catalog the Buildplates page's "Import by community code" field fetches
-                        (the approved community buildplates with their copyable XXX-XXX codes).
+                        The catalog behind "Import by Code" on the Buildplates page.
                     </div>
                 </div>
             </div>
