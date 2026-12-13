@@ -404,8 +404,8 @@ else
                     <InputText @bind-Value="SettingsModel.CommunityApiBaseUrl" class="form-control" placeholder="https://community.example.org (empty = off)" />
                     <ValidationMessage For="@(() => SettingsModel.CommunityApiBaseUrl)" />
                     <div class="form-text text-white">
-                        The community website API (the Discord bot's domain). When set, every successful
-                        code import counts as a download on the plate's card. Leave empty to keep it off.
+                        The community website API — import counts land on the plate's download counter. Default https://community.choroszcz.org;
+                        clear the field to keep the panel's imports uncounted.
                     </div>
                 </div>
             </div>
@@ -576,7 +576,7 @@ else
         SettingsModel.StaticDataPath = source.StaticDataPath;
         SettingsModel.LauncherBuildplatePreview = source.LauncherBuildplatePreview ?? Settings.Default.LauncherBuildplatePreview ?? false;
         SettingsModel.CommunityIndexUrl = source.CommunityIndexUrl ?? Settings.Default.CommunityIndexUrl;
-        SettingsModel.CommunityApiBaseUrl = source.CommunityApiBaseUrl;
+        SettingsModel.CommunityApiBaseUrl = source.CommunityApiBaseUrl ?? Settings.Default.CommunityApiBaseUrl;
         SettingsModel.PlayableScale = source.PlayableScale ?? Settings.Default.PlayableScale;
         SettingsModel.SkinPackCacheBudgetMb = source.SkinPackCacheBudgetMb ?? Settings.Default.SkinPackCacheBudgetMb;
         SettingsModel.LogLines = source.LogLines ?? Settings.Default.LogLines;
@@ -618,7 +618,7 @@ else
         settings.LauncherBuildplatePreview = SettingsModel.LauncherBuildplatePreview;
         settings.CommunityIndexUrl = string.IsNullOrWhiteSpace(SettingsModel.CommunityIndexUrl) ? Settings.Default.CommunityIndexUrl : SettingsModel.CommunityIndexUrl;
         settings.CommunityApiBaseUrl = string.IsNullOrWhiteSpace(SettingsModel.CommunityApiBaseUrl)
-            ? null
+            ? string.Empty
             : SettingsModel.CommunityApiBaseUrl.TrimEnd('/');
         settings.PlayableScale = SettingsModel.PlayableScale;
         settings.SkinPackCacheBudgetMb = SettingsModel.SkinPackCacheBudgetMb;

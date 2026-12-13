@@ -63,6 +63,11 @@ public sealed class Settings
         LogLines = 2500,
         AutostartComponents = false,
         CommunityIndexUrl = CommunityBuildplateClient.DefaultIndexUrl,
+        // The community website API — hardcoded (it is Apace's own site,
+        // not something an install reconfigures): successful code imports
+        // count themselves on the site's download counters. Cleared to ""
+        // in Server Options it stays off.
+        CommunityApiBaseUrl = "https://community.choroszcz.org",
     };
 
     public static Settings Instance { get; set; } = Default;
@@ -265,13 +270,14 @@ public sealed class Settings
     public string? CommunityIndexUrl { get; set; }
 
     /// <summary>
-    /// "Community stats URL" (Server Options): the public base URL of the
-    /// community website API (the Discord bot's domain, e.g.
-    /// https://community.choroszcz.org). When set, every successful
+    /// "Community stats URL" (Server Options): the base URL of the community
+    /// website API (the Discord bot's domain). When set, every successful
     /// "Import by community code" pings {base}/api/plates/&lt;CODE&gt;/import so
     /// the site's download counter counts panel imports too — anonymous,
-    /// fire-and-forget, never blocks or fails the import. Empty (the
-    /// default) keeps the feature off.
+    /// fire-and-forget, never blocks or fails the import. Default
+    /// https://community.choroszcz.org (Apace's own community site — the
+    /// setting exists only so an install can point elsewhere or clear it to
+    /// "" to turn the ping off).
     /// </summary>
     public string? CommunityApiBaseUrl { get; set; }
 
@@ -558,23 +564,27 @@ public sealed class Settings
             settings.CommunityIndexUrl = Default.CommunityIndexUrl;
         }
 
-        // Optional: empty keeps the import ping off, a non-empty value must
-        // be an absolute http(s) URL (trailing slash trimmed for the join).
-        if (!string.IsNullOrWhiteSpace(settings.CommunityApiBaseUrl))
+        // The community stats URL: absent (null — fresh install or a config
+        // from before the feature) adopts the default so imports count out
+        // of the box; an EMPTY string is an explicit "off" and stays off;
+        // anything else must be an absolute http(s) URL (trailing slash
+        // trimmed for the join).
+        if (settings.CommunityApiBaseUrl is null)
         {
-            if (!settings.CommunityApiBaseUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase))
-            {
-                Log.Warning($"CommunityApiBaseUrl must be an absolute http(s) URL, ignoring it (import ping stays off).");
-                settings.CommunityApiBaseUrl = null;
-            }
-            else
-            {
-                settings.CommunityApiBaseUrl = settings.CommunityApiBaseUrl.TrimEnd('/');
-            }
+            settings.CommunityApiBaseUrl = Default.CommunityApiBaseUrl;
+        }
+        else if (string.IsNullOrWhiteSpace(settings.CommunityApiBaseUrl))
+        {
+            settings.CommunityApiBaseUrl = string.Empty;
+        }
+        else if (!settings.CommunityApiBaseUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+        {
+            Log.Warning($"CommunityApiBaseUrl must be an absolute http(s) URL, using the default: '{Default.CommunityApiBaseUrl}'");
+            settings.CommunityApiBaseUrl = Default.CommunityApiBaseUrl;
         }
         else
         {
-            settings.CommunityApiBaseUrl = null;
+            settings.CommunityApiBaseUrl = settings.CommunityApiBaseUrl.TrimEnd('/');
         }
 
         Log.Information("Loaded settings");
