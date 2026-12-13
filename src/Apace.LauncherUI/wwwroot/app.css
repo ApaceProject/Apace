@@ -1125,6 +1125,27 @@ code {
     padding-top: 2px;
 }
 
+/* Switches and checkboxes: the label sits BESIDE the control, never under
+   it. Bootstrap floats the control and leaves the label an inline-block —
+   on a phone a long label cannot fit beside the float and drops below
+   the switch. One flex row keeps label and control side by side on every
+   width; the label text wraps inside its own box instead. */
+.form-check {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-left: 0;
+}
+.form-check .form-check-input {
+    float: none;
+    margin-left: 0;
+    flex-shrink: 0;
+}
+.form-check .form-check-label {
+    padding-top: 0;
+    min-width: 0;
+}
+
 .input-group-text {
     background: #39393B !important;
     color: #8bc34a !important;
@@ -1526,6 +1547,92 @@ fieldset:disabled {
     text-shadow: 0 4px 12px rgba(139, 195, 74, 0.4);
     margin-bottom: 8px;
     border-bottom: none;
+}
+
+/* The community row under the home hero: Discord / GitHub / the official
+   site — the same 9-slice 3D panel buttons the website wears (identical
+   textures, identical colors), sized for a row of doors. */
+.community-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 14px;
+    margin-top: 18px;
+}
+
+.btn-pxl {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: #fff;
+    text-decoration: none;
+    background: #39393B;
+    border-style: solid;
+    border-color: transparent;
+    border-width: 4px 4px 8px 4px;
+    border-image: url('ApaceUI/UI/button-default-default.png') 4 4 8 4 / 4px 4px 8px 4px stretch;
+    padding: 7px 16px;
+    cursor: pointer;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    line-height: 1;
+    border-radius: 0;
+    font-family: inherit;
+}
+.btn-pxl:hover { color: #fff; text-decoration: none; }
+
+/* Official site — the green primary button. */
+.btn-pxl-accent {
+    background: #3B8526;
+    border-image-source: url('ApaceUI/UI/button-accent-default.png');
+}
+.btn-pxl-accent:hover {
+    background: #4B9736;
+    border-image-source: url('ApaceUI/UI/button-accent-hover.png');
+}
+.btn-pxl-accent:active {
+    background: #236212;
+    border-image: url('ApaceUI/UI/checkbox-checked-pressed.png') 4 / 4px stretch;
+    margin-top: 4px;
+}
+
+/* Discord — the site's blurple variant. */
+.btn-pxl-discord {
+    background: #4651C2;
+    border-image-source: url('ApaceUI/UI/button-discord-default.png');
+}
+.btn-pxl-discord:hover {
+    background: #5865F2;
+    border-image-source: url('ApaceUI/UI/button-discord-hover.png');
+}
+.btn-pxl-discord:active {
+    background: #3A44A8;
+    border-image: url('ApaceUI/UI/checkbox-checked-pressed.png') 4 / 4px stretch;
+    margin-top: 4px;
+}
+
+/* GitHub (and any neutral door) — the stone variant. */
+.btn-pxl-neutral {
+    background: #39393B;
+    border-image-source: url('ApaceUI/UI/button-default-default.png');
+}
+.btn-pxl-neutral:hover {
+    background: #47484A;
+    border-image-source: url('ApaceUI/UI/button-default-hover.png');
+}
+.btn-pxl-neutral:active {
+    background: #2A2B2C;
+    border-image: url('ApaceUI/UI/checkbox-checked-pressed.png') 4 / 4px stretch;
+    margin-top: 4px;
+}
+
+.community-row .btn-pxl img {
+    width: 16px;
+    height: 16px;
+    image-rendering: pixelated;
 }
 
 .status-indicator, .status-dot {
