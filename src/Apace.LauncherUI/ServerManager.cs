@@ -781,6 +781,36 @@ public sealed class ServerManager : IDisposable
         return await EnsureComponentsOnline(exeName);
     }
 
+    /// <summary>
+    /// Restarts ONE component — for settings a component reads at boot (the
+    /// Api server's tutorial flag, for instance), so a save in Server Options
+    /// takes effect immediately instead of waiting for the operator to bounce
+    /// the component. Only a component that is currently Online is restarted;
+    /// anything else is left alone. The deliberate stop is invisible to the
+    /// crash supervisor (AutoRestart stays off through the stop, and the
+    /// StartComponents call re-arms it).
+    /// </summary>
+    public async Task RestartComponent(string exeName)
+    {
+        var comp = Components.FirstOrDefault(c => c.ExeName == exeName);
+        if (comp is null || comp.Status is not ServerStatus.Online)
+        {
+            return;
+        }
+
+        comp.AutoRestart = false;
+        ClearRestartState(comp);
+        comp.Status = ServerStatus.Stopping;
+        OnStatusChanged?.Invoke();
+
+        await StopProgram(comp.ExeName, Log.Logger, CancellationToken.None);
+
+        comp.Status = ServerStatus.Offline;
+        OnStatusChanged?.Invoke();
+
+        await StartComponents(exeName);
+    }
+
     public async Task<bool> EnsureComponentsOnline(params string[] exeNames)
     {
         if (exeNames is null || exeNames.Length == 0)

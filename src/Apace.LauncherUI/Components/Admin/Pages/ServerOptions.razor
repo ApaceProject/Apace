@@ -5,6 +5,7 @@
 @using System.Web
 @using Serilog
 @using Apace.LauncherUI.Utils
+@using Apace.LauncherUI.Programs
 @using Apace.LauncherUI.Services
 @using Apace.LauncherUI.Components.Admin.Shared
 @attribute [Authorize]
@@ -12,6 +13,7 @@
 @inject AuthenticationStateProvider AuthStateProvider
 @inject IJSRuntime JSRuntime
 @inject NavigationManager Navigation
+@inject ServerManager ServerManager
 
 <PageTitle>Server Options - Apace</PageTitle>
 
@@ -151,7 +153,8 @@ else
                                            id="tutorialEnabled" />
                             <label class="form-check-label" for="tutorialEnabled">Tutorial</label>
                             <div class="form-text text-white">
-                                Accounts created while this is on get the tutorial. Takes effect after the Api server restarts.
+                                New accounts get the tutorial while this is on; turn it off and the running
+                                Api server restarts itself, applying it immediately.
                             </div>
                         </div>
                     </div>
@@ -601,8 +604,13 @@ else
         SettingsModel.WorkshopBoosts = source.WorkshopBoosts ?? false;
     }
 
-    private void HandleSave()
+    private async Task HandleSave()
     {
+        // The tutorial flag is read by the Api server at ITS boot — capture
+        // whether this save moves it, so the component restarts below and
+        // the change applies immediately.
+        bool tutorialChanged = SettingsModel.TutorialEnabled != Settings.Instance.TutorialEnabled;
+
         // Mutate the singleton in place (like every other settings editor in
         // the panel) instead of constructing a fresh Settings object: a fresh
         // object silently wiped every field this page does not show — the
@@ -648,6 +656,14 @@ else
 
         settings.Save(Settings.DefaultPath);
         Log.Information("Settings Saved Successfully!");
+
+        if (tutorialChanged)
+        {
+            // The tutorial setting only exists in the Api server's memory —
+            // restart the running component so the toggle applies NOW
+            // (an offline one starts with the new value on its own).
+            _ = ServerManager.RestartComponent(Programs.ApiServer.ExeName);
+        }
     }
 
     private async Task ResetToDefault()
