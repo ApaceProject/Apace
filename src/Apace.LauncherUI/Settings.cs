@@ -37,7 +37,12 @@ public sealed class Settings
         GeneratePreviewOnImport = true,
         SkipFileChecks = false,
         StaticDataPath = "../staticdata",
-        LauncherBuildplatePreview = true,
+        // 3D mesh previews are OFF by default: the plate's embedded
+        // preview.png thumbnail shows on the cards without them, and the
+        // mesh costs a resource pack download + object store the fresh
+        // install does not have. The card's "Enable 3D previews" button or
+        // Server Options → Data turns them on per install.
+        LauncherBuildplatePreview = false,
         PlayableScale = 1,
         AdventureBlocksPerMeter = 1.0,
         SkinPackCacheBudgetMb = 0,
