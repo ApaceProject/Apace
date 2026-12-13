@@ -400,6 +400,16 @@ else
                 </div>
 
                 <div class="mb-3">
+                    <label class="form-label">Starter buildplate</label>
+                    <InputText @bind-Value="SettingsModel.StarterBuildplateId" class="form-control" placeholder="Template UUID (empty = off)" />
+                    <ValidationMessage For="@(() => SettingsModel.StarterBuildplateId)" />
+                    <div class="form-text text-white">
+                        The template every NEW account receives at registration — the welcome plate. Copy a template's
+                        id from the Buildplates page. Leave empty for no starter plate.
+                    </div>
+                </div>
+
+                <div class="mb-3">
                     <label class="form-label">Community Stats URL</label>
                     <InputText @bind-Value="SettingsModel.CommunityApiBaseUrl" class="form-control" placeholder="https://community.example.org (empty = off)" />
                     <ValidationMessage For="@(() => SettingsModel.CommunityApiBaseUrl)" />
@@ -577,6 +587,7 @@ else
         SettingsModel.LauncherBuildplatePreview = source.LauncherBuildplatePreview ?? Settings.Default.LauncherBuildplatePreview ?? false;
         SettingsModel.CommunityIndexUrl = source.CommunityIndexUrl ?? Settings.Default.CommunityIndexUrl;
         SettingsModel.CommunityApiBaseUrl = source.CommunityApiBaseUrl ?? Settings.Default.CommunityApiBaseUrl;
+        SettingsModel.StarterBuildplateId = source.StarterBuildplateId;
         SettingsModel.PlayableScale = source.PlayableScale ?? Settings.Default.PlayableScale;
         SettingsModel.SkinPackCacheBudgetMb = source.SkinPackCacheBudgetMb ?? Settings.Default.SkinPackCacheBudgetMb;
         SettingsModel.LogLines = source.LogLines ?? Settings.Default.LogLines;
@@ -620,6 +631,9 @@ else
         settings.CommunityApiBaseUrl = string.IsNullOrWhiteSpace(SettingsModel.CommunityApiBaseUrl)
             ? string.Empty
             : SettingsModel.CommunityApiBaseUrl.TrimEnd('/');
+        settings.StarterBuildplateId = string.IsNullOrWhiteSpace(SettingsModel.StarterBuildplateId)
+            ? null
+            : SettingsModel.StarterBuildplateId.Trim();
         settings.PlayableScale = SettingsModel.PlayableScale;
         settings.SkinPackCacheBudgetMb = SettingsModel.SkinPackCacheBudgetMb;
         settings.LogLines = SettingsModel.LogLines;
@@ -709,6 +723,8 @@ else
 
         public string? CommunityApiBaseUrl { get; set; }
 
+        public string? StarterBuildplateId { get; set; }
+
         [Required, Range(1, 32, ErrorMessage = "PlayableScale must be between 1 and 32 blocks per meter.")]
         public int? PlayableScale { get; set; }
 
@@ -782,6 +798,12 @@ nameof(CommunityIndexUrl) });
             {
                 yield return new ValidationResult("The community stats URL must be an absolute http(s) URL (or empty to keep the import ping off).", new[] {
 nameof(CommunityApiBaseUrl) });
+            }
+
+            if (!string.IsNullOrWhiteSpace(StarterBuildplateId) && !Guid.TryParse(StarterBuildplateId.Trim(), out _))
+            {
+                yield return new ValidationResult("The starter buildplate must be a template UUID (or empty to keep it off).", new[] {
+nameof(StarterBuildplateId) });
             }
         }
     }

@@ -49,6 +49,7 @@ public static class Program
     internal static bool LivePersonaCatalogEnabled { get; private set; }
     internal static bool TutorialEnabled { get; private set; }
     internal static bool TutorialForEveryone { get; private set; }
+    internal static string? StarterBuildplateId { get; private set; }
 
     /// <summary>
     /// Persistent directory with the additional Mojang assets (default
@@ -122,6 +123,9 @@ public static class Program
 
         [Option("tutorial-for-everyone", Default = false, Required = false, HelpText = "With the tutorial on, also give it to existing accounts that have not finished or skipped it, once, at their next sign-in")]
         public bool TutorialForEveryone { get; set; }
+
+        [Option("starter-buildplate", Default = null, Required = false, HelpText = "The template buildplate id (UUID) every newly registered account receives as their welcome plate")]
+        public string? StarterBuildplate { get; set; }
 
         [Option("workshop-boosts", Default = false, Required = false, HelpText = "Sell the crafting and smelting boosts in the shop, let chests and adventure chests drop them, and let an active one speed up crafting and smelting jobs")]
         public bool WorkshopBoosts { get; set; }
@@ -211,6 +215,7 @@ public static class Program
         Services.LivePersonaCatalog.Enabled = options.LivePersonaCatalog;
         TutorialEnabled = options.TutorialEnabled;
         TutorialForEveryone = options.TutorialEnabled && options.TutorialForEveryone;
+        StarterBuildplateId = string.IsNullOrWhiteSpace(options.StarterBuildplate) ? null : options.StarterBuildplate.Trim();
 
         var loggerConfig = new LoggerConfiguration()
             .WriteTo.Console()

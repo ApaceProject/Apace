@@ -270,6 +270,16 @@ public sealed class Settings
     public string? CommunityIndexUrl { get; set; }
 
     /// <summary>
+    /// "Starter buildplate" (Server Options): the template ID (UUID) every
+    /// NEW account receives at registration — the welcome plate, in the
+    /// spirit of the classic MCE 16x16 baseplate. Empty (the default) keeps
+    /// accounts starting with no buildplate. The template must exist in the
+    /// buildplate templates (the Buildplates page); the ApiServer grants it
+    /// while it runs with the setting.
+    /// </summary>
+    public string? StarterBuildplateId { get; set; }
+
+    /// <summary>
     /// "Community stats URL" (Server Options): the base URL of the community
     /// website API (the Discord bot's domain). When set, every successful
     /// "Import by community code" pings {base}/api/plates/&lt;CODE&gt;/import so
@@ -562,6 +572,26 @@ public sealed class Settings
             // custom URL is never touched).
             Log.Information($"CommunityIndexUrl holds the retired catalog URL, migrating to default: '{Default.CommunityIndexUrl}'");
             settings.CommunityIndexUrl = Default.CommunityIndexUrl;
+        }
+
+        // The starter buildplate: a template UUID or empty (off). Anything
+        // that is not a GUID is ignored with a warning — a typo would
+        // otherwise silently grant nothing to every new account.
+        if (!string.IsNullOrWhiteSpace(settings.StarterBuildplateId))
+        {
+            if (Guid.TryParse(settings.StarterBuildplateId.Trim(), out _))
+            {
+                settings.StarterBuildplateId = settings.StarterBuildplateId.Trim();
+            }
+            else
+            {
+                Log.Warning($"StarterBuildplateId is not a template UUID, ignoring it (starter buildplate stays off).");
+                settings.StarterBuildplateId = null;
+            }
+        }
+        else
+        {
+            settings.StarterBuildplateId = null;
         }
 
         // The community stats URL: absent (null — fresh install or a config

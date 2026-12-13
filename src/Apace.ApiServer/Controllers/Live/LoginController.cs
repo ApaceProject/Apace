@@ -258,6 +258,31 @@ internal sealed partial class LoginController : ApaceControllerBase
             await TokenUtils.MarkOobeEligible(userId, cancellationToken);
         }
 
+        // The welcome plate: the configured template buildplate is copied
+        // into every new account's buildplates at registration. A failure
+        // must never eat the registration — the account stands without the
+        // plate and the log names the fix (the template id has to exist in
+        // the buildplate templates).
+        if (Program.StarterBuildplateId is { } starterTemplateId)
+        {
+            try
+            {
+                string? grantedId = await Program.importer.AddBuidplateToPlayer(starterTemplateId, userId, cancellationToken);
+                if (string.IsNullOrEmpty(grantedId))
+                {
+                    Log.Warning($"Could not give the starter buildplate '{starterTemplateId}' to the new account {username} ({userId}) — check that the template exists");
+                }
+                else
+                {
+                    Log.Information($"Starter buildplate '{starterTemplateId}' granted to {username} ({userId})");
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warning($"Giving the starter buildplate to {username} failed: {ex.Message}");
+            }
+        }
+
         return JsonCamelCase(CreateLoginResponse(account));
     }
 

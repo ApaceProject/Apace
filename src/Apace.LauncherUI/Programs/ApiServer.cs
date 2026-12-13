@@ -90,6 +90,13 @@ internal static class ApiServer
             arguments.Add("--workshop-boosts");
         }
 
+        // The welcome plate: every account registered while this is set
+        // receives this template buildplate.
+        if (!string.IsNullOrWhiteSpace(settings.StarterBuildplateId))
+        {
+            arguments.Add($"--starter-buildplate={settings.StarterBuildplateId}");
+        }
+
         // The assets dir is always passed so the CDN controllers can serve the
         // persona binaries, thumbnails and skin packs from the data volume.
         // Startup never depends on these assets — their download sources are
