@@ -1453,21 +1453,28 @@ internal sealed class BuildplatesController : ApaceControllerBase
 
     internal const double LifeSizeFloorClearanceMeters = 0.1;
 
+    // The buildplate format's offset is the Y of the ground's TOP BLOCK (10
+    // for the Creator Mod's standard ground). The AR anchor the client wants
+    // is the TOP FACE of that block — one block higher — so the plate sits
+    // flush with the floor instead of one block above it (field report on
+    // EI5-WP8: with the raw offset the sand hovered a block over the floor).
+    private const double GroundTopFaceBlocks = 1;
+
     internal static Offset InstanceOffset(BuildplateInstancesManager.InstanceType type, string buildplateId, int offset, AdventureFootprints? footprints, double blocksPerMeter = 1)
     {
         if (type is BuildplateInstancesManager.InstanceType.ENCOUNTER or BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE
             && footprints?.GetFootprint(buildplateId)?.Offset is { } footprintOffset)
         {
-            return new Offset(footprintOffset.X, offset + footprintOffset.Y + LifeSizeFloorClearanceMeters * blocksPerMeter, footprintOffset.Z);
+            return new Offset(footprintOffset.X, offset + GroundTopFaceBlocks + footprintOffset.Y + LifeSizeFloorClearanceMeters * blocksPerMeter, footprintOffset.Z);
         }
 
         if (type is BuildplateInstancesManager.InstanceType.PLAY or BuildplateInstancesManager.InstanceType.SHARED_PLAY or BuildplateInstancesManager.InstanceType.SHARED_BUILD
             or BuildplateInstancesManager.InstanceType.ENCOUNTER or BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE)
         {
-            return new Offset(0, offset + LifeSizeFloorClearanceMeters * blocksPerMeter, 0);
+            return new Offset(0, offset + GroundTopFaceBlocks + LifeSizeFloorClearanceMeters * blocksPerMeter, 0);
         }
 
-        return new Offset(0, offset, 0);
+        return new Offset(0, offset + GroundTopFaceBlocks, 0);
     }
 
     internal static AdventureFootprints? LoadAdventureFootprints(Apace.StaticData.StaticData staticData)
