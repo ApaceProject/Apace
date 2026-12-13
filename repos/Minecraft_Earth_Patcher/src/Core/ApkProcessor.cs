@@ -121,6 +121,13 @@ public static class ApkProcessor
             [ExtendLibgenoa.Name] = PatchInfo.Default
         } : new());
 
+        if (options.CraftingSmeltingBoosts)
+        {
+            Log.Information("Showing the crafting and smelting boosts");
+            CraftingSmeltingBoosts.PatchLibgenoa(Path.Combine(decodedDir.FullName, "lib", "arm64-v8a", "libgenoa.so"));
+            Log.Debug("Done");
+        }
+
         if (!string.IsNullOrEmpty(options.ResourcePack))
         {
             if (!await ResourcePackPatcher.Patch(options))
@@ -222,6 +229,8 @@ public static class ApkProcessor
         public required IEnumerable<string> Patches { get; init; }
 
         public required IEnumerable<string> Variables { get; init; }
+
+        public bool CraftingSmeltingBoosts { get; init; } = true;
 
         public bool FiveCrystalSlots { get; init; } = true;
 

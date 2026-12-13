@@ -113,6 +113,13 @@ public static class IpaProcessor
             Log.Debug("Done");
         }
 
+        if (options.CraftingSmeltingBoosts)
+        {
+            Log.Information("Showing the crafting and smelting boosts");
+            CraftingSmeltingBoosts.PatchExecutable(exePath);
+            Log.Debug("Done");
+        }
+
         if (options.FiveCrystalSlots)
         {
             Log.Information("Showing five adventure crystal slots");
@@ -1171,6 +1178,7 @@ public static class IpaProcessor
         public bool DisableSpeedLimit { get; set; } = false;
         public bool FixUiAnimation { get; set; } = true;
         public bool RemoveSunsetPopup { get; set; } = true;
+        public bool CraftingSmeltingBoosts { get; set; } = true;
         public bool FiveCrystalSlots { get; set; } = true;
         public bool BatterySaverFramerate { get; set; } = true;
         public bool ChangeAppName { get; set; } = true;
