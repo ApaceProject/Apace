@@ -398,6 +398,16 @@ else
                         The catalog behind "Import by Code" on the Buildplates page.
                     </div>
                 </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Community Stats URL</label>
+                    <InputText @bind-Value="SettingsModel.CommunityApiBaseUrl" class="form-control" placeholder="https://community.example.org (empty = off)" />
+                    <ValidationMessage For="@(() => SettingsModel.CommunityApiBaseUrl)" />
+                    <div class="form-text text-white">
+                        The community website API (the Discord bot's domain). When set, every successful
+                        code import counts as a download on the plate's card. Leave empty to keep it off.
+                    </div>
+                </div>
             </div>
             }
 
@@ -566,6 +576,7 @@ else
         SettingsModel.StaticDataPath = source.StaticDataPath;
         SettingsModel.LauncherBuildplatePreview = source.LauncherBuildplatePreview ?? Settings.Default.LauncherBuildplatePreview ?? false;
         SettingsModel.CommunityIndexUrl = source.CommunityIndexUrl ?? Settings.Default.CommunityIndexUrl;
+        SettingsModel.CommunityApiBaseUrl = source.CommunityApiBaseUrl;
         SettingsModel.PlayableScale = source.PlayableScale ?? Settings.Default.PlayableScale;
         SettingsModel.SkinPackCacheBudgetMb = source.SkinPackCacheBudgetMb ?? Settings.Default.SkinPackCacheBudgetMb;
         SettingsModel.LogLines = source.LogLines ?? Settings.Default.LogLines;
@@ -606,6 +617,9 @@ else
         settings.StaticDataPath = SettingsModel.StaticDataPath;
         settings.LauncherBuildplatePreview = SettingsModel.LauncherBuildplatePreview;
         settings.CommunityIndexUrl = string.IsNullOrWhiteSpace(SettingsModel.CommunityIndexUrl) ? Settings.Default.CommunityIndexUrl : SettingsModel.CommunityIndexUrl;
+        settings.CommunityApiBaseUrl = string.IsNullOrWhiteSpace(SettingsModel.CommunityApiBaseUrl)
+            ? null
+            : SettingsModel.CommunityApiBaseUrl.TrimEnd('/');
         settings.PlayableScale = SettingsModel.PlayableScale;
         settings.SkinPackCacheBudgetMb = SettingsModel.SkinPackCacheBudgetMb;
         settings.LogLines = SettingsModel.LogLines;
@@ -693,6 +707,8 @@ else
 
         public string? CommunityIndexUrl { get; set; }
 
+        public string? CommunityApiBaseUrl { get; set; }
+
         [Required, Range(1, 32, ErrorMessage = "PlayableScale must be between 1 and 32 blocks per meter.")]
         public int? PlayableScale { get; set; }
 
@@ -760,6 +776,12 @@ nameof(IPv4) });
             {
                 yield return new ValidationResult("The community buildplate index URL must be an absolute http(s) URL (or empty for the default).", new[] {
 nameof(CommunityIndexUrl) });
+            }
+
+            if (!string.IsNullOrWhiteSpace(CommunityApiBaseUrl) && !CommunityApiBaseUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            {
+                yield return new ValidationResult("The community stats URL must be an absolute http(s) URL (or empty to keep the import ping off).", new[] {
+nameof(CommunityApiBaseUrl) });
             }
         }
     }

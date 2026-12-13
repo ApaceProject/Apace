@@ -1,4 +1,5 @@
 ﻿using Apace.Buildplate.Community;
+using Serilog;
 
 namespace Apace.LauncherUI.Services;
 
@@ -56,5 +57,31 @@ public static class CommunityBuildplateClient
         }
 
         return ms.ToArray();
+    }
+
+    // Counts one successful "Import by community code" on the plate's
+    // download counter: POST {apiBaseUrl}/api/plates/<CODE>/import on the
+    // community website API (the Discord bot's domain). Fire-and-forget by
+    // contract — callers discard the result, and every failure (including
+    // an unreachable API) is swallowed after a log line so a stats ping
+    // can never disturb a finished import. 5 seconds cap, no retries.
+    public static async Task PingImportAsync(string communityCode, string apiBaseUrl)
+    {
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            string url = $"{apiBaseUrl.TrimEnd('/')}/api/plates/{Uri.EscapeDataString(communityCode)}/import";
+
+            using var response = await HttpClient.PostAsync(url, content: null, cts.Token);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                Log.Debug($"The community import ping for {communityCode} answered HTTP {(int)response.StatusCode} — the counter may not have counted.");
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Debug($"The community import ping for {communityCode} failed: {ex.Message}");
+        }
     }
 }

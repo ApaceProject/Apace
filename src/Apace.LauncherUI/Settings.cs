@@ -265,6 +265,17 @@ public sealed class Settings
     public string? CommunityIndexUrl { get; set; }
 
     /// <summary>
+    /// "Community stats URL" (Server Options): the public base URL of the
+    /// community website API (the Discord bot's domain, e.g.
+    /// https://community.choroszcz.org). When set, every successful
+    /// "Import by community code" pings {base}/api/plates/&lt;CODE&gt;/import so
+    /// the site's download counter counts panel imports too — anonymous,
+    /// fire-and-forget, never blocks or fails the import. Empty (the
+    /// default) keeps the feature off.
+    /// </summary>
+    public string? CommunityApiBaseUrl { get; set; }
+
+    /// <summary>
     /// "Log lines displayed" (Server Options): how many of the latest log
     /// lines the ServerStatus log panel keeps and shows per component (the
     /// LogsLogService ring buffer). 100..10000, default 2500.
@@ -545,6 +556,25 @@ public sealed class Settings
             // custom URL is never touched).
             Log.Information($"CommunityIndexUrl holds the retired catalog URL, migrating to default: '{Default.CommunityIndexUrl}'");
             settings.CommunityIndexUrl = Default.CommunityIndexUrl;
+        }
+
+        // Optional: empty keeps the import ping off, a non-empty value must
+        // be an absolute http(s) URL (trailing slash trimmed for the join).
+        if (!string.IsNullOrWhiteSpace(settings.CommunityApiBaseUrl))
+        {
+            if (!settings.CommunityApiBaseUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            {
+                Log.Warning($"CommunityApiBaseUrl must be an absolute http(s) URL, ignoring it (import ping stays off).");
+                settings.CommunityApiBaseUrl = null;
+            }
+            else
+            {
+                settings.CommunityApiBaseUrl = settings.CommunityApiBaseUrl.TrimEnd('/');
+            }
+        }
+        else
+        {
+            settings.CommunityApiBaseUrl = null;
         }
 
         Log.Information("Loaded settings");

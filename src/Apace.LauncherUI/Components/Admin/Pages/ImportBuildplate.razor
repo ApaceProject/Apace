@@ -846,6 +846,21 @@
         CloseCommunityImportModal();
     }
 
+    // The download-counter ping behind a successful code import. Empty
+    // "Community Stats URL" (Server Options) = the feature is off and this
+    // is a no-op; any failure stays inside CommunityBuildplateClient.
+    private static async Task PingCommunityImportAsync(string communityCode)
+    {
+        string? apiBaseUrl = Settings.Instance.CommunityApiBaseUrl;
+
+        if (string.IsNullOrWhiteSpace(apiBaseUrl))
+        {
+            return;
+        }
+
+        await CommunityBuildplateClient.PingImportAsync(communityCode, apiBaseUrl);
+    }
+
     private void CloseCommunityImportModal()
     {
         _showCommunityImportModal = false;
@@ -935,6 +950,13 @@
                 }
 
                 Log.Information($"Successfully imported community buildplate {_communityCode} as template {templateId}");
+
+                // Count this import on the plate's download counter (the
+                // community website API, "Community Stats URL" in Server
+                // Options). Anonymous and fire-and-forget: a missing URL or
+                // an unreachable API never delays, retries or fails the
+                // import that already succeeded.
+                _ = PingCommunityImportAsync(_communityCode);
 
                 CloseCommunityImportModal();
                 ShowDialog(true, $"Imported {name} ({_communityCode}).");
