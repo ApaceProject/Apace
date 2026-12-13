@@ -52,11 +52,6 @@ internal static class ApiServer
             arguments.Add("--health-resets-each-session");
         }
 
-        if (settings.CapAdventureCrystals is true)
-        {
-            arguments.Add("--cap-adventure-crystals");
-        }
-
         if (settings.FriendsEnabled is true)
         {
             arguments.Add("--friends-enabled");

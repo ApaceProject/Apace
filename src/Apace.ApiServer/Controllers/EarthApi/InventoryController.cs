@@ -73,9 +73,7 @@ internal sealed class InventoryController : ControllerBase
                         }
                     }
 
-                    bool crystalsTrimmed = AdventureCrystals.Trim(inventory, catalog.ItemsCatalog);
-
-                    if (!journalChanged && !crystalsTrimmed)
+                    if (!journalChanged)
                     {
                         // MUST be null, not an empty query: Then() callbacks replace the
                         // outer results with the inner query's results, so returning an

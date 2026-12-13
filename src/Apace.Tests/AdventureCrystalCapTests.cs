@@ -7,7 +7,6 @@ using Apace.DB.Models.Player;
 
 namespace Apace.Tests;
 
-[Collection(AdventureCrystalCapCollection.Name)]
 public sealed class AdventureCrystalCapTests : IDisposable
 {
     private const string PlayerId = "0a1b2c3d4e5f6071";
@@ -21,14 +20,12 @@ public sealed class AdventureCrystalCapTests : IDisposable
 
     public AdventureCrystalCapTests()
     {
-        AdventureCrystals.Enabled = true;
         WriteCatalog(_data);
         _earthDB = EarthDB.Open(Path.Combine(_data.Root, "earth.db"));
     }
 
     public void Dispose()
     {
-        AdventureCrystals.Enabled = false;
         _earthDB.Dispose();
         GC.Collect();
         GC.WaitForPendingFinalizers();
@@ -116,31 +113,17 @@ public sealed class AdventureCrystalCapTests : IDisposable
     }
 
     [Fact]
-    public void TrimCutsCrystalStacksDownToTheCap()
-    {
-        var inventory = new Inventory();
-        inventory.AddItems(CommonCrystal, 39);
-        inventory.AddItems(RareCrystal, 2);
-        inventory.AddItems(Cookie, 50);
-
-        Assert.True(AdventureCrystals.Trim(inventory, _data.Load().Catalog.ItemsCatalog));
-
-        Assert.Equal(3, inventory.GetItemCount(CommonCrystal));
-        Assert.Equal(2, inventory.GetItemCount(RareCrystal));
-        Assert.Equal(50, inventory.GetItemCount(Cookie));
-    }
-
-    [Fact]
-    public void AddAndTrimReportsOnlyWhatWasKept()
+    public void AddWithinRoomReportsOnlyWhatWasAdded()
     {
         Apace.StaticData.Catalog.ItemsCatalogR catalog = _data.Load().Catalog.ItemsCatalog;
         var inventory = new Inventory();
         inventory.AddItems(CommonCrystal, 2);
 
-        Assert.Equal(1, AdventureCrystals.AddAndTrim(inventory, CommonCrystal, 4, catalog));
-        Assert.Equal(0, AdventureCrystals.AddAndTrim(inventory, CommonCrystal, 1, catalog));
+        Assert.Equal(1, AdventureCrystals.AddWithinRoom(inventory, CommonCrystal, 4, catalog));
+        Assert.Equal(0, AdventureCrystals.AddWithinRoom(inventory, CommonCrystal, 1, catalog));
         Assert.Equal(3, inventory.GetItemCount(CommonCrystal));
-        Assert.Equal(5, AdventureCrystals.AddAndTrim(inventory, Cookie, 5, catalog));
+        Assert.Equal(0, AdventureCrystals.AddWithinRoom(inventory, CommonCrystal, 2, catalog));
+        Assert.Equal(5, AdventureCrystals.AddWithinRoom(inventory, Cookie, 5, catalog));
     }
 
     [Fact]
@@ -154,7 +137,7 @@ public sealed class AdventureCrystalCapTests : IDisposable
         var backpacks = new AdventureBackpacks();
         backpacks.Open(instanceId, playerId, new Hotbar());
 
-        int kept = AdventureCrystals.AddAndTrim(inventory, CommonCrystal, 1, catalog);
+        int kept = AdventureCrystals.AddWithinRoom(inventory, CommonCrystal, 1, catalog);
         backpacks.Add(instanceId, playerId, CommonCrystal, kept, null);
         AdventureDeathLoss.Apply(inventory, new Hotbar(), backpacks.GetContents(instanceId, playerId, inventory)!, false, false);
 
@@ -171,7 +154,7 @@ public sealed class AdventureCrystalCapTests : IDisposable
             .Then(results1 =>
             {
                 Inventory inventory = results1.Get<Inventory>("inventory");
-                int kept = AdventureCrystals.AddAndTrim(inventory, Cookie, 2, _data.Load().Catalog.ItemsCatalog);
+                int kept = AdventureCrystals.AddWithinRoom(inventory, Cookie, 2, _data.Load().Catalog.ItemsCatalog);
                 return new EarthDB.Query(true)
                     .Update("inventory", playerId, inventory)
                     .Extra("kept", kept)
@@ -183,31 +166,24 @@ public sealed class AdventureCrystalCapTests : IDisposable
     }
 
     [Fact]
-    public void TrimReportsNothingWhenEveryStackFits()
+    public async Task TwoOwnedAndARewardOfThreeEndAtThree()
     {
-        var inventory = new Inventory();
-        inventory.AddItems(CommonCrystal, 3);
-        inventory.AddItems(Cookie, 50);
+        await SeedAsync((CommonCrystal, 2));
 
-        Assert.False(AdventureCrystals.Trim(inventory, _data.Load().Catalog.ItemsCatalog));
+        await RedeemAsync(new Rewards().AddItem(CommonCrystal, 3));
 
-        Assert.Equal(3, inventory.GetItemCount(CommonCrystal));
+        Assert.Equal(3, await CountAsync(CommonCrystal));
     }
 
     [Fact]
-    public async Task NothingIsCappedWhenTheOptionIsOff()
+    public void AddWithinRoomNeverCutsAStackAboveTheCap()
     {
-        AdventureCrystals.Enabled = false;
-
+        Apace.StaticData.Catalog.ItemsCatalogR catalog = _data.Load().Catalog.ItemsCatalog;
         var inventory = new Inventory();
-        inventory.AddItems(CommonCrystal, 39);
-        Assert.False(AdventureCrystals.Trim(inventory, _data.Load().Catalog.ItemsCatalog));
-        Assert.Equal(39, inventory.GetItemCount(CommonCrystal));
+        inventory.AddItems(CommonCrystal, 5);
 
-        await RedeemAsync(new Rewards().AddItem(CommonCrystal, 5));
-        await RedeemAsync(new Rewards().AddItem(CommonCrystal, 5));
-
-        Assert.Equal(10, await CountAsync(CommonCrystal));
+        Assert.Equal(0, AdventureCrystals.AddWithinRoom(inventory, CommonCrystal, 1, catalog));
+        Assert.Equal(5, inventory.GetItemCount(CommonCrystal));
     }
 
     [Fact]

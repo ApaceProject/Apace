@@ -105,9 +105,6 @@ public static class Program
         [Option("health-resets-each-session", Default = false, Required = false, HelpText = "Start every session at full health and leave the stored health at full, so damage never carries over to the map")]
         public bool HealthResetsEachSession { get; set; }
 
-        [Option("cap-adventure-crystals", Default = false, Required = false, HelpText = "Hold each adventure crystal type at three: rewards past three are dropped and larger stacks are trimmed to three")]
-        public bool CapAdventureCrystals { get; set; }
-
         [Option("friends-enabled", Default = false, Required = false, HelpText = "Show friends, invites and friends' sessions as rows in the buildplate list, and accept friend codes when joining")]
         public bool FriendsEnabled { get; set; }
 
@@ -196,7 +193,6 @@ public static class Program
                 : options.AdventureBlocksPerMeter);
         LocalLoginOnly = options.LocalLoginOnly;
         HealthResetsEachSession = options.HealthResetsEachSession;
-        AdventureCrystals.Enabled = options.CapAdventureCrystals;
         WorkshopSpeed.Enabled = options.WorkshopBoosts;
         FriendsEnabled = options.FriendsEnabled;
         FriendsOwnPlateTitles = options.FriendsOwnPlateTitles;

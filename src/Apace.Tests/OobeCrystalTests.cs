@@ -8,7 +8,6 @@ using ApiToken = Apace.ApiServer.Types.Common.Token;
 
 namespace Apace.Tests;
 
-[Collection(AdventureCrystalCapCollection.Name)]
 public sealed class OobeCrystalTests : IDisposable
 {
     private const string Player = "6bd8769afeba7d52";
@@ -23,14 +22,8 @@ public sealed class OobeCrystalTests : IDisposable
     private readonly TempStaticData _data = new();
     private EarthDB? _earthDB;
 
-    public OobeCrystalTests()
-    {
-        AdventureCrystals.Enabled = true;
-    }
-
     public void Dispose()
     {
-        AdventureCrystals.Enabled = false;
         _earthDB?.Dispose();
         GC.Collect();
         GC.WaitForPendingFinalizers();

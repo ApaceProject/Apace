@@ -737,7 +737,7 @@ public sealed class BuildplateInstanceRequestHandler
 
                         if (catalogItem.Stackable)
                         {
-                            inventory.AddItems(item.Id, item.Count);
+                            AdventureCrystals.AddWithinRoom(inventory, item.Id, item.Count, _catalog.ItemsCatalog);
                         }
                         else
                         {
@@ -755,8 +755,6 @@ public sealed class BuildplateInstanceRequestHandler
                         }
 
                     }
-
-                    AdventureCrystals.Trim(inventory, _catalog.ItemsCatalog);
 
                     var hotbar = new Hotbar();
                     InventoryResponse.HotbarItem?[] backpackHotbar = backpackContents.Hotbar ?? [];
@@ -1010,7 +1008,7 @@ public sealed class BuildplateInstanceRequestHandler
                 int kept;
                 if (catalogItem.Stackable)
                 {
-                    kept = AdventureCrystals.AddAndTrim(inventory, inventoryAddItemMessage.ItemId, inventoryAddItemMessage.Count, _catalog.ItemsCatalog);
+                    kept = AdventureCrystals.AddWithinRoom(inventory, inventoryAddItemMessage.ItemId, inventoryAddItemMessage.Count, _catalog.ItemsCatalog);
                 }
                 else
                 {
@@ -1026,8 +1024,6 @@ public sealed class BuildplateInstanceRequestHandler
                         journalItemUnlocked = true;
                     }
                 }
-
-                AdventureCrystals.Trim(inventory, _catalog.ItemsCatalog);
 
                 EarthDB.Query query = new EarthDB.Query(true)
                     .Update("inventory", inventoryAddItemMessage.PlayerId, inventory)
