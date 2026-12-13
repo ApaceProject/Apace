@@ -8,6 +8,7 @@ using ApiToken = Apace.ApiServer.Types.Common.Token;
 
 namespace Apace.Tests;
 
+[Collection(AdventureCrystalCapCollection.Name)]
 public sealed class OobeCrystalTests : IDisposable
 {
     private const string Player = "6bd8769afeba7d52";
