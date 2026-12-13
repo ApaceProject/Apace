@@ -127,16 +127,6 @@ else
                     </div>
                     <div class="col-12 mt-3">
                         <div class="form-check form-switch">
-                            <InputCheckbox @bind-Value="SettingsModel.LoseItemsOnAdventureDeath" class="form-check-input"
-                                           id="loseItemsOnAdventureDeath" />
-                            <label class="form-check-label" for="loseItemsOnAdventureDeath">Lose items when dying in an adventure</label>
-                            <div class="form-text text-white">
-                                A player who dies in an adventure loses the hotbar they brought and everything they collected there. Hotbar and backpack retention boosts keep their part, and the tutorial adventure never takes items. Lost items cannot be given back. Takes effect after the Api server restarts.
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-12 mt-3">
-                        <div class="form-check form-switch">
                             <InputCheckbox @bind-Value="SettingsModel.FriendsEnabled" class="form-check-input"
                                            id="friendsEnabled" />
                             <label class="form-check-label" for="friendsEnabled">Friends</label>
@@ -605,7 +595,6 @@ else
         SettingsModel.OnlyAllowLocalLogin = source.OnlyAllowLocalLogin ?? false;
         SettingsModel.HealthResetsEachSession = source.HealthResetsEachSession ?? false;
         SettingsModel.CapAdventureCrystals = source.CapAdventureCrystals ?? false;
-        SettingsModel.LoseItemsOnAdventureDeath = source.LoseItemsOnAdventureDeath ?? false;
         SettingsModel.FriendsEnabled = source.FriendsEnabled ?? false;
         SettingsModel.FriendsOwnPlateTitles = source.FriendsOwnPlateTitles ?? false;
         SettingsModel.FriendsScreens = source.FriendsScreens ?? false;
@@ -648,7 +637,6 @@ else
         settings.OnlyAllowLocalLogin = SettingsModel.OnlyAllowLocalLogin;
         settings.HealthResetsEachSession = SettingsModel.HealthResetsEachSession;
         settings.CapAdventureCrystals = SettingsModel.CapAdventureCrystals;
-        settings.LoseItemsOnAdventureDeath = SettingsModel.LoseItemsOnAdventureDeath;
         settings.FriendsEnabled = SettingsModel.FriendsEnabled;
         settings.FriendsOwnPlateTitles = SettingsModel.FriendsOwnPlateTitles;
         settings.FriendsScreens = SettingsModel.FriendsScreens;
@@ -753,7 +741,6 @@ else
 
         public bool CapAdventureCrystals { get; set; }
 
-        public bool LoseItemsOnAdventureDeath { get; set; }
 
         public bool FriendsEnabled { get; set; }
 

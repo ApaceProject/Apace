@@ -7,8 +7,6 @@ public static class AdventureDeathLoss
 {
     private static readonly HashSet<(string InstanceId, string PlayerId)> Deaths = [];
 
-    public static bool Enabled { get; set; }
-
     public static bool IsDead(string instanceId, string playerId)
     {
         lock (Deaths)
@@ -41,12 +39,11 @@ public static class AdventureDeathLoss
         }
     }
 
-    public static bool RecordsDeath(StaticData.StaticData staticData, BuildplateInstancesManager.InstanceInfo instanceInfo)
-        => instanceInfo.Type is BuildplateInstancesManager.InstanceType.ENCOUNTER or BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE &&
-            (Enabled || TutorialAdventure.RestartsAfterDeath(staticData, instanceInfo));
+    public static bool RecordsDeath(BuildplateInstancesManager.InstanceInfo instanceInfo)
+        => instanceInfo.Type is BuildplateInstancesManager.InstanceType.ENCOUNTER or BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE;
 
-    internal static bool RecordDeath(StaticData.StaticData staticData, BuildplateInstancesManager.InstanceInfo instanceInfo, string playerId)
-        => RecordsDeath(staticData, instanceInfo) && MarkDead(instanceInfo.InstanceId, playerId);
+    internal static bool RecordDeath(BuildplateInstancesManager.InstanceInfo instanceInfo, string playerId)
+        => RecordsDeath(instanceInfo) && MarkDead(instanceInfo.InstanceId, playerId);
 
     public static bool LosesItems(StaticData.StaticData staticData, BuildplateInstancesManager.InstanceInfo instanceInfo)
         => instanceInfo.Type is BuildplateInstancesManager.InstanceType.ENCOUNTER or BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE &&

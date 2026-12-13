@@ -108,9 +108,6 @@ public static class Program
         [Option("cap-adventure-crystals", Default = false, Required = false, HelpText = "Hold each adventure crystal type at three: rewards past three are dropped and larger stacks are trimmed to three")]
         public bool CapAdventureCrystals { get; set; }
 
-        [Option("lose-items-on-adventure-death", Default = false, Required = false, HelpText = "A player who dies in an adventure loses the hotbar they brought and everything collected there; retention boosts keep their part")]
-        public bool LoseItemsOnAdventureDeath { get; set; }
-
         [Option("friends-enabled", Default = false, Required = false, HelpText = "Show friends, invites and friends' sessions as rows in the buildplate list, and accept friend codes when joining")]
         public bool FriendsEnabled { get; set; }
 
@@ -203,7 +200,6 @@ public static class Program
         LocalLoginOnly = options.LocalLoginOnly;
         HealthResetsEachSession = options.HealthResetsEachSession;
         AdventureCrystals.Enabled = options.CapAdventureCrystals;
-        AdventureDeathLoss.Enabled = options.LoseItemsOnAdventureDeath;
         WorkshopSpeed.Enabled = options.WorkshopBoosts;
         FriendsEnabled = options.FriendsEnabled;
         FriendsOwnPlateTitles = options.FriendsOwnPlateTitles;
