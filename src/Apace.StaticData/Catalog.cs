@@ -14,14 +14,14 @@ public sealed class Catalog
     public readonly RecipesCatalogR RecipesCatalog;
     public readonly NFCBoostsCatalogR NfcBoostsCatalog;
 
-    internal Catalog(string dir, bool recipeDurations = false)
+    internal Catalog(string dir)
     {
         try
         {
             ItemsCatalog = new ItemsCatalogR(Path.Combine(dir, "items.json"));
             ItemEfficiencyCategoriesCatalog = new ItemEfficiencyCategoriesCatalogR(Path.Combine(dir, "itemEfficiencyCategories.json"));
             ItemJournalGroupsCatalog = new ItemJournalGroupsCatalogR(Path.Combine(dir, "itemJournalGroups.json"));
-            RecipesCatalog = new RecipesCatalogR(Path.Combine(dir, "recipes.json"), recipeDurations ? Path.Combine(dir, "recipeDurations.json") : null);
+            RecipesCatalog = new RecipesCatalogR(Path.Combine(dir, "recipes.json"), Path.Combine(dir, "recipeDurations.json"));
             NfcBoostsCatalog = new NFCBoostsCatalogR(Path.Combine(dir, "nfc.json"));
         }
         catch (StaticDataException)
@@ -422,7 +422,7 @@ public sealed class Catalog
             int HeatRequired
         );
 
-        internal RecipesCatalogR(string file, string? durationsFile)
+        internal RecipesCatalogR(string file, string durationsFile)
         {
             RecipesCatalogFile? recipesCatalogFile;
             using (var stream = File.OpenRead(file))
@@ -432,10 +432,7 @@ public sealed class Catalog
 
             Debug.Assert(recipesCatalogFile is not null);
 
-            if (durationsFile is not null)
-            {
-                ApplyDurations(recipesCatalogFile, durationsFile);
-            }
+            ApplyDurations(recipesCatalogFile, durationsFile);
 
             Crafting = ImmutableCollectionsMarshal.AsImmutableArray(recipesCatalogFile.Crafting);
             Smelting = ImmutableCollectionsMarshal.AsImmutableArray(recipesCatalogFile.Smelting);

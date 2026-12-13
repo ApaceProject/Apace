@@ -49,7 +49,6 @@ public sealed class Settings
         FriendsScreens = false,
         TutorialEnabled = true,
         TutorialForEveryone = false,
-        RecipeDurations = false,
         WorkshopBoosts = false,
         BridgePort = 19132,
         LivePersonaCatalog = true,
@@ -99,7 +98,6 @@ public sealed class Settings
     public bool? ResourcePackPrefixedRoute { get; set; }
     public bool? TutorialEnabled { get; set; }
     public bool? TutorialForEveryone { get; set; }
-    public bool? RecipeDurations { get; set; }
     public bool? WorkshopBoosts { get; set; }
 
     public ushort? BridgePort { get; set; }
@@ -470,7 +468,6 @@ public sealed class Settings
         settings.FriendsScreens ??= Default.FriendsScreens;
         settings.TutorialEnabled ??= Default.TutorialEnabled;
         settings.TutorialForEveryone ??= Default.TutorialForEveryone;
-        settings.RecipeDurations ??= Default.RecipeDurations;
         settings.WorkshopBoosts ??= Default.WorkshopBoosts;
 
         if (settings.OnlyAllowLocalLogin is null)

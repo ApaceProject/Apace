@@ -126,9 +126,6 @@ public static class Program
         [Option("tutorial-for-everyone", Default = false, Required = false, HelpText = "With the tutorial on, also give it to existing accounts that have not finished or skipped it, once, at their next sign-in")]
         public bool TutorialForEveryone { get; set; }
 
-        [Option("recipe-durations", Default = false, Required = false, HelpText = "Use the crafting times and smelting heat of catalog/recipeDurations.json instead of the 5 seconds every recipe has in the catalog")]
-        public bool RecipeDurations { get; set; }
-
         [Option("workshop-boosts", Default = false, Required = false, HelpText = "Sell the crafting and smelting boosts in the shop, let chests and adventure chests drop them, and let an active one speed up crafting and smelting jobs")]
         public bool WorkshopBoosts { get; set; }
 
@@ -441,7 +438,7 @@ public static class Program
         Log.Information("Loading static data");
         try
         {
-            staticData = new SData(options.StaticDataPath, options.RecipeDurations, options.WorkshopBoosts);
+            staticData = new SData(options.StaticDataPath, options.WorkshopBoosts);
         }
         catch (StaticDataException staticDataException)
         {

@@ -90,11 +90,6 @@ internal static class ApiServer
             }
         }
 
-        if (settings.RecipeDurations is true)
-        {
-            arguments.Add("--recipe-durations");
-        }
-
         if (settings.WorkshopBoosts is true)
         {
             arguments.Add("--workshop-boosts");

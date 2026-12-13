@@ -18,8 +18,8 @@ internal sealed class TempStaticData : IDisposable
         File.WriteAllText(path, content);
     }
 
-    public SData Load(bool recipeDurations = false, bool workshopBoosts = false)
-        => new(Root, recipeDurations, workshopBoosts);
+    public SData Load(bool workshopBoosts = false)
+        => new(Root, workshopBoosts);
 
     public void Dispose()
         => Directory.Delete(Root, true);

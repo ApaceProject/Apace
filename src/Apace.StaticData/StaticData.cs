@@ -19,17 +19,15 @@ public sealed class StaticData
     private Buildplates? _buildplates;
     private Playfab? _playfab;
 
-    private readonly bool _recipeDurations;
     private readonly bool _workshopBoosts;
 
-    public StaticData(string dir, bool recipeDurations = false, bool workshopBoosts = false)
+    public StaticData(string dir, bool workshopBoosts = false)
     {
         Directory = Path.GetFullPath(dir);
-        _recipeDurations = recipeDurations;
         _workshopBoosts = workshopBoosts;
     }
 
-    public Catalog Catalog => _catalog ??= new Catalog(Path.Combine(Directory, "catalog"), _recipeDurations);
+    public Catalog Catalog => _catalog ??= new Catalog(Path.Combine(Directory, "catalog"));
 
     public PlayerLevels Levels => _levels ??= new PlayerLevels(Path.Combine(Directory, "levels"));
 
