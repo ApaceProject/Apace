@@ -69,8 +69,9 @@ Landed on the [`dev`](https://github.com/ApaceProject/Apace/tree/dev) branch, no
 * **Patcher fixes** — AR session exit on Android, 60&nbsp;FPS on the map with Battery Saver off, sunset popup skipped, five crystal slots.
 * **Tutorial** — new accounts get the client's tutorial with the tutorial adventure, starter kit, crystal and challenges steps; the panel can give it again from a chosen step.
 * **Adventures together** — tapping a map adventure another player is in joins the running instance; chest loot is shared, visited adventures show as explored, and losing items on death is an option (`--lose-items-on-adventure-death`, off by default). Adventures appear less often on the map.
-* **Earth mobs** — the remaining Earth mobs are shown, the muddy pig looks for mud and rolls in it, the jolly llama eats ferns and prances, and the bone spider spits bone shards.
-* **Mining and sounds** — block cracks show while mining and stay until the block breaks; more block and mob sounds.
+* **Earth mobs** — the remaining Earth mobs are shown, the muddy pig looks for mud and rolls in it, the jolly llama eats ferns and prances, the bone spider spits bone shards, and glow squids drop ink sacs.
+* **Mining and sounds** — block cracks show while mining and stay until the block breaks; more block and mob sounds, including buttons, pressure plates, doors and fence gates.
+* **TNT, witches and mob indicators** — TNT and creepers show and sound their explosion and TNT stays on the ground, poison and weakness from witches show with a timer, and nearby hostile mobs get their icon at the edge of the screen.
 * **Workshop** — optional crafting times and smelting heat per recipe (`--recipe-durations`); long jobs cost fewer rubies per minute to finish early.
 * **Stability** — components are supervised without the status page open, large responses are streamed, inventory responses are built once per catalog state, and map tiles render in parallel with a disk cache.
 * **Play mode** — pickups in Play mode stay out of the real inventory.
