@@ -347,37 +347,36 @@ getFromCache);
 
     // Loads the plate's embedded community thumbnail (the preview.png entry
     // of the stored world-data zip, spec §2) as a data URI — the same data
-    // the 3D preview mesh is generated from, served the same way (a data URI,
-    // no extra static-file pipeline). Passive: when the object store is not
-    // reachable there is simply no thumbnail and the placeholder stays.
+    // the 3D preview mesh is generated from. Works with EVERY component
+    // offline, exactly like a delete does: the earth database is a local
+    // SQLite file, and the object store persists one file per object in the
+    // volume, so the object is read through the protocol when the store
+    // happens to be online and straight from the volume when it is not.
+    // Nothing is ever started on the thumbnail's behalf.
     private async Task TryLoadThumbnailAsync()
     {
-        if (!IsObjectStoreOnline())
-        {
-            return;
-        }
-
         try
         {
-            await using var importer = await Importer.CreateFromSettings(Settings.Instance, Log.Logger, createEventBus: false);
-
             string? serverDataObjectId;
 
-            if (IsTemplate)
+            using (var earthDB = EarthDB.Open(Settings.Instance.EarthDatabaseConnectionString ?? ""))
             {
-                var results = await new EarthDB.ObjectQuery(false)
-                    .GetBuildplate(BuildplateId)
-                    .ExecuteAsync(importer.EarthDB);
+                if (IsTemplate)
+                {
+                    var results = await new EarthDB.ObjectQuery(false)
+                        .GetBuildplate(BuildplateId)
+                        .ExecuteAsync(earthDB);
 
-                serverDataObjectId = results.GetBuildplate(BuildplateId)?.ServerDataObjectId;
-            }
-            else
-            {
-                var results = await new EarthDB.Query(false)
-                    .Get("buildplates", PlayerId!, typeof(Buildplates))
-                    .ExecuteAsync(importer.EarthDB);
+                    serverDataObjectId = results.GetBuildplate(BuildplateId)?.ServerDataObjectId;
+                }
+                else
+                {
+                    var results = await new EarthDB.Query(false)
+                        .Get("buildplates", PlayerId!, typeof(Buildplates))
+                        .ExecuteAsync(earthDB);
 
-                serverDataObjectId = results.Get<Buildplates>("buildplates")?.GetBuildplate(BuildplateId)?.ServerDataObjectId;
+                    serverDataObjectId = results.Get<Buildplates>("buildplates")?.GetBuildplate(BuildplateId)?.ServerDataObjectId;
+                }
             }
 
             if (string.IsNullOrEmpty(serverDataObjectId))
@@ -385,7 +384,7 @@ getFromCache);
                 return;
             }
 
-            byte[]? serverData = await importer.ObjectStoreClient.GetAsync(serverDataObjectId);
+            byte[]? serverData = await ReadServerDataAsync(serverDataObjectId);
 
             if (serverData is null)
             {
@@ -402,6 +401,50 @@ getFromCache);
         catch (Exception ex)
         {
             Log.Debug("Could not load the preview thumbnail for {Id}: {Msg}", BuildplateId, ex.Message);
+        }
+    }
+
+    // The plate's world-data object: through the protocol when the store is
+    // already online, straight from the volume when it is not — the panel
+    // launches the store against exactly this directory
+    // (Programs.ObjectStoreServer's --dataDir), and the store keeps no
+    // cache, so the file on disk is the object.
+    private async Task<byte[]?> ReadServerDataAsync(string objectId)
+    {
+        if (IsObjectStoreOnline())
+        {
+            try
+            {
+                var objectStore = await ObjectStoreClient.ConnectAsync(
+                    $"localhost:{Settings.Instance.ObjectStorePort ?? Settings.Default.ObjectStorePort}");
+
+                await using (objectStore)
+                {
+                    return await objectStore.GetAsync(objectId);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Debug("The object store refused the thumbnail read for {Id} — reading the volume file instead: {Msg}",
+                    objectId, ex.Message);
+            }
+        }
+
+        if (objectId.Length < 2)
+        {
+            return null;
+        }
+
+        try
+        {
+            string path = Path.Combine(Program.DataDir, "object_store", objectId[..2], objectId);
+
+            return File.Exists(path) ? await File.ReadAllBytesAsync(path) : null;
+        }
+        catch (Exception ex)
+        {
+            Log.Debug("Could not read the object {Id} from the store volume: {Msg}", objectId, ex.Message);
+            return null;
         }
     }
 

@@ -347,8 +347,19 @@
                     <div class="text-muted small mt-2">This action cannot be undone.</div>
                 </div>
                 <div class="modal-footer bg-light">
-                    <button type="button" class="btn btn-secondary" @onclick="CloseDeleteModal">Cancel</button>
-                    <button type="button" class="btn btn-danger" @onclick="ConfirmDelete">Remove Buildplate</button>
+                    <button type="button" class="btn btn-secondary" @onclick="CloseDeleteModal" disabled="@_isRemoving">Cancel</button>
+                    <button type="button" class="btn btn-danger" @onclick="ConfirmDelete" disabled="@_isRemoving"
+                            style="min-width: 130px;">
+                        @if (_isRemoving)
+                        {
+                            <span class="spinner-border spinner-border-sm"></span>
+                            <span>Removing...</span>
+                        }
+                        else
+                        {
+                            <span>Remove Buildplate</span>
+                        }
+                    </button>
                 </div>
             </div>
         </div>
@@ -411,6 +422,10 @@ _playerPageSize));
     private bool _showDeleteModal = false;
     private string? _idToDelete;
     private string? _nameToDelete;
+
+    // True while the confirmed removal is still running — the modal's buttons
+    // gray out and the confirm button reads "Removing..." for that stretch.
+    private bool _isRemoving = false;
 
     protected override async Task OnInitializedAsync()
     {
@@ -662,17 +677,29 @@ _playerPageSize));
 
     private async Task ConfirmDelete()
     {
+        // The removal takes a moment (DB + object files) — the button goes
+        // disabled and says "Removing..." for its duration, so the wait
+        // between the click and the row disappearing is never mistaken for
+        // an unregistered click.
+        if (_isRemoving)
+        {
+            return;
+        }
+
         if (_idToDelete != null && _playerBuildplates != null)
         {
             var item = _playerBuildplates.FirstOrDefault(x => x.Id == _idToDelete);
             if (item is not null)
             {
+                _isRemoving = true;
+                StateHasChanged();
+
                 try
                 {
                     if (await RemoveBuildplate(_idToDelete))
                     {
                         _playerBuildplates.Remove(item);
-                        
+
                         // Handle edge case where deleting leaves the current page empty
                         if (_playerCurrentPage > TotalPlayerPages)
                         {
@@ -688,6 +715,10 @@ _playerPageSize));
                 {
                     Log.Error($"Failed to remove buildplate '{_idToDelete}' from player '{PlayerId}': {ex}");
                     _errorMessage = $"An error occurred while removing the buildplate: {ex.Message}";
+                }
+                finally
+                {
+                    _isRemoving = false;
                 }
             }
         }
