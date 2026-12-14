@@ -47,13 +47,19 @@ public sealed class Settings
         AdventureBlocksPerMeter = 1.0,
         SkinPackCacheBudgetMb = 0,
         OnlyAllowLocalLogin = false,
-        HealthResetsEachSession = false,
-        FriendsEnabled = false,
+        // The fun stuff is on by default: friends and full-health sessions
+        // need nothing extra, and the boosts are original-app shop items a
+        // patched client already understands. The off switches stay off on
+        // purpose: own-plate titles wait for client support, the friends
+        // screens need a client that has them, Tutorial-for-everyone is a
+        // one-shot tool, and local-login-only is a restriction, not a feature.
+        HealthResetsEachSession = true,
+        FriendsEnabled = true,
         FriendsOwnPlateTitles = false,
         FriendsScreens = false,
         TutorialEnabled = true,
         TutorialForEveryone = false,
-        WorkshopBoosts = false,
+        WorkshopBoosts = true,
         BridgePort = 19132,
         LivePersonaCatalog = true,
         PersonaLegacyCosmetics = true,

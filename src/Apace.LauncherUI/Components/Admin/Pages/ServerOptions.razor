@@ -76,92 +76,110 @@ else
             <div class="tab-pane fade show @(activeTab == "general" ? "active" : "")">
                 <div class="row g-3">
                     <div class="col-md-4">
-                        <label class="form-label">Log Lines Displayed</label>
+                        <details class="setting-details">
+                            <summary class="form-label">Log Lines Displayed</summary>
+                            <div class="form-text text-white">
+                                How many of the latest log lines the Server Status log panel keeps and shows per component (100-10000, default 2500).
+                            </div>
+                        </details>
                         <InputNumber @bind-Value="SettingsModel.LogLines" class="form-control" />
-                        <div class="form-text text-white">
-                            How many of the latest log lines the Server Status log panel keeps and shows per component (100-10000, default 2500).
-                        </div>
                         <ValidationMessage For="@(() => SettingsModel.LogLines)" />
                     </div>
                     <div class="col-12 mt-3">
                         <div class="form-check form-switch">
                             <InputCheckbox @bind-Value="SettingsModel.HealthResetsEachSession" class="form-check-input"
-                                           id="healthResetsEachSession" />
-                            <label class="form-check-label" for="healthResetsEachSession">Full health every session</label>
-                            <div class="form-text text-white">
-                                Every session starts at full health and damage is never carried over to the map. Takes effect after the Api server restarts.
-                            </div>
+                                           id="healthResetsEachSession" aria-label="Full health every session" />
+                            <details class="setting-details">
+                                <summary class="form-check-label">Full health every session</summary>
+                                <div class="form-text text-white">
+                                    Every session starts at full health and damage is never carried over to the map. Takes effect after the Api server restarts.
+                                </div>
+                            </details>
                         </div>
                     </div>
                     <div class="col-12 mt-3">
                         <div class="form-check form-switch">
                             <InputCheckbox @bind-Value="SettingsModel.FriendsEnabled" class="form-check-input"
-                                           id="friendsEnabled" />
-                            <label class="form-check-label" for="friendsEnabled">Friends</label>
-                            <div class="form-text text-white">
-                                Shows friends, invites and friends' running sessions as rows in the buildplate list. Takes effect after the Api server restarts.
-                            </div>
+                                           id="friendsEnabled" aria-label="Friends" />
+                            <details class="setting-details">
+                                <summary class="form-check-label">Friends</summary>
+                                <div class="form-text text-white">
+                                    Shows friends, invites and friends' running sessions as rows in the buildplate list. Takes effect after the Api server restarts.
+                                </div>
+                            </details>
                         </div>
                     </div>
                     <div class="col-12 mt-3">
                         <div class="form-check form-switch">
                             <InputCheckbox @bind-Value="SettingsModel.FriendsOwnPlateTitles" class="form-check-input"
-                                           id="friendsOwnPlateTitles" />
-                            <label class="form-check-label" for="friendsOwnPlateTitles">Friends: title own buildplates</label>
-                            <div class="form-text text-white">
-                                Also titles the player's own buildplates and orders them after the friend rows. Leave off until the client shows the titles correctly.
-                            </div>
+                                           id="friendsOwnPlateTitles" aria-label="Friends: title own buildplates" />
+                            <details class="setting-details">
+                                <summary class="form-check-label">Friends: title own buildplates</summary>
+                                <div class="form-text text-white">
+                                    Also titles the player's own buildplates and orders them after the friend rows. Leave off until the client shows the titles correctly.
+                                </div>
+                            </details>
                         </div>
                     </div>
                     <div class="col-12 mt-3">
                         <div class="form-check form-switch">
                             <InputCheckbox @bind-Value="SettingsModel.FriendsScreens" class="form-check-input"
-                                           id="friendsScreens" />
-                            <label class="form-check-label" for="friendsScreens">Friends: separate screens</label>
-                            <div class="form-text text-white">
-                                The player's own buildplates only; friends get their own screens. Needs a client with the friends screens.
-                            </div>
+                                           id="friendsScreens" aria-label="Friends: separate screens" />
+                            <details class="setting-details">
+                                <summary class="form-check-label">Friends: separate screens</summary>
+                                <div class="form-text text-white">
+                                    The player's own buildplates only; friends get their own screens. Needs a client with the friends screens.
+                                </div>
+                            </details>
                         </div>
                     </div>
                     <div class="col-12 mt-3">
                         <div class="form-check form-switch">
                             <InputCheckbox @bind-Value="SettingsModel.TutorialEnabled" class="form-check-input"
-                                           id="tutorialEnabled" />
-                            <label class="form-check-label" for="tutorialEnabled">Tutorial</label>
-                            <div class="form-text text-white">
-                                New accounts get the tutorial while this is on; turn it off and the running
-                                Api server restarts itself, applying it immediately.
-                            </div>
+                                           id="tutorialEnabled" aria-label="Tutorial" />
+                            <details class="setting-details">
+                                <summary class="form-check-label">Tutorial</summary>
+                                <div class="form-text text-white">
+                                    New accounts get the tutorial while this is on; turn it off and the running
+                                    Api server restarts itself, applying it immediately.
+                                </div>
+                            </details>
                         </div>
                     </div>
                     <div class="col-12 mt-3">
                         <div class="form-check form-switch">
                             <InputCheckbox @bind-Value="SettingsModel.TutorialForEveryone" class="form-check-input"
-                                           id="tutorialForEveryone" disabled="@(!SettingsModel.TutorialEnabled)" />
-                            <label class="form-check-label" for="tutorialForEveryone">Tutorial for everyone</label>
-                            <div class="form-text text-white">
-                                Needs Tutorial on. Everyone who has not finished or skipped it gets it once at their next sign-in — nothing they own is lost.
-                            </div>
+                                           id="tutorialForEveryone" aria-label="Tutorial for everyone" disabled="@(!SettingsModel.TutorialEnabled)" />
+                            <details class="setting-details">
+                                <summary class="form-check-label">Tutorial for everyone</summary>
+                                <div class="form-text text-white">
+                                    Needs Tutorial on. Everyone who has not finished or skipped it gets it once at their next sign-in — nothing they own is lost.
+                                </div>
+                            </details>
                         </div>
                     </div>
                     <div class="col-12 mt-3">
                         <div class="form-check form-switch">
                             <InputCheckbox @bind-Value="SettingsModel.WorkshopBoosts" class="form-check-input"
-                                           id="workshopBoosts" />
-                            <label class="form-check-label" for="workshopBoosts">Crafting and smelting boosts</label>
-                            <div class="form-text text-white">
-                                Sells crafting and smelting boosts in the shop; chests can drop them. Needs a patched client and a restart of the Api server and tappable generator.
-                            </div>
+                                           id="workshopBoosts" aria-label="Crafting and smelting boosts" />
+                            <details class="setting-details">
+                                <summary class="form-check-label">Crafting and smelting boosts</summary>
+                                <div class="form-text text-white">
+                                    Sells crafting and smelting boosts in the shop; chests can drop them. Needs a patched client and a restart of the Api server and tappable generator.
+                                </div>
+                            </details>
                         </div>
                     </div>
                     <div class="col-12 mt-3">
                         <div class="form-check form-switch">
                             <InputCheckbox @bind-Value="SettingsModel.OnlyAllowLocalLogin" class="form-check-input"
-                                           id="onlyAllowLocalLogin" />
-                            <label class="form-check-label" for="onlyAllowLocalLogin">Only Allow Local Login</label>
-                            <div class="form-text text-white">
-                                Only clients with an account created on this server can log in, Microsoft login is unsupported. Takes effect after the Api server restarts.
-                            </div>
+                                           id="onlyAllowLocalLogin" aria-label="Only Allow Local Login" />
+                            <details class="setting-details">
+                                <summary class="form-check-label">Only Allow Local Login</summary>
+                                <div class="form-text text-white">
+                                    Only clients with an account created on this server can log in, Microsoft login is unsupported. Takes effect after the Api server restarts.
+                                </div>
+                            </details>
                         </div>
                     </div>
                 </div>
@@ -186,11 +204,13 @@ else
                         <ValidationMessage For="@(() => SettingsModel.ObjectStorePort)" />
                     </div>
                     <div class="col-md-4">
-                        <label class="form-label">Buildplate Bridge Port</label>
+                        <details class="setting-details">
+                            <summary class="form-label">Buildplate Bridge Port</summary>
+                            <div class="form-text text-white">
+                                Public Bedrock port of the single shared buildplate bridge (default 19132). Requires the Buildplate launcher to restart.
+                            </div>
+                        </details>
                         <InputNumber @bind-Value="SettingsModel.BridgePort" class="form-control" />
-                        <div class="form-text text-white">
-                            Public Bedrock port of the single shared buildplate bridge (default 19132). Requires the Buildplate launcher to restart.
-                        </div>
                         <ValidationMessage For="@(() => SettingsModel.BridgePort)" />
                     </div>
                     <div class="col-12">
@@ -223,11 +243,13 @@ else
                     @if (SettingsModel.TileDataSource == Settings.TileDataSourceE.MapTiler)
                     {
                         <div class="mb-3">
-                            <label class="form-label">MapTiler API Key</label>
-                            <div class="form-text text-white">
-                                You can create a free API key on the
-                                <a href="https://cloud.maptiler.com/account/keys/" target="_blank">MapTiler account keys page</a>.
-                            </div>
+                            <details class="setting-details">
+                                <summary class="form-label">MapTiler API Key</summary>
+                                <div class="form-text text-white">
+                                    You can create a free API key on the
+                                    <a href="https://cloud.maptiler.com/account/keys/" target="_blank">MapTiler account keys page</a>.
+                                </div>
+                            </details>
                             <InputText @bind-Value="SettingsModel.MapTilerApiKey" class="form-control" />
                             <ValidationMessage For="@(() => SettingsModel.MapTilerApiKey)" />
                         </div>
@@ -260,19 +282,23 @@ else
             @* --- Gameplay Tab --- *@
             <div class="tab-pane fade show @(activeTab == "gameplay" ? "active" : "")">
                 <div class="mb-3">
-                    <label class="form-label">PlayableScale</label>
+                    <details class="setting-details">
+                        <summary class="form-label">PlayableScale</summary>
+                        <div class="form-text text-white fw-bold">
+                            How big a plate looks in play mode — larger is easier to walk around on the phone.
+                        </div>
+                    </details>
                     <InputNumber @bind-Value="SettingsModel.PlayableScale" class="form-control" />
-                    <div class="form-text text-white fw-bold">
-                        How big a plate looks in play mode — larger is easier to walk around on the phone.
-                    </div>
                     <ValidationMessage For="@(() => SettingsModel.PlayableScale)" />
                 </div>
                 <div class="mb-3">
-                    <label class="form-label">SkinPackCacheBudgetMb</label>
+                    <details class="setting-details">
+                        <summary class="form-label">SkinPackCacheBudgetMb</summary>
+                        <div class="form-text text-white fw-bold">
+                            Disk budget in MB for downloaded skin packs — the oldest are dropped first. 0 keeps everything.
+                        </div>
+                    </details>
                     <InputNumber @bind-Value="SettingsModel.SkinPackCacheBudgetMb" class="form-control" />
-                    <div class="form-text text-white fw-bold">
-                        Disk budget in MB for downloaded skin packs — the oldest are dropped first. 0 keeps everything.
-                    </div>
                     <ValidationMessage For="@(() => SettingsModel.SkinPackCacheBudgetMb)" />
                 </div>
             </div>
@@ -292,20 +318,24 @@ else
 
                 <div class="mb-3 form-check form-switch">
                     <InputCheckbox @bind-Value="SettingsModel.PatcherRejectNonOriginalApk" class="form-check-input"
-                                   id="patcherRejectNonOriginalApk" />
-                    <label class="form-check-label" for="patcherRejectNonOriginalApk">Reject non-original APK/IPA uploads</label>
-                    <div class="form-text text-white">
-                        Patcher: refuse APK/IPA files that are not the original Minecraft Earth build.
-                    </div>
+                                   id="patcherRejectNonOriginalApk" aria-label="Reject non-original APK/IPA uploads" />
+                    <details class="setting-details">
+                        <summary class="form-check-label">Reject non-original APK/IPA uploads</summary>
+                        <div class="form-text text-white">
+                            Patcher: refuse APK/IPA files that are not the original Minecraft Earth build.
+                        </div>
+                    </details>
                 </div>
 
                 <div class="mb-3 form-check form-switch">
                     <InputCheckbox @bind-Value="SettingsModel.LivePersonaCatalog" class="form-check-input"
-                                   id="livePersonaCatalog" />
-                    <label class="form-check-label" for="livePersonaCatalog">Live persona marketplace</label>
-                    <div class="form-text text-white">
-                        Sync with live Bedrock marketplace.
-                    </div>
+                                   id="livePersonaCatalog" aria-label="Live persona marketplace" />
+                    <details class="setting-details">
+                        <summary class="form-check-label">Live persona marketplace</summary>
+                        <div class="form-text text-white">
+                            Sync with live Bedrock marketplace.
+                        </div>
+                    </details>
                 </div>
 
                 <div class="mb-3">
@@ -404,32 +434,38 @@ else
                 }
 
                 <div class="mb-3">
-                    <label class="form-label">Community Buildplate Index URL</label>
+                    <details class="setting-details">
+                        <summary class="form-label">Community Buildplate Index URL</summary>
+                        <div class="form-text text-white">
+                            The catalog behind "Import by Code" on the Buildplates page.
+                        </div>
+                    </details>
                     <InputText @bind-Value="SettingsModel.CommunityIndexUrl" class="form-control" />
                     <ValidationMessage For="@(() => SettingsModel.CommunityIndexUrl)" />
-                    <div class="form-text text-white">
-                        The catalog behind "Import by Code" on the Buildplates page.
-                    </div>
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label">Starter buildplate</label>
+                    <details class="setting-details">
+                        <summary class="form-label">Starter buildplate</summary>
+                        <div class="form-text text-white">
+                            The template every NEW account receives at registration — the welcome plate. Copy a template's
+                            id from the Buildplates page. Leave empty for no starter plate.
+                        </div>
+                    </details>
                     <InputText @bind-Value="SettingsModel.StarterBuildplateId" class="form-control" placeholder="Template UUID (empty = off)" />
                     <ValidationMessage For="@(() => SettingsModel.StarterBuildplateId)" />
-                    <div class="form-text text-white">
-                        The template every NEW account receives at registration — the welcome plate. Copy a template's
-                        id from the Buildplates page. Leave empty for no starter plate.
-                    </div>
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label">Community Stats URL</label>
+                    <details class="setting-details">
+                        <summary class="form-label">Community Stats URL</summary>
+                        <div class="form-text text-white">
+                            The community website API — import counts land on the plate's download counter. Default https://community.choroszcz.org;
+                            clear the field to keep the panel's imports uncounted.
+                        </div>
+                    </details>
                     <InputText @bind-Value="SettingsModel.CommunityApiBaseUrl" class="form-control" placeholder="https://community.example.org (empty = off)" />
                     <ValidationMessage For="@(() => SettingsModel.CommunityApiBaseUrl)" />
-                    <div class="form-text text-white">
-                        The community website API — import counts land on the plate's download counter. Default https://community.choroszcz.org;
-                        clear the field to keep the panel's imports uncounted.
-                    </div>
                 </div>
             </div>
             }
