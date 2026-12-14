@@ -343,12 +343,8 @@
                     <button type="button" class="btn-close" @onclick="CancelExport" disabled="@_isExporting"></button>
                 </div>
                 <div class="modal-body" style="padding: 20px;">
-                    <p>Select export format for <strong>@_exportBp?.Name</strong>:</p>
-
-                    <select class="form-select" @bind="_exportFormat" disabled="@_isExporting">
-                        <option value="Apace">Apace/Vienna (.zip)</option>
-                        <option value="Earth">Project Earth (.json)</option>
-                    </select>
+                    <p>Exports <strong>@_exportBp?.Name</strong> as a <strong>.buildplate</strong> file — the plate's world,
+                        its <code>preview.png</code> and its <code>adventure.json</code>, ready for the Creator Mod and the community site.</p>
 
     @if (_isExporting)
     {
@@ -415,7 +411,6 @@
     private bool _showExportModal = false;
     private bool _isExporting = false;
     private Buildplate? _exportBp;
-    private string _exportFormat = "Apace";
     private string? _exportErrorMessage;
 
     protected override async Task OnInitializedAsync()
@@ -749,7 +744,6 @@
     private void RequestExport(Buildplate bp)
     {
         _exportBp = bp;
-        _exportFormat = "Apace";
         _exportErrorMessage = null;
         _showExportModal = true;
     }
@@ -775,8 +769,6 @@
         _isExporting = true;
         _exportErrorMessage = null;
 
-        bool apaceFormat = _exportFormat is "Apace";
-
         Stream fileStream;
         try
         {
@@ -790,93 +782,72 @@
 
             await using var importer = await Importer.CreateFromSettings(Settings.Instance, Log.Logger, createEventBus: false);
 
-            if (apaceFormat)
-            {
-                var data = await importer.ObjectStoreClient.GetAsync(_exportBp.ServerDataObjectId);
+            // The .buildplate is the only export format: the stored plate data
+            // IS its body (the import preserved every entry — the world files,
+            // adventure.json and preview.png), so the export only refreshes
+            // the metadata from the database, which is the source of truth
+            // for what the author edits in the panel.
+            var data = await importer.ObjectStoreClient.GetAsync(_exportBp.ServerDataObjectId);
 
-                if (data is null)
+            if (data is null)
+            {
+                _exportErrorMessage = "Export failed: Could not get buildplate world data.";
+                return;
+            }
+
+            var stream = new MemoryStream(data.Length);
+            stream.Write(data);
+            stream.Position = 0;
+
+            using (var zip = new ZipArchive(stream, ZipArchiveMode.Update, leaveOpen: true))
+            {
+                // Always rewrite the metadata: the stored zip's copy is a
+                // snapshot from import time, while name and shop price are
+                // editable in the panel (the v2 fields ride along when set).
+                zip.GetEntry(WorldData.MetadataFileName)?.Delete();
+
+                var metadataEntry = zip.CreateEntry(WorldData.MetadataFileName);
+
+                using (var metadataStream = metadataEntry.Open())
                 {
-                    _exportErrorMessage = "Export failed: Could not get buildplate world data.";
-                    return;
+                    WorldData.WriteMetadata(metadataStream,
+                        new BuildplateMetadataV1(_exportBp.Size, _exportBp.Offset, _exportBp.IsNight),
+                        new BuildplateMetadataV2(
+                            Name: _exportBp.Name,
+                            Description: _exportBp.Description,
+                            Tags: _exportBp.Tags,
+                            Type: _exportBp.Type,
+                            Price: _exportBp.ShopPrice,
+                            Author: _exportBp.Author));
                 }
 
-                var stream = new MemoryStream(data.Length);
-                stream.Write(data);
-                stream.Position = 0;
-
-                using (var zip = new ZipArchive(stream, ZipArchiveMode.Update, leaveOpen: true))
+                // Plates whose stored data carries no preview.png (imported
+                // before previews existed) get the panel's rendered thumbnail
+                // embedded — only when it really is a PNG, which the Earth
+                // heritage's string previews are not.
+                if (zip.GetEntry(WorldData.PreviewImageFileName) is null)
                 {
-                    if (zip.GetEntry(WorldData.MetadataFileName) is null)
-                    {
-                        var metadataEntry = zip.CreateEntry(WorldData.MetadataFileName);
+                    var preview = await importer.ObjectStoreClient.GetAsync(_exportBp.PreviewObjectId);
 
-                        using (var metadataStream = metadataEntry.Open())
+                    if (IsPng(preview))
+                    {
+                        var previewEntry = zip.CreateEntry(WorldData.PreviewImageFileName);
+
+                        using (var previewStream = previewEntry.Open())
                         {
-                            WorldData.WriteMetadata(metadataStream, new BuildplateMetadataV1(_exportBp.Size, _exportBp.Offset, _exportBp.IsNight));
+                            await previewStream.WriteAsync(preview);
                         }
                     }
                 }
-
-                fileStream = stream;
             }
-            else
-            {
-                var data = await importer.ObjectStoreClient.GetAsync(_exportBp.PreviewObjectId);
 
-                if (data is null || data.Length == 0)
-                {
-                    // try to regenerate the preview (passive gate only — never a start)
-                    if (!await AreComponentsOnlineAsync(EventBusServer.ExeName, ObjectStoreServer.ExeName,
-                    BuildplateLauncher.ExeName))
-                    {
-                        _exportErrorMessage = "Export failed: The preview is missing and the Event Bus, Object Store and Buildplate Launcher must be running to regenerate it — start them on the Server Status page.";
-                        return;
-                    }
-
-                    await using var regenImporter = await Importer.CreateFromSettings(Settings.Instance, Log.Logger);
-
-                    data = await regenImporter.RegenerateTemplatePreviewAsync(_exportBp.Id);
-
-                    if (data is null || data.Length == 0)
-                    {
-                        _exportErrorMessage = "Export failed: Could not get buildplate preview.";
-                        return;
-                    }
-                }
-
-                if (!Guid.TryParse(_exportBp.Id, out Guid buildplateId))
-                {
-                    _exportErrorMessage = "Export failed: Buildplate id is not a valid Project Earth buildplate id.";
-                    return;
-                }
-
-                var buildplate = new MCeToJava.Models.MCE.Buildplate(
-                    buildplateId,
-                    "",
-                    DateTime.UtcNow,
-                    false,
-                    false,
-                    1,
-                    1,
-                    buildplateId,
-                    MCeToJava.Models.MCE.Buildplate.Gamemode.Survival,
-                    Encoding.UTF8.GetString(data),
-                    new BitcoderCZ.Maths.Vectors.int3(0, _exportBp.Offset, 0),
-                    new MCeToJava.Models.MCE.Buildplate.Flat2(_exportBp.Size, _exportBp.Size),
-                    _exportBp.BlocksPerMeter,
-                    MCeToJava.Models.MCE.Buildplate.Orientation.Horizontal,
-                    0
-                );
-
-                fileStream = new MemoryStream(Encoding.UTF8.GetBytes(MCeToJava.Utils.JsonUtils.SerializeJson(buildplate)));
-            }
+            fileStream = stream;
 
             fileStream.Position = 0;
 
             using var streamRef = new DotNetStreamReference(fileStream);
 
-            string extension = apaceFormat ? "zip" : "json";
-            string fileName = $"{_exportBp.Name.Replace(" ", "_")}_export.{extension}";
+            string fileName = $"{ExportFileName(_exportBp.Name)}.buildplate";
 
             await JSRuntime.InvokeVoidAsync("downloadFileFromStream", fileName, streamRef);
 
@@ -899,6 +870,25 @@
 
     private bool HasPermission(string permission)
         => _user?.HasPermission(permission) ?? false;
+
+    // True when the bytes start with the PNG signature — the guard that keeps
+    // Earth-heritage string previews (base64-ish world data) out of the
+    // .buildplate's preview.png entry.
+    private static bool IsPng(byte[]? data)
+    {
+        return data is { Length: >= 8 }
+            && data[0] == 0x89 && data[1] == 0x50 && data[2] == 0x4E && data[3] == 0x47;
+    }
+
+    // The export file name: the plate name with everything a file system
+    // refuses (and stray spaces) folded to underscores — never empty.
+    private static string ExportFileName(string name)
+    {
+        var clean = string.Join("_", name.Split(Path.GetInvalidFileNameChars(),
+            StringSplitOptions.RemoveEmptyEntries)).Trim();
+
+        return string.IsNullOrEmpty(clean) ? "buildplate" : clean;
+    }
 
     // Pure detection — NEVER a start. Refreshes the component statuses the
     // passive way (supervision off, so a page-triggered refresh can never

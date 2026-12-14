@@ -286,6 +286,16 @@ public sealed record WorldData(
 
     public static void WriteMetadata(Stream stream, BuildplateMetadataV1 data, JsonSerializerOptions? options = null)
     {
+        WriteMetadata(stream, data, null, options);
+    }
+
+    // Writes the full metadata file: the v1 core (version/size/offset/night)
+    // plus the optional v2 fields riding along (spec §2) — the exact shape
+    // the Creator Mod exports. Null v2 fields are OMITTED entirely (a
+    // consumer must not see "name": null), empty tags are omitted too, and
+    // a partial author keeps only its set fields.
+    public static void WriteMetadata(Stream stream, BuildplateMetadataV1 data, BuildplateMetadataV2? metadata, JsonSerializerOptions? options = null)
+    {
         var versionData = new BuildplateMetadataVersion(1);
 
         var versionNode = JsonSerializer.SerializeToNode(versionData, options) as JsonObject;
@@ -308,7 +318,52 @@ public sealed record WorldData(
             combinedObject.Add(property.Key, property.Value?.DeepClone());
         }
 
+        if (metadata is not null)
+        {
+            AddIfPresent(combinedObject, "name", metadata.Name);
+            AddIfPresent(combinedObject, "description", metadata.Description);
+
+            if (metadata.Tags is { Count: > 0 })
+            {
+                var tags = new JsonArray();
+                foreach (string tag in metadata.Tags)
+                {
+                    tags.Add(tag);
+                }
+
+                combinedObject["tags"] = tags;
+            }
+
+            AddIfPresent(combinedObject, "type", metadata.Type);
+
+            if (metadata.Price is int price)
+            {
+                combinedObject["price"] = price;
+            }
+
+            if (metadata.Author is { } author)
+            {
+                var authorObject = new JsonObject();
+                AddIfPresent(authorObject, "name", author.Name);
+                AddIfPresent(authorObject, "discordId", author.DiscordId);
+                AddIfPresent(authorObject, "avatarUrl", author.AvatarUrl);
+
+                if (authorObject.Count > 0)
+                {
+                    combinedObject["author"] = authorObject;
+                }
+            }
+        }
+
         using var writer = new Utf8JsonWriter(stream);
         combinedObject.WriteTo(writer, options);
+    }
+
+    private static void AddIfPresent(JsonObject target, string key, string? value)
+    {
+        if (value is not null)
+        {
+            target[key] = value;
+        }
     }
 }
