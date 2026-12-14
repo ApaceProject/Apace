@@ -36,6 +36,10 @@ else
         @if (_canEditOptions)
         {
             <li class="nav-item">
+                <button type="button" class="nav-link @(activeTab == "general" ? "active" : "")"
+                        @onclick='() => activeTab = "general"'>General</button>
+            </li>
+            <li class="nav-item">
                 <button type="button" class="nav-link @(activeTab == "network" ? "active" : "")"
                         @onclick='() => activeTab = "network"'>Network</button>
             </li>
@@ -68,37 +72,9 @@ else
         <div class="tab-content border border-top-0 p-4">
             @if (_canEditOptions)
             {
-            @* --- Network Tab --- *@
-            <div class="tab-pane fade show @(activeTab == "network" ? "active" : "")">
+            @* --- General Tab (the non-network options that used to live in Network) --- *@
+            <div class="tab-pane fade show @(activeTab == "general" ? "active" : "")">
                 <div class="row g-3">
-                    <div class="col-md-4">
-                        <label class="form-label">API Port</label>
-                        <InputNumber @bind-Value="SettingsModel.ApiPort" class="form-control" />
-                        <ValidationMessage For="@(() => SettingsModel.ApiPort)" />
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label">Event Bus Port</label>
-                        <InputNumber @bind-Value="SettingsModel.EventBusPort" class="form-control" />
-                        <ValidationMessage For="@(() => SettingsModel.EventBusPort)" />
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label">Object Store Port</label>
-                        <InputNumber @bind-Value="SettingsModel.ObjectStorePort" class="form-control" />
-                        <ValidationMessage For="@(() => SettingsModel.ObjectStorePort)" />
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label">Buildplate Bridge Port</label>
-                        <InputNumber @bind-Value="SettingsModel.BridgePort" class="form-control" />
-                        <div class="form-text text-white">
-                            Public Bedrock port of the single shared buildplate bridge (default 19132). Requires the Buildplate launcher to restart.
-                        </div>
-                        <ValidationMessage For="@(() => SettingsModel.BridgePort)" />
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label">PC Ipv4 Address or Hostname (without port)</label>
-                        <InputText @bind-Value="SettingsModel.IPv4" class="form-control" placeholder="auto-detected LAN IP" />
-                        <ValidationMessage For="@(() => SettingsModel.IPv4)" />
-                    </div>
                     <div class="col-md-4">
                         <label class="form-label">Log Lines Displayed</label>
                         <InputNumber @bind-Value="SettingsModel.LogLines" class="form-control" />
@@ -187,6 +163,40 @@ else
                                 Only clients with an account created on this server can log in, Microsoft login is unsupported. Takes effect after the Api server restarts.
                             </div>
                         </div>
+                    </div>
+                </div>
+            </div>
+
+            @* --- Network Tab --- *@
+            <div class="tab-pane fade show @(activeTab == "network" ? "active" : "")">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label">API Port</label>
+                        <InputNumber @bind-Value="SettingsModel.ApiPort" class="form-control" />
+                        <ValidationMessage For="@(() => SettingsModel.ApiPort)" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Event Bus Port</label>
+                        <InputNumber @bind-Value="SettingsModel.EventBusPort" class="form-control" />
+                        <ValidationMessage For="@(() => SettingsModel.EventBusPort)" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Object Store Port</label>
+                        <InputNumber @bind-Value="SettingsModel.ObjectStorePort" class="form-control" />
+                        <ValidationMessage For="@(() => SettingsModel.ObjectStorePort)" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Buildplate Bridge Port</label>
+                        <InputNumber @bind-Value="SettingsModel.BridgePort" class="form-control" />
+                        <div class="form-text text-white">
+                            Public Bedrock port of the single shared buildplate bridge (default 19132). Requires the Buildplate launcher to restart.
+                        </div>
+                        <ValidationMessage For="@(() => SettingsModel.BridgePort)" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">PC Ipv4 Address or Hostname (without port)</label>
+                        <InputText @bind-Value="SettingsModel.IPv4" class="form-control" placeholder="auto-detected LAN IP" />
+                        <ValidationMessage For="@(() => SettingsModel.IPv4)" />
                     </div>
                 </div>
             </div>
