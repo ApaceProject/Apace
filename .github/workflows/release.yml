@@ -96,7 +96,7 @@ jobs:
           }
           if ($suffix -ne '' -and -not $suffix.StartsWith('-')) { $suffix = "-$suffix" }
           $latestTag = git tag --list "v*" |
-            Sort-Object {[version](($_ -replace '^v','') -replace '-.*$','')]} -Descending |
+            Sort-Object {[version](($_ -replace '^v','') -replace '-.*$','')} -Descending |
             Select-Object -First 1
           if (-not $latestTag) {
               $nextTag = "v0.0.1$suffix"
