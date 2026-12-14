@@ -26,5 +26,11 @@ public sealed record TemplateBuildplate(
     string? Description = null,
     IReadOnlyList<string>? Tags = null,
     string? Type = null,
-    BuildplateAuthor? Author = null
+    BuildplateAuthor? Author = null,
+    // The community code this template was imported by (spec §3), e.g.
+    // "W8D-7AY" — null on every template that did not come from a code
+    // import. Lets re-importing the same code REPLACE the earlier template
+    // instead of stacking a second identical row (and with it a second,
+    // differently-priced shop entry for the very same plate).
+    string? CommunityCode = null
 );

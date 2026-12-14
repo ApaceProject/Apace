@@ -100,4 +100,32 @@ public sealed class TemplateBuildplateSearchTests : IDisposable
         _ = Assert.Single(rows);
         Assert.Null(rows[0].Template!.LastModified);
     }
+
+    [Fact]
+    public async Task CommunityCodeSearchFindsOnlyThatCodesImports()
+    {
+        // The community-code import dedup: re-importing a code must find (and
+        // replace) exactly the earlier import of THAT code — every other row,
+        // including rows stored before communityCode existed, stays out.
+        await StoreAsync("code-a", Template("Desert Dirt House", "preview-a") with { CommunityCode = "W8D-7AY" });
+        await StoreAsync("code-b", Template("Well... A well!", "preview-b") with { CommunityCode = "VDX-A3H" });
+        await StoreAsync("legacy-file-import", Template("Desert Dirt House", "preview-c"));
+        await StoreAsync("panel-import", Template("Sleepy village", "preview-d") with { CommunityCode = null });
+
+        var results = await new EarthDB.ObjectQuery(false)
+            .SearchBuildplates(out var arguments, true, false, communityCode: "W8D-7AY")
+            .ExecuteAsync(_earthDB);
+        List<(string Id, TemplateBuildplate? Template)> matches = [.. results.GetBuildplates(arguments).Buildplates];
+
+        _ = Assert.Single(matches);
+        Assert.Equal("code-a", matches[0].Id);
+        Assert.Equal("Desert Dirt House", matches[0].Template!.Name);
+        Assert.Equal("W8D-7AY", matches[0].Template!.CommunityCode);
+
+        // The legacy row (same plate, stored without a code by an older
+        // import) is NOT matched — the dedup never touches untagged rows.
+        List<(string Id, TemplateBuildplate? Template)> all = await SearchAsync(newestFirst: false);
+        Assert.Equal(4, all.Count);
+        Assert.Null(all.First(row => row.Id == "legacy-file-import").Template!.CommunityCode);
+    }
 }

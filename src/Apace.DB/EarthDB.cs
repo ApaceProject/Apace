@@ -644,13 +644,22 @@ public sealed class EarthDB : IDisposable
             return this;
         }
 
-        public ObjectQuery SearchBuildplates(out SearchArguments arguments, bool includeValues, bool getTotalCount, int? skip = null, int? take = null, string? name = null, bool newestFirst = false)
+        public ObjectQuery SearchBuildplates(out SearchArguments arguments, bool includeValues, bool getTotalCount, int? skip = null, int? take = null, string? name = null, bool newestFirst = false, string? communityCode = null)
         {
             Dictionary<string, MatchValue>? matchJson = null;
             if (!string.IsNullOrWhiteSpace(name))
             {
                 matchJson ??= [];
                 matchJson.Add("$.name", new MatchValue($"%{name}%", MatchType.Like));
+            }
+
+            // Exact community-code match — rows stored without a communityCode
+            // (everything that was not imported by code) carry JSON null there
+            // and never match.
+            if (!string.IsNullOrWhiteSpace(communityCode))
+            {
+                matchJson ??= [];
+                matchJson.Add("$.communityCode", new MatchValue(communityCode, MatchType.Exact));
             }
 
             arguments = new SearchArguments(includeValues, getTotalCount, skip, take, matchJson, newestFirst);

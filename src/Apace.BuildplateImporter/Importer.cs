@@ -53,7 +53,7 @@ public sealed class Importer : IAsyncDisposable
             _ => 33,
         };
 
-    public async Task<ImportResult> ImportTemplateAsync(string templateId, string name, Stream stream, bool requirePreview = false, int? sizeOverride = null, int? shopPrice = null, CancellationToken cancellationToken = default)
+    public async Task<ImportResult> ImportTemplateAsync(string templateId, string name, Stream stream, bool requirePreview = false, int? sizeOverride = null, int? shopPrice = null, string? communityCode = null, CancellationToken cancellationToken = default)
     {
         var worldData = await WorldData.LoadFromZipAsync(stream, Logger, cancellationToken);
 
@@ -74,7 +74,7 @@ public sealed class Importer : IAsyncDisposable
         // from here — the panel's price field is the authoritative one.
         name = worldData.Metadata?.Name ?? name;
 
-        bool stored = await StoreTemplate(templateId, name, preview, worldData, sizeOverride ?? worldData.Size, shopPrice, cancellationToken);
+        bool stored = await StoreTemplate(templateId, name, preview, worldData, sizeOverride ?? worldData.Size, shopPrice, communityCode, cancellationToken);
 
         return new ImportResult(stored, preview.Length > 0);
     }
@@ -764,7 +764,7 @@ public sealed class Importer : IAsyncDisposable
         return preview is not null ? Encoding.ASCII.GetBytes(preview) : [];
     }
 
-    private async Task<bool> StoreTemplate(string templateId, string name, byte[] preview, WorldData worldData, int size, int? shopPrice, CancellationToken cancellationToken)
+    private async Task<bool> StoreTemplate(string templateId, string name, byte[] preview, WorldData worldData, int size, int? shopPrice, string? communityCode, CancellationToken cancellationToken)
     {
         TemplateBuildplate? template;
         try
@@ -863,7 +863,8 @@ public sealed class Importer : IAsyncDisposable
                 Description: worldData.Metadata?.Description,
                 Tags: worldData.Metadata?.Tags,
                 Type: worldData.Metadata?.Type,
-                Author: worldData.Metadata?.Author);
+                Author: worldData.Metadata?.Author,
+                CommunityCode: communityCode);
 
             try
             {

@@ -4,11 +4,14 @@
 @using Serilog
 @using System.Buffers
 @using System.Text.Json
+@using Microsoft.EntityFrameworkCore
 @using Apace.Buildplate.Model
 @using Apace.Buildplate.Community
 @using Apace.BuildplateImporter
 @using Apace.DB
+@using Apace.DB.Models.Global
 @using Apace.EventBus.Client
+@using Apace.LauncherUI.Data
 @using Apace.LauncherUI.Programs
 @using Apace.LauncherUI.Services
 @using Apace.LauncherUI.Utils
@@ -16,6 +19,7 @@
 @attribute [Authorize(Policy = Permissions.ManageBuildplates)]
 @rendermode InteractiveServer
 @inject NavigationManager NavManager
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
 @inject ServerManager ServerManager
 
 <PageTitle>Import Buildplates - Apace</PageTitle>
@@ -925,6 +929,39 @@
             {
                 await using var importer = await CreateImporterAsync(previewGeneratorOnline);
 
+                // A previous import of the SAME community code is REPLACED, not
+                // duplicated — every import used to get a fresh GUID, so
+                // re-importing a code to change its price stacked a second,
+                // identical template next to the first one and the shop showed
+                // the very same plate twice (once per price). Player copies are
+                // left alone: only the template row and its store objects go.
+                int replacedCount = 0;
+                try
+                {
+                    var previous = await new EarthDB.ObjectQuery(false)
+                        .SearchBuildplates(out var searchArguments, includeValues: false, getTotalCount: false, communityCode: _communityCode)
+                        .ExecuteAsync(importer.EarthDB);
+
+                    foreach (var (previousId, _) in previous.GetBuildplates(searchArguments).Buildplates)
+                    {
+                        if (await BuildplateDeletion.DeleteTemplateAsync(previousId, removeFromPlayers: false, DbFactory, Log.Logger))
+                        {
+                            replacedCount++;
+                            Log.Information($"Replaced the previous import of community code {_communityCode}: removed template {previousId}");
+                        }
+                        else
+                        {
+                            Log.Warning($"Could not remove the previous import of community code {_communityCode} (template {previousId}) — the duplicate stays until it is deleted from the Buildplates page");
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    // The dedup lookup must never fail the import itself — a
+                    // possible duplicate is recoverable, a refused import is not.
+                    Log.Error($"Could not look up previous imports of community code {_communityCode}: {ex}");
+                }
+
                 string templateId = Guid.NewGuid().ToString();
 
                 // The pipeline prefers the file's own metadata name (spec §2);
@@ -932,7 +969,7 @@
                 string name = _communityEntry.Name ?? _communityFileName;
 
                 using var fileStream = new MemoryStream(_communityFileBytes);
-                var result = await importer.ImportTemplateAsync(templateId, name, fileStream, shopPrice: _communityShopPrice);
+                var result = await importer.ImportTemplateAsync(templateId, name, fileStream, shopPrice: _communityShopPrice, communityCode: _communityCode);
 
                 if (!result.Stored)
                 {
@@ -959,7 +996,9 @@
                 _ = PingCommunityImportAsync(_communityCode);
 
                 CloseCommunityImportModal();
-                ShowDialog(true, $"Imported {name} ({_communityCode}).");
+                ShowDialog(true, replacedCount > 0
+                    ? $"Imported {name} ({_communityCode}) — replaced {replacedCount} earlier import(s) of this code."
+                    : $"Imported {name} ({_communityCode}).");
             }
         }
         catch (Exception ex)
