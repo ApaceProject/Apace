@@ -69,6 +69,7 @@ public partial class Program
         Log.Logger = log;
 
         builder.Services.AddSingleton<ServerManager>();
+        builder.Services.AddHostedService<Apace.LauncherUI.Services.ComponentSupervisor>();
         builder.Services.AddSingleton<PatcherService>();
         // Signed, cookie-less download URLs for patched clients (the Android
         // launcher hands them to the system browser; see PatcherDownloadTokens).
@@ -222,6 +223,55 @@ public partial class Program
 
             // First update check ~30 s after startup, then every 6 h (UpdateCheckService).
             updateCheckService.Start();
+
+            // Component autostart: OFF by default. It is enabled either by the
+            // panel-side setting (Server Status → Controls, persisted in
+            // config.json) or by the APACE_AUTOSTART=1/true environment
+            // variable, which still wins as an explicit opt-in (Docker
+            // deployments). Settings.Instance is loaded in Main before the
+            // builder, so the flag is already available here.
+            var autostartEnv = Environment.GetEnvironmentVariable("APACE_AUTOSTART") is "1" or "true";
+            var autostartSetting = Settings.Instance.AutostartComponents == true;
+
+            if (autostartEnv)
+            {
+                Log.Information("APACE_AUTOSTART is set, starting all components");
+            }
+            else if (autostartSetting)
+            {
+                Log.Information("Component autostart is enabled in the panel settings, starting all components");
+            }
+            else
+            {
+                Log.Information("Component autostart is disabled — enable it in the panel (Server Status → Controls → \"Start all components automatically when the panel launches\") or set APACE_AUTOSTART=1/true");
+            }
+
+            if (autostartEnv || autostartSetting)
+            {
+                var serverManager = app.Services.GetRequiredService<ServerManager>();
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        // Minecraft EULA gate: the panel must show the EULA dialog
+                        // FIRST (EulaGateModal is rendered app-wide, so it appears
+                        // no matter which page is open) and hold every component
+                        // start until the EULA is accepted. Declining aborts the
+                        // automatic start — nothing is spawned.
+                        if (!await PersistentServerEula.EnsureAcceptedAsync())
+                        {
+                            Log.Warning("Automatic start aborted — Minecraft EULA not accepted");
+                            return;
+                        }
+
+                        await serverManager.Start();
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Error(ex, "Automatic start failed");
+                    }
+                });
+            }
         });
 
         // Apply database migrations and initialize built-in roles

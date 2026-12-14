@@ -1,0 +1,43 @@
+{
+  "Purchasable": true,
+  "Data": {
+    "Type": "InventoryItem",
+    "Id": "b0633e20-bc3c-4b5f-a0e4-b5b3b20eb38e",
+    "Cost": 2,
+    "Amount": 1,
+    "Rarity": "None",
+    "Version": "1.0.0"
+  },
+  "Title": "Smelting Boost I",
+  "Description": "Smelting speed increased for a short time. Nice!",
+  "ThumbnailImageId": null,
+  "CreationDate": "2026-12-06T00:00:00.000Z",
+  "LastModifiedDate": "2026-12-06T00:00:00.000Z",
+  "StartDate": "2019-10-14T17:00:00Z",
+  "Id": "cfbb3842-2195-4420-9711-f2c8f962cb9d",
+  "FriendlyId": null,
+  "SourceEntityId": "B63A0803D3653643",
+  "CreatorEntityId": "3B1B443CE3FD8EBA",
+  "Tags": [
+    "Boosts",
+    "b0633e20-bc3c-4b5f-a0e4-b5b3b20eb38e",
+    "cfbb3842-2195-4420-9711-f2c8f962cb9d",
+    "earth_discount"
+  ],
+  "Keywords": {},
+  "Contents": [],
+  "ItemReferences": [
+    {
+      "Id": "ce56ca80-bdca-43b6-82a3-7dbbc76abb7c",
+      "Amount": 1
+    }
+  ],
+  "TitleTranslations": {
+    "en-GB": "Smelting Boost I",
+    "en-US": "Smelting Boost I"
+  },
+  "DescriptionTranslations": {
+    "en-GB": "Smelting speed increased for a short time. Nice!",
+    "en-US": "Smelting speed increased for a short time. Nice!"
+  }
+}

@@ -180,6 +180,7 @@ internal sealed class ObjectController : ApaceControllerBase
             await new EarthDB.Query(true)
                 .Update("personaProfile", playerId, profiles)
                 .ExecuteAsync(Program.DB, Request.HttpContext.RequestAborted);
+            FriendFaces.Forget(playerId);
 
             return SetObjectsOkResponse(playerId, request.Entity.Type, setResult);
         }
@@ -556,5 +557,41 @@ internal sealed class ObjectController : ApaceControllerBase
                 }
             },
         };
+    }
+
+    private static readonly Lazy<IReadOnlyDictionary<string, JsonElement>> DefaultProfileObjects = new(() =>
+    {
+        var objects = new Dictionary<string, JsonElement>();
+        foreach ((string name, object value) in DefaultPersonaObjects())
+        {
+            if (value is Dictionary<string, object> wrapper && wrapper.TryGetValue("DataObject", out object? dataObject))
+            {
+                objects[name] = RepairCorruptedPieceIds(JsonSerializer.SerializeToElement(dataObject));
+            }
+        }
+
+        return objects;
+    });
+
+    internal static PersonaProfiles DefaultProfiles()
+    {
+        var profiles = new PersonaProfiles();
+        foreach (KeyValuePair<string, JsonElement> entry in DefaultProfileObjects.Value)
+        {
+            profiles.Objects[entry.Key] = entry.Value;
+        }
+
+        return profiles;
+    }
+
+    internal static async Task<PersonaProfiles> GetEffectiveProfilesAsync(string playerId)
+    {
+        PersonaProfiles profiles = DefaultProfiles();
+        foreach (KeyValuePair<string, JsonElement> entry in (await GetStoredProfilesAsync(playerId)).Objects)
+        {
+            profiles.Objects[entry.Key] = RepairCorruptedPieceIds(entry.Value);
+        }
+
+        return profiles;
     }
 }

@@ -38,11 +38,63 @@ internal static class ApiServer
             $"--logger-url={Program.LoggerAddress}",
             $"--dir={Program.StaticDataDir}",
             $"--playable-scale={settings.PlayableScale}",
+            $"--adventure-blocks-per-meter={(settings.AdventureBlocksPerMeter ?? 1.0).ToString(System.Globalization.CultureInfo.InvariantCulture)}",
+            $"--skinpack-cache-budget-mb={settings.SkinPackCacheBudgetMb ?? 0}",
         };
 
         if (settings.OnlyAllowLocalLogin is true)
         {
             arguments.Add($"--local-login-only");
+        }
+
+        if (settings.HealthResetsEachSession is true)
+        {
+            arguments.Add("--health-resets-each-session");
+        }
+
+        if (settings.FriendsEnabled is true)
+        {
+            arguments.Add("--friends-enabled");
+            if (settings.FriendsOwnPlateTitles is true)
+            {
+                arguments.Add("--friends-own-plate-titles");
+            }
+
+            if (settings.FriendsScreens is true)
+            {
+                arguments.Add("--friends-screens");
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(settings.ResourcePackVersion))
+        {
+            arguments.Add($"--resource-pack-version={settings.ResourcePackVersion}");
+        }
+
+        if (settings.ResourcePackPrefixedRoute is true)
+        {
+            arguments.Add("--resource-pack-prefixed-route");
+        }
+
+        if (settings.TutorialEnabled is not false)
+        {
+            arguments.Add("--tutorial-enabled");
+            if (settings.TutorialForEveryone is true)
+            {
+                arguments.Add("--tutorial-for-everyone");
+            }
+        }
+
+        if (settings.WorkshopBoosts is true)
+        {
+            arguments.Add("--workshop-boosts");
+        }
+
+        // The welcome plate: every account registered while this is set
+        // receives this template buildplate.
+        if (!string.IsNullOrWhiteSpace(settings.StarterBuildplateId))
+        {
+            arguments.Add($"--starter-buildplate={settings.StarterBuildplateId}");
         }
 
         // The assets dir is always passed so the CDN controllers can serve the

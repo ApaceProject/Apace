@@ -45,6 +45,20 @@ public sealed class Tokens
         return res;
     }
 
+    public bool HasOobeTokens()
+        => _tokens.Values.Any(token => token is OobeToken);
+
+    public int RemoveOobeTokens()
+    {
+        string[] ids = [.. _tokens.Where(item => item.Value is OobeToken).Select(item => item.Key)];
+        foreach (string id in ids)
+        {
+            _tokens.Remove(id);
+        }
+
+        return ids.Length;
+    }
+
     [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
     [JsonDerivedType(typeof(LevelUpToken), "LEVEL_UP")]
     [JsonDerivedType(typeof(JournalItemUnlockedToken), "JOURNAL_ITEM_UNLOCKED")]
@@ -52,6 +66,8 @@ public sealed class Tokens
     [JsonDerivedType(typeof(OobeAdventureCrystalToken), "OOBE_ADVENTURE_CRYSTAL")]
     [JsonDerivedType(typeof(ChallengeProgressToken), "CHALLENGE_PROGRESS")]
     [JsonDerivedType(typeof(ChallengeCompletedToken), "CHALLENGE_COMPLETED")]
+    [JsonDerivedType(typeof(AdventureRewardToken), "ADVENTURE_REWARD")]
+    [JsonDerivedType(typeof(OobeToken), "OOBE")]
     public abstract class Token
     {
         [JsonIgnore]
@@ -71,7 +87,9 @@ public sealed class Tokens
             DAILY_LOGIN,
             OOBE_ADVENTURE_CRYSTAL,
             CHALLENGE_PROGRESS,
-            CHALLENGE_COMPLETED
+            CHALLENGE_COMPLETED,
+            ADVENTURE_REWARD,
+            OOBE
 #pragma warning restore CA1707 // Identifiers should not contain underscores
         }
     }
@@ -104,12 +122,14 @@ public sealed class Tokens
     {
         public string Date { get; init; }
         public Rewards Rewards { get; init; }
+        public string? ChallengeId { get; init; }
 
-        public DailyLoginToken(string date, Rewards rewards)
+        public DailyLoginToken(string date, Rewards rewards, string? challengeId = null)
             : base(TypeE.DAILY_LOGIN)
         {
             Date = date;
             Rewards = rewards;
+            ChallengeId = challengeId;
         }
     }
 
@@ -149,6 +169,44 @@ public sealed class Tokens
         {
             ChallengeId = challengeId;
             ChallengeReferenceId = challengeReferenceId;
+        }
+    }
+
+    public sealed class AdventureRewardToken : Token
+    {
+        public string InstanceId { get; init; }
+        public Rewards Rewards { get; init; }
+        public bool Delivered { get; init; }
+        public BackpackItem[] Backpack { get; init; }
+
+        public AdventureRewardToken(string instanceId, Rewards rewards, bool delivered = false, BackpackItem[]? backpack = null)
+            : base(TypeE.ADVENTURE_REWARD)
+        {
+            InstanceId = instanceId;
+            Rewards = rewards;
+            Delivered = delivered;
+            Backpack = backpack ?? [];
+        }
+
+        public sealed record BackpackItem(
+            string ItemId,
+            int Count,
+            string? InstanceId
+        );
+    }
+
+    public sealed class OobeToken : Token
+    {
+        public string ClientType { get; init; }
+        public Rewards Rewards { get; init; }
+        public Dictionary<string, string>? ClientProperties { get; init; }
+
+        public OobeToken(string clientType, Rewards rewards, Dictionary<string, string>? clientProperties = null)
+            : base(TypeE.OOBE)
+        {
+            ClientType = clientType;
+            Rewards = rewards;
+            ClientProperties = clientProperties;
         }
     }
 }

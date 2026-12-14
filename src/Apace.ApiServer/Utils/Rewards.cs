@@ -4,6 +4,7 @@ using Apace.DB;
 using Apace.DB.Models.Common;
 using Apace.DB.Models.Player;
 using Apace.StaticData;
+using Serilog;
 
 namespace Apace.ApiServer.Utils;
 
@@ -16,6 +17,9 @@ public sealed class Rewards
     private readonly Dictionary<string, int?> _items = [];
     private readonly HashSet<string> _buildplates = [];
     private readonly HashSet<string> _challenges = [];
+    private readonly List<(string ItemId, string InstanceId)> _grantedInstances = [];
+
+    public IReadOnlyList<(string ItemId, string InstanceId)> GrantedInstances => _grantedInstances;
 
     public Rewards()
     {
@@ -111,6 +115,7 @@ public sealed class Rewards
             {
                 Inventory inventory = results.Get<Inventory>("inventory");
                 Journal journal = results.Get<Journal>("journal");
+                Dictionary<string, int> clamped = [];
                 foreach (var entry in _items)
                 {
                     string id = entry.Key;
@@ -120,13 +125,31 @@ public sealed class Rewards
                         Catalog.ItemsCatalogR.Item? item = staticData.Catalog.ItemsCatalog.GetItem(id);
                         Debug.Assert(item is not null);
 
+                        if (AdventureCrystals.IsCrystal(item))
+                        {
+                            int granted = Math.Min(quantity, AdventureCrystals.Room(inventory, id));
+                            if (granted < quantity)
+                            {
+                                Log.Debug("Crystal slots full for {PlayerId}: {ItemId} requested {Requested}, granted {Granted}", playerId, id, quantity, granted);
+                                clamped[id] = granted;
+                            }
+
+                            quantity = granted;
+                            if (quantity <= 0)
+                            {
+                                continue;
+                            }
+                        }
+
                         if (item.Stackable)
                         {
                             inventory.AddItems(id, quantity);
                         }
                         else
                         {
-                            inventory.AddItems(id, [.. Enumerable.Range(0, quantity).Select(index => new NonStackableItemInstance(U.RandomUuid().ToString(), 0))]);
+                            NonStackableItemInstance[] instances = [.. Enumerable.Range(0, quantity).Select(index => new NonStackableItemInstance(U.RandomUuid().ToString(), 0))];
+                            inventory.AddItems(id, instances);
+                            _grantedInstances.AddRange(instances.Select(instance => (id, instance.InstanceId)));
                         }
 
                         if (journal.AddCollectedItem(id, currentTime, quantity) == 0)
@@ -136,6 +159,18 @@ public sealed class Rewards
                                 updateQuery.Then(TokenUtils.AddToken(playerId, new Tokens.JournalItemUnlockedToken(id)));
                             }
                         }
+                    }
+                }
+
+                foreach ((string id, int granted) in clamped)
+                {
+                    if (granted > 0)
+                    {
+                        _items[id] = granted;
+                    }
+                    else
+                    {
+                        _items.Remove(id);
                     }
                 }
 

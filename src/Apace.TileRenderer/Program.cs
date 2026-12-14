@@ -18,6 +18,9 @@ internal static class Program
         [Option("maptiler_key", HelpText = "Api key for maptiler.com", SetName = "Data source")]
         public string? MapTilerApiKey { get; set; }
 
+        [Option("tile-cache-dir", Default = null, Required = false, HelpText = "Directory where downloaded maptiler tiles are cached between runs")]
+        public string? TileCacheDirectory { get; set; }
+
         [Option("tileDB", HelpText = "Connection string to a postgresql database with tile data, for example 'Host=myserver;Username=mylogin;Password=mypass;Database=mydatabase'", SetName = "Data source")]
         public string? TileDatabaseConnectionString { get; set; }
 
@@ -160,7 +163,7 @@ internal static class Program
                 response.Dispose();
             }
 
-            tileDataSource = new MaptilerTileDataSource(options.MapTilerApiKey, maxZoom, httpClient);
+            tileDataSource = new MaptilerTileDataSource(options.MapTilerApiKey, maxZoom, httpClient, new PbfCache(options.TileCacheDirectory));
         }
         else
         {

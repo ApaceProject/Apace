@@ -40,7 +40,7 @@ internal sealed record BuildplateInstance(
         string PlayerJoinCode,
         Dimension Dimension,
         Offset Offset,
-        int BlocksPerMeter,
+        double BlocksPerMeter,
         bool IsFullSize,
         GameplayMetadataR.GameplayModeE GameplayMode,
         SurfaceOrientation SurfaceOrientation,
@@ -56,8 +56,7 @@ internal sealed record BuildplateInstance(
             [JsonStringEnumMemberName("Buildplate")] BUILDPLATE,
             [JsonStringEnumMemberName("BuildplatePlay")] BUILDPLATE_PLAY,
             [JsonStringEnumMemberName("SharedBuildplatePlay")] SHARED_BUILDPLATE_PLAY,
-            [JsonStringEnumMemberName("Encounter")] ENCOUNTER,
-            [JsonStringEnumMemberName("PlayerAdventure")] PLAYER_ADVENTURE
+            [JsonStringEnumMemberName("Encounter")] ENCOUNTER
 #pragma warning restore CA1707 // Identifiers should not contain underscores
         }
     }

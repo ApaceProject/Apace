@@ -6,11 +6,18 @@ using Apace.EventBus.Client;
 
 namespace Apace.ApiServer.Utils;
 
-public sealed class BuildplateInstancesManager
+public sealed class BuildplateInstancesManager : Apace.ApiServer.Services.IFriendSessionSource
 {
     private readonly EventBusClient _eventBusClient;
     private readonly SemaphoreSlim _requestSenderLock = new(1, 1);
     private readonly SemaphoreSlim _startLock = new(1, 1);
+    public event Action<string>? InstanceStopped;
+    public event Action<string, string, int>? MobKilledByPlayer;
+    public event Action<string, string>? PlayerPresenceChanged;
+    internal Func<string, string, bool>? PlayerPresence { get; set; }
+    internal Func<string, bool>? InstanceOpenToJoin { get; set; }
+    internal Func<string, string, bool>? InstanceVisitedBy { get; set; }
+
     private Subscriber _subscriber = null!;
     private RequestSender _requestSender = null!;
 
@@ -96,7 +103,7 @@ public sealed class BuildplateInstancesManager
     /// <summary>
     /// <paramref name="reuseExisting"/>: when false, a new instance is always started, even if the player already has a running instance of the same type for this buildplate.
     /// </summary>
-    public async Task<string?> RequestBuildplateInstance(string? playerId, string? encounterId, string buildplateId, InstanceType type, long shutdownTime, bool night, bool reuseExisting = true)
+    public async Task<string?> RequestBuildplateInstance(string? playerId, string? encounterId, string buildplateId, InstanceType type, long shutdownTime, bool night, bool reuseExisting = true, bool joinOthers = false)
     {
         if (playerId is null && type is not InstanceType.ENCOUNTER and not InstanceType.PLAYER_ADVENTURE)
         {
@@ -145,20 +152,28 @@ public sealed class BuildplateInstancesManager
                 foreach (string loopInstanceId in instanceIds)
                 {
                     InstanceInfo? instanceInfo = _instances.GetOrDefault(loopInstanceId);
-                    if (instanceInfo is not null && !instanceInfo.ShuttingDown)
+                    if (instanceInfo is not null && CanReuseInstance(instanceInfo, playerId, encounterId, type))
                     {
-                        bool sameEncounter = instanceInfo.EncounterId == encounterId || type is InstanceType.PLAYER_ADVENTURE;
-                        if (instanceInfo.Type == type &&
-                            instanceInfo.PlayerId == playerId &&
-                            sameEncounter
-                        )
-                        {
-                            Log.Information($"Found existing buildplate instance {loopInstanceId}");
-                            reusedInstanceId = loopInstanceId;
-                            break;
-                        }
+                        Log.Information($"Found existing buildplate instance {loopInstanceId}");
+                        reusedInstanceId = loopInstanceId;
+                        break;
                     }
                 }
+            }
+        }
+
+        if (reusedInstanceId is null && joinOthers && playerId is not null && encounterId is not null)
+        {
+            string? sharedInstanceId;
+            lock (_instances)
+            {
+                sharedInstanceId = FindSharedEncounterInstance(_instances.Values, playerId, encounterId, instanceId => InstanceOpenToJoin?.Invoke(instanceId) ?? false, instanceId => InstanceVisitedBy?.Invoke(instanceId, playerId) ?? false);
+            }
+
+            if (sharedInstanceId is not null && await AddGuestAsync(playerId, sharedInstanceId))
+            {
+                Log.Information($"Player {playerId} joins encounter {encounterId} in instance {sharedInstanceId}");
+                return sharedInstanceId;
             }
         }
 
@@ -206,6 +221,11 @@ public sealed class BuildplateInstancesManager
             return null;
         }
 
+        if (playerId is not null)
+        {
+            await RouteLoginAsync(instanceId, playerId);
+        }
+
         return instanceId;
         }
         finally
@@ -249,6 +269,25 @@ public sealed class BuildplateInstancesManager
 
         _requestSender = await _eventBusClient.AddRequestSenderAsync();
     }
+
+    // player adventures carry the adventure id as the encounter id
+    internal static bool CanReuseInstance(InstanceInfo instanceInfo, string? playerId, string? encounterId, InstanceType type)
+        => !instanceInfo.ShuttingDown &&
+            instanceInfo.Type == type &&
+            instanceInfo.PlayerId == playerId &&
+            instanceInfo.EncounterId == encounterId;
+
+    internal static string? FindSharedEncounterInstance(IEnumerable<InstanceInfo> instances, string playerId, string encounterId, Func<string, bool> openToJoin, Func<string, bool>? visitedBefore = null)
+        => instances
+            .Where(instanceInfo => instanceInfo.Type is InstanceType.ENCOUNTER &&
+                !instanceInfo.ShuttingDown &&
+                instanceInfo.EncounterId == encounterId &&
+                !string.Equals(instanceInfo.PlayerId, playerId, StringComparison.OrdinalIgnoreCase))
+            .Select(instanceInfo => (instanceInfo.InstanceId, Visited: visitedBefore?.Invoke(instanceInfo.InstanceId) ?? false))
+            .Where(candidate => candidate.Visited || openToJoin(candidate.InstanceId))
+            .OrderByDescending(candidate => candidate.Visited)
+            .Select(candidate => candidate.InstanceId)
+            .FirstOrDefault();
 
     /// <summary>
     /// Ends the running instances of the given player adventures early (a second adventure crystal replaces the first adventure).
@@ -382,6 +421,23 @@ public sealed class BuildplateInstancesManager
         }
     }
 
+    public bool IsPlayerConnected(string instanceId, string playerId)
+        => PlayerPresence?.Invoke(instanceId, playerId) ?? false;
+
+    internal void NotifyPlayerPresenceChanged(string instanceId, string playerId)
+        => PlayerPresenceChanged?.Invoke(instanceId, playerId);
+
+    private static bool IsTutorialInstance(InstanceInfo instance)
+        => TutorialAdventure.IsTutorialTemplate(Program.staticData, instance.BuildplateId);
+
+    public IReadOnlyList<Apace.ApiServer.Services.PlayerSession> GetSessionsOf(IReadOnlyCollection<string> playerIds)
+    {
+        lock (_instances)
+        {
+            return Apace.ApiServer.Services.FriendSessionRules.Collect(_instances.Values, playerIds, IsPlayerConnected, IsTutorialInstance);
+        }
+    }
+
     public async Task<bool> AddGuestAsync(string playerId, string instanceId)
     {
         Log.Information($"Adding player {playerId} as guest to instance {instanceId}");
@@ -460,6 +516,24 @@ public sealed class BuildplateInstancesManager
             return _guests.TryGetValue(playerId, out string? guestInstanceId) && guestInstanceId == instanceId;
         }
     }
+
+    public IReadOnlyList<string> GetConnectedPlayers(string instanceId, string? otherPlayerId = null)
+    {
+        lock (_instances)
+        {
+            string? hostId = _instances.GetOrDefault(instanceId, null)?.PlayerId;
+            IEnumerable<string> guestIds = _guests.Where(entry => entry.Value == instanceId).Select(entry => entry.Key);
+            return ConnectedPlayers(hostId, guestIds, otherPlayerId, playerId => IsPlayerConnected(instanceId, playerId) && !AdventureDeathLoss.IsDead(instanceId, playerId));
+        }
+    }
+
+    internal static IReadOnlyList<string> ConnectedPlayers(string? hostId, IEnumerable<string> guestIds, string? otherPlayerId, Func<string, bool> isConnected)
+        => [.. new[] { hostId }
+            .Concat(guestIds.Order(StringComparer.Ordinal))
+            .Append(otherPlayerId)
+            .OfType<string>()
+            .Where(playerId => playerId.Length > 0 && isConnected(playerId))
+            .Distinct(StringComparer.OrdinalIgnoreCase)];
 
     public async Task<string?> GetBuildplatePreviewAsync(byte[] serverData, bool night)
     {
@@ -623,6 +697,82 @@ public sealed class BuildplateInstancesManager
                             _guests.Remove(guest.Key);
                         }
                     }
+
+                    InvokeStopListeners(InstanceStopped, instanceId);
+                }
+
+                break;
+            case "mobPlaced":
+                {
+                    try
+                    {
+                        MobPlacedNotification? notification = Json.Deserialize<MobPlacedNotification>(@event.Data);
+                        if (notification is not null && !string.IsNullOrEmpty(notification.PlayerId) && !string.IsNullOrEmpty(notification.Mob))
+                        {
+                            bool onOwnBuildplate;
+                            lock (_instances)
+                            {
+                                onOwnBuildplate = IsOnOwnBuildplate(_instances.Values, notification.PlayerId);
+                            }
+
+                            if (onOwnBuildplate)
+                            {
+                                ChallengeEvents.RecordMobPlacedAsync(notification.PlayerId, notification.Mob).Forget();
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warning($"Bad mob placed notification: {ex}");
+                    }
+                }
+
+                break;
+            case "challengeEvent":
+                {
+                    try
+                    {
+                        ChallengeEventNotification? notification = Json.Deserialize<ChallengeEventNotification>(@event.Data);
+                        ChallengeEvents.EventRule? rule = notification is null ? null : ChallengeEvents.GetEventRule(notification.Event);
+                        if (notification is not null && rule is not null && !string.IsNullOrEmpty(notification.PlayerId))
+                        {
+                            bool counts;
+                            lock (_instances)
+                            {
+                                counts = ShouldCountChallengeEvent(_instances.Values, notification.PlayerId, rule, GuestInstanceOf(notification.PlayerId));
+                            }
+
+                            if (counts)
+                            {
+                                ChallengeEvents.RecordChallengeEventAsync(notification.PlayerId, notification.Event, rule).Forget();
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warning($"Bad challenge event notification: {ex}");
+                    }
+                }
+
+                break;
+            case "playerStat":
+                {
+                    try
+                    {
+                        PlayerStatNotification? notification = Json.Deserialize<PlayerStatNotification>(@event.Data);
+                        if (notification is not null && !string.IsNullOrEmpty(notification.PlayerId) && PlayerStatsUtils.IsReportedStat(notification.Stat))
+                        {
+                            PlayerStatsUtils.AddAsync(notification.PlayerId, stats => PlayerStatsUtils.ApplyReported(stats, notification.Stat, notification.Amount), Program.DB).Forget();
+                        }
+                        else if (notification is not null && !string.IsNullOrEmpty(notification.PlayerId) && AdventureMobs.IsKillStat(notification.Stat))
+                        {
+                            MobKilledByPlayer?.Invoke(notification.PlayerId, notification.Stat, notification.Amount);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warning($"Bad player stat notification: {ex}");
+                    }
                 }
 
                 break;
@@ -632,6 +782,56 @@ public sealed class BuildplateInstancesManager
 
         return Task.CompletedTask;
     }
+
+    internal static void InvokeStopListeners(Action<string>? listeners, string instanceId)
+    {
+        foreach (Action<string> listener in listeners?.GetInvocationList().Cast<Action<string>>() ?? [])
+        {
+            try
+            {
+                listener(instanceId);
+            }
+            catch (Exception exception)
+            {
+                Log.Warning(exception, "Instance stop listener failed for {InstanceId}", instanceId);
+            }
+        }
+    }
+
+    internal static bool IsOnOwnBuildplate(IEnumerable<InstanceInfo> instances, string playerId)
+        => instances.Any(instanceInfo => instanceInfo.PlayerId == playerId && instanceInfo.Type is not InstanceType.ENCOUNTER and not InstanceType.PLAYER_ADVENTURE);
+
+    internal static bool IsInAdventure(IEnumerable<InstanceInfo> instances, string playerId, string? guestInstanceId = null)
+        => instances.Any(instanceInfo => (instanceInfo.PlayerId == playerId || (guestInstanceId is not null && instanceInfo.InstanceId == guestInstanceId)) &&
+            instanceInfo.Type is InstanceType.ENCOUNTER or InstanceType.PLAYER_ADVENTURE);
+
+    internal static bool ShouldCountChallengeEvent(IEnumerable<InstanceInfo> instances, string playerId, ChallengeEvents.EventRule rule, string? guestInstanceId = null)
+    {
+        List<InstanceInfo> snapshot = [.. instances];
+        return (!rule.RequiresOwnBuildplate || IsOnOwnBuildplate(snapshot, playerId)) &&
+            (!rule.RequiresAdventure || IsInAdventure(snapshot, playerId, guestInstanceId));
+    }
+
+    private string? GuestInstanceOf(string playerId)
+        => _guests.TryGetValue(playerId, out string? instanceId)
+            ? instanceId
+            : _guests.FirstOrDefault(entry => string.Equals(entry.Key, playerId, StringComparison.OrdinalIgnoreCase)).Value;
+
+    private sealed record ChallengeEventNotification(
+        string PlayerId,
+        string Event
+    );
+
+    private sealed record PlayerStatNotification(
+        string PlayerId,
+        string Stat,
+        int Amount
+    );
+
+    private sealed record MobPlacedNotification(
+        string PlayerId,
+        string Mob
+    );
 
     private sealed record StartRequest(
         string? PlayerId,

@@ -26,12 +26,15 @@ internal sealed class ServerDataZip
             using (var ms = new MemoryStream())
             {
                 entryStream.CopyTo(ms);
-                _files.Add(entry.FullName, ms.ToArray());
+
+                // Indexer, not Add: a repeated entry name in the ZIP is not a
+                // reason to fail the whole preview — the last one wins.
+                _files[entry.FullName] = ms.ToArray();
             }
         }
     }
 
-    public CompoundTag GetChunkNBT(int x, int z)
+    public CompoundTag? GetChunkNBT(int x, int z)
     {
         int regionX = x >> 5;
         int regionZ = z >> 5;
@@ -39,17 +42,42 @@ internal sealed class ServerDataZip
         int chunkZ = z & 31;
         int chunkIndex = (chunkZ << 5) | chunkX;
 
-        using var ms = new MemoryStream(_files[$"region/r.{regionX}.{regionZ}.mca"]);
+        if (!_files.TryGetValue($"region/r.{regionX}.{regionZ}.mca", out byte[]? regionFile))
+        {
+            return null;
+        }
+
+        using var ms = new MemoryStream(regionFile);
         using var reader = new BinaryReader(ms);
 
         ms.Seek(chunkIndex * 4, SeekOrigin.Begin);
         int offset = (int)(reader.ReadUInt32BE() >> 8);
 
+        // A zero offset means the chunk is not stored in this region file.
+        // Creator Mod exports are sparse — the plate lives in a void world, so
+        // only the plate's chunks exist and everything around it is missing.
+        // That is not an error; the caller simply skips the chunk (nothing to
+        // preview outside the plate).
+        if (offset == 0)
+        {
+            return null;
+        }
+
         ms.Seek(offset * 4096, SeekOrigin.Begin);
 
         int length = (int)reader.ReadUInt32BE();
+
+        if (length == 0)
+        {
+            // Sector allocated, but the chunk stream is missing.
+            return null;
+        }
+
         byte compressionType = reader.ReadByte();
-        byte[] compressed = new byte[length];
+        // The Anvil length field counts the compression-type byte too, so the
+        // payload is one byte shorter (same read as BuildplateRenderer's
+        // RegionUtils.ReadRawChunkData).
+        byte[] compressed = new byte[length - 1];
         ms.Read(compressed);
         byte[] uncompressed;
         switch (compressionType)

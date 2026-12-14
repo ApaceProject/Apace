@@ -47,8 +47,8 @@ internal sealed record Boosts(
         int? PlayerDefenseRate,
         int? BlockDamageRate,
         int? MaximumPlayerHealth,
-        int? CraftingSpeed,
-        int? SmeltingFuelIntensity,
+        float? CraftingSpeed,
+        float? SmeltingFuelIntensity,
         float? FoodHealthRate
     );
 

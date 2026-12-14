@@ -1,6 +1,4 @@
-﻿using System.Security.Cryptography;
-using Microsoft.AspNetCore.WebUtilities;
-using Serilog;
+﻿using Serilog;
 using Apace.Common;
 using Apace.EventBus.Client;
 
@@ -9,145 +7,61 @@ namespace Apace.ApiServer.Utils;
 internal static class TileUtils
 {
     private static EventBusClient eventBus => Program.eventBus;
-    private static readonly byte[] EmptyTilePng = Convert.FromBase64String(
-        "iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAABOklEQVR4nO3SMQ0AAAwCoNm/9HI83BLIOQmtnpnZB4CjEwABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEgABEoAB1XQB3P+pKnEAAAAASUVORK5CYII=");
+    private const string ConcurrencyEnvVar = "APACE_TILE_CONCURRENCY";
+    private const int DefaultConcurrency = 4;
+    private static readonly TimeSpan RenderTimeout = TimeSpan.FromSeconds(8);
 
-    private static RequestSender? _requestSender;
-    private static readonly SemaphoreSlim _requestSenderLock = new(1, 1);
+    // A request sender serialises its requests, so each concurrent render gets its own.
+    private static readonly System.Collections.Concurrent.ConcurrentBag<RequestSender> _idleSenders = new();
 
-    // Rendered tiles only depend on their coordinates and zoom, and map data never
-    // changes, so they are cached without an expiry. Fallback (empty) tiles do expire,
-    // so a tile that failed to render while the renderer was down is retried later.
-    private const int MaxCachedTiles = 512;
-    private static readonly TimeSpan FallbackTileTtl = TimeSpan.FromMinutes(10);
-    private static readonly object TileCacheLock = new();
-    private static readonly Dictionary<long, LinkedListNode<CachedTile>> TileCache = new();
-    private static readonly LinkedList<CachedTile> TileCacheLru = new(); // first = most recently used
+    private static readonly TileService _service = new(TryRenderTile, GetConfiguredConcurrency());
 
-    public readonly record struct CachedTileHit(string ETag, byte[] Png);
+    public static TileService.CachedTileHit? LookupCachedTile(int tileX, int tileY)
+        => _service.LookupCachedTile(tileX, tileY);
 
-    private sealed class CachedTile
-    {
-        public required long Key { get; init; }
-        public required string ETag { get; init; }
-        public required byte[] Png { get; init; }
-        public required bool IsFallback { get; init; }
-        public required DateTimeOffset StoredAt { get; init; }
+    public static Task<(string ETag, byte[] Png)> GetTileAsync(int tileX, int tileY, CancellationToken cancellationToken)
+        => _service.GetTileAsync(tileX, tileY, cancellationToken);
 
-        public bool IsExpired => IsFallback && DateTimeOffset.UtcNow - StoredAt > FallbackTileTtl;
-    }
+    private static int GetConfiguredConcurrency()
+        => int.TryParse(Environment.GetEnvironmentVariable(ConcurrencyEnvVar), out int value) && value > 0 ? value : DefaultConcurrency;
 
-    /// <summary>
-    /// Looks a tile up in the in-memory cache without any I/O (no event bus, no renderer).
-    /// Returns null when the tile has not been rendered yet (or its fallback entry expired).
-    /// </summary>
-    public static CachedTileHit? LookupCachedTile(int tileX, int tileY)
-    {
-        lock (TileCacheLock)
-        {
-            if (!TileCache.TryGetValue(ToCacheKey(tileX, tileY), out var node) || node.Value.IsExpired)
-            {
-                if (node is not null)
-                {
-                    TileCacheLru.Remove(node);
-                    TileCache.Remove(node.Value.Key);
-                }
-
-                return null;
-            }
-
-            TileCacheLru.Remove(node);
-            TileCacheLru.AddFirst(node);
-            return new CachedTileHit(node.Value.ETag, node.Value.Png);
-        }
-    }
-
-    /// <summary>
-    /// Gets a tile PNG and its ETag, rendering it over the event bus on a cache miss.
-    /// Both rendered tiles and fallback (empty) tiles end up in the cache.
-    /// </summary>
-    public static async Task<(string ETag, byte[] Png)> GetTileAsync(int tileX, int tileY, CancellationToken cancellationToken)
-    {
-        if (LookupCachedTile(tileX, tileY) is { } cached)
-        {
-            return (cached.ETag, cached.Png);
-        }
-
-        byte[]? tilePng = await TryRenderTile(tileX, tileY, cancellationToken);
-        bool isFallback = tilePng is null;
-        if (isFallback)
-        {
-            Log.Warning("Serving fallback tile {TileX},{TileY}", tileX, tileY);
-            tilePng = EmptyTilePng;
-        }
-
-        var tile = new CachedTile
-        {
-            Key = ToCacheKey(tileX, tileY),
-            ETag = ComputeETag(tilePng),
-            Png = tilePng,
-            IsFallback = isFallback,
-            StoredAt = DateTimeOffset.UtcNow,
-        };
-
-        lock (TileCacheLock)
-        {
-            if (TileCache.TryGetValue(tile.Key, out var existing))
-            {
-                TileCacheLru.Remove(existing);
-            }
-
-            var node = new LinkedListNode<CachedTile>(tile);
-            TileCacheLru.AddFirst(node);
-            TileCache[tile.Key] = node;
-
-            while (TileCache.Count > MaxCachedTiles && TileCacheLru.Last is { } lru)
-            {
-                TileCacheLru.RemoveLast();
-                TileCache.Remove(lru.Value.Key);
-            }
-        }
-
-        return (tile.ETag, tile.Png);
-    }
-
-    private static string ComputeETag(byte[] png)
-    {
-#pragma warning disable CA5350 // Do Not Use Weak Cryptographic Algorithms - ok for etag
-        byte[] hash = SHA1.HashData(png);
-#pragma warning restore CA5350
-        return $"\"{WebEncoders.Base64UrlEncode(hash)}\"";
-    }
-
-    private static async Task<byte[]?> TryRenderTile(int tileX, int tileY, CancellationToken cancellationToken)
+    private static async Task<byte[]?> TryRenderTile(int tileX, int tileY)
     {
         string? response;
 
-        await _requestSenderLock.WaitAsync(cancellationToken);
+        RequestSender? sender = null;
         try
         {
-            _requestSender ??= await eventBus.AddRequestSenderAsync();
+            if (!_idleSenders.TryTake(out sender))
+            {
+                sender = await eventBus.AddRequestSenderAsync();
+            }
 
-            Task<string?> responseTask = _requestSender.RequestAsync("tile", "renderTile", Json.Serialize(new RenderTileRequest(tileX, tileY, 16)));
-            Task timeoutTask = Task.Delay(TimeSpan.FromSeconds(8), cancellationToken);
-            if (await Task.WhenAny(responseTask, timeoutTask) != responseTask)
+            Task<string?> responseTask = sender.RequestAsync("tile", "renderTile", Json.Serialize(new RenderTileRequest(tileX, tileY, 16)));
+            try
+            {
+                response = await responseTask.WaitAsync(RenderTimeout);
+            }
+            catch (TimeoutException)
             {
                 Log.Warning("Tile render timed out for tile {TileX},{TileY}", tileX, tileY);
-                await ResetRequestSenderAsync();
+                await CloseSenderAsync(sender);
+                sender = null;
                 return null;
             }
 
-            response = await responseTask;
+            _idleSenders.Add(sender);
+            sender = null;
         }
         catch (Exception ex) when (ex is EventBusClientException or InvalidOperationException)
         {
             Log.Warning(ex, "Tile render request failed for tile {TileX},{TileY}", tileX, tileY);
-            await ResetRequestSenderAsync();
+            if (sender is not null)
+            {
+                await CloseSenderAsync(sender);
+            }
+
             return null;
-        }
-        finally
-        {
-            _requestSenderLock.Release();
         }
 
         if (string.IsNullOrWhiteSpace(response))
@@ -167,25 +81,17 @@ internal static class TileUtils
         }
     }
 
-    private static async Task ResetRequestSenderAsync()
+    private static async Task CloseSenderAsync(RequestSender sender)
     {
-        if (_requestSender is not null)
+        try
         {
-            try
-            {
-                await _requestSender.CloseAsync();
-            }
-            catch
-            {
-                // The connection is already broken; the next request will create a new sender.
-            }
+            await sender.CloseAsync();
         }
-
-        _requestSender = null;
+        catch
+        {
+            // The connection is already broken; the next request will create a new sender.
+        }
     }
-
-    private static long ToCacheKey(int tileX, int tileY)
-        => unchecked((long)tileX | ((long)tileY << 32));
 
     private sealed record RenderTileRequest(int TileX, int TileY, int Zoom);
 }

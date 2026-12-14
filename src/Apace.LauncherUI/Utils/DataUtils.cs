@@ -164,6 +164,43 @@ internal static class DataUtils
         return accounts;
     }
 
+    public static async Task<Dictionary<string, string>> GetDisplayNamesAsync(SqliteConnection liveConnection, CancellationToken cancellationToken = default)
+    {
+        var names = new Dictionary<string, string>();
+
+        try
+        {
+            using var command = new SqliteCommand("SELECT Id, FirstName FROM Accounts WHERE FirstName IS NOT NULL AND TRIM(FirstName) != '';", liveConnection);
+            using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                names[reader.GetString(0)] = reader.GetString(1);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Failed to load display names: {ex}");
+        }
+
+        return names;
+    }
+
+    public static async Task<bool> UpdateDisplayNameAsync(string userId, string? displayName, SqliteConnection liveConnection, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            using var command = new SqliteCommand("UPDATE Accounts SET FirstName = @name WHERE Id = @id;", liveConnection);
+            command.Parameters.AddWithValue("@name", (object?)displayName ?? DBNull.Value);
+            command.Parameters.AddWithValue("@id", userId);
+            return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Failed to update display name for {userId}: {ex}");
+            return false;
+        }
+    }
+
     public static async Task<bool> IsUsernameTakenAsync(string username, string exceptPlayerId, SqliteConnection liveConnection, CancellationToken cancellationToken = default)
     {
         try
@@ -256,6 +293,50 @@ internal static class DataUtils
         {
             Serilog.Log.Error($"Failed to update profile for {userId}: {ex}");
         }
+    }
+
+    public static async Task<HashSet<string>> GetPlayersInTutorialAsync(EarthDB db, IEnumerable<string> userIds, CancellationToken cancellationToken = default)
+    {
+        HashSet<string> inTutorial = [];
+        foreach (string userId in userIds)
+        {
+            var results = await new EarthDB.Query(false)
+                .Get("tokenClaims", userId, typeof(TokenClaims))
+                .Get("tokens", userId, typeof(Tokens))
+                .ExecuteAsync(db, cancellationToken);
+            TokenClaims tokenClaims = results.Get<TokenClaims>("tokenClaims");
+            if (tokenClaims.OobeVersion > 0 && !tokenClaims.OobeSkipped && results.Get<Tokens>("tokens").HasOobeTokens())
+            {
+                inTutorial.Add(userId);
+            }
+        }
+
+        return inTutorial;
+    }
+
+    public static async Task<int> SkipTutorialAsync(EarthDB db, string userId, CancellationToken cancellationToken = default)
+    {
+        var results = await new EarthDB.Query(true)
+            .Get("tokenClaims", userId, typeof(TokenClaims))
+            .Get("tokens", userId, typeof(Tokens))
+            .Then(results =>
+            {
+                TokenClaims tokenClaims = results.Get<TokenClaims>("tokenClaims");
+                Tokens tokens = results.Get<Tokens>("tokens");
+                tokenClaims.SkipOobe();
+                int removed = tokens.RemoveOobeTokens();
+                return new EarthDB.Query(true)
+                    .Update("tokenClaims", userId, tokenClaims)
+                    .Update("tokens", userId, tokens)
+                    .Extra("removed", removed);
+            })
+            .ExecuteAsync(db, cancellationToken);
+        return (int)results.GetExtra("removed");
+    }
+
+    public static async Task ResetTutorialAsync(EarthDB db, string userId, string? startAt = null, CancellationToken cancellationToken = default)
+    {
+        await TutorialReset.Query(userId, startAt).ExecuteAsync(db, cancellationToken);
     }
 
     public static async Task DeletePlayerAsync(EarthDB earthDB, SqliteConnection? liveConnection, string userId, CancellationToken cancellationToken = default)

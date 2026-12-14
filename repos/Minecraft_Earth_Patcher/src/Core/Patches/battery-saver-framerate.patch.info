@@ -1,0 +1,15 @@
+{
+    "Prerequisites":
+    [
+        {
+            "Type": "Basic",
+            "RequiredPatch": "extend-libgenoa"
+        }
+    ],
+    "VariablesUsed":
+    [
+    ],
+    "BinaryVariables":
+    [
+    ]
+}

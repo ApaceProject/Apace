@@ -2,10 +2,12 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using Serilog;
 using System.Security.Claims;
 using Apace.ApiServer.Exceptions;
 using Apace.ApiServer.Types.Common;
 using Apace.ApiServer.Utils;
+using Apace.Common;
 using Apace.Common.Utils;
 using Apace.DB;
 using Apace.DB.Models.Player;
@@ -18,8 +20,12 @@ namespace Apace.ApiServer.Controllers.EarthApi;
 [Route("1/api/v{version:apiVersion}/player/tokens")]
 internal sealed class TokensController : ApaceControllerBase
 {
-    private const string DailyGroupId = "29ebe650-072f-4f70-996f-4ffdda93ed1f";
     private const string DailyReferenceId = "2619913d-6504-4c74-9fc9-e03649a70efc";
+    private static readonly Dictionary<string, Token.Type> OobeClientTypes = Enum.GetValues<Token.Type>()
+        .ToDictionary(type => Json.Serialize(type).Trim('"'))
+        .Where(item => ClientTokenTypes.OobeHashes.ContainsKey(item.Key))
+        .ToDictionary();
+
     private static EarthDB earthDB => Program.DB;
     private static StaticData.StaticData staticData => Program.staticData;
 
@@ -35,6 +41,7 @@ internal sealed class TokensController : ApaceControllerBase
         }
 
         await TokenUtils.EnsureDailyLoginToken(playerId, cancellationToken);
+        await TokenUtils.DropStalledTutorialChallengeStepAsync(playerId, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), cancellationToken);
 
         Tokens tokens = (await new EarthDB.Query(false)
             .Get("tokens", playerId, typeof(Tokens))
@@ -45,7 +52,7 @@ internal sealed class TokensController : ApaceControllerBase
         {
             {
                 "tokens",
-                tokens.GetTokens().Select(token => new KeyValuePair<string, Token>(token.Id, TokenToApiResponse(token.Token))).ToDictionary()
+                ServedTokens(tokens, Program.TutorialEnabled).Select(token => new KeyValuePair<string, Token>(token.Id, TokenToApiResponse(token.Token))).ToDictionary()
             }
         }, null);
     }
@@ -68,28 +75,7 @@ internal sealed class TokensController : ApaceControllerBase
         EarthDB.Results results;
         try
         {
-            results = await new EarthDB.Query(true)
-                .Get("tokens", playerId, typeof(Tokens))
-                .Then(results1 =>
-                {
-                    Tokens tokens = results1.Get<Tokens>("tokens");
-                    Tokens.Token? removedToken = tokens.RemoveToken(tokenId);
-                    if (removedToken is not null)
-                    {
-                        return new EarthDB.Query(true)
-                            .Update("tokens", playerId, tokens)
-                            .Then(TokenUtils.DoActionsOnRedeemedToken(removedToken, playerId, requestStartedOn, staticData), false)
-                            .Extra("success", true)
-                            .Extra("token", removedToken);
-                    }
-                    else
-                    {
-                        return new EarthDB.Query(false)
-                            .Extra("success", false);
-                    }
-                })
-                .ExecuteAsync(earthDB, cancellationToken);
-            token = (bool)results.GetExtra("success") ? (Tokens.Token)results.GetExtra("token") : null;
+            (token, results) = await TokenUtils.RedeemTokenAsync(earthDB, staticData, Program.adventureBackpacks, playerId, tokenId, requestStartedOn, cancellationToken);
         }
         catch (EarthDB.DatabaseException ex)
         {
@@ -98,19 +84,48 @@ internal sealed class TokensController : ApaceControllerBase
 
         if (token is not null)
         {
+            if (token is Tokens.AdventureRewardToken adventureReward)
+            {
+                Log.Information("Adventure reward token {TokenId} for instance {InstanceId} redeemed by {PlayerId}", tokenId, adventureReward.InstanceId, playerId);
+            }
+
             var updates = new EarthApiResponse.UpdatesResponse(results);
             if (token is Tokens.ChallengeProgressToken or Tokens.ChallengeCompletedToken or Tokens.DailyLoginToken)
             {
                 updates.Map["challenges"] = (int)(requestStartedOn / 1000);
             }
 
-            return EarthJson(TokenToApiResponse(token), updates);
+            return EarthJson(RedeemResponse(token), updates);
         }
         else
         {
             return TypedResults.BadRequest();
         }
     }
+
+    internal static IEnumerable<Tokens.TokenWithId> ServedTokens(Tokens tokens, bool tutorialEnabled)
+        => tokens.GetTokens().Where(token =>
+        {
+            if (token.Token is not Tokens.OobeToken oobe)
+            {
+                return true;
+            }
+
+            if (!OobeClientTypes.ContainsKey(oobe.ClientType))
+            {
+                Log.Warning("Skipping tutorial token {TokenId} with unknown clientType {ClientType}", token.Id, oobe.ClientType);
+                return false;
+            }
+
+            return tutorialEnabled;
+        });
+
+    internal static Dictionary<string, object?> RedeemResponse(Tokens.Token token)
+        => new()
+        {
+            { "token", TokenToApiResponse(token) },
+            { "updates", null }
+        };
 
     internal static Token TokenToApiResponse(Tokens.Token token)
     {
@@ -123,8 +138,8 @@ internal sealed class TokensController : ApaceControllerBase
             case Tokens.DailyLoginToken dailyLogin:
                 properties["date"] = dailyLogin.Date;
                 properties["login_count"] = "7";
-                properties["challengeid"] = DailyGroupId;
-                properties["challengereferenceid"] = DailyReferenceId;
+                properties["challengeid"] = dailyLogin.ChallengeId ?? ChallengesController.DailyLoginChallengeIds[0];
+                properties["challengereferenceid"] = dailyLogin.ChallengeId ?? ChallengesController.DailyLoginChallengeIds[0];
                 break;
             case Tokens.OobeAdventureCrystalToken oobeAdventureCrystal:
                 properties["itemid"] = oobeAdventureCrystal.ItemId;
@@ -137,6 +152,16 @@ internal sealed class TokensController : ApaceControllerBase
                 properties["challengeid"] = challengeCompleted.ChallengeId;
                 properties["challengereferenceid"] = challengeCompleted.ChallengeReferenceId;
                 break;
+            case Tokens.AdventureRewardToken adventureReward:
+                properties["instanceId"] = adventureReward.InstanceId;
+                break;
+            case Tokens.OobeToken oobe:
+                foreach ((string key, string value) in oobe.ClientProperties ?? [])
+                {
+                    properties[key] = value;
+                }
+
+                break;
         }
 
         Rewards rewards = token switch
@@ -144,6 +169,8 @@ internal sealed class TokensController : ApaceControllerBase
             Tokens.LevelUpToken levelUp => Rewards.FromDBRewardsModel(levelUp.Rewards).SetLevel(((Tokens.LevelUpToken)token).Level),
             Tokens.DailyLoginToken dailyLogin => Rewards.FromDBRewardsModel(dailyLogin.Rewards),
             Tokens.OobeAdventureCrystalToken oobeAdventureCrystal => Rewards.FromDBRewardsModel(oobeAdventureCrystal.Rewards),
+            Tokens.OobeToken oobe => Rewards.FromDBRewardsModel(oobe.Rewards),
+            Tokens.AdventureRewardToken adventureReward => Rewards.FromDBRewardsModel(adventureReward.Rewards),
             _ => new Rewards(),
         };
 
@@ -153,8 +180,10 @@ internal sealed class TokensController : ApaceControllerBase
             Tokens.JournalItemUnlockedToken => Token.LifetimeE.PERSISTENT,
             Tokens.DailyLoginToken => Token.LifetimeE.TRANSIENT,
             Tokens.OobeAdventureCrystalToken => Token.LifetimeE.PERSISTENT,
+            Tokens.OobeToken => Token.LifetimeE.PERSISTENT,
             Tokens.ChallengeProgressToken => Token.LifetimeE.TRANSIENT,
             Tokens.ChallengeCompletedToken => Token.LifetimeE.TRANSIENT,
+            Tokens.AdventureRewardToken => Token.LifetimeE.TRANSIENT,
             _ => throw new InvalidDataException($"Unknown Token type '{token?.GetType()?.ToString() ?? null}'"),
         };
 
@@ -163,6 +192,9 @@ internal sealed class TokensController : ApaceControllerBase
             // 0.33's native client has no `daily.login` clientType parser. Reuse the
             // sign-in challenge notification path so the token is visible and redeemable.
             Tokens.DailyLoginToken => Token.Type.CHALLENGE_COMPLETED,
+            Tokens.OobeToken oobe => OobeClientTypes.TryGetValue(oobe.ClientType, out Token.Type oobeType)
+                ? oobeType
+                : throw new InvalidDataException($"Unknown tutorial token type '{oobe.ClientType}'"),
             _ => Enum.Parse<Token.Type>(token.Type.ToString()),
         };
 

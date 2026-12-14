@@ -1,0 +1,96 @@
+{
+    "TabId": "boosts",
+    "InsertAfter": "5fa59b4f-cf8c-4e4c-f3f5-ee5314ebd8d4",
+    "ScreenLayoutQueries": [
+        {
+            "ColumnType": "Rectangle",
+            "Queries": [
+                {
+                    "ProductIds": [
+                        "987f451b-2750-4339-8560-09a7e3cf6a40"
+                    ],
+                    "QueryContentTypes": [
+                        "Durable",
+                        "Collection",
+                        "Bundle",
+                        "Persona",
+                        "Genoa",
+                        "BuildplateOffer",
+                        "RubyOffer",
+                        "InventoryItemOffer"
+                    ],
+                    "TopCount": 25
+                }
+            ],
+            "ComponentId": "22cf5a3f-07d5-4410-a733-aa976fa04b0c"
+        },
+        {
+            "ColumnType": "Grid",
+            "Queries": [
+                {
+                    "ProductIds": [
+                        "974afac0-0e17-449c-97f3-cba0ede1f36b",
+                        "79ae09ed-2888-438e-8c85-81e01d64b154"
+                    ],
+                    "QueryContentTypes": [
+                        "Durable",
+                        "Collection",
+                        "Bundle",
+                        "Persona",
+                        "Genoa",
+                        "BuildplateOffer",
+                        "RubyOffer",
+                        "InventoryItemOffer"
+                    ],
+                    "TopCount": 25
+                }
+            ],
+            "ComponentId": "115e84c3-ae8f-4eb6-a324-cf27c0c73dad"
+        },
+        {
+            "ColumnType": "Rectangle",
+            "Queries": [
+                {
+                    "ProductIds": [
+                        "67999e9e-69a2-4552-a812-1bac213491e7"
+                    ],
+                    "QueryContentTypes": [
+                        "Durable",
+                        "Collection",
+                        "Bundle",
+                        "Persona",
+                        "Genoa",
+                        "BuildplateOffer",
+                        "RubyOffer",
+                        "InventoryItemOffer"
+                    ],
+                    "TopCount": 25
+                }
+            ],
+            "ComponentId": "c16e6e1b-c55e-41ff-bab5-f21f0f355d27"
+        },
+        {
+            "ColumnType": "Grid",
+            "Queries": [
+                {
+                    "ProductIds": [
+                        "cfbb3842-2195-4420-9711-f2c8f962cb9d",
+                        "469acc92-a8a4-4cf6-a068-70f36b5ec0a6"
+                    ],
+                    "QueryContentTypes": [
+                        "Durable",
+                        "Collection",
+                        "Bundle",
+                        "Persona",
+                        "Genoa",
+                        "BuildplateOffer",
+                        "RubyOffer",
+                        "InventoryItemOffer"
+                    ],
+                    "TopCount": 25
+                }
+            ],
+            "ComponentId": "4bcb329b-6511-43ed-9236-8497bab520cd"
+        }
+    ]
+}

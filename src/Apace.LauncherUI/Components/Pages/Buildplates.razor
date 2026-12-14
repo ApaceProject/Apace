@@ -21,6 +21,7 @@
 @using Apace.EventBus.Client
 @using Apace.LauncherUI.Data
 @using Apace.LauncherUI.Programs
+@using Apace.LauncherUI.Services
 @using Apace.LauncherUI.Utils
 @using Apace.ObjectStore.Client
 @attribute [Authorize(Policy = Permissions.ViewBuildplates)]
@@ -32,7 +33,7 @@
 
 <PageTitle>Buildplates - Apace</PageTitle>
 
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div class="d-flex align-items-center">
         <div class="section-title mb-0" style="border-bottom: none; padding-bottom: 0;">Buildplates</div>
         <span class="badge bg-secondary-subtle ms-2">
@@ -40,35 +41,36 @@
         </span>
     </div>
 
-    <div class="input-group" style="max-width: 400px;">
-        <input type="text" class="form-control" placeholder="Search by name..." @bind="_searchTerm"
-               @bind:event="oninput" @onkeyup="HandleSearchKeyPress" />
-        <button class="btn btn-secondary" type="button" @onclick="DoSearch">
-            ⌕ Search
-        </button>
-    </div>
-
-    @if (HasPermission(Permissions.ManageBuildplates))
-    {
-        <a href="/Admin/ImportBuildplate" class="btn btn-primary">
-            <img class="nav-icon" src="/ApaceUI/Icons/buildplate_icon.png" alt="" /> Import Buildplate(s)
-        </a>
-    }
-
-    @if (!_previewsEnabled)
-    {
-        <a href="/Admin/ServerOptions?tab=data" class="btn btn-warning">
-            <i class="bi bi-eye me-1"></i> Enable Previews
-        </a>
-    }
-
-    @if (ServerManager.Status != Apace.LauncherUI.ServerStatus.Online)
-    {
-        <div class="alert alert-info mb-0 py-1 px-3" style="font-size: 0.85rem;">
-            <i class="bi bi-info-circle me-1"></i> Server must be running for 3D buildplate previews.
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <div class="input-group" style="max-width: 280px;">
+            <input type="text" class="form-control" placeholder="Search by name..." @bind="_searchTerm"
+                   @bind:event="oninput" @onkeyup="HandleSearchKeyPress" />
+            <button class="btn btn-secondary" type="button" @onclick="DoSearch">
+                <i class="bi bi-search"></i> Search
+            </button>
         </div>
-    }
+
+        @if (HasPermission(Permissions.ManageBuildplates))
+        {
+            <a href="/Admin/ImportBuildplate" class="btn btn-primary">
+                <img class="nav-icon" src="/ApaceUI/Icons/buildplate_icon.png" alt="" /> Import Buildplates
+            </a>
+
+            <a class="btn btn-ghost" href="https://apaceproject.github.io/community.html"
+               target="_blank" rel="noopener"
+               title="Browse the community gallery — every import code comes from there">
+                <i class="bi bi-collection"></i> Gallery
+            </a>
+        }
+    </div>
 </div>
+
+@if (ServerManager.Status != Apace.LauncherUI.ServerStatus.Online)
+{
+    <div class="alert alert-info mb-4 py-1 px-3 d-flex align-items-center" style="font-size: 0.85rem;">
+        <i class="bi bi-info-circle me-1"></i> Server must be running for 3D buildplate previews.
+    </div>
+}
 
 <div class="row gap-4">
     @if (_loading)
@@ -120,6 +122,41 @@
                                    disabled="@(!HasPermission(Permissions.ManageBuildplates) || bp.IsBusy)" />
                         </div>
 
+                        @if (!string.IsNullOrEmpty(bp.Description))
+                        {
+                            <p class="text-muted small mb-2 buildplate-description" title="@bp.Description">
+                                @bp.Description
+                            </p>
+                        }
+
+                        @if (!string.IsNullOrEmpty(bp.Type) || (bp.Tags?.Any() ?? false) || bp.Author?.Name is not null)
+                        {
+                            <div class="d-flex flex-wrap gap-1 align-items-center mb-2">
+                                @if (!string.IsNullOrEmpty(bp.Type))
+                                {
+                                    <span class="badge bg-secondary-subtle text-dark">@(bp.Type)</span>
+                                }
+                                @if (bp.Tags is not null)
+                                {
+                                    @foreach (string tag in bp.Tags)
+                                    {
+                                        <span class="badge bg-secondary-subtle text-dark">@(tag)</span>
+                                    }
+                                }
+                                @if (bp.Author?.Name is { } authorName)
+                                {
+                                    <span class="d-inline-flex align-items-center gap-1 small text-muted"
+                                          title="@(string.IsNullOrEmpty(bp.Author.DiscordId) ? null : $"Discord ID: {bp.Author.DiscordId}")">
+                                        @if (bp.Author.AvatarUrl is { } avatarUrl)
+                                        {
+                                            <img src="@avatarUrl" alt="" style="width: 16px; height: 16px; border-radius: 50%;" />
+                                        }
+                                        by @authorName
+                                    </span>
+                                }
+                            </div>
+                        }
+
                         <div class="row text-muted small">
                             <div class="col-6 mb-2">
                                 <span class="d-block fw-bold text-uppercase" style="font-size: 0.6rem; letter-spacing: 1px;">Size</span>
@@ -132,11 +169,28 @@
                                        @bind:event="oninput"
                                        disabled="@(!HasPermission(Permissions.ManageBuildplates) || bp.IsBusy)" />
                             </div>
-                            <div class="col-12">
+                            <div class="col-6 mb-2">
+                                <span class="d-block fw-bold text-uppercase" style="font-size: 0.6rem; letter-spacing: 1px;">Shop price (rubies)</span>
+                                <input type="number" min="0" class="form-control" style="padding: 4px 8px;"
+                                       placeholder="Not in shop" title="Ruby price that puts this buildplate on the in-game shop — empty keeps it off the shop"
+                                       @bind="bp.ShopPrice" @bind:event="oninput"
+                                       disabled="@(!HasPermission(Permissions.ManageBuildplates) || bp.IsBusy)" />
+                            </div>
+                            <div class="col-6">
                                 <span class="d-block fw-bold text-uppercase" style="font-size: 0.6rem; letter-spacing: 1px;">Offset</span>
                                 <span>@bp.Offset</span>
                             </div>
                         </div>
+
+                        @if (bp.HasPreview == false)
+                        {
+                            // The game-facing preview object is missing or empty (e.g. the
+                            // Buildplate Launcher did not answer during import) — say so
+                            // instead of silently showing a plate game clients cannot render.
+                            <div class="alert alert-warning py-1 px-2 small mt-2 mb-0" style="font-size: 0.8rem;">
+                                <i class="bi bi-image me-1"></i> No preview stored — use Regenerate to create one
+                            </div>
+                        }
                     </div>
 
                     @if (HasPermission(Permissions.ManageBuildplates))
@@ -162,7 +216,9 @@
                             </div>
 
                             <div class="d-flex gap-2">
-                                <button class="btn btn-secondary btn-sm w-100" @onclick="() => RegeneratePreview(bp)"
+                                <button class="btn btn-sm w-100 @(bp.HasPreview == false ? "btn-warning" : "btn-secondary")"
+                                        title="@(bp.HasPreview == false ? "No preview is stored for this buildplate — generate one" : "Regenerate the stored preview")"
+                                        @onclick="() => RegeneratePreview(bp)"
                                         disabled="@bp.IsBusy">
                                     @if (bp.IsRegeneratingPreview)
                                     {
@@ -287,49 +343,45 @@
                     <button type="button" class="btn-close" @onclick="CancelExport" disabled="@_isExporting"></button>
                 </div>
                 <div class="modal-body" style="padding: 20px;">
-                    <p>Select export format for <strong>@_exportBp?.Name</strong>:</p>
+                    <p>Exports <strong>@_exportBp?.Name</strong> as a <strong>.buildplate</strong> file — the plate's world,
+                        its <code>preview.png</code> and its <code>adventure.json</code>, ready for the Creator Mod and the community site.</p>
 
-                    <select class="form-select" @bind="_exportFormat" disabled="@_isExporting">
-                        <option value="Apace">Apace/Vienna (.zip)</option>
-                        <option value="Earth">Project Earth (.json)</option>
-                    </select>
-
-                    @if (_isExporting)
-                    {
-                        <div class="mt-3">
-                            <span class="spinner-border spinner-border-sm me-2"></span>
-                            <span>Generating file...</span>
-                        </div>
-                    }
-
-                    @if (!string.IsNullOrEmpty(_exportErrorMessage))
-                    {
-                        <div class="alert alert-danger py-2 small mt-3 mb-0">
-                            ⚠ @_exportErrorMessage
-                            <button type="button" class="btn-close" style="float: right;"
-                                    @onclick="() => _exportErrorMessage = null"></button>
-                        </div>
-                    }
-                </div>
-                <div class="modal-footer bg-light">
-                    <button type="button" class="btn btn-secondary" @onclick="CancelExport"
-                            disabled="@_isExporting">Cancel</button>
-                    <button type="button" class="btn btn-primary" @onclick="ConfirmExport" disabled="@_isExporting"
-                            style="min-width: 100px;">
-                        @if (_isExporting)
-                        {
-                            <span class="spinner-border spinner-border-sm"></span>
-                            <span>Exporting...</span>
-                        }
-                        else
-                        {
-                            <span>Export</span>
-                        }
-                    </button>
-                </div>
-            </div>
+    @if (_isExporting)
+    {
+        <div class="mt-3">
+            <span class="spinner-border spinner-border-sm me-2"></span>
+            <span>Generating file...</span>
         </div>
-    </div>
+    }
+
+    @if (!string.IsNullOrEmpty(_exportErrorMessage))
+    {
+        <div class="alert alert-danger py-2 small mt-3 mb-0">
+            ⚠ @_exportErrorMessage
+            <button type="button" class="btn-close" style="float: right;"
+                    @onclick="() => _exportErrorMessage = null"></button>
+        </div>
+    }
+</div>
+<div class="modal-footer bg-light">
+    <button type="button" class="btn btn-secondary" @onclick="CancelExport"
+            disabled="@_isExporting">Cancel</button>
+    <button type="button" class="btn btn-primary" @onclick="ConfirmExport" disabled="@_isExporting"
+            style="min-width: 100px;">
+        @if (_isExporting)
+        {
+            <span class="spinner-border spinner-border-sm"></span>
+            <span>Exporting...</span>
+        }
+        else
+        {
+            <span>Export</span>
+        }
+    </button>
+</div>
+</div>
+</div>
+</div>
 }
 
 @code {
@@ -342,7 +394,6 @@
     
     // Search and Pagination State
     private string _searchTerm = string.Empty;
-    private bool _previewsEnabled;
     private int _currentPage = 1;
     private int _pageSize = 8;
     private int _totalItems = 0;
@@ -360,15 +411,18 @@
     private bool _showExportModal = false;
     private bool _isExporting = false;
     private Buildplate? _exportBp;
-    private string _exportFormat = "Apace";
     private string? _exportErrorMessage;
 
     protected override async Task OnInitializedAsync()
     {
+        // Fresh component statuses so the "server must be running" hints
+        // reflect reality — pure detection, never a start (supervision is off
+        // on purpose: a status refresh from a page must never trigger a
+        // supervised restart of anything).
+        ServerManager.RefreshComponentStatuses(superviseComponents: false);
+
         var authState = await AuthStateProvider.GetAuthenticationStateAsync();
         _user = authState.User;
-
-        _previewsEnabled = Settings.Instance.LauncherBuildplatePreview is true;
 
         // Navigate-then-load (same staged pattern as the marketplace pages):
         // the resource pack manager loads every java resource pack on its first
@@ -400,7 +454,7 @@
             string? searchFilter = string.IsNullOrWhiteSpace(_searchTerm) ? null : _searchTerm;
 
             var results = await new EarthDB.ObjectQuery(false)
-                .SearchBuildplates(out var searchArguments, true, true, skip: skip, take: _pageSize, name: searchFilter?.Trim())
+                .SearchBuildplates(out var searchArguments, true, true, skip: skip, take: _pageSize, name: searchFilter?.Trim(), newestFirst: true)
                 .ExecuteAsync(earthDB, default);
 
             var (buildplates, buildplatesCount, totalCount) = results.GetBuildplates(searchArguments);
@@ -417,7 +471,7 @@
             foreach (var (buildplateId, dbBuildplate) in buildplates)
             {
                 Debug.Assert(dbBuildplate is not null);
-        
+
                 var buildplate = new Buildplate()
                 {
                     Id = buildplateId,
@@ -428,16 +482,75 @@
                     IsNight = dbBuildplate.Night,
                     ServerDataObjectId = dbBuildplate.ServerDataObjectId,
                     PreviewObjectId = dbBuildplate.PreviewObjectId,
+                    ShopPrice = dbBuildplate.ShopPrice,
+                    Description = dbBuildplate.Description,
+                    Tags = dbBuildplate.Tags,
+                    Type = dbBuildplate.Type,
+                    Author = dbBuildplate.Author,
                 };
 
                 buildplate.AcceptChanges();
 
                 _buildplates.Add(buildplate);
             }
+
+            // Detect cards whose stored (game-facing) preview is missing or empty
+            // off the render path, so the page paints first and the badges appear
+            // once the object store has answered.
+            _ = CheckPreviewsExistAsync();
         }
         catch (Exception ex)
         {
             Log.Error($"Could not connect to earth db: {ex}");
+        }
+    }
+
+    // The panel renders card previews locally, so the only way to know the
+    // game-facing preview object (PreviewObjectId) is missing or empty — e.g.
+    // the Buildplate Launcher did not answer during import — is to look it up
+    // in the object store. HasPreview stays null (unknown) when the store
+    // cannot be reached; BuildplatePreview already shows its own failure state
+    // there. Generation-guarded so a stale check never writes into a newer
+    // page's cards.
+    private int _previewCheckGeneration;
+
+    private async Task CheckPreviewsExistAsync()
+    {
+        int generation = ++_previewCheckGeneration;
+        List<Buildplate> snapshot = _buildplates.ToList();
+
+        try
+        {
+            await using var importer = await Importer.CreateFromSettings(Settings.Instance, Log.Logger, createEventBus: false);
+
+            foreach (Buildplate bp in snapshot)
+            {
+                if (generation != _previewCheckGeneration)
+                {
+                    return;
+                }
+
+                if (!string.IsNullOrEmpty(bp.PreviewObjectId))
+                {
+                    byte[]? preview = await importer.ObjectStoreClient.GetAsync(bp.PreviewObjectId);
+                    bp.HasPreview = preview is not null && preview.Length > 0;
+                }
+                else
+                {
+                    bp.HasPreview = false;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Debug($"Could not check stored previews: {ex.Message}");
+        }
+        finally
+        {
+            if (generation == _previewCheckGeneration)
+            {
+                await InvokeAsync(StateHasChanged);
+            }
         }
     }
 
@@ -485,10 +598,14 @@
         bp.IsRegeneratingPreview = true;
         bp.ErrorMessage = null;
 
-        if (!await ServerManager.EnsureComponentsOnline(EventBusServer.ExeName, ObjectStoreServer.ExeName,
-BuildplateLauncher.ExeName))
+        // Passive gate only — the regeneration never starts anything itself:
+        // the event bus, object store and Buildplate Launcher (which answers
+        // the event-bus "preview" request) must already be running, the user
+        // starts them on the Server Status page.
+        if (!await AreComponentsOnlineAsync(EventBusServer.ExeName, ObjectStoreServer.ExeName,
+            BuildplateLauncher.ExeName))
         {
-            bp.ErrorMessage = "The server must be running.";
+            bp.ErrorMessage = "The Event Bus, Object Store and Buildplate Launcher must be running to regenerate previews — start them on the Server Status page. Regenerating never starts anything itself.";
             bp.IsRegeneratingPreview = false;
             return;
         }
@@ -503,6 +620,7 @@ BuildplateLauncher.ExeName))
                 return;
             }
 
+            bp.HasPreview = true;
             Log.Information($"Successfully regenerated preview for buildplate {bp.Id}");
         }
         catch (Exception ex)
@@ -538,10 +656,11 @@ BuildplateLauncher.ExeName))
         try
         {
             var earthDB = EarthDB.Open(Settings.Instance.EarthDatabaseConnectionString ?? "");
-        
+
             await new EarthDB.ObjectQuery(true)
                 .UpdateBuildplate(bp.Id, new DB.Models.Global.TemplateBuildplate(bp.Name, bp.Size, bp.Offset, bp.BlocksPerMeter,
-        bp.IsNight, bp.ServerDataObjectId, bp.PreviewObjectId))
+        bp.IsNight, bp.ServerDataObjectId, bp.PreviewObjectId, bp.ShopPrice, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+        Description: bp.Description, Tags: bp.Tags, Type: bp.Type, Author: bp.Author))
                 .ExecuteAsync(earthDB, default);
 
             await Task.Delay(250);
@@ -580,12 +699,6 @@ BuildplateLauncher.ExeName))
     {
         _deleteErrorMessage = null;
 
-        if (!await ServerManager.EnsureComponentsOnline(ObjectStoreServer.ExeName))
-        {
-            _deleteErrorMessage = "The server must be running to delete buildplates.";
-            return;
-        }
-    
         if (_bpToDelete is not null && HasPermission(Permissions.ManageBuildplates))
         {
             try
@@ -593,20 +706,27 @@ BuildplateLauncher.ExeName))
                 _isDeleting = true;
                 StateHasChanged();
 
-                await using var importer = await Importer.CreateFromSettings(Settings.Instance, Log.Logger);
+                // Never starts anything: the delete works with every component
+                // offline (earth DB + volume files locally) and cleans whatever
+                // it could not confirm (object store data) up once the store is
+                // online again. The old flow called EnsureComponentsOnline here,
+                // which LAUNCHED the object store process on the delete's behalf
+                // — and then raced its own start (the store was not listening
+                // yet), so the delete failed with "Connection refused".
+                bool deleted = await BuildplateDeletion.DeleteTemplateAsync(_bpToDelete.Id, _removeTemplateFromPlayers, DbFactory, Log.Logger);
 
-                if (!await importer.RemoveTemplateAsync(_bpToDelete.Id, _removeTemplateFromPlayers, default))
+                if (!deleted)
                 {
-                    _deleteErrorMessage = "Failed to delete buildplate, check Launcher logs for details.";
+                    _deleteErrorMessage = "Failed to delete buildplate — the earth database refused the removal. Check the panel logs for details.";
                     return;
                 }
-        
+
                 await LoadBuildplates();
                 CancelDelete();
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "Failed to delete buildplate");
+                Log.Error(ex, "Failed to delete buildplate {TemplateId}", _bpToDelete.Id);
                 _deleteErrorMessage = $"Failed to delete the buildplate: {ex.Message}";
             }
             finally
@@ -624,7 +744,6 @@ BuildplateLauncher.ExeName))
     private void RequestExport(Buildplate bp)
     {
         _exportBp = bp;
-        _exportFormat = "Apace";
         _exportErrorMessage = null;
         _showExportModal = true;
     }
@@ -650,108 +769,85 @@ BuildplateLauncher.ExeName))
         _isExporting = true;
         _exportErrorMessage = null;
 
-        bool apaceFormat = _exportFormat is "Apace";
-
         Stream fileStream;
         try
         {
             StateHasChanged();
 
-            if (!await ServerManager.EnsureComponentsOnline(ObjectStoreServer.ExeName))
+            if (!await AreComponentsOnlineAsync(ObjectStoreServer.ExeName))
             {
-                _exportErrorMessage = "Export failed: The server must be running.";
+                _exportErrorMessage = "Export failed: The Object Store must be running — start it on the Server Status page. Exporting never starts anything itself.";
                 return;
             }
 
             await using var importer = await Importer.CreateFromSettings(Settings.Instance, Log.Logger, createEventBus: false);
 
-            if (apaceFormat)
-            {
-                var data = await importer.ObjectStoreClient.GetAsync(_exportBp.ServerDataObjectId);
+            // The .buildplate is the only export format: the stored plate data
+            // IS its body (the import preserved every entry — the world files,
+            // adventure.json and preview.png), so the export only refreshes
+            // the metadata from the database, which is the source of truth
+            // for what the author edits in the panel.
+            var data = await importer.ObjectStoreClient.GetAsync(_exportBp.ServerDataObjectId);
 
-                if (data is null)
+            if (data is null)
+            {
+                _exportErrorMessage = "Export failed: Could not get buildplate world data.";
+                return;
+            }
+
+            var stream = new MemoryStream(data.Length);
+            stream.Write(data);
+            stream.Position = 0;
+
+            using (var zip = new ZipArchive(stream, ZipArchiveMode.Update, leaveOpen: true))
+            {
+                // Always rewrite the metadata: the stored zip's copy is a
+                // snapshot from import time, while name and shop price are
+                // editable in the panel (the v2 fields ride along when set).
+                zip.GetEntry(WorldData.MetadataFileName)?.Delete();
+
+                var metadataEntry = zip.CreateEntry(WorldData.MetadataFileName);
+
+                using (var metadataStream = metadataEntry.Open())
                 {
-                    _exportErrorMessage = "Export failed: Could not get buildplate world data.";
-                    return;
+                    WorldData.WriteMetadata(metadataStream,
+                        new BuildplateMetadataV1(_exportBp.Size, _exportBp.Offset, _exportBp.IsNight),
+                        new BuildplateMetadataV2(
+                            Name: _exportBp.Name,
+                            Description: _exportBp.Description,
+                            Tags: _exportBp.Tags,
+                            Type: _exportBp.Type,
+                            Price: _exportBp.ShopPrice,
+                            Author: _exportBp.Author));
                 }
 
-                var stream = new MemoryStream(data.Length);
-                stream.Write(data);
-                stream.Position = 0;
-
-                using (var zip = new ZipArchive(stream, ZipArchiveMode.Update, leaveOpen: true))
+                // Plates whose stored data carries no preview.png (imported
+                // before previews existed) get the panel's rendered thumbnail
+                // embedded — only when it really is a PNG, which the Earth
+                // heritage's string previews are not.
+                if (zip.GetEntry(WorldData.PreviewImageFileName) is null)
                 {
-                    if (zip.GetEntry(WorldData.MetadataFileName) is null)
-                    {
-                        var metadataEntry = zip.CreateEntry(WorldData.MetadataFileName);
+                    var preview = await importer.ObjectStoreClient.GetAsync(_exportBp.PreviewObjectId);
 
-                        using (var metadataStream = metadataEntry.Open())
+                    if (IsPng(preview))
+                    {
+                        var previewEntry = zip.CreateEntry(WorldData.PreviewImageFileName);
+
+                        using (var previewStream = previewEntry.Open())
                         {
-                            WorldData.WriteMetadata(metadataStream, new BuildplateMetadataV1(_exportBp.Size, _exportBp.Offset, _exportBp.IsNight));
+                            await previewStream.WriteAsync(preview);
                         }
                     }
                 }
-
-                fileStream = stream;
             }
-            else
-            {
-                var data = await importer.ObjectStoreClient.GetAsync(_exportBp.PreviewObjectId);
 
-                if (data is null || data.Length == 0)
-                {
-                    // try to regenerate the preview
-                    if (!await ServerManager.EnsureComponentsOnline(EventBusServer.ExeName, ObjectStoreServer.ExeName,
-                    BuildplateLauncher.ExeName))
-                    {
-                        _exportErrorMessage = "Export failed: The server must be running.";
-                        return;
-                    }
-
-                    await using var regenImporter = await Importer.CreateFromSettings(Settings.Instance, Log.Logger);
-
-                    data = await regenImporter.RegenerateTemplatePreviewAsync(_exportBp.Id);
-
-                    if (data is null || data.Length == 0)
-                    {
-                        _exportErrorMessage = "Export failed: Could not get buildplate preview.";
-                        return;
-                    }
-                }
-
-                if (!Guid.TryParse(_exportBp.Id, out Guid buildplateId))
-                {
-                    _exportErrorMessage = "Export failed: Buildplate id is not a valid Project Earth buildplate id.";
-                    return;
-                }
-
-                var buildplate = new MCeToJava.Models.MCE.Buildplate(
-                    buildplateId,
-                    "",
-                    DateTime.UtcNow,
-                    false,
-                    false,
-                    1,
-                    1,
-                    buildplateId,
-                    MCeToJava.Models.MCE.Buildplate.Gamemode.Survival,
-                    Encoding.UTF8.GetString(data),
-                    new BitcoderCZ.Maths.Vectors.int3(0, _exportBp.Offset, 0),
-                    new MCeToJava.Models.MCE.Buildplate.Flat2(_exportBp.Size, _exportBp.Size),
-                    _exportBp.BlocksPerMeter,
-                    MCeToJava.Models.MCE.Buildplate.Orientation.Horizontal,
-                    0
-                );
-
-                fileStream = new MemoryStream(Encoding.UTF8.GetBytes(MCeToJava.Utils.JsonUtils.SerializeJson(buildplate)));
-            }
+            fileStream = stream;
 
             fileStream.Position = 0;
 
             using var streamRef = new DotNetStreamReference(fileStream);
 
-            string extension = apaceFormat ? "zip" : "json";
-            string fileName = $"{_exportBp.Name.Replace(" ", "_")}_export.{extension}";
+            string fileName = $"{ExportFileName(_exportBp.Name)}.buildplate";
 
             await JSRuntime.InvokeVoidAsync("downloadFileFromStream", fileName, streamRef);
 
@@ -775,29 +871,77 @@ BuildplateLauncher.ExeName))
     private bool HasPermission(string permission)
         => _user?.HasPermission(permission) ?? false;
 
+    // True when the bytes start with the PNG signature — the guard that keeps
+    // Earth-heritage string previews (base64-ish world data) out of the
+    // .buildplate's preview.png entry.
+    private static bool IsPng(byte[]? data)
+    {
+        return data is { Length: >= 8 }
+            && data[0] == 0x89 && data[1] == 0x50 && data[2] == 0x4E && data[3] == 0x47;
+    }
+
+    // The export file name: the plate name with everything a file system
+    // refuses (and stray spaces) folded to underscores — never empty.
+    private static string ExportFileName(string name)
+    {
+        var clean = string.Join("_", name.Split(Path.GetInvalidFileNameChars(),
+            StringSplitOptions.RemoveEmptyEntries)).Trim();
+
+        return string.IsNullOrEmpty(clean) ? "buildplate" : clean;
+    }
+
+    // Pure detection — NEVER a start. Refreshes the component statuses the
+    // passive way (supervision off, so a page-triggered refresh can never
+    // (re)start a dead panel-started component) and checks the process-list
+    // status of the requested components. The user starts components on the
+    // Server Status page; a page only reads their state.
+    private Task<bool> AreComponentsOnlineAsync(params string[] exeNames)
+    {
+        ServerManager.RefreshComponentStatuses(superviseComponents: false);
+
+        return Task.FromResult(exeNames.All(exeName => ServerManager.Components
+            .FirstOrDefault(component => component.ExeName == exeName)?
+            .Status == Apace.LauncherUI.ServerStatus.Online));
+    }
+
     public sealed class Buildplate
     {
         public required string Id { get; set; }
-    
+
         public required string Name { get; set; }
         public int BlocksPerMeter { get; set; }
         public int Size { get; set; }
         public int Offset { get; set; }
         public bool IsNight { get; set; }
 
+        // null = not on the in-game shop; a number = ruby price of the shop offer
+        public int? ShopPrice { get; set; }
+
+        // Community metadata v2 (spec §2) — null on plain v1 plates.
+        public string? Description { get; set; }
+        public IReadOnlyList<string>? Tags { get; set; }
+        public string? Type { get; set; }
+        public BuildplateAuthor? Author { get; set; }
+
         public required string ServerDataObjectId { get; set; }
         public required string PreviewObjectId { get; set; }
+
+        // Whether the stored game-facing preview object exists and is non-empty
+        // (checked against the object store after the page loads). Null = not
+        // checked yet or the object store was unreachable — no badge is shown.
+        public bool? HasPreview { get; set; }
 
         // Change Tracking
         private string? _originalName;
         private int _originalBlocksPerMeter = -1;
+        private int? _originalShopPrice;
 
-        public bool IsDirty => Name != _originalName || BlocksPerMeter != _originalBlocksPerMeter;
+        public bool IsDirty => Name != _originalName || BlocksPerMeter != _originalBlocksPerMeter || ShopPrice != _originalShopPrice;
 
         // UI State
         public bool IsSaving { get; set; }
         public bool IsRegeneratingPreview { get; set; }
-    
+
         public bool IsBusy => IsSaving || IsRegeneratingPreview;
 
         public string? ErrorMessage { get; set; }
@@ -806,6 +950,7 @@ BuildplateLauncher.ExeName))
         {
             _originalName = Name;
             _originalBlocksPerMeter = BlocksPerMeter;
+            _originalShopPrice = ShopPrice;
         }
     }
 }

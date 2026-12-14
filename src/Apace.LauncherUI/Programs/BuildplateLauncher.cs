@@ -30,7 +30,22 @@ internal static class BuildplateLauncher
         return true;
     }
 
+    /// <summary>
+    /// The signal file of the java-last start coordination: in the panel's
+    /// whole-stack start flow the launcher is started with
+    /// <see cref="Run"/>/<c>waitForStartAllSignal</c> and holds its persistent
+    /// Fabric java server back until the <see cref="ServerManager"/> writes
+    /// this file (once every other component is up), so the java server always
+    /// boots LAST. Lives in the persistent Fabric working directory (the panel
+    /// already owns that directory — it writes eula.txt there).
+    /// </summary>
+    public static readonly string JavaStartSignalPath =
+        Path.GetFullPath(Path.Combine(Program.PersistentFabricDir, ".apace-java-start-signal"));
+
     public static Process? Run(Settings settings, ILogger logger)
+        => Run(settings, logger, waitForStartAllSignal: false);
+
+    public static Process? Run(Settings settings, ILogger logger, bool waitForStartAllSignal)
     {
         logger.Debug($"Running {DispName}");
 
@@ -47,10 +62,10 @@ internal static class BuildplateLauncher
             logger.Error("Could not find fountain bridge jar, expected '{Path}', with minimum version {Version}", Path.Combine(serverJarsDir, "fountain-{{version}}-SNAPSHOT-jar-with-dependencies.jar"), MinimumFountainBridgeVersion);
             return null;
         }
-        
+
         MigrateLegacyPersistentFabricDir(logger);
 
-        var arguments = new List<string>(10)
+        var arguments = new List<string>(11)
         {
             $"--eventbus=localhost:{settings.EventBusPort}",
             $"--publicAddress={settings.IPv4}",
@@ -63,6 +78,15 @@ internal static class BuildplateLauncher
             $"--dir={Program.StaticDataDir}",
             $"--logger-url={Program.LoggerAddress}",
         };
+
+        // Java-last coordination (panel whole-stack start flow only): the
+        // launcher must not spawn the persistent Fabric java server until the
+        // panel signals that every other component is up. Direct/manual
+        // launcher runs (no argument) keep the previous behavior.
+        if (waitForStartAllSignal)
+        {
+            arguments.Add($"--javaLastSignal={JavaStartSignalPath}");
+        }
 
         return Process.Start(new ProcessStartInfo(Path.GetFullPath(Path.Combine(Program.ProgramsDir, ExeName)), arguments)
         {

@@ -86,3 +86,23 @@
     background: rgba(100, 181, 246, 0.08) !important;
     border-radius: 0 !important;
 }
+
+/* Last Modified column: hidden on phone-width WebViews (360-480px, small tablets too) — desktop keeps it. */
+@media (max-width: 640px) {
+    .files-lastmod {
+        display: none;
+    }
+}
+
+/* Phone-width: give the Name column the width the fixed Action/Size columns steal
+   — Actions shrink and their buttons wrap onto multiple lines. */
+@media (max-width: 640px) {
+    th.files-actions, td.files-actions {
+        width: 120px !important;
+        white-space: normal !important;
+    }
+    td.files-actions .btn {
+        padding-left: .35rem;
+        padding-right: .35rem;
+    }
+}

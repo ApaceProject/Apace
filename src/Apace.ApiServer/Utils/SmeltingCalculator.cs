@@ -12,7 +12,9 @@ public static class SmeltingCalculator
         Catalog.RecipesCatalogR.SmeltingRecipe? recipe = catalog.RecipesCatalog.GetSmeltingRecipe(activeJob.RecipeId);
         Debug.Assert(recipe is not null);
 
-        int totalHeatRequired = recipe.HeatRequired * activeJob.TotalRounds;
+        long effectiveTime = activeJob.StartTime + WorkshopSpeed.EffectiveElapsed(activeJob.StartTime, currentTime, activeJob.SpeedWindows);
+        int heatPerRound = activeJob.HeatRequired ?? recipe.CatalogHeatRequired;
+        int totalHeatRequired = heatPerRound * activeJob.TotalRounds;
         long totalCompletionTime = activeJob.StartTime + CalculateDurationForHeat(totalHeatRequired, burning, activeJob.AddedFuel);
         long nextCompletionTime = 0;
         int completedRounds;
@@ -24,8 +26,8 @@ public static class SmeltingCalculator
         {
             for (completedRounds = 0; completedRounds < activeJob.TotalRounds; completedRounds++)
             {
-                nextCompletionTime = activeJob.StartTime + CalculateDurationForHeat(recipe.HeatRequired * (completedRounds + 1), burning, activeJob.AddedFuel);
-                if (nextCompletionTime >= currentTime)
+                nextCompletionTime = activeJob.StartTime + CalculateDurationForHeat(heatPerRound * (completedRounds + 1), burning, activeJob.AddedFuel);
+                if (nextCompletionTime >= effectiveTime)
                 {
                     break;
                 }
@@ -61,7 +63,7 @@ public static class SmeltingCalculator
         }
 
         int consumedAddedFuelCount = 0;
-        long fuelEndTime = completed ? totalCompletionTime : currentTime;
+        long fuelEndTime = completed ? totalCompletionTime : effectiveTime;
         SmeltingSlot.Fuel currentFuel;
         int currentFuelTotalHeat;
         long burnStartTime;
@@ -111,7 +113,7 @@ public static class SmeltingCalculator
         int remainingHeat;
         if (!completed)
         {
-            remainingHeat = (int)(currentFuelTotalHeat * (burnEndTime - fuelEndTime)) / (currentFuel.BurnDuration * 1000);
+            remainingHeat = (int)((burnEndTime - fuelEndTime) * currentFuel.HeatPerSecond / 1000);
         }
         else
         {
@@ -178,13 +180,13 @@ public static class SmeltingCalculator
             activeJob.TotalRounds,
             input,
             new State.OutputItem(recipe.Output, 1),
-            nextCompletionTime,
-            totalCompletionTime,
+            WorkshopSpeed.ToRealTime(activeJob.StartTime, nextCompletionTime, activeJob.SpeedWindows),
+            WorkshopSpeed.ToRealTime(activeJob.StartTime, totalCompletionTime, activeJob.SpeedWindows),
             remainingAddedFuel,
             currentBurningFuel,
             remainingHeat,
-            burnStartTime,
-            burnEndTime,
+            WorkshopSpeed.ToRealTime(activeJob.StartTime, burnStartTime, activeJob.SpeedWindows),
+            WorkshopSpeed.ToRealTime(activeJob.StartTime, burnEndTime, activeJob.SpeedWindows),
             completed
         );
     }
@@ -262,15 +264,8 @@ public static class SmeltingCalculator
             throw new ArgumentException($"{nameof(remainingTime)} is negative.", nameof(remainingTime));
         }
 
-        int periods = remainingTime / 10000;
-        if (remainingTime % 10000 > 0)
-        {
-            periods = periods + 1;
-        }
-
-        int price = periods * 5;
-        int changesAt = (periods - 1) * 10000;
-        int validFor = remainingTime - changesAt;
+        int price = FinishPriceSteps.Price(remainingTime);
+        int validFor = remainingTime - FinishPriceSteps.LongestTimeFor(price - 1);
 
         return new FinishPrice(price, validFor);
     }
@@ -280,14 +275,12 @@ public static class SmeltingCalculator
         int ValidFor
     );
 
-    // TODO: make this configurable
     public static int CalculateUnlockPrice(int slotIndex)
-    {
-        if (slotIndex < 1 || slotIndex > 3)
+        => slotIndex switch
         {
-            throw new ArgumentOutOfRangeException(nameof(slotIndex));
-        }
-
-        return slotIndex * 5;
-    }
+            1 => 0,
+            2 => 260,
+            3 => 480,
+            _ => throw new ArgumentOutOfRangeException(nameof(slotIndex)),
+        };
 }

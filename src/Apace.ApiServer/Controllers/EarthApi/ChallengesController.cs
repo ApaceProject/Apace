@@ -1,4 +1,4 @@
-using Asp.Versioning;
+﻿using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -13,6 +13,7 @@ using Apace.Common;
 using Apace.Common.Utils;
 using Apace.DB;
 using Apace.DB.Models.Player;
+using Apace.StaticData;
 using DBRewards = Apace.DB.Models.Common.Rewards;
 using Rewards = Apace.ApiServer.Types.Common.Rewards;
 
@@ -25,8 +26,9 @@ internal sealed class ChallengesController : ControllerBase
 {
     private const int DailyChallengeCount = 3;
     private const string DailyGroupId = "c1a1beef-0d01-4b1a-8d1e-000000000001";
+    internal const string DailyBonusChallengeId = "c1a1beef-0d01-4b1a-8d1e-000000000002";
     private const string DailyLoginGroupId = "d4111000-0000-4000-8000-000000000000";
-    private const string DailyReferenceId = "2619913d-6504-4c74-9fc9-e03649a70efc";
+    internal const string DailyLoginParentId = "d4111000-0000-4000-8000-0000000000f0";
     private const string TreasureHuntReferenceId = "2b64c950-f80b-4491-b81d-bf90cee88db1";
     private const string BestDefenseReferenceId = "06eb0e50-b18d-43e8-9aad-422203ffdf28";
     private const string ChopChopReferenceId = "bd9d3fd7-12ef-49e0-91fa-c971795f8e35";
@@ -35,11 +37,38 @@ internal sealed class ChallengesController : ControllerBase
     private const string TappableChestReferenceId = "d5cbfe47-504a-4e8a-a7b8-481de901c20f";
     private const string LegacySeasonPersonaReward1Id = "00000000-0000-0000-0000-000000000001";
     private const string LegacySeasonPersonaReward2Id = "00000000-0000-0000-0000-000000000002";
-    private const string CommonAdventureCrystalId = "4f16a053-4929-263a-c91a-29663e29df76";
+    internal const string CommonAdventureCrystalId = "4f16a053-4929-263a-c91a-29663e29df76";
     internal const string ActiveSeasonId = "season_17";
+    internal static readonly TimeSpan SeasonLength = TimeSpan.FromDays(14);
+
+    internal const string TutorialChallengeId = "89bfc1fd-88a8-49aa-a9ed-bbb9bc0d2715";
+    private const string FinalSeasonChallengeReferenceId = "1e4899f5-039e-48f0-a1cc-bd1bda871e96";
     internal const string DefaultActiveSeasonChallengeId = "f0532069-a70a-4a01-8611-f770bb46d9cd";
 
-    private static readonly string[] DailyLoginChallengeIds =
+    internal const int PlaceholderDailyLoginExperience = 25;
+
+    internal const string MiningSpeedBoostId = "1b527574-8260-42f4-bd34-49d2cad6b91f";
+    internal const string CoalBlockId = "00aaa165-3797-13f6-a8d1-6d5449316e15";
+    internal const string UncommonAdventureCrystalId = "81a84b7e-928f-7157-254c-6543e90dbc59";
+    internal const string StrengthBoostId = "b6bd9483-b995-413c-b9ba-447e4daf8e69";
+    internal const string TappableRadiusBoostId = "234432db-03c6-46f3-85c6-289cc710ca90";
+    internal const string HoardingBoostId = "bef8b1c2-54c6-4f69-a6c9-f1aa1ee18119";
+    internal const string DiamondId = "408bb17b-da92-0cea-7496-ee01c6a542d7";
+
+    private sealed record DailyLoginBonus(int Rubies, string ItemId, int Count);
+
+    private static readonly DailyLoginBonus[] DailyLoginBonuses =
+    [
+        new(0, MiningSpeedBoostId, 1),
+        new(0, CoalBlockId, 3),
+        new(0, UncommonAdventureCrystalId, 1),
+        new(0, StrengthBoostId, 1),
+        new(0, TappableRadiusBoostId, 1),
+        new(0, HoardingBoostId, 1),
+        new(25, DiamondId, 3),
+    ];
+
+    internal static readonly string[] DailyLoginChallengeIds =
     [
         "d4111000-0000-4000-8000-000000000001",
         "d4111000-0000-4000-8000-000000000002",
@@ -94,12 +123,51 @@ internal sealed class ChallengesController : ControllerBase
         new("e7b9715a-6c27-4708-bab6-ca4c80397625", "e7b9715a-6c27-4708-bab6-ca4c80397625", 3),
     ];
 
+    internal static IEnumerable<string> DailyChallengeKeys => DailyChallengePool.Select(challenge => challenge.Key);
+
     private static readonly DailyChallengeDefinition[] ContinuousChallengePool =
     [
         new("b8fa3840-43f2-4c87-9d69-f51d77a1a001", TappablesReferenceId, 10),
         new("b8fa3840-43f2-4c87-9d69-f51d77a1a002", TappableChestReferenceId, 3),
         new("b8fa3840-43f2-4c87-9d69-f51d77a1a003", MobReferenceId, 5),
     ];
+
+    internal static IEnumerable<string> ContinuousChallengeKeys => ContinuousChallengePool.Select(challenge => challenge.Key);
+
+    internal static IEnumerable<string> TimedSeasonListChallengeIds()
+        => (Json.Deserialize<Dictionary<string, ChallengeRecord>>(Season17ChallengesJson) ?? [])
+            .Where(entry => entry.Value.Duration == "PersonalTimed")
+            .Select(entry => entry.Key);
+
+    internal static IEnumerable<string> SeasonChallengeIds()
+        => (Json.Deserialize<Dictionary<string, ChallengeRecord>>(Season17ChallengesJson) ?? [])
+            .Where(entry => IsSeasonChallenge(entry.Value))
+            .Select(entry => entry.Key);
+
+    internal static async Task<ChallengeProgressVersion> LoadProgressAsync(string playerId, long now, CancellationToken cancellationToken)
+    {
+        EarthDB.Results results = await new EarthDB.Query(false)
+            .Get("challenges", playerId, typeof(ChallengeProgressVersion))
+            .ExecuteAsync(Program.DB, cancellationToken);
+
+        ChallengeProgressVersion progress = results.Get<ChallengeProgressVersion>("challenges");
+        long seasonStartBefore = progress.SeasonStartedAt;
+        progress.EnsureDate(now);
+        await SaveIfSeasonChangedAsync(playerId, progress, seasonStartBefore, cancellationToken);
+        return progress;
+    }
+
+    internal static async Task SaveIfSeasonChangedAsync(string playerId, ChallengeProgressVersion progress, long seasonStartBefore, CancellationToken cancellationToken)
+    {
+        if (progress.SeasonStartedAt == seasonStartBefore)
+        {
+            return;
+        }
+
+        await new EarthDB.Query(true)
+            .Update("challenges", playerId, progress)
+            .ExecuteAsync(Program.DB, cancellationToken);
+    }
 
     private static DailyChallengeDefinition[] OrderedDailyChallenges(string playerId, string dailyDateUtc)
         => [.. DailyChallengePool
@@ -136,79 +204,20 @@ internal sealed class ChallengesController : ControllerBase
         return BitConverter.ToUInt64(hash, 0);
     }
 
-    [HttpGet]
-    public async Task<Results<ContentHttpResult, BadRequest>> Get(CancellationToken cancellationToken)
+    internal sealed record ChallengeListing(Dictionary<string, object> Challenges, string ActiveChallengeId, string ActiveSeasonChallengeId);
+
+    internal static long EndOfUtcDay(DateTimeOffset now)
+        => new DateTimeOffset(now.UtcDateTime.Date.AddDays(1), TimeSpan.Zero).ToUnixTimeMilliseconds();
+
+    internal static ChallengeListing BuildChallengeListing(string playerId, ChallengeProgressVersion progress, TokenClaims tokenClaims, long now, string dailyEndTime, string seasonEndTime, OobeTokens.TutorialChallengeEntry? tutorialChallenge = null)
     {
-        string? playerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrEmpty(playerId))
-        {
-            return TypedResults.BadRequest();
-        }
-
-        long endOfToday = DateTimeOffset.UtcNow.Date.AddDays(1).ToUnixTimeMilliseconds();
-        string dailyEndTime = TimeFormatter.FormatTime(endOfToday);
-        string seasonEndTime = TimeFormatter.FormatTime(endOfToday + 14 * 24 * 60 * 60 * 1000);
-        long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-
-        // keeps today's daily login token alive so the sign-in challenges can be claimed from this list
-        await TokenUtils.EnsureDailyLoginToken(playerId, cancellationToken);
-
-        ChallengeProgressVersion progress;
-        TokenClaims tokenClaims;
-        try
-        {
-            EarthDB.Results results = await new EarthDB.Query(false)
-                .Get("challenges", playerId, typeof(ChallengeProgressVersion))
-                .Get("tokenClaims", playerId, typeof(TokenClaims))
-                .ExecuteAsync(Program.DB, cancellationToken);
-
-            progress = results.Get<ChallengeProgressVersion>("challenges");
-            progress.EnsureDate(now);
-            tokenClaims = results.Get<TokenClaims>("tokenClaims");
-        }
-        catch (EarthDB.DatabaseException ex)
-        {
-            throw new ServerErrorException(ex);
-        }
-
         DailyChallengeDefinition[] dailyChallenges = SelectDailyChallenges(playerId, progress.DailyDateUtc!);
-        int dailyCount = dailyChallenges.Count(challenge => progress.GetObjectiveProgress(challenge.ReferenceId) >= challenge.Threshold);
-        bool dailyComplete = dailyCount >= DailyChallengeCount;
-        bool dailyClaimed = progress.ClaimedChallengeIds?.Contains(DailyGroupId) == true;
-        string dailyState = dailyClaimed ? "Claimed" : dailyComplete ? "Completed" : "Active";
-        int dailyPercent = dailyCount * 100 / DailyChallengeCount;
-
-        Response.Headers.CacheControl = "no-store";
-        Response.Headers.ETag = $"\"challenges-{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}\"";
 
         string activeSeasonChallengeId = SelectActiveSeasonChallengeId(progress, progress.ActiveSeasonChallengeId);
 
-        var challenges = BuildSeasonChallenges(seasonEndTime, progress, activeSeasonChallengeId);
+        Dictionary<string, object> challenges = BuildSeasonChallenges(seasonEndTime, dailyEndTime, progress, activeSeasonChallengeId);
         AddDailyLoginChallenges(challenges, dailyEndTime, tokenClaims, now);
-        if (!dailyClaimed)
-        {
-            challenges[DailyGroupId] = new ChallengeRecord(
-                DailyReferenceId,
-                null,
-                DailyGroupId,
-                "PersonalTimed",
-                "Regular",
-                "retention",
-                null,
-                0,
-                dailyEndTime,
-                dailyState,
-                dailyComplete,
-                dailyPercent,
-                dailyCount,
-                DailyChallengeCount,
-                [],
-                "And",
-                new Rewards(0, 25, null, [new Rewards.Item(CommonAdventureCrystalId, 1)], [], [], [], []),
-                new object()
-            );
-        }
-
+        AddTutorialChallenge(challenges, dailyEndTime, tokenClaims, tutorialChallenge);
         for (int index = 0; index < dailyChallenges.Length; index++)
         {
             DailyChallengeDefinition challenge = dailyChallenges[index];
@@ -216,9 +225,10 @@ internal sealed class ChallengesController : ControllerBase
             int currentCount = Math.Min(progress.GetObjectiveProgress(challenge.ReferenceId), threshold);
             bool isComplete = currentCount >= threshold;
             bool isClaimed = progress.ClaimedChallengeIds?.Contains(challenge.Key) == true;
-            if (isComplete || isClaimed)
+            bool done = isComplete || isClaimed;
+            if (done)
             {
-                continue;
+                currentCount = threshold;
             }
 
             challenges[challenge.Key] = new ChallengeRecord(
@@ -231,8 +241,8 @@ internal sealed class ChallengesController : ControllerBase
                 "Common",
                 index + 1,
                 dailyEndTime,
-                "Active",
-                false,
+                done ? "Completed" : "Active",
+                done,
                 currentCount * 100 / threshold,
                 currentCount,
                 threshold,
@@ -246,18 +256,17 @@ internal sealed class ChallengesController : ControllerBase
         for (int index = 0; index < ContinuousChallengePool.Length; index++)
         {
             DailyChallengeDefinition challenge = ContinuousChallengePool[index];
-            if (progress.RemovedContinuousChallengeIds?.Contains(challenge.Key) == true ||
-                progress.ClaimedChallengeIds?.Contains(challenge.Key) == true)
+            if (progress.RemovedContinuousChallengeIds?.Contains(challenge.Key) == true)
             {
                 continue;
             }
 
             int threshold = challenge.Threshold;
             int currentCount = Math.Min(progress.GetObjectiveProgress(challenge.ReferenceId), threshold);
-            bool isComplete = currentCount >= threshold;
-            if (isComplete)
+            bool done = currentCount >= threshold || progress.ClaimedChallengeIds?.Contains(challenge.Key) == true;
+            if (done)
             {
-                continue;
+                currentCount = threshold;
             }
 
             challenges[challenge.Key] = new ChallengeRecord(
@@ -270,8 +279,8 @@ internal sealed class ChallengesController : ControllerBase
                 "Common",
                 index + 1,
                 dailyEndTime,
-                "Active",
-                false,
+                done ? "Completed" : "Active",
+                done,
                 currentCount * 100 / threshold,
                 currentCount,
                 threshold,
@@ -289,43 +298,147 @@ internal sealed class ChallengesController : ControllerBase
                 progress.ClaimedChallengeIds?.Contains(challenge.Key) != true)
             ?.Key ?? DailyGroupId;
 
+        return new ChallengeListing(challenges, activeChallengeId, activeSeasonChallengeId);
+    }
+
+    [HttpGet]
+    public async Task<Results<ContentHttpResult, BadRequest>> Get(CancellationToken cancellationToken)
+    {
+        string? playerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(playerId))
+        {
+            return TypedResults.BadRequest();
+        }
+
+        long endOfToday = EndOfUtcDay(DateTimeOffset.UtcNow);
+        string dailyEndTime = TimeFormatter.FormatTime(endOfToday);
+        long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+        // keeps today's daily login token alive so the sign-in challenges can be claimed from this list
+        await TokenUtils.EnsureDailyLoginToken(playerId, cancellationToken);
+
+        ChallengeProgressVersion progress;
+        TokenClaims tokenClaims;
+        try
+        {
+            EarthDB.Results results = await new EarthDB.Query(false)
+                .Get("challenges", playerId, typeof(ChallengeProgressVersion))
+                .Get("tokenClaims", playerId, typeof(TokenClaims))
+                .ExecuteAsync(Program.DB, cancellationToken);
+
+            progress = results.Get<ChallengeProgressVersion>("challenges");
+            long seasonStartBefore = progress.SeasonStartedAt;
+            progress.EnsureDate(now);
+            await SaveIfSeasonChangedAsync(playerId, progress, seasonStartBefore, cancellationToken);
+            tokenClaims = results.Get<TokenClaims>("tokenClaims");
+        }
+        catch (EarthDB.DatabaseException ex)
+        {
+            throw new ServerErrorException(ex);
+        }
+
+        string seasonEndTime = TimeFormatter.FormatTime(progress.GetSeasonEndsAt());
+
+        Response.Headers.CacheControl = "no-store";
+        Response.Headers.ETag = $"\"challenges-{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}\"";
+
+        ChallengeListing listing = BuildChallengeListing(playerId, progress, tokenClaims, now, dailyEndTime, seasonEndTime, Program.staticData.OobeTokens.TutorialChallenge);
+
         string resp = Json.Serialize(new EarthApiResponse(new Dictionary<string, object>()
         {
-            { "challenges", challenges },
-            { "activeChallengeId", activeChallengeId },
-            { "activeSeasonChallenge", activeSeasonChallengeId },
+            { "challenges", listing.Challenges },
+            { "activeChallengeId", listing.ActiveChallengeId },
+            { "activeSeasonChallenge", listing.ActiveSeasonChallengeId },
             { "activeSeasonId", ActiveSeasonId },
         }));
         return TypedResults.Content(resp, "application/json");
+    }
+
+    internal static bool ShowsTutorialChallenge(TokenClaims tokenClaims)
+        => tokenClaims.OobeVersion > 0 &&
+            !tokenClaims.OobeSkipped &&
+            !tokenClaims.OobeChallengeClaimed &&
+            (!tokenClaims.OobeRedeemed.Contains(ClientTokenTypes.OobeComplete) || TutorialChallengeComplete(tokenClaims));
+
+    internal static bool TutorialChallengeComplete(TokenClaims tokenClaims)
+        => tokenClaims.OobeChallengeCompletedAtUtc is not null;
+
+    internal static Rewards TutorialChallengeRewards()
+        => new(0, 50, null, [], [], [], [], []);
+
+    private static void AddTutorialChallenge(Dictionary<string, object> challenges, string endTimeUtc, TokenClaims tokenClaims, OobeTokens.TutorialChallengeEntry? fields)
+    {
+        if (!ShowsTutorialChallenge(tokenClaims))
+        {
+            return;
+        }
+
+        bool complete = TutorialChallengeComplete(tokenClaims);
+        challenges[TutorialChallengeId] = new ChallengeRecord(
+            TutorialChallengeId,
+            null,
+            TutorialChallengeId,
+            fields?.Duration ?? "OOBE",
+            fields?.Type ?? "Regular",
+            fields?.Category ?? "oobe",
+            fields?.Rarity ?? "Common",
+            0,
+            endTimeUtc,
+            complete ? "Completed" : "Active",
+            complete,
+            complete ? 100 : 0,
+            complete ? 1 : 0,
+            1,
+            [],
+            "And",
+            TutorialChallengeRewards(),
+            new object());
     }
 
     private static void AddDailyLoginChallenges(Dictionary<string, object> challenges, string endTimeUtc, TokenClaims tokenClaims, long now)
     {
         string today = DateTimeOffset.FromUnixTimeMilliseconds(now).UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         int currentDay = TokenUtils.GetDailyLoginCycleDay(tokenClaims, today);
-        bool claimedToday = TokenUtils.IsDailyLoginClaimedToday(tokenClaims, today);
-        Rewards rewards = Utils.Rewards.FromDBRewardsModel(DailyLoginRewards()).ToApiResponse();
+        challenges[DailyLoginParentId] = new ChallengeRecord(
+            DailyLoginParentId,
+            null,
+            DailyLoginGroupId,
+            "SignIn",
+            "Regular",
+            "retention",
+            "common",
+            0,
+            endTimeUtc,
+            "Active",
+            false,
+            0,
+            0,
+            1,
+            [],
+            "And",
+            new Utils.Rewards().ToApiResponse(),
+            new Dictionary<string, object>());
 
         for (int index = 0; index < DailyLoginChallengeIds.Length; index++)
         {
             int day = index + 1;
-            bool claimed = day < currentDay || day == currentDay && claimedToday;
-            string state = claimed ? "Claimed" : day == currentDay ? "Active" : "Locked";
+            bool reached = day <= currentDay;
+            Rewards rewards = Utils.Rewards.FromDBRewardsModel(DailyLoginRewards(day)).ToApiResponse();
 
             challenges[DailyLoginChallengeIds[index]] = new ChallengeRecord(
                 DailyLoginChallengeIds[index],
-                null,
+                DailyLoginParentId,
                 DailyLoginGroupId,
                 "SignIn",
                 "Regular",
                 "retention",
                 "common",
-                index,
+                day,
                 endTimeUtc,
-                state,
-                claimed,
-                claimed ? 100 : 0,
-                claimed ? 1 : 0,
+                reached ? "Completed" : "Locked",
+                reached,
+                reached ? 100 : 0,
+                reached ? 1 : 0,
                 1,
                 index == 0 ? [] : [DailyLoginChallengeIds[index - 1]],
                 "And",
@@ -345,30 +458,53 @@ internal sealed class ChallengesController : ControllerBase
         return index >= 0;
     }
 
-    private static DBRewards DailyLoginRewards()
-        => new(0, 25, null, new Dictionary<string, int?> { [CommonAdventureCrystalId] = 1 }, [], []);
-
-    private static Dictionary<string, object> BuildSeasonChallenges(string seasonEndTime, ChallengeProgressVersion progress, string activeSeasonChallengeId)
+    internal static DBRewards DailyLoginRewards(int day)
     {
-        var templates = Json.Deserialize<Dictionary<string, ChallengeRecord>>(Season17ChallengesJson) ?? [];
-        return templates.ToDictionary(
-            entry => entry.Key,
-            entry => (object)ApplyProgress(entry.Key, entry.Value with { EndTimeUtc = seasonEndTime }, progress, activeSeasonChallengeId));
+        ArgumentOutOfRangeException.ThrowIfLessThan(day, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(day, DailyLoginBonuses.Length);
+
+        DailyLoginBonus bonus = DailyLoginBonuses[day - 1];
+        var items = new Dictionary<string, int?>
+        {
+            [bonus.ItemId] = bonus.Count,
+            [CommonAdventureCrystalId] = 1
+        };
+
+        return new(bonus.Rubies, PlaceholderDailyLoginExperience, null, items, [], []);
     }
 
-    private static ChallengeRecord ApplyProgress(string challengeId, ChallengeRecord challenge, ChallengeProgressVersion progress, string activeSeasonChallengeId)
+    internal static DBRewards DailyLoginGift()
+        => new(0, 0, null, new Dictionary<string, int?> { [CommonAdventureCrystalId] = 1 }, [], []);
+
+    private static Dictionary<string, object> BuildSeasonChallenges(string seasonEndTime, string dailyEndTime, ChallengeProgressVersion progress, string activeSeasonChallengeId)
     {
-        int objectiveCount = progress.GetObjectiveProgress(challenge.ReferenceId);
+        var templates = Json.Deserialize<Dictionary<string, ChallengeRecord>>(Season17ChallengesJson) ?? [];
+        HashSet<string> unlocked = ComputeSeasonGraph(templates, progress).Unlocked;
+        return templates.ToDictionary(
+            entry => entry.Key,
+            entry => (object)ApplyProgress(entry.Key, entry.Value with { EndTimeUtc = entry.Value.Duration == "PersonalTimed" ? dailyEndTime : seasonEndTime }, progress, activeSeasonChallengeId, unlocked));
+    }
+
+    private static ChallengeRecord ApplyProgress(string challengeId, ChallengeRecord challenge, ChallengeProgressVersion progress, string activeSeasonChallengeId, HashSet<string> unlocked)
+    {
+        int objectiveCount = challenge.ReferenceId == FinalSeasonChallengeReferenceId
+            ? Math.Max(1, challenge.TotalThreshold)
+            : GetChallengeProgress(challengeId, challenge, progress);
         bool isClaimed = progress.ClaimedChallengeIds?.Contains(challengeId) == true;
         if (challenge.IsComplete)
         {
-            return challenge with { State = isClaimed ? "Claimed" : challenge.State };
+            return challenge with { State = isClaimed ? "Completed" : challenge.State };
+        }
+
+        if (IsSeasonChallenge(challenge) && !isClaimed && !unlocked.Contains(challengeId))
+        {
+            return challenge;
         }
 
         int threshold = Math.Max(1, challenge.TotalThreshold);
-        int currentCount = Math.Min(objectiveCount, threshold);
+        int currentCount = isClaimed ? threshold : Math.Min(objectiveCount, threshold);
         bool isComplete = currentCount >= threshold;
-        string state = isClaimed ? "Claimed" : isComplete ? "Completed" : challengeId == activeSeasonChallengeId ? "Active" : challenge.State;
+        string state = isComplete ? "Completed" : challenge.State == "Locked" || challengeId == activeSeasonChallengeId ? "Active" : challenge.State;
 
         return challenge with
         {
@@ -379,6 +515,71 @@ internal sealed class ChallengesController : ControllerBase
         };
     }
 
+    private static bool IsSeasonChallenge(ChallengeRecord challenge)
+        => challenge.Duration == "Season" && challenge.Category == ActiveSeasonId;
+
+    internal static (bool IsSeason, bool Unlocked, bool Complete) GetSeasonChallengeStatus(ChallengeProgressVersion progress, string challengeId)
+    {
+        var templates = Json.Deserialize<Dictionary<string, ChallengeRecord>>(Season17ChallengesJson) ?? [];
+        if (!templates.TryGetValue(challengeId, out ChallengeRecord? challenge) || !IsSeasonChallenge(challenge))
+        {
+            return (false, false, false);
+        }
+
+        HashSet<string> unlocked = ComputeSeasonGraph(templates, progress).Unlocked;
+        return (true, unlocked.Contains(challengeId), IsComplete(challengeId, challenge, progress));
+    }
+
+    private static (HashSet<string> Unlocked, HashSet<string> Done) ComputeSeasonGraph(Dictionary<string, ChallengeRecord> templates, ChallengeProgressVersion progress)
+    {
+        HashSet<string> unlocked = [];
+        HashSet<string> done = [];
+
+        foreach (var (challengeId, challenge) in templates)
+        {
+            if (IsSeasonChallenge(challenge) && challenge.State != "Locked")
+            {
+                unlocked.Add(challengeId);
+            }
+        }
+
+        bool changed = true;
+        while (changed)
+        {
+            changed = false;
+            foreach (var (challengeId, challenge) in templates)
+            {
+                if (!IsSeasonChallenge(challenge))
+                {
+                    continue;
+                }
+
+                if (!done.Contains(challengeId) &&
+                    unlocked.Contains(challengeId) &&
+                    (progress.ClaimedChallengeIds?.Contains(challengeId) == true || IsComplete(challengeId, challenge, progress)))
+                {
+                    done.Add(challengeId);
+                    changed = true;
+                }
+
+                if (!unlocked.Contains(challengeId))
+                {
+                    bool met = challenge.PrerequisiteIds.Length == 0 ||
+                        (challenge.PrerequisiteLogicalCondition == "Or"
+                            ? challenge.PrerequisiteIds.Any(done.Contains)
+                            : challenge.PrerequisiteIds.All(done.Contains));
+                    if (met)
+                    {
+                        unlocked.Add(challengeId);
+                        changed = true;
+                    }
+                }
+            }
+        }
+
+        return (unlocked, done);
+    }
+
     internal static string SelectActiveSeasonChallengeId(ChallengeProgressVersion progress, string? requestedChallengeId = null)
     {
         var templates = Json.Deserialize<Dictionary<string, ChallengeRecord>>(Season17ChallengesJson) ?? [];
@@ -386,8 +587,11 @@ internal sealed class ChallengesController : ControllerBase
             ? DefaultActiveSeasonChallengeId
             : requestedChallengeId;
 
+        HashSet<string> unlocked = ComputeSeasonGraph(templates, progress).Unlocked;
+
         if (templates.ContainsKey(preferredChallengeId) &&
-            progress.ClaimedChallengeIds?.Contains(preferredChallengeId) != true)
+            progress.ClaimedChallengeIds?.Contains(preferredChallengeId) != true &&
+            (preferredChallengeId == DefaultActiveSeasonChallengeId || unlocked.Contains(preferredChallengeId)))
         {
             return preferredChallengeId;
         }
@@ -395,9 +599,8 @@ internal sealed class ChallengesController : ControllerBase
         int preferredOrder = templates.TryGetValue(preferredChallengeId, out ChallengeRecord? preferred)
             ? preferred.Order
             : -1;
-
         string? nextChallengeId = templates
-            .Where(entry => IsSelectableActiveSeasonChallenge(entry.Key, entry.Value, templates, progress))
+            .Where(entry => IsSelectableActiveSeasonChallenge(entry.Key, entry.Value, unlocked, progress))
             .OrderBy(entry => entry.Value.Order <= preferredOrder ? 1 : 0)
             .ThenBy(entry => entry.Value.Order)
             .Select(entry => entry.Key)
@@ -409,46 +612,69 @@ internal sealed class ChallengesController : ControllerBase
     private static bool IsSelectableActiveSeasonChallenge(
         string challengeId,
         ChallengeRecord challenge,
-        Dictionary<string, ChallengeRecord> templates,
+        HashSet<string> unlocked,
         ChallengeProgressVersion progress)
+        => IsSeasonChallenge(challenge) &&
+            challengeId != challenge.GroupId &&
+            progress.ClaimedChallengeIds?.Contains(challengeId) != true &&
+            unlocked.Contains(challengeId);
+
+    private const string HostileGoldPickaxeChallengeId = "fb13127e-d19d-48bd-a977-f830eecff180";
+    private const string SuperPrizesChallengeId = "96593763-a8a6-41f8-986a-8d6df0470c57";
+
+    private static int GetChallengeProgress(string challengeId, ChallengeRecord challenge, ChallengeProgressVersion progress)
     {
-        if (challenge.Duration != "Season" ||
-            challenge.Category != ActiveSeasonId ||
-            challengeId == challenge.GroupId ||
-            progress.ClaimedChallengeIds?.Contains(challengeId) == true)
+        if (!IsSeasonChallenge(challenge))
         {
-            return false;
+            return progress.GetObjectiveProgress(challenge.ReferenceId);
         }
 
-        if (challenge.State != "Locked")
-        {
-            return true;
-        }
-
-        if (challenge.PrerequisiteIds.Length == 0)
-        {
-            return true;
-        }
-
-        bool IsSatisfied(string prerequisiteId)
-            => progress.ClaimedChallengeIds?.Contains(prerequisiteId) == true ||
-               (templates.TryGetValue(prerequisiteId, out ChallengeRecord? prerequisite) &&
-                IsComplete(prerequisite, progress));
-
-        return challenge.PrerequisiteLogicalCondition == "Or"
-            ? challenge.PrerequisiteIds.Any(IsSatisfied)
-            : challenge.PrerequisiteIds.All(IsSatisfied);
+        int count = progress.GetSeasonChallengeProgress(challengeId);
+        return challengeId == SuperPrizesChallengeId && progress.ClaimedChallengeIds?.Contains(HostileGoldPickaxeChallengeId) == true
+            ? Math.Max(count, 1)
+            : count;
     }
 
-    private static bool IsComplete(ChallengeRecord challenge, ChallengeProgressVersion progress)
+    private static bool IsComplete(string challengeId, ChallengeRecord challenge, ChallengeProgressVersion progress)
     {
-        if (challenge.IsComplete)
+        if (challenge.IsComplete || challenge.ReferenceId == FinalSeasonChallengeReferenceId)
         {
             return true;
         }
 
         int threshold = Math.Max(1, challenge.TotalThreshold);
-        return progress.GetObjectiveProgress(challenge.ReferenceId) >= threshold;
+        return GetChallengeProgress(challengeId, challenge, progress) >= threshold;
+    }
+
+    internal static (string ReferenceId, string Duration, int Order, bool IsFinalSeasonChallenge)? GetActivityLogChallengeInfo(string? challengeId)
+    {
+        if (string.IsNullOrWhiteSpace(challengeId))
+        {
+            return null;
+        }
+
+        int signInIndex = Array.IndexOf(DailyLoginChallengeIds, challengeId);
+        if (signInIndex >= 0)
+        {
+            return (challengeId, "SignIn", signInIndex + 1, false);
+        }
+
+        DailyChallengeDefinition? daily = DailyChallengePool.FirstOrDefault(challenge => challenge.Key == challengeId);
+        if (daily is not null)
+        {
+            return (daily.ReferenceId, "PersonalTimed", 0, false);
+        }
+
+        DailyChallengeDefinition? continuous = ContinuousChallengePool.FirstOrDefault(challenge => challenge.Key == challengeId);
+        if (continuous is not null)
+        {
+            return (continuous.ReferenceId, "PersonalContinuous", 0, false);
+        }
+
+        var templates = Json.Deserialize<Dictionary<string, ChallengeRecord>>(Season17ChallengesJson) ?? [];
+        return templates.TryGetValue(challengeId, out ChallengeRecord? challenge)
+            ? (challenge.ReferenceId, challenge.Duration, challenge.Order, challenge.ReferenceId == FinalSeasonChallengeReferenceId)
+            : null;
     }
 
     internal static string? GetSeasonChallengeReferenceId(string? challengeId)
@@ -469,6 +695,11 @@ internal sealed class ChallengesController : ControllerBase
         if (string.IsNullOrWhiteSpace(challengeId))
         {
             return null;
+        }
+
+        if (challengeId == TutorialChallengeId)
+        {
+            return TutorialChallengeRewards();
         }
 
         if (challengeId == DailyGroupId)

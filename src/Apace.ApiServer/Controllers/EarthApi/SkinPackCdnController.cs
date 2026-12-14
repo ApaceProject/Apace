@@ -32,6 +32,25 @@ public class SkinPackCdnController : ControllerBase
             return TypedResults.NotFound();
         }
 
+        IDisposable? pin = LivePersonaCatalog.LeaseSkinPack(fileName);
+        try
+        {
+            var result = await Resolve(fileName, pin);
+            if (result.Result is FileStreamHttpResult)
+            {
+                pin = null;
+            }
+
+            return result;
+        }
+        finally
+        {
+            pin?.Dispose();
+        }
+    }
+
+    private async Task<Results<NotFound, FileStreamHttpResult>> Resolve(string fileName, IDisposable? pin)
+    {
         string filePath = Path.Combine(Program.MojangAssetsDir, "playfab", "skinpacks", fileName);
         if (!System.IO.File.Exists(filePath))
         {
@@ -86,7 +105,13 @@ public class SkinPackCdnController : ControllerBase
             return TypedResults.NotFound();
         }
 
-        Stream stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024, useAsync: true);
+        if (SkinPackPremiumLayout.TryGetWrapped(filePath, PlayfabApi.InventoryController.DefaultSkinsPackUuid, out byte[] wrapped))
+        {
+            pin?.Dispose();
+            return TypedResults.Stream(new MemoryStream(wrapped, writable: false), "application/zip", fileDownloadName: fileName);
+        }
+
+        Stream stream = new PinnedFileStream(filePath, pin);
         return TypedResults.Stream(stream, "application/zip", fileDownloadName: fileName);
     }
 

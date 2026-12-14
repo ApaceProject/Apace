@@ -43,10 +43,32 @@ internal sealed class Chunk
         Array.Fill(extraDatas, null);
 
         HashSet<string> alreadyNotifiedMissingBlocks = [];
+
+        // Sections are matched by their Y coordinate, not by their list index:
+        // fountain-converted original data carries 26 explicit sections
+        // (Y -5..20 — the vanilla range plus one extra section at the bottom
+        // for lighting, which is what the old positional index encoded), while
+        // Creator Mod exports carry the vanilla 24 (Y -4..19) and omit
+        // block_states in fully empty sections.
+        Dictionary<int, CompoundTag> sections = [];
+        foreach (Tag sectionTag in chunkTag.Get<ListTag>("sections"))
+        {
+            if (sectionTag is CompoundTag section && section.ContainsKey("Y"))
+            {
+                sections[section.Get<ByteTag>("Y").Value] = section;
+            }
+        }
+
         for (int subchunkY = 0; subchunkY < 16; subchunkY++)
         {
-            int sectionIndex = subchunkY + 4 + 1; // Java world height starts at -64, plus one section for bottommost lighting
-            var sectionTag = (CompoundTag)chunkTag.Get<ListTag>("sections")[sectionIndex];
+            CompoundTag? sectionTag = sections.GetValueOrDefault(subchunkY);
+
+            // Vanilla omits block_states in sections without blocks — the
+            // section is air (Blocks was pre-filled with air above).
+            if (sectionTag is null || !sectionTag.ContainsKey("block_states"))
+            {
+                continue;
+            }
 
             CompoundTag blockStatesTag = sectionTag.Get<CompoundTag>("block_states");
 
@@ -115,28 +137,33 @@ internal sealed class Chunk
             }
         }
 
-        foreach (Tag blockEntityTag in chunkTag.Get<ListTag>("block_entities"))
+        // Vanilla always writes block_entities, but a chunk without the tag is
+        // not an error — it simply has no block entities.
+        if (chunkTag.TryGetValue<ListTag>("block_entities", out ListTag? blockEntitiesTag))
         {
-            var blockEntityCompoundTag = (CompoundTag)blockEntityTag;
-            int x = GetChunkBlockOffset(blockEntityCompoundTag.Get<IntTag>("x").Value);
-            int y = blockEntityCompoundTag.Get<IntTag>("y").Value;
-            int z = GetChunkBlockOffset(blockEntityCompoundTag.Get<IntTag>("z").Value);
-            string type = blockEntityCompoundTag.Get<StringTag>("id").Value;
-            var blockEntityInfo = new BlockEntityInfo(x, y, z, BlockEntityType.FURNACE, blockEntityCompoundTag);    // TODO: use proper type (currently this doesn't matter for any of our translator implementations)
-
-            JavaBlocks.BedrockMapping.BlockEntityR? blockEntityMapping = blockEntityMappings[(x * 256 + y) * 16 + z];
-            if (blockEntityMapping is null)
+            foreach (Tag blockEntityTag in blockEntitiesTag)
             {
-                Log.Debug($"Ignoring block entity of type {type}");
-            }
+                var blockEntityCompoundTag = (CompoundTag)blockEntityTag;
+                int x = GetChunkBlockOffset(blockEntityCompoundTag.Get<IntTag>("x").Value);
+                int y = blockEntityCompoundTag.Get<IntTag>("y").Value;
+                int z = GetChunkBlockOffset(blockEntityCompoundTag.Get<IntTag>("z").Value);
+                string type = blockEntityCompoundTag.Get<StringTag>("id").Value;
+                var blockEntityInfo = new BlockEntityInfo(x, y, z, BlockEntityType.FURNACE, blockEntityCompoundTag);    // TODO: use proper type (currently this doesn't matter for any of our translator implementations)
 
-            NbtMap? bedrockBlockEntityData = blockEntityMapping is not null ? BlockEntityTranslator.TranslateBlockEntity(blockEntityMapping, blockEntityInfo) : null;
-            if (bedrockBlockEntityData is not null)
-            {
-                bedrockBlockEntityData = bedrockBlockEntityData.ToBuilder().PutInt("x", x + ChunkX * 16).PutInt("y", y).PutInt("z", z + ChunkZ * 16).PutBoolean("isMovable", false).Build();
-            }
+                JavaBlocks.BedrockMapping.BlockEntityR? blockEntityMapping = blockEntityMappings[(x * 256 + y) * 16 + z];
+                if (blockEntityMapping is null)
+                {
+                    Log.Debug($"Ignoring block entity of type {type}");
+                }
 
-            BlockEntities[(x * 256 + y) * 16 + z] = bedrockBlockEntityData;
+                NbtMap? bedrockBlockEntityData = blockEntityMapping is not null ? BlockEntityTranslator.TranslateBlockEntity(blockEntityMapping, blockEntityInfo) : null;
+                if (bedrockBlockEntityData is not null)
+                {
+                    bedrockBlockEntityData = bedrockBlockEntityData.ToBuilder().PutInt("x", x + ChunkX * 16).PutInt("y", y).PutInt("z", z + ChunkZ * 16).PutBoolean("isMovable", false).Build();
+                }
+
+                BlockEntities[(x * 256 + y) * 16 + z] = bedrockBlockEntityData;
+            }
         }
     }
 

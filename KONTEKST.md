@@ -274,7 +274,7 @@ worktree), `update.sh/ps1`, `tailscale-setup.sh`, `entrypoint.sh` (Docker).
 10. **`server_jars/*.jar` NIGDY nie przebudowywać z forków (27.11 — wypadek)**.
     Jar fountain w repo to prebuilt z Apace-Rework (`a121f31`); jego źródła
     nie istnieją w żadnym repo na tej maszynie — fork
-    `KotPasztet/Fountain-bridge` nie ma ani jednego commita z
+    `ApaceProject/Fountain-bridge` nie ma ani jednego commita z
     `RemotePlayers` (klasy renderujące zdalnych graczy jako nametagi i
     przechwytujące `AddPlayerPacket`, na którym klient Genoa pada).
     Przebudowa z forka = ciche usunięcie multiplayera (kick, gdy w

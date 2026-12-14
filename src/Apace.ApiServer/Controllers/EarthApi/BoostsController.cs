@@ -11,7 +11,9 @@ using Apace.ApiServer.Utils;
 using Apace.Common.Utils;
 using Apace.DB;
 using Apace.DB.Models.Player;
+using Apace.DB.Models.Player.Workshop;
 using Apace.StaticData;
+using BoostEffectType = Apace.StaticData.Catalog.ItemsCatalogR.Item.BoostInfoR.Effect.TypeE;
 using Effect = Apace.ApiServer.Types.Common.Effect;
 
 namespace Apace.ApiServer.Controllers.EarthApi;
@@ -187,8 +189,8 @@ internal sealed class BoostsController : ApaceControllerBase
                 defenseMultiplier > 0 ? defenseMultiplier + 100 : null,
                 miningSpeedMultiplier > 0 ? miningSpeedMultiplier + 100 : null,
                 maxPlayerHealthMultiplier > 0 ? 20 * maxPlayerHealthMultiplier / 100 + 20 : 20,
-                craftingSpeedMultiplier > 0 ? craftingSpeedMultiplier / 100 + 1 : null,
-                smeltingSpeedMultiplier > 0 ? smeltingSpeedMultiplier / 100 + 1 : null,
+                craftingSpeedMultiplier > 0 ? craftingSpeedMultiplier / 100f + 1 : null,
+                smeltingSpeedMultiplier > 0 ? smeltingSpeedMultiplier / 100f + 1 : null,
                 foodMultiplier > 0 ? (foodMultiplier + 100) / 100f : null
             ),
             miniFigRecords,
@@ -332,11 +334,15 @@ internal sealed class BoostsController : ApaceControllerBase
                 .Get("inventory", playerId, typeof(Inventory))
                 .Get("boosts", playerId, typeof(Boosts))
                 .Get("profile", playerId, typeof(Profile))
+                .Get("crafting", playerId, typeof(CraftingSlots))
+                .Get("smelting", playerId, typeof(SmeltingSlots))
                 .Then(results1 =>
                 {
                     Inventory inventory = results1.Get<Inventory>("inventory");
                     Boosts boosts = results1.Get<Boosts>("boosts");
                     Profile profile = results1.Get<Profile>("profile");
+                    CraftingSlots craftingSlots = results1.Get<CraftingSlots>("crafting");
+                    SmeltingSlots smeltingSlots = results1.Get<SmeltingSlots>("smelting");
                     bool profileChanged = false;
 
                     if (PruneBoostsAndUpdateProfile(boosts, profile, requestStartedOn, catalog.ItemsCatalog))
@@ -403,6 +409,16 @@ internal sealed class BoostsController : ApaceControllerBase
                     if (profileChanged)
                     {
                         updateQuery.Update("profile", playerId, profile);
+                    }
+
+                    if (WorkshopSpeed.AddToRunningJobs(craftingSlots, WorkshopSpeed.ForBoost(item, requestStartedOn, WorkshopSpeed.UntilJobEnds, BoostEffectType.CRAFTING), requestStartedOn, catalog))
+                    {
+                        updateQuery.Update("crafting", playerId, craftingSlots);
+                    }
+
+                    if (WorkshopSpeed.AddToRunningJobs(smeltingSlots, WorkshopSpeed.ForBoost(item, requestStartedOn, WorkshopSpeed.UntilJobEnds, BoostEffectType.SMELTING), requestStartedOn, catalog))
+                    {
+                        updateQuery.Update("smelting", playerId, smeltingSlots);
                     }
 
                     updateQuery.Then(ActivityLogUtils.AddEntry(playerId, new ActivityLog.BoostActivatedEntry(requestStartedOn, itemId)));

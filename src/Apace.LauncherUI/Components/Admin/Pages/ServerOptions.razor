@@ -5,6 +5,7 @@
 @using System.Web
 @using Serilog
 @using Apace.LauncherUI.Utils
+@using Apace.LauncherUI.Programs
 @using Apace.LauncherUI.Services
 @using Apace.LauncherUI.Components.Admin.Shared
 @attribute [Authorize]
@@ -12,6 +13,7 @@
 @inject AuthenticationStateProvider AuthStateProvider
 @inject IJSRuntime JSRuntime
 @inject NavigationManager Navigation
+@inject ServerManager ServerManager
 
 <PageTitle>Server Options - Apace</PageTitle>
 
@@ -33,6 +35,10 @@ else
     <ul class="nav nav-tabs" id="settingsTabs" role="tablist">
         @if (_canEditOptions)
         {
+            <li class="nav-item">
+                <button type="button" class="nav-link @(activeTab == "general" ? "active" : "")"
+                        @onclick='() => activeTab = "general"'>General</button>
+            </li>
             <li class="nav-item">
                 <button type="button" class="nav-link @(activeTab == "network" ? "active" : "")"
                         @onclick='() => activeTab = "network"'>Network</button>
@@ -66,6 +72,101 @@ else
         <div class="tab-content border border-top-0 p-4">
             @if (_canEditOptions)
             {
+            @* --- General Tab (the non-network options that used to live in Network) --- *@
+            <div class="tab-pane fade show @(activeTab == "general" ? "active" : "")">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label">Log Lines Displayed</label>
+                        <InputNumber @bind-Value="SettingsModel.LogLines" class="form-control" />
+                        <div class="form-text text-white">
+                            How many of the latest log lines the Server Status log panel keeps and shows per component (100-10000, default 2500).
+                        </div>
+                        <ValidationMessage For="@(() => SettingsModel.LogLines)" />
+                    </div>
+                    <div class="col-12 mt-3">
+                        <div class="form-check form-switch">
+                            <InputCheckbox @bind-Value="SettingsModel.HealthResetsEachSession" class="form-check-input"
+                                           id="healthResetsEachSession" />
+                            <label class="form-check-label" for="healthResetsEachSession">Full health every session</label>
+                            <div class="form-text text-white">
+                                Every session starts at full health and damage is never carried over to the map. Takes effect after the Api server restarts.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 mt-3">
+                        <div class="form-check form-switch">
+                            <InputCheckbox @bind-Value="SettingsModel.FriendsEnabled" class="form-check-input"
+                                           id="friendsEnabled" />
+                            <label class="form-check-label" for="friendsEnabled">Friends</label>
+                            <div class="form-text text-white">
+                                Shows friends, invites and friends' running sessions as rows in the buildplate list. Takes effect after the Api server restarts.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 mt-3">
+                        <div class="form-check form-switch">
+                            <InputCheckbox @bind-Value="SettingsModel.FriendsOwnPlateTitles" class="form-check-input"
+                                           id="friendsOwnPlateTitles" />
+                            <label class="form-check-label" for="friendsOwnPlateTitles">Friends: title own buildplates</label>
+                            <div class="form-text text-white">
+                                Also titles the player's own buildplates and orders them after the friend rows. Leave off until the client shows the titles correctly.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 mt-3">
+                        <div class="form-check form-switch">
+                            <InputCheckbox @bind-Value="SettingsModel.FriendsScreens" class="form-check-input"
+                                           id="friendsScreens" />
+                            <label class="form-check-label" for="friendsScreens">Friends: separate screens</label>
+                            <div class="form-text text-white">
+                                The player's own buildplates only; friends get their own screens. Needs a client with the friends screens.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 mt-3">
+                        <div class="form-check form-switch">
+                            <InputCheckbox @bind-Value="SettingsModel.TutorialEnabled" class="form-check-input"
+                                           id="tutorialEnabled" />
+                            <label class="form-check-label" for="tutorialEnabled">Tutorial</label>
+                            <div class="form-text text-white">
+                                New accounts get the tutorial while this is on; turn it off and the running
+                                Api server restarts itself, applying it immediately.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 mt-3">
+                        <div class="form-check form-switch">
+                            <InputCheckbox @bind-Value="SettingsModel.TutorialForEveryone" class="form-check-input"
+                                           id="tutorialForEveryone" disabled="@(!SettingsModel.TutorialEnabled)" />
+                            <label class="form-check-label" for="tutorialForEveryone">Tutorial for everyone</label>
+                            <div class="form-text text-white">
+                                Needs Tutorial on. Everyone who has not finished or skipped it gets it once at their next sign-in — nothing they own is lost.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 mt-3">
+                        <div class="form-check form-switch">
+                            <InputCheckbox @bind-Value="SettingsModel.WorkshopBoosts" class="form-check-input"
+                                           id="workshopBoosts" />
+                            <label class="form-check-label" for="workshopBoosts">Crafting and smelting boosts</label>
+                            <div class="form-text text-white">
+                                Sells crafting and smelting boosts in the shop; chests can drop them. Needs a patched client and a restart of the Api server and tappable generator.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 mt-3">
+                        <div class="form-check form-switch">
+                            <InputCheckbox @bind-Value="SettingsModel.OnlyAllowLocalLogin" class="form-check-input"
+                                           id="onlyAllowLocalLogin" />
+                            <label class="form-check-label" for="onlyAllowLocalLogin">Only Allow Local Login</label>
+                            <div class="form-text text-white">
+                                Only clients with an account created on this server can log in, Microsoft login is unsupported. Takes effect after the Api server restarts.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             @* --- Network Tab --- *@
             <div class="tab-pane fade show @(activeTab == "network" ? "active" : "")">
                 <div class="row g-3">
@@ -96,24 +197,6 @@ else
                         <label class="form-label">PC Ipv4 Address or Hostname (without port)</label>
                         <InputText @bind-Value="SettingsModel.IPv4" class="form-control" placeholder="auto-detected LAN IP" />
                         <ValidationMessage For="@(() => SettingsModel.IPv4)" />
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label">Log Lines Displayed</label>
-                        <InputNumber @bind-Value="SettingsModel.LogLines" class="form-control" />
-                        <div class="form-text text-white">
-                            How many of the latest log lines the Server Status log panel keeps and shows per component (100-10000, default 2500).
-                        </div>
-                        <ValidationMessage For="@(() => SettingsModel.LogLines)" />
-                    </div>
-                    <div class="col-12 mt-3">
-                        <div class="form-check form-switch">
-                            <InputCheckbox @bind-Value="SettingsModel.OnlyAllowLocalLogin" class="form-check-input"
-                                           id="onlyAllowLocalLogin" />
-                            <label class="form-check-label" for="onlyAllowLocalLogin">Only Allow Local Login</label>
-                            <div class="form-text text-white">
-                                Only clients with an account created on this server can log in, Microsoft login is unsupported. Takes effect after the Api server restarts.
-                            </div>
-                        </div>
                     </div>
                 </div>
             </div>
@@ -180,9 +263,17 @@ else
                     <label class="form-label">PlayableScale</label>
                     <InputNumber @bind-Value="SettingsModel.PlayableScale" class="form-control" />
                     <div class="form-text text-white fw-bold">
-                        Larger values make easier to traverse buildplates when in playmode or in adventure. You can use this if you just want to stay stationary inside a adventure
+                        How big a plate looks in play mode — larger is easier to walk around on the phone.
                     </div>
                     <ValidationMessage For="@(() => SettingsModel.PlayableScale)" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">SkinPackCacheBudgetMb</label>
+                    <InputNumber @bind-Value="SettingsModel.SkinPackCacheBudgetMb" class="form-control" />
+                    <div class="form-text text-white fw-bold">
+                        Disk budget in MB for downloaded skin packs — the oldest are dropped first. 0 keeps everything.
+                    </div>
+                    <ValidationMessage For="@(() => SettingsModel.SkinPackCacheBudgetMb)" />
                 </div>
             </div>
 
@@ -204,9 +295,7 @@ else
                                    id="patcherRejectNonOriginalApk" />
                     <label class="form-check-label" for="patcherRejectNonOriginalApk">Reject non-original APK/IPA uploads</label>
                     <div class="form-text text-white">
-                        Patcher: fail the job immediately when the uploaded APK/IPA is not the supported
-                        original Minecraft Earth build (already-patched APKs and re-packed mirrors
-                        mismatch). Off = only a warning in the job log.
+                        Patcher: refuse APK/IPA files that are not the original Minecraft Earth build.
                     </div>
                 </div>
 
@@ -281,7 +370,7 @@ else
                     }
                 }
 
-                @if (_showResourcePackDialog)
+                    @if (_showResourcePackDialog)
                 {
                     <div class="modal d-block" tabindex="-1" style="background: rgba(0,0,0,0.5);">
                         <div class="modal-dialog">
@@ -292,11 +381,11 @@ else
                                 </div>
                                 <div class="modal-body">
                                     <p>To use buildplate previews, the official Minecraft 1.20.4 resource pack is required.</p>
-                                    <p class="text-muted small">This downloads <code>client.jar</code> from Mojang's servers and extracts the <code>assets/minecraft/</code> folder. You must own a licensed copy of Minecraft: Java Edition to use these assets.</p>
+                                    <p class="text-muted small">Downloads the official assets from Mojang — you must own a licensed copy of Minecraft: Java Edition.</p>
                                     <div class="form-check mb-2">
                                         <input class="form-check-input" type="checkbox" id="ownMinecraft" @bind="_ownsMinecraft" />
                                         <label class="form-check-label" for="ownMinecraft">
-                                            <strong>I confirm I own a licensed copy of Minecraft: Java Edition</strong> and accept Mojang's 
+                                            <strong>I confirm I own a licensed copy of Minecraft: Java Edition</strong> and accept Mojang's
                                             <a href="https://www.minecraft.net/en-us/eula" target="_blank">EULA</a>.
                                         </label>
                                     </div>
@@ -313,6 +402,35 @@ else
                         </div>
                     </div>
                 }
+
+                <div class="mb-3">
+                    <label class="form-label">Community Buildplate Index URL</label>
+                    <InputText @bind-Value="SettingsModel.CommunityIndexUrl" class="form-control" />
+                    <ValidationMessage For="@(() => SettingsModel.CommunityIndexUrl)" />
+                    <div class="form-text text-white">
+                        The catalog behind "Import by Code" on the Buildplates page.
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Starter buildplate</label>
+                    <InputText @bind-Value="SettingsModel.StarterBuildplateId" class="form-control" placeholder="Template UUID (empty = off)" />
+                    <ValidationMessage For="@(() => SettingsModel.StarterBuildplateId)" />
+                    <div class="form-text text-white">
+                        The template every NEW account receives at registration — the welcome plate. Copy a template's
+                        id from the Buildplates page. Leave empty for no starter plate.
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Community Stats URL</label>
+                    <InputText @bind-Value="SettingsModel.CommunityApiBaseUrl" class="form-control" placeholder="https://community.example.org (empty = off)" />
+                    <ValidationMessage For="@(() => SettingsModel.CommunityApiBaseUrl)" />
+                    <div class="form-text text-white">
+                        The community website API — import counts land on the plate's download counter. Default https://community.choroszcz.org;
+                        clear the field to keep the panel's imports uncounted.
+                    </div>
+                </div>
             </div>
             }
 
@@ -479,14 +597,30 @@ else
         SettingsModel.LivePersonaCatalog = source.LivePersonaCatalog ?? Settings.Default.LivePersonaCatalog ?? true;
         SettingsModel.PersonaCatalogSyncIntervalHours = source.PersonaCatalogSyncIntervalHours ?? Settings.Default.PersonaCatalogSyncIntervalHours ?? 24;
         SettingsModel.StaticDataPath = source.StaticDataPath;
-        SettingsModel.LauncherBuildplatePreview = source.LauncherBuildplatePreview ?? false;
+        SettingsModel.LauncherBuildplatePreview = source.LauncherBuildplatePreview ?? Settings.Default.LauncherBuildplatePreview ?? false;
+        SettingsModel.CommunityIndexUrl = source.CommunityIndexUrl ?? Settings.Default.CommunityIndexUrl;
+        SettingsModel.CommunityApiBaseUrl = source.CommunityApiBaseUrl ?? Settings.Default.CommunityApiBaseUrl;
+        SettingsModel.StarterBuildplateId = source.StarterBuildplateId;
         SettingsModel.PlayableScale = source.PlayableScale ?? Settings.Default.PlayableScale;
+        SettingsModel.SkinPackCacheBudgetMb = source.SkinPackCacheBudgetMb ?? Settings.Default.SkinPackCacheBudgetMb;
         SettingsModel.LogLines = source.LogLines ?? Settings.Default.LogLines;
         SettingsModel.OnlyAllowLocalLogin = source.OnlyAllowLocalLogin ?? false;
+        SettingsModel.HealthResetsEachSession = source.HealthResetsEachSession ?? false;
+        SettingsModel.FriendsEnabled = source.FriendsEnabled ?? false;
+        SettingsModel.FriendsOwnPlateTitles = source.FriendsOwnPlateTitles ?? false;
+        SettingsModel.FriendsScreens = source.FriendsScreens ?? false;
+        SettingsModel.TutorialEnabled = source.TutorialEnabled is not false;
+        SettingsModel.TutorialForEveryone = source.TutorialForEveryone ?? false;
+        SettingsModel.WorkshopBoosts = source.WorkshopBoosts ?? false;
     }
 
-    private void HandleSave()
+    private async Task HandleSave()
     {
+        // The tutorial flag is read by the Api server at ITS boot — capture
+        // whether this save moves it, so the component restarts below and
+        // the change applies immediately.
+        bool tutorialChanged = SettingsModel.TutorialEnabled != Settings.Instance.TutorialEnabled;
+
         // Mutate the singleton in place (like every other settings editor in
         // the panel) instead of constructing a fresh Settings object: a fresh
         // object silently wiped every field this page does not show — the
@@ -511,12 +645,35 @@ else
         settings.PersonaCatalogSyncIntervalHours = SettingsModel.PersonaCatalogSyncIntervalHours;
         settings.StaticDataPath = SettingsModel.StaticDataPath;
         settings.LauncherBuildplatePreview = SettingsModel.LauncherBuildplatePreview;
+        settings.CommunityIndexUrl = string.IsNullOrWhiteSpace(SettingsModel.CommunityIndexUrl) ? Settings.Default.CommunityIndexUrl : SettingsModel.CommunityIndexUrl;
+        settings.CommunityApiBaseUrl = string.IsNullOrWhiteSpace(SettingsModel.CommunityApiBaseUrl)
+            ? string.Empty
+            : SettingsModel.CommunityApiBaseUrl.TrimEnd('/');
+        settings.StarterBuildplateId = string.IsNullOrWhiteSpace(SettingsModel.StarterBuildplateId)
+            ? null
+            : SettingsModel.StarterBuildplateId.Trim();
         settings.PlayableScale = SettingsModel.PlayableScale;
+        settings.SkinPackCacheBudgetMb = SettingsModel.SkinPackCacheBudgetMb;
         settings.LogLines = SettingsModel.LogLines;
         settings.OnlyAllowLocalLogin = SettingsModel.OnlyAllowLocalLogin;
+        settings.HealthResetsEachSession = SettingsModel.HealthResetsEachSession;
+        settings.FriendsEnabled = SettingsModel.FriendsEnabled;
+        settings.FriendsOwnPlateTitles = SettingsModel.FriendsOwnPlateTitles;
+        settings.FriendsScreens = SettingsModel.FriendsScreens;
+        settings.TutorialEnabled = SettingsModel.TutorialEnabled;
+        settings.TutorialForEveryone = SettingsModel.TutorialForEveryone;
+        settings.WorkshopBoosts = SettingsModel.WorkshopBoosts;
 
         settings.Save(Settings.DefaultPath);
         Log.Information("Settings Saved Successfully!");
+
+        if (tutorialChanged)
+        {
+            // The tutorial setting only exists in the Api server's memory —
+            // restart the running component so the toggle applies NOW
+            // (an offline one starts with the new value on its own).
+            _ = ServerManager.RestartComponent(Programs.ApiServer.ExeName);
+        }
     }
 
     private async Task ResetToDefault()
@@ -588,13 +745,37 @@ else
 
         public bool LauncherBuildplatePreview { get; set; }
 
+        public string? CommunityIndexUrl { get; set; }
+
+        public string? CommunityApiBaseUrl { get; set; }
+
+        public string? StarterBuildplateId { get; set; }
+
         [Required, Range(1, 32, ErrorMessage = "PlayableScale must be between 1 and 32 blocks per meter.")]
         public int? PlayableScale { get; set; }
+
+        [Required, Range(0, 10000000, ErrorMessage = "Skin pack cache budget must be between 0 and 10000000 MB.")]
+        public int? SkinPackCacheBudgetMb { get; set; }
 
         [Required, Range(100, 10000, ErrorMessage = "Log lines must be between 100 and 10000.")]
         public int? LogLines { get; set; }
 
         public bool OnlyAllowLocalLogin { get; set; }
+        public bool TutorialEnabled { get; set; }
+        public bool TutorialForEveryone { get; set; }
+
+        public bool HealthResetsEachSession { get; set; }
+
+
+        public bool WorkshopBoosts { get; set; }
+
+
+
+        public bool FriendsEnabled { get; set; }
+
+        public bool FriendsOwnPlateTitles { get; set; }
+
+        public bool FriendsScreens { get; set; }
 
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
@@ -631,6 +812,24 @@ nameof(IPv4) });
                     // Only warn — don't block save. User can download after saving.
                     Log.Warning("Buildplate preview enabled but resource pack not installed. Use 'Download from Mojang' button.");
                 }
+            }
+
+            if (!string.IsNullOrWhiteSpace(CommunityIndexUrl) && !CommunityIndexUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            {
+                yield return new ValidationResult("The community buildplate index URL must be an absolute http(s) URL (or empty for the default).", new[] {
+nameof(CommunityIndexUrl) });
+            }
+
+            if (!string.IsNullOrWhiteSpace(CommunityApiBaseUrl) && !CommunityApiBaseUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            {
+                yield return new ValidationResult("The community stats URL must be an absolute http(s) URL (or empty to keep the import ping off).", new[] {
+nameof(CommunityApiBaseUrl) });
+            }
+
+            if (!string.IsNullOrWhiteSpace(StarterBuildplateId) && !Guid.TryParse(StarterBuildplateId.Trim(), out _))
+            {
+                yield return new ValidationResult("The starter buildplate must be a template UUID (or empty to keep it off).", new[] {
+nameof(StarterBuildplateId) });
             }
         }
     }

@@ -1,0 +1,43 @@
+{
+  "Purchasable": true,
+  "Data": {
+    "Type": "InventoryItem",
+    "Id": "d125871c-11d0-4868-8d0b-fe2d5bf5b0f8",
+    "Cost": 25,
+    "Amount": 3,
+    "Rarity": "None",
+    "Version": "1.0.0"
+  },
+  "Title": "Crafting Boost III",
+  "Description": "Crafting speed increased for a short time. Nice!",
+  "ThumbnailImageId": null,
+  "CreationDate": "2026-12-06T00:00:00.000Z",
+  "LastModifiedDate": "2026-12-06T00:00:00.000Z",
+  "StartDate": "2019-10-14T17:00:00Z",
+  "Id": "987f451b-2750-4339-8560-09a7e3cf6a40",
+  "FriendlyId": null,
+  "SourceEntityId": "B63A0803D3653643",
+  "CreatorEntityId": "3B1B443CE3FD8EBA",
+  "Tags": [
+    "Boosts",
+    "d125871c-11d0-4868-8d0b-fe2d5bf5b0f8",
+    "987f451b-2750-4339-8560-09a7e3cf6a40",
+    "earth_discount"
+  ],
+  "Keywords": {},
+  "Contents": [],
+  "ItemReferences": [
+    {
+      "Id": "6e845e5a-6e92-494f-bcc3-8056dae47191",
+      "Amount": 3
+    }
+  ],
+  "TitleTranslations": {
+    "en-GB": "Crafting Boost III",
+    "en-US": "Crafting Boost III"
+  },
+  "DescriptionTranslations": {
+    "en-GB": "Crafting speed increased for a short time. Nice!",
+    "en-US": "Crafting speed increased for a short time. Nice!"
+  }
+}

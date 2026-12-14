@@ -107,6 +107,16 @@ public static class BedrockBlocks
         return stateToIdMap.GetOrDefault(blockNameAndState, -1);
     }
 
+    private static readonly Dictionary<string, string> ClientNames = new()
+    {
+        ["minecraft:piston_arm_collision"] = "minecraft:pistonArmCollision",
+        ["minecraft:piston_arm_collision_sticky"] = "minecraft:pistonArmCollision",
+        ["minecraft:light_gray_glazed_terracotta"] = "minecraft:silver_glazed_terracotta",
+    };
+
+    public static string ClientName(string name)
+        => ClientNames.GetValueOrDefault(name, name);
+
     public static string? GetName(int id)
     {
         EnsureInitialized();

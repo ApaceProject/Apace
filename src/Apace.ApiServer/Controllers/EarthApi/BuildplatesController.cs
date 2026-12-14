@@ -10,6 +10,7 @@ using System.Text.Json.Serialization;
 using Apace.ApiServer.Exceptions;
 using Apace.ApiServer.Types.Buildplates;
 using Apace.ApiServer.Types.Common;
+using Apace.ApiServer.Services;
 using Apace.ApiServer.Types.Inventory;
 using Apace.ApiServer.Types.Tappables;
 using Apace.ApiServer.Utils;
@@ -39,6 +40,7 @@ internal sealed class BuildplatesController : ApaceControllerBase
     private static BuildplateInstancesManager buildplateInstancesManager => Program.buildplateInstancesManager;
     private static Catalog catalog => Program.staticData.Catalog;
     private static TappablesManager tappablesManager => Program.tappablesManager;
+    private static readonly Lazy<AdventureFootprints?> adventureFootprints = new(() => LoadAdventureFootprints(Program.staticData));
 
     [HttpGet("buildplates")]
     public async Task<Results<ContentHttpResult, BadRequest>> GetBuildplates(CancellationToken cancellationToken)
@@ -93,7 +95,276 @@ internal sealed class BuildplatesController : ApaceControllerBase
             );
         }).Where(ownedBuildplate => ownedBuildplate is not null));
 
-        return EarthJson(ownedBuildplates);
+        return EarthJson(await ComposeBuildplateListAsync(playerId, ownedBuildplates, cancellationToken));
+    }
+
+    internal static async Task<OwnedBuildplate[]> ComposeBuildplateListAsync(string playerId, OwnedBuildplate[] ownedBuildplates, CancellationToken cancellationToken)
+    {
+        if (!Program.FriendsScreens)
+        {
+            return await AddFriendRowsAsync(playerId, ownedBuildplates, cancellationToken);
+        }
+
+        Program.Friends?.QueueTouch(playerId);
+        return ownedBuildplates;
+    }
+
+    [HttpGet("buildplatef")]
+    public async Task<Results<ContentHttpResult, BadRequest, NotFound>> GetFriendsPage(CancellationToken cancellationToken)
+        => await GetFriendScreenAsync(online: false, cancellationToken);
+
+    [HttpGet("buildplateg")]
+    public async Task<Results<ContentHttpResult, BadRequest, NotFound>> GetFriendsPageWithSearch(CancellationToken cancellationToken)
+        => await GetFriendScreenAsync(online: false, cancellationToken, rich: true);
+
+    [HttpGet("buildplateo")]
+    public async Task<Results<ContentHttpResult, BadRequest, NotFound>> GetFriendsOnline(CancellationToken cancellationToken)
+        => await GetFriendScreenAsync(online: true, cancellationToken);
+
+    [HttpGet("buildpl{code:regex(^[[pb]][[a-p]]{{3}}$)}")]
+    public async Task<Results<ContentHttpResult, BadRequest, NotFound>> TapFriendsPage(string code, CancellationToken cancellationToken)
+    {
+        if (!FriendRows.TryParsePageTap(code, out bool play, out int index))
+        {
+            return TypedResults.NotFound();
+        }
+
+        return await GetFriendScreenAsync(online: false, cancellationToken, (play, index));
+    }
+
+    [HttpGet("buildplfind{query:regex(^[[a-z0-9-]]{{1,10}}$)}")]
+    public async Task<Results<ContentHttpResult, BadRequest, NotFound>> SearchFriendsPage(string query, CancellationToken cancellationToken)
+        => await GetFriendScreenAsync(online: false, cancellationToken, search: query);
+
+    private async Task<Results<ContentHttpResult, BadRequest, NotFound>> GetFriendScreenAsync(bool online, CancellationToken cancellationToken, (bool Play, int Index)? tap = null, bool rich = false, string? search = null)
+    {
+        if (!Program.FriendsScreens)
+        {
+            return TypedResults.NotFound();
+        }
+
+        string? playerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(playerId))
+        {
+            return TypedResults.BadRequest();
+        }
+
+        Response.Headers.CacheControl = "no-store";
+        return EarthJson(await BuildFriendScreenAsync(playerId, online, cancellationToken, tap: tap, rich: rich, search: search));
+    }
+
+    internal static async Task<OwnedBuildplate[]> BuildFriendScreenAsync(string playerId, bool online, CancellationToken cancellationToken, Func<FriendRow, CancellationToken, Task<FriendPlate?>>? plateLoader = null, Func<string, FriendRow, CancellationToken, Task<FriendPlate?>>? fallbackLoader = null, (bool Play, int Index)? tap = null, Func<string, CancellationToken, Task<FriendPlate?>>? faceLoader = null, bool rich = false, string? search = null)
+    {
+        if (Program.FriendRows is not { } friendRows || Program.Friends is not { } friends)
+        {
+            return [];
+        }
+
+        try
+        {
+            friends.QueueTouch(playerId);
+            IReadOnlyList<FriendRow> rows = online
+                ? await friendRows.ListOnlineAsync(playerId, cancellationToken)
+                : tap is { } pageTap
+                    ? await friendRows.TapPageAsync(playerId, pageTap.Play, pageTap.Index, cancellationToken)
+                    : search is not null
+                        ? await friendRows.SearchPageAsync(playerId, search, cancellationToken)
+                        : await friendRows.ListPageAsync(playerId, cancellationToken, rich);
+
+            plateLoader ??= LoadFriendPlateAsync;
+            var plates = new Dictionary<string, FriendPlate?>();
+            foreach (FriendRow row in rows)
+            {
+                plates[row.Id] = online
+                    ? await WithFallbackModelAsync(playerId, row, await plateLoader(row, cancellationToken), fallbackLoader ?? LoadFallbackPlateAsync, cancellationToken)
+                    : FriendRows.ShowsFace(row.Kind) ? await (faceLoader ?? LoadFaceAsync)(row.TargetId, cancellationToken) : null;
+            }
+
+            return FriendRows.ComposeScreen(rows, row => plates[row.Id], DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), page: !online);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            Log.Warning(exception, $"Could not build the {(online ? "friends online" : "friends")} list of player {playerId}");
+            return [];
+        }
+    }
+
+    internal static async Task<OwnedBuildplate[]> AddFriendRowsAsync(string playerId, OwnedBuildplate[] ownedBuildplates, CancellationToken cancellationToken, Func<FriendRow, CancellationToken, Task<string>>? previewLoader = null)
+    {
+        if (Program.FriendRows is not { } friendRows || Program.Friends is not { } friends)
+        {
+            return ownedBuildplates;
+        }
+
+        try
+        {
+            friends.QueueTouch(playerId);
+            IReadOnlyList<FriendRow> rows = await friendRows.ListAsync(playerId, cancellationToken);
+            if (rows.Count == 0)
+            {
+                return ownedBuildplates;
+            }
+
+            previewLoader ??= GetFriendRowPreviewAsync;
+            var models = new Dictionary<string, string>();
+            foreach (FriendRow row in rows)
+            {
+                models[row.Id] = await previewLoader(row, cancellationToken);
+            }
+
+            return FriendRows.Compose(rows, ownedBuildplates, row => models[row.Id], Program.FriendsOwnPlateTitles, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            Log.Warning(exception, $"Could not add friend rows to the buildplate list of player {playerId}");
+            return ownedBuildplates;
+        }
+    }
+
+    private static FriendPlate? lastGoodPlate;
+
+    internal static async Task<FriendPlate?> WithFallbackModelAsync(string viewerId, FriendRow row, FriendPlate? plate, Func<string, FriendRow, CancellationToken, Task<FriendPlate?>> fallbackLoader, CancellationToken cancellationToken)
+    {
+        if (plate is { Model.Length: > 0 })
+        {
+            lastGoodPlate = plate;
+            return plate;
+        }
+
+        FriendPlate? fallback = await fallbackLoader(viewerId, row, cancellationToken) ?? lastGoodPlate;
+        if (fallback is null)
+        {
+            Log.Warning($"No preview available for friend row {row.Id}");
+            return plate;
+        }
+
+        return plate is null ? fallback : plate with { Model = fallback.Model };
+    }
+
+    private static async Task<FriendPlate?> LoadFaceAsync(string playerId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            if (!FriendFaces.TryGetFresh(playerId, now, out string? model))
+            {
+                model = FriendFaces.ModelFor(playerId, await Controllers.PlayfabApi.ObjectController.GetEffectiveProfilesAsync(playerId), now);
+            }
+
+            return model is null ? null : new FriendPlate(model, FriendRows.PageCardWidth, FriendFaces.OffsetY, FriendFaces.BlocksPerMeter);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            Log.Debug($"No face for player {playerId}: {exception.Message}");
+            return null;
+        }
+    }
+
+    private static async Task<FriendPlate?> LoadFallbackPlateAsync(string viewerId, FriendRow row, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var objectStoreClient = await Program.GetObjectStoreClient();
+            foreach (string ownerId in new[] { viewerId, row.TargetId })
+            {
+                Buildplates owned = (await new EarthDB.Query(false)
+                    .Get("buildplates", ownerId, typeof(Buildplates))
+                    .ExecuteAsync(earthDB, cancellationToken)).Get<Buildplates>("buildplates");
+                foreach (var entry in owned.GetBuildplates().Take(5))
+                {
+                    byte[]? previewData = await objectStoreClient.GetAsync(entry.Buildplate.PreviewObjectId);
+                    if (previewData is { Length: > 0 })
+                    {
+                        return new FriendPlate(Encoding.ASCII.GetString(previewData), entry.Buildplate.Size, entry.Buildplate.Offset, entry.Buildplate.Scale);
+                    }
+                }
+            }
+
+            return null;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            Log.Warning(exception, $"Could not load a fallback preview for friend row {row.Id}");
+            return null;
+        }
+    }
+
+    private static async Task<FriendPlate?> LoadFriendPlateAsync(FriendRow row, CancellationToken cancellationToken)
+    {
+        if (row.Session is { Kind: FriendSessionKind.Adventure } adventure)
+        {
+            return await LoadAdventurePlateAsync(row, adventure.BuildplateId, cancellationToken);
+        }
+
+        if (row.Session is not { InstanceType: BuildplateInstancesManager.InstanceType.BUILD or BuildplateInstancesManager.InstanceType.PLAY } session)
+        {
+            return null;
+        }
+
+        try
+        {
+            Buildplates.Buildplate? buildplate = (await new EarthDB.Query(false)
+                .Get("buildplates", row.TargetId, typeof(Buildplates))
+                .ExecuteAsync(earthDB, cancellationToken)).Get<Buildplates>("buildplates").GetBuildplate(session.BuildplateId);
+            if (buildplate is null)
+            {
+                return null;
+            }
+
+            await using var objectStoreClient = await Program.GetObjectStoreClient();
+            byte[]? previewData = await objectStoreClient.GetAsync(buildplate.PreviewObjectId);
+            return new FriendPlate(previewData is null ? "" : Encoding.ASCII.GetString(previewData), buildplate.Size, buildplate.Offset, buildplate.Scale);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            Log.Warning(exception, $"Could not load the plate for friend row {row.Id}");
+            return null;
+        }
+    }
+
+    private static async Task<FriendPlate?> LoadAdventurePlateAsync(FriendRow row, string buildplateId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            TemplateBuildplate? template = (await new EarthDB.ObjectQuery(false)
+                .GetBuildplate(buildplateId)
+                .ExecuteAsync(earthDB, cancellationToken)).GetBuildplate(buildplateId);
+            if (template is null)
+            {
+                return null;
+            }
+
+            await using var objectStoreClient = await Program.GetObjectStoreClient();
+            byte[]? previewData = await objectStoreClient.GetAsync(template.PreviewObjectId);
+            return new FriendPlate(previewData is null ? "" : Encoding.ASCII.GetString(previewData), template.Size, template.Offset, template.Scale);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            Log.Warning(exception, $"Could not load the adventure plate for friend row {row.Id}");
+            return null;
+        }
+    }
+
+    private static async Task<string> GetFriendRowPreviewAsync(FriendRow row, CancellationToken cancellationToken)
+        => (await LoadFriendPlateAsync(row, cancellationToken))?.Model ?? "";
+
+    internal const string ActionDoneBody = "{\"namespace\":\"genoa\",\"code\":\"DistanceTooFar\",\"message\":\"\",\"customData\":{}}";
+
+    internal static async Task<Results<ContentHttpResult, InternalServerError, NotFound, BadRequest>> HandleFriendRowAsync(string playerId, string rowId, bool play, CancellationToken cancellationToken)
+    {
+        RowActionResult result = play
+            ? await Program.FriendRows.PlayAsync(playerId, rowId, cancellationToken)
+            : await Program.FriendRows.TapBuildAsync(playerId, rowId, cancellationToken);
+
+        if (result.Kind != RowActionKind.Join || result.Instance is null)
+        {
+            Log.Information($"Friend row {rowId} of player {playerId} ({(play ? "play" : "build")}): {result.Kind}");
+            return result.Kind == RowActionKind.Done && Program.FriendsScreens
+                ? TypedResults.Content(ActionDoneBody, "application/json", Encoding.UTF8, StatusCodes.Status400BadRequest)
+                : TypedResults.NotFound();
+        }
+
+        return await JoinAsGuestAsync(playerId, result.Instance, $"friend row {rowId}", cancellationToken, requireHostPresent: true);
     }
 
     [HttpPost("multiplayer/buildplate/{buildplateId}/instances")]
@@ -102,6 +373,11 @@ internal sealed class BuildplatesController : ApaceControllerBase
         // TODO: coordinates etc.
 
         string? playerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!string.IsNullOrEmpty(playerId) && Program.FriendRows is not null && FriendRows.IsRowId(buildplateId))
+        {
+            return await HandleFriendRowAsync(playerId, buildplateId, play: false, cancellationToken);
+        }
+
         return string.IsNullOrEmpty(playerId)
             ? TypedResults.BadRequest()
             : await GetNewBuildplateInstanceResponse(playerId, buildplateId, BuildplateInstancesManager.InstanceType.BUILD, cancellationToken);
@@ -113,6 +389,11 @@ internal sealed class BuildplatesController : ApaceControllerBase
         // TODO: coordinates etc.
 
         string? playerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!string.IsNullOrEmpty(playerId) && Program.FriendRows is not null && FriendRows.IsRowId(buildplateId))
+        {
+            return await HandleFriendRowAsync(playerId, buildplateId, play: true, cancellationToken);
+        }
+
         return string.IsNullOrEmpty(playerId)
             ? TypedResults.BadRequest()
             : await GetNewBuildplateInstanceResponse(playerId, buildplateId, BuildplateInstancesManager.InstanceType.PLAY, cancellationToken);
@@ -334,7 +615,7 @@ internal sealed class BuildplatesController : ApaceControllerBase
     }
 
     [HttpPost("multiplayer/join/instances")]
-    public async Task<Results<ContentHttpResult, NotFound, BadRequest, InternalServerError>> JoinInstance(CancellationToken cancellationToken)
+    public async Task<Results<ContentHttpResult, InternalServerError, NotFound, BadRequest>> JoinInstance(CancellationToken cancellationToken)
     {
         string? playerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(playerId))
@@ -378,17 +659,48 @@ internal sealed class BuildplatesController : ApaceControllerBase
             return TypedResults.BadRequest();
         }
 
-        BuildplateInstancesManager.InstanceInfo? instanceInfo = buildplateInstancesManager.GetInstanceInfoByJoinCode(joinCode);
+        BuildplateInstancesManager.InstanceInfo? instanceInfo;
+        bool viaFriend = true;
+        if (FriendRows.IsRowId(joinCode) && Program.FriendRows is { } friendRows)
+        {
+            instanceInfo = await friendRows.ResolveJoinAsync(playerId, joinCode, cancellationToken);
+        }
+        else if (FriendCodes.TryNormalize(joinCode, out _) && Program.Friends is { } friends)
+        {
+            instanceInfo = await friends.ResolveFriendCodeJoinAsync(playerId, joinCode, cancellationToken);
+        }
+        else
+        {
+            viaFriend = false;
+            instanceInfo = buildplateInstancesManager.GetInstanceInfoByJoinCode(joinCode);
+        }
+
         if (instanceInfo is null || instanceInfo.ShuttingDown)
         {
             Log.Information($"Player {playerId} tried to join with unknown code {joinCode}");
             return TypedResults.NotFound();
         }
 
-        var (readyInstanceInfo, _) = await WaitForInstanceReadyAsync(instanceInfo.InstanceId, cancellationToken);
-        instanceInfo = readyInstanceInfo;
+        return await JoinAsGuestAsync(playerId, instanceInfo, $"code {joinCode}", cancellationToken, requireHostPresent: viaFriend);
+    }
+
+    private static async Task<Results<ContentHttpResult, InternalServerError, NotFound, BadRequest>> JoinAsGuestAsync(string playerId, BuildplateInstancesManager.InstanceInfo requestedInstance, string via, CancellationToken cancellationToken, bool requireHostPresent = false)
+    {
+        (BuildplateInstancesManager.InstanceInfo? instanceInfo, _) = await WaitForInstanceReadyAsync(requestedInstance.InstanceId, cancellationToken);
         if (instanceInfo is null)
         {
+            return TypedResults.NotFound();
+        }
+
+        if (requireHostPresent && (instanceInfo.PlayerId is null || !buildplateInstancesManager.IsPlayerConnected(instanceInfo.InstanceId, instanceInfo.PlayerId)))
+        {
+            Log.Information($"Player {playerId} was refused {via}: the host has left instance {instanceInfo.InstanceId}");
+            return TypedResults.NotFound();
+        }
+
+        if (instanceInfo.PlayerId != playerId && TutorialAdventure.IsTutorialTemplate(Program.staticData, instanceInfo.BuildplateId))
+        {
+            Log.Information($"Player {playerId} was refused {via}: instance {instanceInfo.InstanceId} is a tutorial adventure");
             return TypedResults.NotFound();
         }
 
@@ -404,7 +716,7 @@ internal sealed class BuildplatesController : ApaceControllerBase
             return TypedResults.NotFound();
         }
 
-        Log.Information($"Player {playerId} joined instance {instanceInfo.InstanceId} with code {joinCode}");
+        Log.Information($"Player {playerId} joined instance {instanceInfo.InstanceId} with {via}");
         return EarthJson(buildplateInstance);
     }
 
@@ -418,7 +730,8 @@ internal sealed class BuildplatesController : ApaceControllerBase
         float? Latitude,
         float? Longitude,
         float? Lat,
-        float? Lon
+        float? Lon,
+        string[]? ScrollsToDeactivate = null
     );
 
     [HttpPost("multiplayer/encounters/{encounterId}/instances")]
@@ -468,11 +781,16 @@ internal sealed class BuildplatesController : ApaceControllerBase
         }
 
         long requestStartedOn = HttpContext.GetTimestamp();
+        string[] scrollsToDeactivate = request.ScrollsToDeactivate ?? [];
+        if (scrollsToDeactivate.Length > 0)
+        {
+            Log.Information("Player {PlayerId} replaces adventures {AdventureIds}", playerId, scrollsToDeactivate);
+        }
 
         await AdventureScrollLock.WaitAsync(cancellationToken);
         try
         {
-            TappablesManager.Adventure? recentAtLocation = tappablesManager.GetRecentPlayerAdventureAtLocation(playerId, lat, lon, requestStartedOn);
+            TappablesManager.Adventure? recentAtLocation = tappablesManager.GetRecentPlayerAdventureAtLocation(playerId, lat, lon, requestStartedOn, scrollsToDeactivate);
             if (recentAtLocation is not null)
             {
                 return EarthJson(AdventureToActiveLocation(recentAtLocation));
@@ -481,12 +799,15 @@ internal sealed class BuildplatesController : ApaceControllerBase
             Catalog.ItemsCatalogR.Item? catalogItem;
             string? instanceId = null;
             DB.Models.Player.Inventory inventory;
+            bool tutorialAdventurePending;
             try
             {
                 EarthDB.Results readResults = await new EarthDB.Query(false)
                     .Get("inventory", playerId, typeof(DB.Models.Player.Inventory))
+                    .Get("tokens", playerId, typeof(DB.Models.Player.Tokens))
                     .ExecuteAsync(earthDB, cancellationToken);
                 inventory = readResults.Get<DB.Models.Player.Inventory>("inventory");
+                tutorialAdventurePending = readResults.Get<DB.Models.Player.Tokens>("tokens").GetTokens().Any(token => token.Token is DB.Models.Player.Tokens.OobeToken { ClientType: ClientTokenTypes.OobeInAr });
             }
             catch (EarthDB.DatabaseException exception)
             {
@@ -504,13 +825,15 @@ internal sealed class BuildplatesController : ApaceControllerBase
                 return TypedResults.NotFound();
             }
 
-            string? templateId = Program.staticData.AdventuresConfig.TryPickTemplateForCrystalItem(catalogItem.Name, Random.Shared);
-            if (templateId is null)
+            TutorialCrystal.Activation? activation = TutorialCrystal.Resolve(catalogItem, Program.TutorialEnabled, Program.staticData, Random.Shared, tutorialAdventurePending);
+            if (activation is null)
             {
                 return TypedResults.NotFound();
             }
 
-            TappablesManager.Adventure? recentAdventure = tappablesManager.GetRecentPlayerAdventure(playerId, lat, lon, templateId, requestStartedOn);
+            string templateId = activation.TemplateId;
+
+            TappablesManager.Adventure? recentAdventure = tappablesManager.GetRecentPlayerAdventure(playerId, lat, lon, templateId, requestStartedOn, scrollsToDeactivate);
             if (recentAdventure is not null)
             {
                 return EarthJson(AdventureToActiveLocation(recentAdventure));
@@ -536,10 +859,10 @@ internal sealed class BuildplatesController : ApaceControllerBase
                 throw new ServerErrorException(exception);
             }
 
-            string rarity = catalogItem.Rarity.ToString();
+            string rarity = activation.Rarity;
 
             // the new crystal replaces the player's current adventure(s), remember which ones before PlacePlayerAdventure drops the recent one
-            string[] previousAdventureIds = [.. tappablesManager.GetAllPlayerAdventures(playerId).Select(adventure => adventure.Id)];
+            string[] previousAdventureIds = [.. tappablesManager.GetAllPlayerAdventures(playerId).Select(previous => previous.Id), .. scrollsToDeactivate];
 
             TappablesManager.Adventure adventure = tappablesManager.PlacePlayerAdventure(
                 playerId,
@@ -549,7 +872,8 @@ internal sealed class BuildplatesController : ApaceControllerBase
                 60 * 60 * 1000,
                 AdventureMapIcons.ToClientMapIcon(catalogItem.Name, rarity),
                 Enum.Parse<TappablesManager.Adventure.RarityE>(rarity),
-                templateId);
+                templateId,
+                scrollsToDeactivate);
 
             // End the previous adventure's running instance too, otherwise it lingers until its hour is up
             // and can even be handed back for the new adventure when both crystals roll the same template.
@@ -600,7 +924,6 @@ internal sealed class BuildplatesController : ApaceControllerBase
         ActiveLocation[] activeLocations = [.. tappablesManager.GetAllPlayerAdventures(playerId)
             .Where(adventure => adventure.SpawnTime + adventure.ValidFor > requestStartedOn)
             .OrderBy(adventure => adventure.SpawnTime)
-            .Take(1)
             .Select(AdventureToActiveLocation)];
 
         return EarthJson(activeLocations);
@@ -707,6 +1030,8 @@ internal sealed class BuildplatesController : ApaceControllerBase
             return TypedResults.NotFound();
         }
 
+        await EndPlayerAdventuresAsync(playerId, cancellationToken);
+
         string? instanceId = await buildplateInstancesManager.RequestBuildplateInstance(playerId, null, buildplateId, type, 0, buildplate.Night);
         if (instanceId is null)
         {
@@ -728,6 +1053,26 @@ internal sealed class BuildplatesController : ApaceControllerBase
         }
 
         return EarthJson(buildplateInstance);
+    }
+
+    private static async Task EndPlayerAdventuresAsync(string playerId, CancellationToken cancellationToken)
+    {
+        string[] endedAdventureIds;
+        await AdventureScrollLock.WaitAsync(cancellationToken);
+        try
+        {
+            endedAdventureIds = tappablesManager.RemovePlayerAdventures(playerId);
+        }
+        finally
+        {
+            AdventureScrollLock.Release();
+        }
+
+        if (endedAdventureIds.Length > 0)
+        {
+            Log.Information("Player {PlayerId} opened their buildplate, ending adventures {AdventureIds}", playerId, endedAdventureIds);
+            await buildplateInstancesManager.StopAdventureInstancesAsync(endedAdventureIds);
+        }
     }
 
     private static async Task<Results<ContentHttpResult, NotFound, BadRequest, InternalServerError>> GetNewSharedBuildplateInstanceResponse(string playerId, string sharedBuildplateId, BuildplateInstancesManager.InstanceType type, CancellationToken cancellationToken)
@@ -790,7 +1135,8 @@ internal sealed class BuildplatesController : ApaceControllerBase
             encounter.EncounterBuildplateId,
             BuildplateInstancesManager.InstanceType.ENCOUNTER,
             long.Max(encounter.SpawnTime + encounter.ValidFor, U.CurrentTimeMillis() + MinEncounterInstanceLifetimeMs),
-            false);
+            false,
+            joinOthers: true);
 
         if (instanceId is null)
         {
@@ -802,6 +1148,8 @@ internal sealed class BuildplatesController : ApaceControllerBase
         {
             return TypedResults.InternalServerError();
         }
+
+        VisitedEncounters.Shared.Mark(encounterId, encounter.SpawnTime + encounter.ValidFor);
 
         BuildplateInstance? buildplateInstance = await InstanceInfoToApiResponse(instanceInfo, cancellationToken);
         if (buildplateInstance is null)
@@ -948,7 +1296,7 @@ internal sealed class BuildplatesController : ApaceControllerBase
             BuildplateInstancesManager.InstanceType.SHARED_BUILD => (true, BuildplateInstance.GameplayMetadataR.GameplayModeE.SHARED_BUILDPLATE_PLAY, Source.SHARED),
             BuildplateInstancesManager.InstanceType.SHARED_PLAY => (true, BuildplateInstance.GameplayMetadataR.GameplayModeE.SHARED_BUILDPLATE_PLAY, Source.SHARED),
             BuildplateInstancesManager.InstanceType.ENCOUNTER => (true, BuildplateInstance.GameplayMetadataR.GameplayModeE.ENCOUNTER, Source.ENCOUNTER),
-            BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE => (true, BuildplateInstance.GameplayMetadataR.GameplayModeE.PLAYER_ADVENTURE, Source.ENCOUNTER),
+            BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE => (true, BuildplateInstance.GameplayMetadataR.GameplayModeE.ENCOUNTER, Source.ENCOUNTER),
             _ => throw new UnreachableException(),
         };
 
@@ -1029,6 +1377,8 @@ internal sealed class BuildplatesController : ApaceControllerBase
                 throw new UnreachableException();
         }
 
+        double blocksPerMeter = InstanceBlocksPerMeter(instanceInfo.Type, fullsize, scale, Program.PlayableScale, Program.AdventureBlocksPerMeter);
+
         // WHY: the client dials IpV4Address:Port directly (RakNet/UDP) and ignores the
         // fqdn, but reporting the hardcoded Vienna-era placeholder "67e.duckdns.org"
         // made the API lie about where the system is reachable. The launcher reports
@@ -1053,24 +1403,98 @@ internal sealed class BuildplatesController : ApaceControllerBase
                 instanceInfo.PlayerId,
                 "2020.1217.02",
                 buildplateInstancesManager.GetJoinCode(instanceInfo.InstanceId),
-                new Dimension(size, size),
-                new Offset(0, offset, 0),
-                instanceInfo.Type is BuildplateInstancesManager.InstanceType.PLAY
-                    or BuildplateInstancesManager.InstanceType.ENCOUNTER
-                    or BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE
-                    ? Program.PlayableScale
-                    : !fullsize ? scale : 1,
+                InstanceDimension(instanceInfo.Type, instanceInfo.BuildplateId, size, adventureFootprints.Value),
+                InstanceOffset(instanceInfo.Type, instanceInfo.BuildplateId, offset, adventureFootprints.Value, blocksPerMeter),
+                blocksPerMeter,
                 fullsize,
                 gameplayMode,
                 SurfaceOrientation.HORIZONTAL,
                 null,
-                null,    // TODO
+                GetAdventureRarity(instanceInfo, Program.staticData),
                 []
             ),
             "776932eeeb69",
             //new Coordinate(50.99636722700025f, -0.7234904312500047f)
             new Coordinate(0.0f, 0.0f)    // TODO
         );
+    }
+
+    internal static Rarity? GetAdventureRarity(BuildplateInstancesManager.InstanceInfo instanceInfo, StaticData.StaticData staticData)
+        => instanceInfo.Type is BuildplateInstancesManager.InstanceType.ENCOUNTER or BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE
+            && staticData.AdventuresConfig.GetBuildplateFolder(instanceInfo.BuildplateId) is { } folder
+            ? AdventureFolderToRarity(folder)
+            : null;
+
+    internal static Rarity? AdventureFolderToRarity(string folder)
+        => folder.Equals(AdventureChestRewards.TutorialFolder, StringComparison.OrdinalIgnoreCase)
+            ? Rarity.COMMON
+            : Enum.GetNames<Rarity>().Contains(folder, StringComparer.OrdinalIgnoreCase)
+            ? Enum.Parse<Rarity>(folder, true)
+            : null;
+
+    internal static Dimension InstanceDimension(BuildplateInstancesManager.InstanceType type, string buildplateId, int size, AdventureFootprints? footprints)
+    {
+        if (type is BuildplateInstancesManager.InstanceType.ENCOUNTER or BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE
+            && footprints?.GetFootprint(buildplateId) is { } footprint)
+        {
+            return new Dimension(footprint.X, footprint.Z);
+        }
+
+        return new Dimension(size, size);
+    }
+
+    internal static double InstanceBlocksPerMeter(BuildplateInstancesManager.InstanceType type, bool fullsize, int scale, int playableScale, double adventureBlocksPerMeter)
+        => type switch
+        {
+            BuildplateInstancesManager.InstanceType.PLAY => playableScale,
+            BuildplateInstancesManager.InstanceType.ENCOUNTER or BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE => adventureBlocksPerMeter,
+            _ => !fullsize ? scale : 1,
+        };
+
+    internal const double LifeSizeFloorClearanceMeters = 0.1;
+
+    // The buildplate format's offset is the Y of the ground's TOP BLOCK (10
+    // for the Creator Mod's standard ground). The AR anchor the client wants
+    // is the TOP FACE of that block — one block higher — so the plate sits
+    // flush with the floor instead of one block above it (field report on
+    // EI5-WP8: with the raw offset the sand hovered a block over the floor).
+    private const double GroundTopFaceBlocks = 1;
+
+    internal static Offset InstanceOffset(BuildplateInstancesManager.InstanceType type, string buildplateId, int offset, AdventureFootprints? footprints, double blocksPerMeter = 1)
+    {
+        if (type is BuildplateInstancesManager.InstanceType.ENCOUNTER or BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE
+            && footprints?.GetFootprint(buildplateId)?.Offset is { } footprintOffset)
+        {
+            return new Offset(footprintOffset.X, offset + GroundTopFaceBlocks + footprintOffset.Y + LifeSizeFloorClearanceMeters * blocksPerMeter, footprintOffset.Z);
+        }
+
+        if (type is BuildplateInstancesManager.InstanceType.PLAY or BuildplateInstancesManager.InstanceType.SHARED_PLAY or BuildplateInstancesManager.InstanceType.SHARED_BUILD
+            or BuildplateInstancesManager.InstanceType.ENCOUNTER or BuildplateInstancesManager.InstanceType.PLAYER_ADVENTURE)
+        {
+            return new Offset(0, offset + GroundTopFaceBlocks + LifeSizeFloorClearanceMeters * blocksPerMeter, 0);
+        }
+
+        return new Offset(0, offset + GroundTopFaceBlocks, 0);
+    }
+
+    internal static AdventureFootprints? LoadAdventureFootprints(Apace.StaticData.StaticData staticData)
+    {
+        try
+        {
+            AdventureFootprints footprints = staticData.AdventureFootprints;
+            Log.Information($"Loaded {footprints.Count} adventure footprints");
+            return footprints;
+        }
+        catch (StaticDataException exception) when (exception.InnerException is FileNotFoundException or DirectoryNotFoundException)
+        {
+            Log.Information($"No adventures/{AdventureFootprints.FileName} in static data, adventures use their template size");
+            return null;
+        }
+        catch (Exception exception)
+        {
+            Log.Error($"Could not load adventures/{AdventureFootprints.FileName}, adventures use their template size: {exception}");
+            return null;
+        }
     }
 
     private sealed record BuildplateGeometry(int Size, int Offset, int Scale);

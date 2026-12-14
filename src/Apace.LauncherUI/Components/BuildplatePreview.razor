@@ -12,6 +12,8 @@
 @using Apace.Buildplate.Model
 @using Apace.BuildplateImporter
 @using Apace.BuildplateRenderer
+@using Apace.DB
+@using Apace.DB.Models.Player
 @using Apace.LauncherUI.Data
 @using Apace.LauncherUI.Programs
 @using Apace.LauncherUI.Utils
@@ -31,25 +33,46 @@
             <span class="visually-hidden">Loading 3D preview...</span>
         </div>
     }
-    else if (_previewDisabled)
-    {
-        <div class="d-flex flex-column align-items-center justify-content-center h-100 text-muted">
-            <img src="/ApaceUI/Icons/buildplate_icon.png" alt="Preview disabled" style="width: 64px; height: 64px; opacity: 0.5;" />
-            <span class="small mt-2">Preview disabled</span>
-            <span class="small text-secondary">Enable in Server Options → Data Handling</span>
-        </div>
-    }
-    else if (_isPreviewFailed)
-    {
-        <div class="text-danger d-flex flex-column align-items-center">
-            <i class="bi bi-x-circle fs-3 mb-1"></i>
-            <span class="small fw-bold">Preview unavailable</span>
-        </div>
-    }
     else if (_previewDataUri is not null)
     {
         <div class="w-100 h-100">
             <Viewer @ref="_viewer3D" ViewerSettings="@_settings" Scene="@_scene" />
+        </div>
+    }
+    else if (_thumbnailDataUri is not null)
+    {
+        // 3D preview is off or out of reach, but the plate carries the community
+        // thumbnail (the zip's preview.png entry, spec §2) — show that instead
+        // of a placeholder.
+        <img src="@_thumbnailDataUri" alt="Buildplate preview" class="w-100 h-100" style="object-fit: contain;" />
+    }
+    else if (_previewDisabled)
+    {
+        // Quiet and actionable: no wall of text — one button does what the
+        // old hint described (Server Options → Data, several taps away).
+        <div class="preview-fallback">
+            <img class="preview-fallback-icon" src="/ApaceUI/Icons/buildplate_icon.png" alt="" />
+            <span class="preview-fallback-title">No preview</span>
+            @if (_isEnablingPreview)
+            {
+                <span class="spinner-border spinner-border-sm preview-fallback-spinner"></span>
+            }
+            else
+            {
+                <button class="btn btn-sm btn-primary preview-fallback-btn" @onclick="EnablePreviewsAsync">
+                    Enable 3D previews
+                </button>
+            }
+        </div>
+    }
+    else if (_isPreviewFailed)
+    {
+        <div class="preview-fallback">
+            <img class="preview-fallback-icon" src="/ApaceUI/Icons/buildplate_icon.png" alt="" />
+            <span class="preview-fallback-title">Preview unavailable</span>
+            <a class="preview-fallback-hint" href="/Admin/ServerOptions?tab=data">
+                Needs the Minecraft resource pack — Server Options → Data
+            </a>
         </div>
     }
 
@@ -95,8 +118,14 @@
     private bool _isPreviewFailed = false;
     private bool _previewDisabled = false;
     private string? _previewDataUri;
+
+    // The plate's embedded preview.png (spec §2) as a data URI — shown while
+    // the 3D preview is off. Null when the plate carries no thumbnail.
+    private string? _thumbnailDataUri;
+
     private bool _isModelImported = false;
     private bool _isCurrentlyLoadingTask = false;
+    private bool _isEnablingPreview;
     private IJSObjectReference? _jsModule;
 
     private string DisplayScale
@@ -191,7 +220,8 @@
         _isPreviewFailed = false;
         _isModelImported = false;
         _previewDataUri = null;
-        
+        _thumbnailDataUri = null;
+
         StateHasChanged();
 
         await LoadPreviewAsync(getFromCache: false);
@@ -203,13 +233,35 @@
         {
             _isPreviewLoading = false;
             _previewDisabled = true;
+
+            // 3D preview is off — the plate's embedded community thumbnail
+            // (preview.png, spec §2) still shows when the stored zip carries
+            // one; without it the quiet "No preview" placeholder stays.
+            await TryLoadThumbnailAsync();
+
             return;
         }
 
-        if (!await ServerManager.EnsureComponentsOnline(ObjectStoreServer.ExeName))
+        // 3D preview is on — a thumbnail from an earlier off-state (if any)
+        // no longer applies.
+        _thumbnailDataUri = null;
+
+        // Passive detection only — NEVER a start: the object store backs the
+        // preview meshes, but a page/component must not launch it on the
+        // render path (it used to via EnsureComponentsOnline, so merely
+        // opening the buildplates list started the store process). The
+        // preview simply stays unavailable until the user starts the store
+        // themselves; the card's refresh button re-detects.
+        if (!IsObjectStoreOnline())
         {
             _isPreviewLoading = false;
             _isPreviewFailed = true;
+
+            // The 3D mesh is out of reach — the embedded thumbnail is still
+            // worth showing (TryLoadThumbnailAsync needs the store too, so
+            // when it just went away this simply finds nothing).
+            await TryLoadThumbnailAsync();
+
             return;
         }
 
@@ -217,6 +269,9 @@
         {
             _isPreviewLoading = false;
             _isPreviewFailed = true;
+
+            await TryLoadThumbnailAsync();
+
             return;
         }
 
@@ -233,6 +288,9 @@ getFromCache);
             if (previewData is null)
             {
                 _isPreviewFailed = true;
+
+                await TryLoadThumbnailAsync();
+
                 return;
             }
 
@@ -242,11 +300,151 @@ getFromCache);
         {
             Log.Error(ex, "Preview mesh generation failed for Buildplate ID {Id}", BuildplateId);
             _isPreviewFailed = true;
+
+            await TryLoadThumbnailAsync();
         }
         finally
         {
             _isPreviewLoading = false;
             await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    // One tap on the card — the same switch Server Options → Data exposes,
+    // without the detour: turn 3D previews on, persist, and run this card's
+    // preview load right away. Purely passive afterwards: if the resource
+    // pack or the components are missing the card falls back to its
+    // thumbnail or the "Preview unavailable" hint — nothing is started.
+    private async Task EnablePreviewsAsync()
+    {
+        if (_isEnablingPreview)
+        {
+            return;
+        }
+
+        _isEnablingPreview = true;
+        _previewDisabled = false;
+        _isPreviewFailed = false;
+        _isModelImported = false;
+        _previewDataUri = null;
+        _thumbnailDataUri = null;
+        StateHasChanged();
+
+        try
+        {
+            Settings.Instance.LauncherBuildplatePreview = true;
+            Settings.Instance.Save(Settings.DefaultPath);
+            Log.Information("Buildplate previews enabled from the buildplate card");
+
+            await LoadPreviewAsync(getFromCache: false);
+        }
+        finally
+        {
+            _isEnablingPreview = false;
+            StateHasChanged();
+        }
+    }
+
+    // Loads the plate's embedded community thumbnail (the preview.png entry
+    // of the stored world-data zip, spec §2) as a data URI — the same data
+    // the 3D preview mesh is generated from. Works with EVERY component
+    // offline, exactly like a delete does: the earth database is a local
+    // SQLite file, and the object store persists one file per object in the
+    // volume, so the object is read through the protocol when the store
+    // happens to be online and straight from the volume when it is not.
+    // Nothing is ever started on the thumbnail's behalf.
+    private async Task TryLoadThumbnailAsync()
+    {
+        try
+        {
+            string? serverDataObjectId;
+
+            using (var earthDB = EarthDB.Open(Settings.Instance.EarthDatabaseConnectionString ?? ""))
+            {
+                if (IsTemplate)
+                {
+                    var results = await new EarthDB.ObjectQuery(false)
+                        .GetBuildplate(BuildplateId)
+                        .ExecuteAsync(earthDB);
+
+                    serverDataObjectId = results.GetBuildplate(BuildplateId)?.ServerDataObjectId;
+                }
+                else
+                {
+                    var results = await new EarthDB.Query(false)
+                        .Get("buildplates", PlayerId!, typeof(Buildplates))
+                        .ExecuteAsync(earthDB);
+
+                    serverDataObjectId = results.Get<Buildplates>("buildplates")?.GetBuildplate(BuildplateId)?.ServerDataObjectId;
+                }
+            }
+
+            if (string.IsNullOrEmpty(serverDataObjectId))
+            {
+                return;
+            }
+
+            byte[]? serverData = await ReadServerDataAsync(serverDataObjectId);
+
+            if (serverData is null)
+            {
+                return;
+            }
+
+            byte[]? previewImage = WorldData.ReadPreviewImage(new MemoryStream(serverData));
+
+            if (previewImage is { Length: > 0 } image)
+            {
+                _thumbnailDataUri = $"data:image/png;base64,{Convert.ToBase64String(image)}";
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Debug("Could not load the preview thumbnail for {Id}: {Msg}", BuildplateId, ex.Message);
+        }
+    }
+
+    // The plate's world-data object: through the protocol when the store is
+    // already online, straight from the volume when it is not — the panel
+    // launches the store against exactly this directory
+    // (Programs.ObjectStoreServer's --dataDir), and the store keeps no
+    // cache, so the file on disk is the object.
+    private async Task<byte[]?> ReadServerDataAsync(string objectId)
+    {
+        if (IsObjectStoreOnline())
+        {
+            try
+            {
+                var objectStore = await ObjectStoreClient.ConnectAsync(
+                    $"localhost:{Settings.Instance.ObjectStorePort ?? Settings.Default.ObjectStorePort}");
+
+                await using (objectStore)
+                {
+                    return await objectStore.GetAsync(objectId);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Debug("The object store refused the thumbnail read for {Id} — reading the volume file instead: {Msg}",
+                    objectId, ex.Message);
+            }
+        }
+
+        if (objectId.Length < 2)
+        {
+            return null;
+        }
+
+        try
+        {
+            string path = Path.Combine(Program.DataDir, "object_store", objectId[..2], objectId);
+
+            return File.Exists(path) ? await File.ReadAllBytesAsync(path) : null;
+        }
+        catch (Exception ex)
+        {
+            Log.Debug("Could not read the object {Id} from the store volume: {Msg}", objectId, ex.Message);
+            return null;
         }
     }
 
@@ -256,6 +454,27 @@ getFromCache);
         {
             await _jsModule.InvokeVoidAsync("toggleFullscreen", _previewContainer);
         }
+    }
+
+    // Pure process-list detection — the cached status may predate a store the
+    // user just started outside the panel, so re-detect passively once.
+    // Supervision is off on purpose: a refresh from a component must never
+    // trigger a supervised restart of anything.
+    private bool IsObjectStoreOnline()
+    {
+        bool IsOnline()
+            => ServerManager.Components
+                .FirstOrDefault(component => component.ExeName == ObjectStoreServer.ExeName)?
+                .Status == Apace.LauncherUI.ServerStatus.Online;
+
+        if (IsOnline())
+        {
+            return true;
+        }
+
+        ServerManager.RefreshComponentStatuses(superviseComponents: false);
+
+        return IsOnline();
     }
 
     public async ValueTask DisposeAsync()

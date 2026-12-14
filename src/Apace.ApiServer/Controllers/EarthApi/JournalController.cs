@@ -2,7 +2,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using System.Globalization;
 using System.Security.Claims;
+using Serilog;
 using Apace.ApiServer.Exceptions;
 using Apace.ApiServer.Utils;
 using Apace.Common;
@@ -52,19 +54,18 @@ internal sealed class JournalController : ControllerBase
             itemJournalEntry.AmountCollected
         ));
 
-        LinkedList<Types.Journal.JournalRecord.ActivityLogEntry> _activityLogList = new(activityLogModel.Entries
-            .Select(ActivityLogEntryToApiResponse));
-
-        var activityLogList = _activityLogList.Reverse().ToArray();
-        Types.Journal.JournalRecord.ActivityLogEntry[] activityLog = activityLogList;
+        Types.Journal.JournalRecord.ActivityLogEntry[] activityLog = [.. activityLogModel.Entries
+            .Select(ActivityLogEntryToApiResponse)
+            .OfType<Types.Journal.JournalRecord.ActivityLogEntry>()
+            .Reverse()];
 
         string resp = Json.Serialize(new EarthApiResponse(new Types.Journal.JournalRecord(inventoryJournal, activityLog)));
         return TypedResults.Content(resp, "application/json");
     }
 
-    private static Types.Journal.JournalRecord.ActivityLogEntry ActivityLogEntryToApiResponse(ActivityLog.Entry entry)
+    internal static Types.Journal.JournalRecord.ActivityLogEntry? ActivityLogEntryToApiResponse(ActivityLog.Entry entry)
     {
-        Rewards rewards = entry switch
+        Rewards? rewards = entry switch
         {
             ActivityLog.LevelUpEntry levelUp => new Rewards().SetLevel(levelUp.Level),
             ActivityLog.TappableEntry tappable => Rewards.FromDBRewardsModel(tappable.Rewards),
@@ -72,8 +73,17 @@ internal sealed class JournalController : ControllerBase
             ActivityLog.CraftingCompletedEntry craftingCompleted => Rewards.FromDBRewardsModel(craftingCompleted.Rewards),
             ActivityLog.SmeltingCompletedEntry smeltingCompleted => Rewards.FromDBRewardsModel(smeltingCompleted.Rewards),
             ActivityLog.BoostActivatedEntry => new Rewards(),
-            _ => throw new InvalidDataException($"Unknown ActivityLog.Entry '{entry?.GetType()?.ToString() ?? "null"}'"),
+            ActivityLog.ChallengeCompletedEntry challengeCompleted => Rewards.FromDBRewardsModel(challengeCompleted.Rewards),
+            ActivityLog.AdventurePlayedEntry adventurePlayed => Rewards.FromDBRewardsModel(adventurePlayed.Rewards),
+            ActivityLog.PlayerDiedEntry => new Rewards(),
+            _ => null,
         };
+
+        if (rewards is null)
+        {
+            Log.Warning("Skipping activity log entry of unknown type {EntryType}", entry?.GetType().Name ?? "null");
+            return null;
+        }
 
         Dictionary<string, string> properties = [];
         switch (entry)
@@ -81,6 +91,27 @@ internal sealed class JournalController : ControllerBase
             case ActivityLog.BoostActivatedEntry boostActivated:
                 {
                     properties["boostId"] = boostActivated.ItemId;
+                }
+
+                break;
+            case ActivityLog.ChallengeCompletedEntry challengeCompleted:
+                {
+                    properties["duration"] = challengeCompleted.Duration;
+                    properties["referenceId"] = challengeCompleted.ReferenceId;
+                    if (challengeCompleted.Duration == "Season")
+                    {
+                        properties["order"] = challengeCompleted.Order.ToString(CultureInfo.InvariantCulture);
+                        if (challengeCompleted.IsFinalSeasonChallenge)
+                        {
+                            properties["isFinalSeasonChallenge"] = "true";
+                        }
+                    }
+                }
+
+                break;
+            case ActivityLog.AdventurePlayedEntry adventurePlayed:
+                {
+                    properties["gameplayMode"] = adventurePlayed.GameplayMode;
                 }
 
                 break;

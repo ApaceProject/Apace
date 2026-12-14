@@ -2,6 +2,7 @@
 using System.Net;
 using System.Text.Json;
 using Apace.Common.Utils;
+using Apace.LauncherUI.Services;
 
 namespace Apace.LauncherUI;
 
@@ -36,9 +37,23 @@ public sealed class Settings
         GeneratePreviewOnImport = true,
         SkipFileChecks = false,
         StaticDataPath = "../staticdata",
+        // 3D mesh previews are OFF by default: the plate's embedded
+        // preview.png thumbnail shows on the cards without them, and the
+        // mesh costs a resource pack download + object store the fresh
+        // install does not have. The card's "Enable 3D previews" button or
+        // Server Options → Data turns them on per install.
         LauncherBuildplatePreview = false,
-        PlayableScale = 4,
+        PlayableScale = 1,
+        AdventureBlocksPerMeter = 1.0,
+        SkinPackCacheBudgetMb = 0,
         OnlyAllowLocalLogin = false,
+        HealthResetsEachSession = false,
+        FriendsEnabled = false,
+        FriendsOwnPlateTitles = false,
+        FriendsScreens = false,
+        TutorialEnabled = true,
+        TutorialForEveryone = false,
+        WorkshopBoosts = false,
         BridgePort = 19132,
         LivePersonaCatalog = true,
         PersonaLegacyCosmetics = true,
@@ -46,6 +61,13 @@ public sealed class Settings
         PersonaCatalogSyncIntervalHours = 24,
         PatcherRejectNonOriginalApk = true,
         LogLines = 2500,
+        AutostartComponents = false,
+        CommunityIndexUrl = CommunityBuildplateClient.DefaultIndexUrl,
+        // The community website API — hardcoded (it is Apace's own site,
+        // not something an install reconfigures): successful code imports
+        // count themselves on the site's download counters. Cleared to ""
+        // in Server Options it stays off.
+        CommunityApiBaseUrl = "https://community.choroszcz.org",
     };
 
     public static Settings Instance { get; set; } = Default;
@@ -72,8 +94,19 @@ public sealed class Settings
 
     public bool? LauncherBuildplatePreview { get; set; }
     public int? PlayableScale { get; set; }
+    public double? AdventureBlocksPerMeter { get; set; }
+    public int? SkinPackCacheBudgetMb { get; set; }
 
     public bool? OnlyAllowLocalLogin { get; set; }
+    public bool? HealthResetsEachSession { get; set; }
+    public bool? FriendsEnabled { get; set; }
+    public bool? FriendsOwnPlateTitles { get; set; }
+    public bool? FriendsScreens { get; set; }
+    public string? ResourcePackVersion { get; set; }
+    public bool? ResourcePackPrefixedRoute { get; set; }
+    public bool? TutorialEnabled { get; set; }
+    public bool? TutorialForEveryone { get; set; }
+    public bool? WorkshopBoosts { get; set; }
 
     public ushort? BridgePort { get; set; }
 
@@ -207,11 +240,11 @@ public sealed class Settings
     public bool? PersonaNoPacksPopupSuppressed { get; set; }
 
     /// <summary>
-    /// Suppresses the "no map provider key" popup at server start (the
-    /// ServerStatus page's "Never show again" button). Null/false = the popup
-    /// shows whenever tile rendering is enabled but the selected tile data
-    /// source's credential (MapTiler key / tile database connection string)
-    /// is missing.
+    /// Legacy no-op (kept only so old config files still parse): the map
+    /// provider key step at server start is REQUIRED now — the ServerStatus
+    /// popup can no longer be suppressed, it can only be satisfied by setting
+    /// the MapTiler API key / tile database connection string (or disabling
+    /// tile rendering) in Server Options → Map.
     /// </summary>
     public bool? MapKeyPopupSuppressed { get; set; }
 
@@ -227,11 +260,55 @@ public sealed class Settings
     public bool? PatcherRejectNonOriginalApk { get; set; }
 
     /// <summary>
+    /// The community buildplate index the "Import by community code" field on
+    /// the Buildplates page fetches (spec §8) — the catalog of approved
+    /// community buildplates with their copyable XXX-XXX codes. Default
+    /// https://raw.githubusercontent.com/ApaceProject/buildplates/dev/index.json
+    /// (the catalog the community bot publishes to the public GitHub catalog
+    /// repo for the dev branch, read anonymously via raw URLs).
+    /// </summary>
+    public string? CommunityIndexUrl { get; set; }
+
+    /// <summary>
+    /// "Starter buildplate" (Server Options): the template ID (UUID) every
+    /// NEW account receives at registration — the welcome plate, in the
+    /// spirit of the classic MCE 16x16 baseplate. Empty (the default) keeps
+    /// accounts starting with no buildplate. The template must exist in the
+    /// buildplate templates (the Buildplates page); the ApiServer grants it
+    /// while it runs with the setting.
+    /// </summary>
+    public string? StarterBuildplateId { get; set; }
+
+    /// <summary>
+    /// "Community stats URL" (Server Options): the base URL of the community
+    /// website API (the Discord bot's domain). When set, every successful
+    /// "Import by community code" pings {base}/api/plates/&lt;CODE&gt;/import so
+    /// the site's download counter counts panel imports too — anonymous,
+    /// fire-and-forget, never blocks or fails the import. Default
+    /// https://community.choroszcz.org (Apace's own community site — the
+    /// setting exists only so an install can point elsewhere or clear it to
+    /// "" to turn the ping off).
+    /// </summary>
+    public string? CommunityApiBaseUrl { get; set; }
+
+    /// <summary>
     /// "Log lines displayed" (Server Options): how many of the latest log
     /// lines the ServerStatus log panel keeps and shows per component (the
     /// LogsLogService ring buffer). 100..10000, default 2500.
     /// </summary>
     public int? LogLines { get; set; }
+
+    /// <summary>
+    /// "Start all components automatically when the panel launches" (Server
+    /// Status, Controls): when true, the panel starts the whole component
+    /// stack on boot — the same flow as a manual "Start All" click, still
+    /// behind the Minecraft EULA gate (declining aborts the start). Default
+    /// false — components start only when the user presses Start All. The
+    /// APACE_AUTOSTART=1/true environment variable still forces the autostart
+    /// regardless of this flag (an explicit opt-in for Docker deployments).
+    /// Treat null as false.
+    /// </summary>
+    public bool? AutostartComponents { get; set; }
 
     public enum TileDataSourceE
     {
@@ -397,6 +474,31 @@ public sealed class Settings
             settings.PlayableScale = Default.PlayableScale;
         }
 
+        if (settings.AdventureBlocksPerMeter is not (>= 0.25 and <= 32))
+        {
+            Log.Warning($"Adventure blocks per meter is invalid, using default: '{Default.AdventureBlocksPerMeter}'");
+            settings.AdventureBlocksPerMeter = Default.AdventureBlocksPerMeter;
+        }
+
+        if (settings.SkinPackCacheBudgetMb is not (>= 0 and <= 10_000_000))
+        {
+            if (settings.SkinPackCacheBudgetMb is not null)
+            {
+                Log.Warning($"Skin pack cache budget is invalid, using default: '{Default.SkinPackCacheBudgetMb}'");
+            }
+
+            settings.SkinPackCacheBudgetMb = Default.SkinPackCacheBudgetMb;
+        }
+
+        settings.HealthResetsEachSession ??= Default.HealthResetsEachSession;
+
+        settings.FriendsEnabled ??= Default.FriendsEnabled;
+        settings.FriendsOwnPlateTitles ??= Default.FriendsOwnPlateTitles;
+        settings.FriendsScreens ??= Default.FriendsScreens;
+        settings.TutorialEnabled ??= Default.TutorialEnabled;
+        settings.TutorialForEveryone ??= Default.TutorialForEveryone;
+        settings.WorkshopBoosts ??= Default.WorkshopBoosts;
+
         if (settings.OnlyAllowLocalLogin is null)
         {
             Log.Warning($"OnlyAllowLocalLogin is invalid, using default: '{Default.OnlyAllowLocalLogin}'");
@@ -443,6 +545,76 @@ public sealed class Settings
         {
             Log.Warning($"LogLines is invalid, using default: '{Default.LogLines}'");
             settings.LogLines = Default.LogLines;
+        }
+
+        if (settings.AutostartComponents is null)
+        {
+            Log.Information($"AutostartComponents is not set, using default: '{Default.AutostartComponents}'");
+            settings.AutostartComponents = Default.AutostartComponents;
+        }
+
+        if (string.IsNullOrWhiteSpace(settings.CommunityIndexUrl))
+        {
+            Log.Warning($"CommunityIndexUrl is invalid, using default: '{Default.CommunityIndexUrl}'");
+            settings.CommunityIndexUrl = Default.CommunityIndexUrl;
+        }
+        else if (!settings.CommunityIndexUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+        {
+            Log.Warning($"CommunityIndexUrl must be an absolute http(s) URL, using default: '{Default.CommunityIndexUrl}'");
+            settings.CommunityIndexUrl = Default.CommunityIndexUrl;
+        }
+        else if (string.Equals(settings.CommunityIndexUrl, "https://apaceproject.github.io/dev/community/index.json", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(settings.CommunityIndexUrl, "https://apace-buildplates.s3.filebase.io/dev/index.json", StringComparison.OrdinalIgnoreCase))
+        {
+            // The catalog moved again — website repo → S3 bucket → the public
+            // GitHub catalog repo the community bot publishes to; migrate
+            // installs that persisted either retired default (a user-edited
+            // custom URL is never touched).
+            Log.Information($"CommunityIndexUrl holds the retired catalog URL, migrating to default: '{Default.CommunityIndexUrl}'");
+            settings.CommunityIndexUrl = Default.CommunityIndexUrl;
+        }
+
+        // The starter buildplate: a template UUID or empty (off). Anything
+        // that is not a GUID is ignored with a warning — a typo would
+        // otherwise silently grant nothing to every new account.
+        if (!string.IsNullOrWhiteSpace(settings.StarterBuildplateId))
+        {
+            if (Guid.TryParse(settings.StarterBuildplateId.Trim(), out _))
+            {
+                settings.StarterBuildplateId = settings.StarterBuildplateId.Trim();
+            }
+            else
+            {
+                Log.Warning($"StarterBuildplateId is not a template UUID, ignoring it (starter buildplate stays off).");
+                settings.StarterBuildplateId = null;
+            }
+        }
+        else
+        {
+            settings.StarterBuildplateId = null;
+        }
+
+        // The community stats URL: absent (null — fresh install or a config
+        // from before the feature) adopts the default so imports count out
+        // of the box; an EMPTY string is an explicit "off" and stays off;
+        // anything else must be an absolute http(s) URL (trailing slash
+        // trimmed for the join).
+        if (settings.CommunityApiBaseUrl is null)
+        {
+            settings.CommunityApiBaseUrl = Default.CommunityApiBaseUrl;
+        }
+        else if (string.IsNullOrWhiteSpace(settings.CommunityApiBaseUrl))
+        {
+            settings.CommunityApiBaseUrl = string.Empty;
+        }
+        else if (!settings.CommunityApiBaseUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+        {
+            Log.Warning($"CommunityApiBaseUrl must be an absolute http(s) URL, using the default: '{Default.CommunityApiBaseUrl}'");
+            settings.CommunityApiBaseUrl = Default.CommunityApiBaseUrl;
+        }
+        else
+        {
+            settings.CommunityApiBaseUrl = settings.CommunityApiBaseUrl.TrimEnd('/');
         }
 
         Log.Information("Loaded settings");

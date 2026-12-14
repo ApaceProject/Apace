@@ -21,7 +21,7 @@ public sealed class Catalog
             ItemsCatalog = new ItemsCatalogR(Path.Combine(dir, "items.json"));
             ItemEfficiencyCategoriesCatalog = new ItemEfficiencyCategoriesCatalogR(Path.Combine(dir, "itemEfficiencyCategories.json"));
             ItemJournalGroupsCatalog = new ItemJournalGroupsCatalogR(Path.Combine(dir, "itemJournalGroups.json"));
-            RecipesCatalog = new RecipesCatalogR(Path.Combine(dir, "recipes.json"));
+            RecipesCatalog = new RecipesCatalogR(Path.Combine(dir, "recipes.json"), Path.Combine(dir, "recipeDurations.json"));
             NfcBoostsCatalog = new NFCBoostsCatalogR(Path.Combine(dir, "nfc.json"));
         }
         catch (StaticDataException)
@@ -409,7 +409,20 @@ public sealed class Catalog
             SmeltingRecipe[] Smelting
         );
 
-        internal RecipesCatalogR(string file)
+        private sealed record RecipeDurationsFile(
+            Dictionary<string, RecipeDuration>? Crafting,
+            Dictionary<string, RecipeHeat>? Smelting
+        );
+
+        private sealed record RecipeDuration(
+            int Duration
+        );
+
+        private sealed record RecipeHeat(
+            int HeatRequired
+        );
+
+        internal RecipesCatalogR(string file, string durationsFile)
         {
             RecipesCatalogFile? recipesCatalogFile;
             using (var stream = File.OpenRead(file))
@@ -418,6 +431,8 @@ public sealed class Catalog
             }
 
             Debug.Assert(recipesCatalogFile is not null);
+
+            ApplyDurations(recipesCatalogFile, durationsFile);
 
             Crafting = ImmutableCollectionsMarshal.AsImmutableArray(recipesCatalogFile.Crafting);
             Smelting = ImmutableCollectionsMarshal.AsImmutableArray(recipesCatalogFile.Smelting);
@@ -448,6 +463,72 @@ public sealed class Catalog
             foreach (SmeltingRecipe smeltingRecipe in Smelting)
             {
                 smeltingRecipesById[smeltingRecipe.Id] = smeltingRecipe;
+            }
+        }
+
+        private static void ApplyDurations(RecipesCatalogFile recipes, string file)
+        {
+            if (!File.Exists(file))
+            {
+                return;
+            }
+
+            RecipeDurationsFile? durationsFile;
+            using (var stream = File.OpenRead(file))
+            {
+                durationsFile = Json.Deserialize<RecipeDurationsFile>(stream);
+            }
+
+            if (durationsFile?.Crafting is not null)
+            {
+                HashSet<string> unused = [.. durationsFile.Crafting.Keys];
+                for (int index = 0; index < recipes.Crafting.Length; index++)
+                {
+                    CraftingRecipe recipe = recipes.Crafting[index];
+                    if (!durationsFile.Crafting.TryGetValue(recipe.Id, out RecipeDuration? duration))
+                    {
+                        continue;
+                    }
+
+                    if (duration.Duration < 1)
+                    {
+                        throw new StaticDataException($"Crafting recipe {recipe.Id} has duration {duration.Duration}");
+                    }
+
+                    recipes.Crafting[index] = recipe with { Duration = duration.Duration };
+                    unused.Remove(recipe.Id);
+                }
+
+                if (unused.Count > 0)
+                {
+                    throw new StaticDataException($"Duration given for unknown crafting recipe {unused.First()}");
+                }
+            }
+
+            if (durationsFile?.Smelting is not null)
+            {
+                HashSet<string> unused = [.. durationsFile.Smelting.Keys];
+                for (int index = 0; index < recipes.Smelting.Length; index++)
+                {
+                    SmeltingRecipe recipe = recipes.Smelting[index];
+                    if (!durationsFile.Smelting.TryGetValue(recipe.Id, out RecipeHeat? heat))
+                    {
+                        continue;
+                    }
+
+                    if (heat.HeatRequired < 1)
+                    {
+                        throw new StaticDataException($"Smelting recipe {recipe.Id} has heat {heat.HeatRequired}");
+                    }
+
+                    recipes.Smelting[index] = recipe with { HeatRequired = heat.HeatRequired };
+                    unused.Remove(recipe.Id);
+                }
+
+                if (unused.Count > 0)
+                {
+                    throw new StaticDataException($"Heat given for unknown smelting recipe {unused.First()}");
+                }
             }
         }
 
@@ -497,7 +578,11 @@ public sealed class Catalog
             string Input,
             string Output,
             string ReturnItemId
-        );
+        )
+        {
+            [JsonIgnore]
+            public int CatalogHeatRequired { get; init; } = HeatRequired;
+        }
     }
 
     public sealed class NFCBoostsCatalogR

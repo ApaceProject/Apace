@@ -1,0 +1,89 @@
+{
+  "tokens": [
+    {
+      "clientType": "oobe.permissions",
+      "note": "No reward (guess)."
+    },
+    {
+      "clientType": "oobe.adventure.tappable_reward",
+      "note": "Guess: the starter pack is a shovel, a pickaxe, a sword and food, as the tutorial texts name them. The tier and the amounts are not known. The order is the hotbar order: the pickaxe first, as the tester saw the tutorial expects it in slot 1. Replace the items here.",
+      "items": {
+        "730573d1-ba59-4fd4-89e0-85d4647466c2": 1,
+        "b6dd1cb9-cd05-4a90-ba32-7b18246dd5f1": 1,
+        "cd132152-9966-4050-904e-6ae6ffb885bb": 1,
+        "20dbd5fc-06b7-1aa1-5943-7ddaa2061e6a": 2
+      }
+    },
+    {
+      "clientType": "oobe.adventure.spawn_crystal",
+      "note": "No reward. Guess: the tutorial crystal (adventure_crystal_oobe) is put in the inventory when the tokens are given, so it is there for the crystal step. It may belong in the starter pack instead; move it to the items of oobe.adventure.tappable_reward if a test shows that.",
+      "itemsOnGrant": {
+        "b46ac8e2-6a31-5fb4-2217-cf9ff019d05c": 1
+      }
+    },
+    {
+      "clientType": "oobe.adventure.in_ar",
+      "note": "No reward. Given with the other tokens; the client redeems it when the tutorial adventure has been played to the exit. The tutorial adventure is a reconstruction, so how far a player gets before a stall is part of the test."
+    },
+    {
+      "clientType": "oobe.fake_tappable",
+      "note": "Tree. The client draws one map tappable per token, its model from clientProperties.icon, and counts collected as 3 minus the tokens left. The tap shows the token's own rewards, so each needs an item. Guess: the items come from the real tappables of the same kind; the original loot is not archived.",
+      "clientProperties": {
+        "icon": "genoa:tree_oak_a_tappable_map"
+      },
+      "items": {
+        "a1bf49f9-1f1f-2a4d-5f7b-c0c5ba833068": 3
+      }
+    },
+    {
+      "clientType": "oobe.fake_tappable",
+      "note": "Chicken.",
+      "clientProperties": {
+        "icon": "genoa:chicken_tappable_map"
+      },
+      "items": {
+        "d78d2bdc-766f-e977-f0fb-15edc49d01e9": 1
+      }
+    },
+    {
+      "clientType": "oobe.fake_tappable",
+      "note": "Chest.",
+      "clientProperties": {
+        "icon": "genoa:chest_tappable_map"
+      },
+      "items": {
+        "ab844b9a-055f-55c2-a708-40245a6d81cb": 4
+      }
+    },
+    {
+      "clientType": "oobe.challenges",
+      "note": "No reward. The step waits for a completed, unclaimed challenge whose duration is OOBE (the client's kind 6; PersonalContinuous does not match). The server serves the tutorial challenge (89bfc1fd, 'Adventurer!' / 'Play 1 adventure', its title comes from the client's own texts) and completes it when the last oobe.fake_tappable is redeemed. The client redeems this token once the challenge is collected. At sign-in the step is dropped if the challenge was already collected, and 10 minutes after the challenge completed if the step never started, so it cannot hold the rest of the tutorial back."
+    },
+    {
+      "clientType": "oobe.challenges.visible",
+      "note": "No reward. While it is pending the Challenges screen lists OOBE challenges under the Tutorial header; without it the tutorial card has no COLLECT button. The client never redeems it: the server removes it when oobe.challenges is redeemed or dropped."
+    },
+    {
+      "clientType": "oobe.journal",
+      "note": "No reward (guess). The journal step turns the map buttons back on after the adventure."
+    },
+    {
+      "clientType": "oobe.fake_map",
+      "note": "No reward (guess). Ends when the player allows location and is moved to the real map."
+    },
+    {
+      "clientType": "oobe.map_permissions",
+      "note": "No reward (guess)."
+    },
+    {
+      "clientType": "oobe.complete",
+      "note": "No reward (guess). The closing step; the client asks for the real map afterwards."
+    }
+  ],
+  "crystalAdventure": {
+    "note": "The tutorial crystal opens the reconstructed tutorial adventure (the world is rebuilt from the client's step script, not an archived one). Shown as a common adventure on the map; COMMON is known to work, OOBE is untested. The folder is its own (tutorial), so the oobe folder of the base data and the flag-off tutorial crystal are untouched. Falls back to any adventure in the folder below if the template is not imported.",
+    "templateId": "42c2d6a1-23a0-5d0b-961f-2ae40335c84f",
+    "folder": "tutorial",
+    "rarity": "COMMON"
+  }
+}

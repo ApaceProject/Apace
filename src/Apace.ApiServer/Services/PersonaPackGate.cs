@@ -101,7 +101,13 @@ public static class PersonaPackGate
     // re-ran the pack gate WITHOUT it (the controller's own serve check has it)
     // and every filler piece outside the selected packs was forced onto the gray
     // placeholder stub.
-    public static readonly HashSet<string> FillerExemptItemIds = new(StringComparer.OrdinalIgnoreCase);
+    private static volatile IReadOnlySet<string> _fillerExemptItemIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+    public static IReadOnlySet<string> FillerExemptItemIds
+    {
+        get => _fillerExemptItemIds;
+        set => _fillerExemptItemIds = value;
+    }
 
     /// <summary>Max geometry format_version the frozen client renders (packs.json
     /// "maxGeometryFormatVersion", default "1.16.0") — at or past it, UV rotation /

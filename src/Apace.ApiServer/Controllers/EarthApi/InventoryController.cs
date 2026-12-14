@@ -85,6 +85,7 @@ internal sealed class InventoryController : ControllerBase
 
                     return new EarthDB.Query(true)
                         .Update("journal", playerId, journal)
+                        .Update("inventory", playerId, inventory)
                         .Get("inventory", playerId, typeof(DB.Models.Player.Inventory))
                         .Get("journal", playerId, typeof(Journal))
                         .Get("hotbar", playerId, typeof(Hotbar));
@@ -244,12 +245,14 @@ internal sealed class InventoryController : ControllerBase
                 .Get("journal", playerId, typeof(Journal))
                 .Get("profile", playerId, typeof(Profile))
                 .Get("boosts", playerId, typeof(Boosts))
+                .Get("hotbar", playerId, typeof(Hotbar))
                 .Then(results1 =>
                 {
                     DB.Models.Player.Inventory inventory = results1.Get<DB.Models.Player.Inventory>("inventory");
                     Journal journal = results1.Get<Journal>("journal");
                     Profile profile = results1.Get<Profile>("profile");
                     Boosts boosts = results1.Get<Boosts>("boosts");
+                    Hotbar hotbar = results1.Get<Hotbar>("hotbar");
 
                     var query = new EarthDB.Query(true);
 
@@ -259,6 +262,8 @@ internal sealed class InventoryController : ControllerBase
                         // outer results (Then() semantics) instead of keeping them
                         return null;
                     }
+
+                    hotbar.LimitToInventory(inventory);
 
                     string? returnItemId = item.ConsumeInfo.ReturnItemId;
                     if (returnItemId is not null)
@@ -299,7 +304,7 @@ internal sealed class InventoryController : ControllerBase
                         profile.Health = maxPlayerHealth;
                     }
 
-                    query.Update("inventory", playerId, inventory).Update("journal", playerId, journal).Update("profile", playerId, profile);
+                    query.Update("inventory", playerId, inventory).Update("hotbar", playerId, hotbar).Update("journal", playerId, journal).Update("profile", playerId, profile);
 
                     return query;
                 })

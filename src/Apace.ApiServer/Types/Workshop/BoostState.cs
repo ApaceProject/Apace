@@ -1,5 +1,12 @@
 ﻿namespace Apace.ApiServer.Types.Workshop;
 
 public sealed record BoostState(
-// TODO
-);
+    BoostState.TimedRate[] Rates
+)
+{
+    public sealed record TimedRate(
+        double Rate,
+        string StartTime,
+        string? EndTime
+    );
+}

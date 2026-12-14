@@ -1,0 +1,7 @@
+{
+  "buildplates": [
+    { "templateId": "ff1200a8-2f3c-5d79-a922-e7c26a4e16d8", "weight": 10, "name": "Aqua Library" },
+    { "templateId": "2a5c1488-6d93-501e-8db2-71039a8f1def", "weight": 10, "name": "Dark Oak Mansion" },
+    { "templateId": "72fd4a2c-4b0b-570a-91ee-841fc247201e", "weight": 10, "name": "Frozen Library Tower" }
+  ]
+}

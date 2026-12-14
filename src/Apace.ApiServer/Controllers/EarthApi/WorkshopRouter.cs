@@ -11,6 +11,8 @@ using Apace.Common.Excceptions;
 using Apace.Common.Utils;
 using Apace.DB.Models.Player;
 using Apace.StaticData;
+using BoostEffectType = Apace.StaticData.Catalog.ItemsCatalogR.Item.BoostInfoR.Effect.TypeE;
+using Boosts = Apace.DB.Models.Player.Boosts;
 using BurnRate = Apace.ApiServer.Types.Common.BurnRate;
 using CraftingCalculator = Apace.ApiServer.Utils.CraftingCalculator;
 using CraftingSlot = Apace.DB.Models.Player.Workshop.CraftingSlot;
@@ -187,6 +189,7 @@ internal sealed class WorkshopRouter : ApaceControllerBase
                 .Get("crafting", playerId, typeof(CraftingSlots))
                 .Get("inventory", playerId, typeof(Inventory))
                 .Get("hotbar", playerId, typeof(Hotbar))
+                .Get("boosts", playerId, typeof(Boosts))
                 .Then(results1 =>
                 {
                     var query = new EarthDB.Query(true);
@@ -195,6 +198,7 @@ internal sealed class WorkshopRouter : ApaceControllerBase
                     CraftingSlot craftingSlot = craftingSlots.Slots[slotIndex - 1];
                     var inventory = results1.Get<Inventory>("inventory");
                     var hotbar = results1.Get<Hotbar>("hotbar");
+                    var boosts = results1.Get<Boosts>("boosts");
 
                     if (craftingSlot.Locked || craftingSlot.ActiveJob is not null)
                     {
@@ -301,7 +305,7 @@ internal sealed class WorkshopRouter : ApaceControllerBase
                         return query;
                     }
 
-                    craftingSlot.ActiveJob = new CraftingSlot.ActiveJobR(startRequest.SessionId, recipe.Id, requestStartedOn, [.. inputItems.Select(inputItems1 => inputItems1.ToArray())], startRequest.Multiplier, 0, false);
+                    craftingSlot.ActiveJob = new CraftingSlot.ActiveJobR(startRequest.SessionId, recipe.Id, requestStartedOn, [.. inputItems.Select(inputItems1 => inputItems1.ToArray())], startRequest.Multiplier, 0, false, WorkshopSpeed.ForActiveBoosts(boosts, requestStartedOn, staticData.Catalog.ItemsCatalog, BoostEffectType.CRAFTING));
 
                     query.Update("crafting", playerId, craftingSlots).Update("inventory", playerId, inventory).Update("hotbar", playerId, hotbar);
 
@@ -381,6 +385,7 @@ internal sealed class WorkshopRouter : ApaceControllerBase
                 .Get("smelting", playerId, typeof(SmeltingSlots))
                 .Get("inventory", playerId, typeof(Inventory))
                 .Get("hotbar", playerId, typeof(Hotbar))
+                .Get("boosts", playerId, typeof(Boosts))
                 .Then(results1 =>
                 {
                     var query = new EarthDB.Query(true);
@@ -389,6 +394,7 @@ internal sealed class WorkshopRouter : ApaceControllerBase
                     SmeltingSlot smeltingSlot = smeltingSlots.Slots[slotIndex - 1];
                     var inventory = results1.Get<Inventory>("inventory");
                     var hotbar = results1.Get<Hotbar>("hotbar");
+                    var boosts = results1.Get<Boosts>("boosts");
 
                     if (smeltingSlot.Locked || smeltingSlot.ActiveJob is not null)
                     {
@@ -474,7 +480,7 @@ internal sealed class WorkshopRouter : ApaceControllerBase
 
                     hotbar.LimitToInventory(inventory);
 
-                    smeltingSlot.ActiveJob = new SmeltingSlot.ActiveJobR(startRequest.SessionId, recipe.Id, requestStartedOn, input, fuel, startRequest.Multiplier, 0, false);
+                    smeltingSlot.ActiveJob = new SmeltingSlot.ActiveJobR(startRequest.SessionId, recipe.Id, requestStartedOn, input, fuel, startRequest.Multiplier, 0, false, recipe.HeatRequired, WorkshopSpeed.ForActiveBoosts(boosts, requestStartedOn, staticData.Catalog.ItemsCatalog, BoostEffectType.SMELTING));
 
                     query.Update("smelting", playerId, smeltingSlots).Update("inventory", playerId, inventory).Update("hotbar", playerId, hotbar);
 
@@ -529,13 +535,14 @@ internal sealed class WorkshopRouter : ApaceControllerBase
                         else
                         {
                             CraftingSlot.ActiveJobR activeJob = craftingSlot.ActiveJob;
-                            craftingSlot.ActiveJob = new CraftingSlot.ActiveJobR(activeJob.SessionId, activeJob.RecipeId, activeJob.StartTime, activeJob.Input, activeJob.TotalRounds, activeJob.CollectedRounds + state.AvailableRounds, activeJob.FinishedEarly);
+                            craftingSlot.ActiveJob = activeJob with { CollectedRounds = activeJob.CollectedRounds + state.AvailableRounds };
                         }
                     }
 
                     return new EarthDB.Query(true)
                         .Update("crafting", playerId, craftingSlots)
                         .Then(ActivityLogUtils.AddEntry(playerId, new ActivityLog.CraftingCompletedEntry(requestStartedOn, rewards.ToDBRewardsModel())))
+                        .Then(PlayerStatsUtils.AddQuery(playerId, stats => stats.ItemsCrafted += PlayerStatsUtils.CountRewardItems(rewards.ToDBRewardsModel())))
                         .Then(rewards.ToRedeemQuery(playerId, requestStartedOn, staticData));
                 })
                 .ExecuteAsync(earthDB, cancellationToken);
@@ -601,13 +608,14 @@ internal sealed class WorkshopRouter : ApaceControllerBase
                         else
                         {
                             SmeltingSlot.ActiveJobR activeJob = smeltingSlot.ActiveJob;
-                            smeltingSlot.ActiveJob = new SmeltingSlot.ActiveJobR(activeJob.SessionId, activeJob.RecipeId, activeJob.StartTime, activeJob.Input, activeJob.AddedFuel, activeJob.TotalRounds, activeJob.CollectedRounds + state.AvailableRounds, activeJob.FinishedEarly);
+                            smeltingSlot.ActiveJob = activeJob with { CollectedRounds = activeJob.CollectedRounds + state.AvailableRounds };
                         }
                     }
 
                     return new EarthDB.Query(true)
                         .Update("smelting", playerId, smeltingSlots)
                         .Then(ActivityLogUtils.AddEntry(playerId, new ActivityLog.SmeltingCompletedEntry(requestStartedOn, rewards.ToDBRewardsModel())))
+                        .Then(PlayerStatsUtils.AddQuery(playerId, stats => stats.ItemsSmelted += PlayerStatsUtils.CountRewardItems(rewards.ToDBRewardsModel())))
                         .Then(rewards.ToRedeemQuery(playerId, requestStartedOn, staticData));
                 })
                 .ExecuteAsync(earthDB, cancellationToken);
@@ -683,6 +691,7 @@ internal sealed class WorkshopRouter : ApaceControllerBase
 
                     query.Update("crafting", playerId, craftingSlots).Update("inventory", playerId, inventory).Update("journal", playerId, journal);
                     query.Then(ActivityLogUtils.AddEntry(playerId, new ActivityLog.CraftingCompletedEntry(requestStartedOn, rewards.ToDBRewardsModel())), false);
+                    query.Then(PlayerStatsUtils.AddQuery(playerId, stats => stats.ItemsCrafted += PlayerStatsUtils.CountRewardItems(rewards.ToDBRewardsModel())), false);
                     query.Then(rewards.ToRedeemQuery(playerId, requestStartedOn, staticData), false);
 
                     return query;
@@ -778,6 +787,7 @@ internal sealed class WorkshopRouter : ApaceControllerBase
 
                     query.Update("smelting", playerId, smeltingSlots).Update("inventory", playerId, inventory).Update("journal", playerId, journal);
                     query.Then(ActivityLogUtils.AddEntry(playerId, new ActivityLog.SmeltingCompletedEntry(requestStartedOn, rewards.ToDBRewardsModel())), false);
+                    query.Then(PlayerStatsUtils.AddQuery(playerId, stats => stats.ItemsSmelted += PlayerStatsUtils.CountRewardItems(rewards.ToDBRewardsModel())), false);
                     query.Then(rewards.ToRedeemQuery(playerId, requestStartedOn, staticData), false);
 
                     return query;
@@ -856,7 +866,7 @@ internal sealed class WorkshopRouter : ApaceControllerBase
                     }
 
                     CraftingSlot.ActiveJobR activeJob = craftingSlot.ActiveJob;
-                    craftingSlot.ActiveJob = new CraftingSlot.ActiveJobR(activeJob.SessionId, activeJob.RecipeId, activeJob.StartTime, activeJob.Input, activeJob.TotalRounds, activeJob.CollectedRounds, true);
+                    craftingSlot.ActiveJob = activeJob with { FinishedEarly = true };
                     query.Update("crafting", playerId, craftingSlots).Update("profile", playerId, profile);
 
                     return query;
@@ -935,7 +945,7 @@ internal sealed class WorkshopRouter : ApaceControllerBase
                     }
 
                     SmeltingSlot.ActiveJobR activeJob = smeltingSlot.ActiveJob;
-                    smeltingSlot.ActiveJob = new SmeltingSlot.ActiveJobR(activeJob.SessionId, activeJob.RecipeId, activeJob.StartTime, activeJob.Input, activeJob.AddedFuel, activeJob.TotalRounds, activeJob.CollectedRounds, true);
+                    smeltingSlot.ActiveJob = activeJob with { FinishedEarly = true };
 
                     query.Update("smelting", playerId, smeltingSlots).Update("profile", playerId, profile);
 
@@ -1035,7 +1045,7 @@ internal sealed class WorkshopRouter : ApaceControllerBase
                     CraftingSlot craftingSlot = craftingSlots.Slots[slotIndex - 1];
                     Profile profile = results1.Get<Profile>("profile");
 
-                    if (!craftingSlot.Locked)
+                    if (!craftingSlot.Locked || (slotIndex > 1 && craftingSlots.Slots[slotIndex - 2].Locked))
                     {
                         return query;
                     }
@@ -1052,7 +1062,7 @@ internal sealed class WorkshopRouter : ApaceControllerBase
                         return query;
                     }
 
-                    craftingSlot.Locked = false;
+                    craftingSlots.Unlock(slotIndex - 1);
 
                     query.Update("crafting", playerId, craftingSlots).Update("profile", playerId, profile);
 
@@ -1096,7 +1106,7 @@ internal sealed class WorkshopRouter : ApaceControllerBase
                     SmeltingSlot smeltingSlot = smeltingSlots.Slots[slotIndex - 1];
                     Profile profile = results1.Get<Profile>("profile");
 
-                    if (!smeltingSlot.Locked)
+                    if (!smeltingSlot.Locked || (slotIndex > 1 && smeltingSlots.Slots[slotIndex - 2].Locked))
                     {
                         return query;
                     }
@@ -1113,7 +1123,7 @@ internal sealed class WorkshopRouter : ApaceControllerBase
                         return query;
                     }
 
-                    smeltingSlot.Locked = false;
+                    smeltingSlots.Unlock(slotIndex - 1);
 
                     query.Update("smelting", playerId, smeltingSlots).Update("profile", playerId, profile);
 
@@ -1167,7 +1177,7 @@ internal sealed class WorkshopRouter : ApaceControllerBase
                 !state.Completed ? TimeFormatter.FormatTime(state.NextCompletionTime) : null,
                 !state.Completed ? TimeFormatter.FormatTime(state.TotalCompletionTime) : null,
                 state.Completed ? State.COMPLETED : State.ACTIVE,
-                null,
+                WorkshopSpeed.ToBoostState(activeJob.SpeedWindows, currentTime, state.TotalCompletionTime),
                 null,
                 streamVersion
             );
@@ -1243,7 +1253,7 @@ internal sealed class WorkshopRouter : ApaceControllerBase
                 !state.Completed ? TimeFormatter.FormatTime(state.NextCompletionTime) : null,
                 !state.Completed ? TimeFormatter.FormatTime(state.TotalCompletionTime) : null,
                 state.Completed ? State.COMPLETED : State.ACTIVE,
-                null,
+                WorkshopSpeed.ToBoostState(activeJob.SpeedWindows, currentTime, state.TotalCompletionTime),
                 null,
                 streamVersion
             );

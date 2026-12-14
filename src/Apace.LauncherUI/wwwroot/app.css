@@ -354,6 +354,32 @@ img.bi, img.nav-icon {
     mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgZmlsbD0iY3VycmVudENvbG9yIiBjbGFzcz0iYmkgYmktZXllIiB2aWV3Qm94PSIwIDAgMTYgMTYiPgogIDxwYXRoIGQ9Ik0xNiA4cy0zLTUuNS04LTUuNVMwIDggMCA4czMgNS41IDggNS41UzE2IDggMTYgOE0xLjE3MyA4YTEzIDEzIDAgMCAxIDEuNjYtMi4wNDNDNC4xMiA0LjY2OCA1Ljg4IDMuNSA4IDMuNXMzLjg3OSAxLjE2OCA1LjE2OCAyLjQ1N0ExMyAxMyAwIDAgMSAxNC44MjggOHEtLjA4Ni4xMy0uMTk1LjI4OGMtLjMzNS40OC0uODMgMS4xMi0xLjQ2NSAxLjc1NUMxMS44NzkgMTEuMzMyIDEwLjExOSAxMi41IDggMTIuNXMtMy44NzktMS4xNjgtNS4xNjgtMi40NTdBMTMgMTMgMCAwIDEgMS4xNzIgOHoiLz4KICA8cGF0aCBkPSJNOCA1LjVhMi41IDIuNSAwIDEgMCAwIDUgMi41IDIuNSAwIDAgMCAwLTVNNC41IDhhMy41IDMuNSAwIDEgMSA3IDAgMy41IDMuNSAwIDAgMS03IDAiLz4KPC9zdmc+");
 }
 
+/* The six icons the panel uses that had no mask above — without a mask the
+   .bi chassis paints a solid currentColor square. Same source as every other
+   icon here: bootstrap-icons 1.11.3. */
+.bi-arrow-repeat {
+    mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgZmlsbD0iY3VycmVudENvbG9yIiBjbGFzcz0iYmkgYmktYXJyb3ctcmVwZWF0IiB2aWV3Qm94PSIwIDAgMTYgMTYiPgogIDxwYXRoIGQ9Ik0xMS41MzQgN2gzLjkzMmEuMjUuMjUgMCAwIDEgLjE5Mi40MWwtMS45NjYgMi4zNmEuMjUuMjUgMCAwIDEtLjM4NCAwbC0xLjk2Ni0yLjM2YS4yNS4yNSAwIDAgMSAuMTkyLS40MW0tMTEgMmgzLjkzMmEuMjUuMjUgMCAwIDAgLjE5Mi0uNDFMMi42OTIgNi4yM2EuMjUuMjUgMCAwIDAtLjM4NCAwTC4zNDIgOC41OUEuMjUuMjUgMCAwIDAgLjUzNCA5Ii8+CiAgPHBhdGggZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNOCAzYy0xLjU1MiAwLTIuOTQuNzA3LTMuODU3IDEuODE4YS41LjUgMCAxIDEtLjc3MS0uNjM2QTYuMDAyIDYuMDAyIDAgMCAxIDEzLjkxNyA3SDEyLjlBNSA1IDAgMCAwIDggM00zLjEgOWE1LjAwMiA1LjAwMiAwIDAgMCA4Ljc1NyAyLjE4Mi41LjUgMCAxIDEgLjc3MS42MzZBNi4wMDIgNi4wMDIgMCAwIDEgMi4wODMgOXoiLz4KPC9zdmc+");
+}
+
+.bi-cloud-download {
+    mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgZmlsbD0iY3VycmVudENvbG9yIiBjbGFzcz0iYmkgYmktY2xvdWQtZG93bmxvYWQiIHZpZXdCb3g9IjAgMCAxNiAxNiI+CiAgPHBhdGggZD0iTTQuNDA2IDEuMzQyQTUuNTMgNS41MyAwIDAgMSA4IDBjMi42OSAwIDQuOTIzIDIgNS4xNjYgNC41NzlDMTQuNzU4IDQuODA0IDE2IDYuMTM3IDE2IDcuNzczIDE2IDkuNTY5IDE0LjUwMiAxMSAxMi42ODcgMTFIMTBhLjUuNSAwIDAgMSAwLTFoMi42ODhDMTMuOTc5IDEwIDE1IDguOTg4IDE1IDcuNzczYzAtMS4yMTYtMS4wMi0yLjIyOC0yLjMxMy0yLjIyOGgtLjV2LS41QzEyLjE4OCAyLjgyNSAxMC4zMjggMSA4IDFhNC41MyA0LjUzIDAgMCAwLTIuOTQxIDEuMWMtLjc1Ny42NTItMS4xNTMgMS40MzgtMS4xNTMgMi4wNTV2LjQ0OGwtLjQ0NS4wNDlDMi4wNjQgNC44MDUgMSA1Ljk1MiAxIDcuMzE4IDEgOC43ODUgMi4yMyAxMCAzLjc4MSAxMEg2YS41LjUgMCAwIDEgMCAxSDMuNzgxQzEuNzA4IDExIDAgOS4zNjYgMCA3LjMxOGMwLTEuNzYzIDEuMjY2LTMuMjIzIDIuOTQyLTMuNTkzLjE0My0uODYzLjY5OC0xLjcyMyAxLjQ2NC0yLjM4MyIvPgogIDxwYXRoIGQ9Ik03LjY0NiAxNS44NTRhLjUuNSAwIDAgMCAuNzA4IDBsMy0zYS41LjUgMCAwIDAtLjcwOC0uNzA4TDguNSAxNC4yOTNWNS41YS41LjUgMCAwIDAtMSAwdjguNzkzbC0yLjE0Ni0yLjE0N2EuNS41IDAgMCAwLS43MDguNzA4eiIvPgo8L3N2Zz4=");
+}
+
+.bi-collection {
+    mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgZmlsbD0iY3VycmVudENvbG9yIiBjbGFzcz0iYmkgYmktY29sbGVjdGlvbiIgdmlld0JveD0iMCAwIDE2IDE2Ij4KICA8cGF0aCBkPSJNMi41IDMuNWEuNS41IDAgMCAxIDAtMWgxMWEuNS41IDAgMCAxIDAgMXptMi0yYS41LjUgMCAwIDEgMC0xaDdhLjUuNSAwIDAgMSAwIDF6TTAgMTNhMS41IDEuNSAwIDAgMCAxLjUgMS41aDEzQTEuNSAxLjUgMCAwIDAgMTYgMTNWNmExLjUgMS41IDAgMCAwLTEuNS0xLjVoLTEzQTEuNSAxLjUgMCAwIDAgMCA2em0xLjUuNUEuNS41IDAgMCAxIDEgMTNWNmEuNS41IDAgMCAxIC41LS41aDEzYS41LjUgMCAwIDEgLjUuNXY3YS41LjUgMCAwIDEtLjUuNXoiLz4KPC9zdmc+");
+}
+
+.bi-download {
+    mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgZmlsbD0iY3VycmVudENvbG9yIiBjbGFzcz0iYmkgYmktZG93bmxvYWQiIHZpZXdCb3g9IjAgMCAxNiAxNiI+CiAgPHBhdGggZD0iTS41IDkuOWEuNS41IDAgMCAxIC41LjV2Mi41YTEgMSAwIDAgMCAxIDFoMTJhMSAxIDAgMCAwIDEtMXYtMi41YS41LjUgMCAwIDEgMSAwdjIuNWEyIDIgMCAwIDEtMiAySDJhMiAyIDAgMCAxLTItMnYtMi41YS41LjUgMCAwIDEgLjUtLjUiLz4KICA8cGF0aCBkPSJNNy42NDYgMTEuODU0YS41LjUgMCAwIDAgLjcwOCAwbDMtM2EuNS41IDAgMCAwLS43MDgtLjcwOEw4LjUgMTAuMjkzVjEuNWEuNS41IDAgMCAwLTEgMHY4Ljc5M0w1LjM1NCA4LjE0NmEuNS41IDAgMSAwLS43MDguNzA4eiIvPgo8L3N2Zz4=");
+}
+
+.bi-image {
+    mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgZmlsbD0iY3VycmVudENvbG9yIiBjbGFzcz0iYmkgYmktaW1hZ2UiIHZpZXdCb3g9IjAgMCAxNiAxNiI+CiAgPHBhdGggZD0iTTYuMDAyIDUuNWExLjUgMS41IDAgMSAxLTMgMCAxLjUgMS41IDAgMCAxIDMgMCIvPgogIDxwYXRoIGQ9Ik0yLjAwMiAxYTIgMiAwIDAgMC0yIDJ2MTBhMiAyIDAgMCAwIDIgMmgxMmEyIDIgMCAwIDAgMi0yVjNhMiAyIDAgMCAwLTItMnptMTIgMWExIDEgMCAwIDEgMSAxdjYuNWwtMy43NzctMS45NDdhLjUuNSAwIDAgMC0uNTc3LjA5M2wtMy43MSAzLjcxLTIuNjYtMS43NzJhLjUuNSAwIDAgMC0uNjMuMDYyTDEuMDAyIDEyVjNhMSAxIDAgMCAxIDEtMXoiLz4KPC9zdmc+");
+}
+
+.bi-info-circle {
+    mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgZmlsbD0iY3VycmVudENvbG9yIiBjbGFzcz0iYmkgYmktaW5mby1jaXJjbGUiIHZpZXdCb3g9IjAgMCAxNiAxNiI+CiAgPHBhdGggZD0iTTggMTVBNyA3IDAgMSAxIDggMWE3IDcgMCAwIDEgMCAxNG0wIDFBOCA4IDAgMSAwIDggMGE4IDggMCAwIDAgMCAxNiIvPgogIDxwYXRoIGQ9Im04LjkzIDYuNTg4LTIuMjkuMjg3LS4wODIuMzguNDUuMDgzYy4yOTQuMDcuMzUyLjE3Ni4yODguNDY5bC0uNzM4IDMuNDY4Yy0uMTk0Ljg5Ny4xMDUgMS4zMTkuODA4IDEuMzE5LjU0NSAwIDEuMTc4LS4yNTIgMS40NjUtLjU5OGwuMDg4LS40MTZjLS4yLjE3Ni0uNDkyLjI0Ni0uNjg2LjI0Ni0uMjc1IDAtLjM3NS0uMTkzLS4zMDQtLjUzM3pNOSA0LjVhMSAxIDAgMSAxLTIgMCAxIDEgMCAwIDEgMiAwIi8+Cjwvc3ZnPg==");
+}
 
 /* ============================================================
    Apace UI - Layout
@@ -864,6 +890,27 @@ code {
     border-image-source: url('ApaceUI/UI/button-yellow-pressed.png');
 }
 
+/* Ghost — the site's quiet variant: transparent fill, the same stone edges.
+   Secondary actions that must read differently from the solid buttons
+   (the Gallery door on the Buildplates page). */
+.btn-ghost {
+    background: transparent !important;
+    color: #b9bcc2 !important;
+    border-image-source: url('ApaceUI/UI/button-default-default.png');
+}
+
+.btn-ghost:hover {
+    background: #2E2F31 !important;
+    color: #fff !important;
+    border-image-source: url('ApaceUI/UI/button-default-hover.png');
+}
+
+.btn-ghost:active {
+    background: #26272A !important;
+    border-image-source: url('ApaceUI/UI/checkbox-disabled.png');
+    margin-top: 4px;
+}
+
 .btn-link {
     text-transform: none;
     letter-spacing: normal;
@@ -1123,6 +1170,27 @@ code {
 
 .form-check-label {
     padding-top: 2px;
+}
+
+/* Switches and checkboxes: the label sits BESIDE the control, never under
+   it. Bootstrap floats the control and leaves the label an inline-block —
+   on a phone a long label cannot fit beside the float and drops below
+   the switch. One flex row keeps label and control side by side on every
+   width; the label text wraps inside its own box instead. */
+.form-check {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-left: 0;
+}
+.form-check .form-check-input {
+    float: none;
+    margin-left: 0;
+    flex-shrink: 0;
+}
+.form-check .form-check-label {
+    padding-top: 0;
+    min-width: 0;
 }
 
 .input-group-text {
@@ -1513,7 +1581,11 @@ fieldset:disabled {
     box-shadow: 0 8px 0 #1a3a0a, 0 0 40px rgba(139, 195, 74, 0.08);
 }
 
-.splash-hero img {
+/* The hero's Merl avatar only — direct child. The old bare ".splash-hero img"
+   also caught the favicon <img> inside the community-row's official-site
+   button (the row lives IN the hero), handing it a 12px bottom margin that
+   flex-centering turned into the icon floating several px above its label. */
+.splash-hero > img {
     width: 64px;
     height: 64px;
     image-rendering: pixelated;
@@ -1526,6 +1598,157 @@ fieldset:disabled {
     text-shadow: 0 4px 12px rgba(139, 195, 74, 0.4);
     margin-bottom: 8px;
     border-bottom: none;
+}
+
+/* The community row under the home hero: Discord / GitHub / the official
+   site — the same 9-slice 3D panel buttons the website wears (identical
+   textures, identical colors), sized for a row of doors. */
+.community-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 14px;
+    margin-top: 18px;
+}
+
+.btn-pxl {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: #fff;
+    text-decoration: none;
+    background: #39393B;
+    border-style: solid;
+    border-color: transparent;
+    border-width: 4px 4px 8px 4px;
+    border-image: url('ApaceUI/UI/button-default-default.png') 4 4 8 4 / 4px 4px 8px 4px stretch;
+    padding: 7px 16px;
+    cursor: pointer;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    line-height: 1;
+    border-radius: 0;
+    font-family: inherit;
+}
+.btn-pxl:hover { color: #fff; text-decoration: none; }
+
+/* Official site — the green primary button. */
+.btn-pxl-accent {
+    background: #3B8526;
+    border-image-source: url('ApaceUI/UI/button-accent-default.png');
+}
+.btn-pxl-accent:hover {
+    background: #4B9736;
+    border-image-source: url('ApaceUI/UI/button-accent-hover.png');
+}
+.btn-pxl-accent:active {
+    background: #236212;
+    border-image: url('ApaceUI/UI/checkbox-checked-pressed.png') 4 / 4px stretch;
+    margin-top: 4px;
+}
+
+/* Discord — the site's blurple variant. */
+.btn-pxl-discord {
+    background: #4651C2;
+    border-image-source: url('ApaceUI/UI/button-discord-default.png');
+}
+.btn-pxl-discord:hover {
+    background: #5865F2;
+    border-image-source: url('ApaceUI/UI/button-discord-hover.png');
+}
+.btn-pxl-discord:active {
+    background: #3A44A8;
+    border-image: url('ApaceUI/UI/checkbox-checked-pressed.png') 4 / 4px stretch;
+    margin-top: 4px;
+}
+
+/* GitHub (and any neutral door) — the stone variant. */
+.btn-pxl-neutral {
+    background: #39393B;
+    border-image-source: url('ApaceUI/UI/button-default-default.png');
+}
+.btn-pxl-neutral:hover {
+    background: #47484A;
+    border-image-source: url('ApaceUI/UI/button-default-hover.png');
+}
+.btn-pxl-neutral:active {
+    background: #2A2B2C;
+    border-image: url('ApaceUI/UI/checkbox-checked-pressed.png') 4 / 4px stretch;
+    margin-top: 4px;
+}
+
+/* The doors on the hero are one family: every button the same width so the
+   row reads as a set, and the logo sits LEVEL with the label — the flex
+   chassis centers them, the logo may never be squeezed. */
+.community-row .btn-pxl {
+    flex: 1 1 0;
+    justify-content: center;
+    min-width: 130px;
+    max-width: 210px;
+}
+
+.community-row .btn-pxl svg,
+.community-row .btn-pxl img {
+    width: 20px;
+    height: 20px;
+    flex: none;
+}
+
+/* The Apace mark is a chunky, near-full-bleed voxel block while the
+   Discord/GitHub marks are thin line art — at the SVGs' 20px it towered
+   over the 12px caps label. Its own smaller box (smooth downsampling: the
+   512px source has no pixels left to keep crisp) makes it sit level with
+   the text and the line logos either side of it. */
+.community-row .btn-pxl img {
+    width: 15px;
+    height: 15px;
+    image-rendering: auto;
+}
+
+/* The buildplate card's quiet placeholder states — "No preview" with its
+   one-tap enable, and "Preview unavailable" with its one-line hint.
+   Everything centered, on purpose: the old wall of text sat flush left
+   whenever it wrapped. */
+.preview-fallback {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    width: 100%;
+    text-align: center;
+    padding: 12px 16px;
+    gap: 6px;
+}
+
+.preview-fallback-icon {
+    width: 48px;
+    height: 48px;
+    opacity: 0.45;
+    image-rendering: pixelated;
+}
+
+.preview-fallback-title {
+    font-size: 0.85rem;
+    color: #9a9ab0;
+}
+
+.preview-fallback-hint {
+    font-size: 0.75rem;
+    color: #8a8d94;
+    text-decoration: none;
+}
+
+.preview-fallback-hint:hover {
+    color: #c3c6cc;
+    text-decoration: underline;
+}
+
+.preview-fallback-btn {
+    margin-top: 4px;
 }
 
 .status-indicator, .status-dot {
@@ -1599,6 +1822,25 @@ fieldset:disabled {
     text-transform: uppercase;
     color: #9a9ab0;
     letter-spacing: 1px;
+}
+
+/* One square, one size for EVERY component start button. The card is a
+   flex box, so the old fixed 34px buttons were shrinkable flex items —
+   long names squeezed them to ~31px while short ones kept 34px.
+   .btn's own 4/4/8/4 9-slice is KEPT untouched: the accent texture's
+   bottom 8px slice is the 3D bevel (green into shadow). The previous
+   uniform 4px re-slice grabbed only the dark 4px of it — a flat dark
+   green "U" under every square instead of the Start-All look. */
+.comp-start {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    font-size: 1.05rem;
+    line-height: 1;
 }
 
 /* Live log terminal (ServerStatus.razor) */

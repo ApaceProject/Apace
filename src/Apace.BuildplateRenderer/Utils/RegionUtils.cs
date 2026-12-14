@@ -248,4 +248,13 @@ internal static partial class RegionUtils
 
     [GeneratedRegex(@"^region/r\.-?\d+\.-?\d+\.mca$")]
     private static partial Regex RegionFileRegex();
+
+    /// <summary>
+    /// Whether a world data ZIP entry name is a well-formed region file path
+    /// (region/r.X.Z.mca). The stored world data carries unknown/extra entries
+    /// over as-is, so anything that is not exactly a region file must never
+    /// reach the region parser.
+    /// </summary>
+    public static bool IsRegionFileName(string path)
+        => RegionFileRegex().IsMatch(path);
 }

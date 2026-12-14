@@ -1,0 +1,20 @@
+{
+  "buildplates": [
+    { "templateId": "0b141f08-cf2e-569a-aeed-f7787eeaef17", "weight": 10, "name": "Bank Heist" },
+    { "templateId": "3b7d5aa4-cc1a-5ca0-bb4b-3e31ca7c5fb6", "weight": 10, "name": "Bone Spider Mausoleum" },
+    { "templateId": "28ddd4a9-f058-4dd5-c7c3-8eb0da5933fd", "weight": 10, "name": "Bunker Hill" },
+    { "templateId": "e0cc40c9-16ea-5108-8e84-e21c818ba816", "weight": 10, "name": "Buried Booty" },
+    { "templateId": "6a35308b-0b7a-55aa-b2ee-0d783c7728fc", "weight": 10, "name": "Chiseled Stone Falls" },
+    { "templateId": "f6f7c563-3ad2-517e-b2a7-63ab710b9974", "weight": 10, "name": "Creeper Surprise" },
+    { "templateId": "48a99935-9659-5ea2-b945-11dd61ce317a", "weight": 10, "name": "It's a Trap!" },
+    { "templateId": "ae165f35-fa96-02cd-739f-8e84bb927a23", "weight": 10, "name": "Pillar of Gold" },
+    { "templateId": "e53622a6-8631-541d-b1f1-ff5b94965e5d", "weight": 10, "name": "Pyromaniac" },
+    { "templateId": "162ec0cd-7574-5ba2-bec4-b73221d03f7d", "weight": 10, "name": "Skeleton Falls" },
+    { "templateId": "d39722bf-f4e4-510b-a02b-4527c5e8e270", "weight": 10, "name": "Stronghold" },
+    { "templateId": "ac772cd2-68f6-88b4-3957-548c2499a95b", "weight": 10, "name": "The Arena" },
+    { "templateId": "30954446-9983-614a-4021-efb33769f62b", "weight": 10, "name": "The Blue Room" },
+    { "templateId": "0162cb1b-ff9d-522b-9d50-9736cc2b0446", "weight": 10, "name": "The Diamond Room" },
+    { "templateId": "4a5e7787-8105-55db-b30b-7451a44989da", "weight": 10, "name": "The Viaduct" },
+    { "templateId": "1cc905fd-b500-5790-85ce-9180410bf5c1", "weight": 10, "name": "Wood Fort" }
+  ]
+}

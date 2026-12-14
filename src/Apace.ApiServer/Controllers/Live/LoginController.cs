@@ -154,8 +154,10 @@ internal sealed partial class LoginController : ApaceControllerBase
 
         Log.Debug($"Login attempt: Username: {username}");
 
+        // resolve the username case-insensitively (SQLite NOCASE collation) so "PLAYER99" logs into the "Player99" account;
+        // the response/token always carry the stored casing, identity itself is by account Id
         var account = await _dbContext.Accounts
-            .FirstOrDefaultAsync(account => account.Username == username, cancellationToken);
+            .FirstOrDefaultAsync(account => EF.Functions.Collate(account.Username, "NOCASE") == username, cancellationToken);
 
         if (account is null)
         {
@@ -217,8 +219,10 @@ internal sealed partial class LoginController : ApaceControllerBase
             return TypedResults.BadRequest($"Username must contain only: {UsernameAllowedCharacters}"); // keep in sync with GetUsernameRegex
         }
 
+        // reserve the name case-insensitively, otherwise "PLAYER99" could be registered next to "Player99"
+        // and the case-insensitive login lookup below could no longer tell them apart
         var account = await _dbContext.Accounts
-            .FirstOrDefaultAsync(account => account.Username == username, cancellationToken);
+            .FirstOrDefaultAsync(account => EF.Functions.Collate(account.Username, "NOCASE") == username, cancellationToken);
 
         if (account is not null)
         {
@@ -248,6 +252,36 @@ internal sealed partial class LoginController : ApaceControllerBase
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         Log.Information($"Account created: {username} ({userId})");
+
+        if (Program.TutorialEnabled)
+        {
+            await TokenUtils.MarkOobeEligible(userId, cancellationToken);
+        }
+
+        // The welcome plate: the configured template buildplate is copied
+        // into every new account's buildplates at registration. A failure
+        // must never eat the registration — the account stands without the
+        // plate and the log names the fix (the template id has to exist in
+        // the buildplate templates).
+        if (Program.StarterBuildplateId is { } starterTemplateId)
+        {
+            try
+            {
+                string? grantedId = await Program.importer.AddBuidplateToPlayer(starterTemplateId, userId, cancellationToken);
+                if (string.IsNullOrEmpty(grantedId))
+                {
+                    Log.Warning($"Could not give the starter buildplate '{starterTemplateId}' to the new account {username} ({userId}) — check that the template exists");
+                }
+                else
+                {
+                    Log.Information($"Starter buildplate '{starterTemplateId}' granted to {username} ({userId})");
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warning($"Giving the starter buildplate to {username} failed: {ex.Message}");
+            }
+        }
 
         return JsonCamelCase(CreateLoginResponse(account));
     }

@@ -1,6 +1,7 @@
 ﻿using Microsoft.Data.Sqlite;
 using Serilog;
 using System.Buffers;
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -12,6 +13,8 @@ using System.Globalization;
 
 [assembly: InternalsVisibleTo("Launcher")]
 [assembly: InternalsVisibleTo("Apace.BuildplateImporter")]
+[assembly: InternalsVisibleTo("ApiServer")]
+[assembly: InternalsVisibleTo("Apace.Tests")]
 
 namespace Apace.DB;
 
@@ -32,8 +35,9 @@ public sealed class EarthDB : IDisposable
         => new EarthDB(connectionString);
 
     private readonly string connectionString;
-    // TODO: remove when executed, why a hashset?
-    private readonly HashSet<SqliteTransaction> transactions = [];
+    private readonly ConcurrentDictionary<SqliteTransaction, SqliteConnection> transactions = new();
+
+    internal int OpenTransactionCount => transactions.Count;
 
     private EarthDB(string _connectionString)
     {
@@ -92,21 +96,51 @@ public sealed class EarthDB : IDisposable
     {
         try
         {
-            var csb = new SqliteConnectionStringBuilder
-            {
-                DataSource = connectionString,
-                Mode = write ? SqliteOpenMode.ReadWriteCreate : SqliteOpenMode.ReadOnly
-            };
-            var connection = new SqliteConnection(csb.ConnectionString);
-            connection.Open();
-            ApplyPragmas(connection, readOnly: !write);
-            var transaction = connection.BeginTransaction(/*!write*//*false*/);
-            transactions.Add(transaction);
-            return transaction;
+            return BeginTransaction(write);
         }
         catch (SqliteException ex)
         {
             throw new DatabaseException(ex);
+        }
+    }
+
+    private SqliteTransaction BeginTransaction(bool write)
+    {
+        var csb = new SqliteConnectionStringBuilder
+        {
+            DataSource = connectionString,
+            Mode = write ? SqliteOpenMode.ReadWriteCreate : SqliteOpenMode.ReadOnly
+        };
+        var connection = new SqliteConnection(csb.ConnectionString);
+        try
+        {
+            connection.Open();
+            ApplyPragmas(connection, readOnly: !write);
+            var transaction = connection.BeginTransaction(deferred: !write);
+            transactions[transaction] = connection;
+            return transaction;
+        }
+        catch
+        {
+            connection.Dispose();
+            throw;
+        }
+    }
+
+    internal void ReleaseTransaction(SqliteTransaction transaction)
+    {
+        if (!transactions.TryRemove(transaction, out var connection))
+        {
+            return;
+        }
+
+        try
+        {
+            transaction.Dispose();
+        }
+        finally
+        {
+            connection.Dispose();
         }
     }
 
@@ -125,20 +159,26 @@ public sealed class EarthDB : IDisposable
 
     internal void ExecuteCommand(bool write, Action<SqliteCommand> action)
     {
-        using SqliteTransaction transaction = CreateTransaction(write);
+        var transaction = CreateTransaction(write);
 
-        using (var command = transaction.Connection!.CreateCommand())
+        try
         {
-            action(command);
-        }
+            using (var command = transaction.Connection!.CreateCommand())
+            {
+                action(command);
+            }
 
-        transaction.Commit();
-        transaction.Connection?.Close();
+            transaction.Commit();
+        }
+        finally
+        {
+            ReleaseTransaction(transaction);
+        }
     }
 
     internal async Task ExecuteCommandAsync(bool write, Action<SqliteCommand> action, CancellationToken cancellationToken = default)
     {
-        using SqliteTransaction transaction = CreateTransaction(write);
+        var transaction = CreateTransaction(write);
 
         try
         {
@@ -151,20 +191,17 @@ public sealed class EarthDB : IDisposable
         }
         finally
         {
-            if (transaction.Connection is not null)
-            {
-                await transaction.Connection.CloseAsync();
-            }
+            ReleaseTransaction(transaction);
         }
     }
 
     public void Dispose()
     {
-        foreach (var transaction in transactions)
+        foreach (var transaction in transactions.Keys)
         {
             try
             {
-                transaction.Dispose();
+                ReleaseTransaction(transaction);
             }
             catch { }
         }
@@ -206,6 +243,46 @@ public sealed class EarthDB : IDisposable
                 }
             }
         }
+    }
+
+    /// <summary>Ids of the objects of one type whose numeric JSON field at the path is at least the minimum, highest first.</summary>
+    public async Task<List<(string Id, long Value)>> ListObjectIdsByNumberAsync(string type, string jsonPath, long minValue, int limit, CancellationToken cancellationToken = default)
+    {
+        if (!System.Text.RegularExpressions.Regex.IsMatch(jsonPath, @"^\$(\.[A-Za-z_][A-Za-z0-9_]*)+$"))
+        {
+            throw new ArgumentException("Invalid JSON path", nameof(jsonPath));
+        }
+
+        List<(string, long)> ids = [];
+        using var connection = OpenConnection(false);
+        using var command = new SqliteCommand($"SELECT id, json_extract(value, $path) AS number FROM {ObjectsTable} WHERE type == $type AND json_extract(value, $path) >= $min ORDER BY number DESC, id LIMIT $limit;", connection);
+        command.Parameters.AddWithValue("$type", type);
+        command.Parameters.AddWithValue("$path", jsonPath);
+        command.Parameters.AddWithValue("$min", minValue);
+        command.Parameters.AddWithValue("$limit", limit);
+        using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            ids.Add((reader.GetString(0), reader.GetInt64(1)));
+        }
+
+        return ids;
+    }
+
+    /// <summary>Lists the ids of every stored object of one type.</summary>
+    public async Task<List<string>> ListObjectIdsAsync(string type, CancellationToken cancellationToken = default)
+    {
+        List<string> ids = [];
+        using var connection = OpenConnection(false);
+        using var command = new SqliteCommand($"SELECT id FROM {ObjectsTable} WHERE type == $type;", connection);
+        command.Parameters.AddWithValue("$type", type);
+        using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            ids.Add(reader.GetString(0));
+        }
+
+        return ids;
     }
 
     public sealed class Query
@@ -298,17 +375,19 @@ public sealed class EarthDB : IDisposable
         {
             try
             {
-                using SqliteTransaction transaction = earthDB.CreateTransaction(_write);
-                Dictionary<string, int?> updates = [];
-                Results results = await ExecuteInternalAsync(transaction, _write, updates, cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
-                if (transaction.Connection is not null)
+                var transaction = earthDB.CreateTransaction(_write);
+                try
                 {
-                    await transaction.Connection.CloseAsync();
+                    Dictionary<string, int?> updates = [];
+                    Results results = await ExecuteInternalAsync(transaction, _write, updates, cancellationToken);
+                    await transaction.CommitAsync(cancellationToken);
+                    results.updates.AddRange(updates);
+                    return results;
                 }
-
-                results.updates.AddRange(updates);
-                return results;
+                finally
+                {
+                    earthDB.ReleaseTransaction(transaction);
+                }
             }
             catch (SqliteException ex)
             {
@@ -493,7 +572,7 @@ public sealed class EarthDB : IDisposable
 
         private sealed record ThenFunctionEntry(Func<ObjectResults, ObjectQuery> Function, bool ReplaceResults);
 
-        public readonly record struct SearchArguments(bool IncludeValues, bool GetTotalCount, int? Skip = null, int? Take = null, Dictionary<string, MatchValue>? MatchJson = null);
+        public readonly record struct SearchArguments(bool IncludeValues, bool GetTotalCount, int? Skip = null, int? Take = null, Dictionary<string, MatchValue>? MatchJson = null, bool NewestFirst = false);
 
         public readonly record struct MatchValue(string Value, MatchType Type);
 
@@ -565,7 +644,7 @@ public sealed class EarthDB : IDisposable
             return this;
         }
 
-        public ObjectQuery SearchBuildplates(out SearchArguments arguments, bool includeValues, bool getTotalCount, int? skip = null, int? take = null, string? name = null)
+        public ObjectQuery SearchBuildplates(out SearchArguments arguments, bool includeValues, bool getTotalCount, int? skip = null, int? take = null, string? name = null, bool newestFirst = false, string? communityCode = null)
         {
             Dictionary<string, MatchValue>? matchJson = null;
             if (!string.IsNullOrWhiteSpace(name))
@@ -574,7 +653,16 @@ public sealed class EarthDB : IDisposable
                 matchJson.Add("$.name", new MatchValue($"%{name}%", MatchType.Like));
             }
 
-            arguments = new SearchArguments(includeValues, getTotalCount, skip, take, matchJson);
+            // Exact community-code match — rows stored without a communityCode
+            // (everything that was not imported by code) carry JSON null there
+            // and never match.
+            if (!string.IsNullOrWhiteSpace(communityCode))
+            {
+                matchJson ??= [];
+                matchJson.Add("$.communityCode", new MatchValue(communityCode, MatchType.Exact));
+            }
+
+            arguments = new SearchArguments(includeValues, getTotalCount, skip, take, matchJson, newestFirst);
 
             return SearchBuildplatesInternal(arguments);
         }
@@ -611,15 +699,17 @@ public sealed class EarthDB : IDisposable
         {
             try
             {
-                using SqliteTransaction transaction = earthDB.CreateTransaction(_write);
-                ObjectResults results = await ExecuteInternalAsync(transaction, _write, cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
-                if (transaction.Connection is not null)
+                var transaction = earthDB.CreateTransaction(_write);
+                try
                 {
-                    await transaction.Connection.CloseAsync();
+                    ObjectResults results = await ExecuteInternalAsync(transaction, _write, cancellationToken);
+                    await transaction.CommitAsync(cancellationToken);
+                    return results;
                 }
-
-                return results;
+                finally
+                {
+                    earthDB.ReleaseTransaction(transaction);
+                }
             }
             catch (SqliteException ex)
             {
@@ -747,7 +837,20 @@ public sealed class EarthDB : IDisposable
                     }
 
                     sqlBuilder.AppendLine(CultureInfo.InvariantCulture, $"SELECT {columns} FROM {entry.Table} {whereSql}");
-                    sqlBuilder.AppendLine("ORDER BY id");
+
+                    // NewestFirst sorts templates by their JSON lastModified (newest first,
+                    // NULL/absent rows last so pre-existing rows keep their id order), so a
+                    // freshly imported buildplate is visible on the first page instead of
+                    // landing wherever its random GUID id sorts.
+                    if (args.NewestFirst)
+                    {
+                        sqlBuilder.AppendLine("ORDER BY json_extract(value, '$.lastModified') DESC, id ASC");
+                    }
+                    else
+                    {
+                        sqlBuilder.AppendLine("ORDER BY id");
+                    }
+
                     sqlBuilder.AppendLine(limitSql + ";");
 
 #pragma warning disable CA2100 // Review SQL queries for security vulnerabilities

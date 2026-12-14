@@ -480,6 +480,7 @@ public sealed class PatcherService
             ChangeXboxLiveAddress = a.ChangeLoginServerAddress && a.ChangeXboxLiveAddress,
             DisableSunsetTimeCheck = a.DisableSunsetTimeCheck,
             DisableSpeedLimit = a.DisableSpeedLimit,
+            BatterySaverFramerate = a.BatterySaverFramerate,
             ChangeAppName = a.ChangeAppName,
             ChangeBundleId = a.ChangeBundleId,
             BundleId = a.BundleId,
@@ -508,7 +509,10 @@ public sealed class PatcherService
         yield return "fix-qr-scanner";
         if (a.FixQrPermissionContext) yield return "fix-qr-permission-context";
         if (a.FixArcoreSessionRace) yield return "fix-arcore-session-race";
+        if (a.FixArSessionExit) yield return "fix-ar-session-exit";
+        if (a.BatterySaverFramerate) yield return "battery-saver-framerate";
         if (a.DisableSunsetTimeCheck) yield return "disable-sunset-time-check";
+        yield return "remove-sunset-popup";
         if (a.DisableLicenseCheck) yield return "disable-license-check";
         if (a.DisableTelemetry) yield return "disable-telemetry";
         if (a.DisableMsaLoginSignatureValidation) yield return "disable-msa-login-signature-validation";

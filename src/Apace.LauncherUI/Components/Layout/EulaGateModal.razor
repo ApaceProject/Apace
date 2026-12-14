@@ -1,0 +1,54 @@
+@namespace Apace.LauncherUI.Components.Layout
+
+@* ── Minecraft EULA dialog (app-wide) ──
+   Rendered as an interactive island next to <Routes/> in App.razor so the
+   dialog works on EVERY page (including statically rendered ones and the
+   Android WebView panel), no matter which page a start was requested from.
+   The pending state and the accept/decline handling live in the shared
+   PersistentServerEula service: start paths open the dialog via ShowDialog()
+   and wait for acceptance before spawning anything. Closing the dialog is a
+   Decline (nothing is started). Acceptance persists eula=true, after which
+   the dialog never appears again until that file disappears. *@
+
+@if (PersistentServerEula.DialogPending)
+{
+    <div class="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center"
+         style="background: rgba(0,0,0,.55); z-index: 3000;">
+        <div class="card shadow" style="max-width: 30rem; width: calc(100% - 2rem);">
+            <div class="card-header fw-bold">Minecraft EULA</div>
+            <div class="card-body">
+                <p class="mb-2">
+                    The Minecraft server (and the Apace components started with it) can only be
+                    started after you accept the Minecraft End User License Agreement (EULA).
+                </p>
+                <p class="mb-0">
+                    Read the full EULA at
+                    <a href="https://aka.ms/MinecraftEULA" target="_blank" rel="noopener noreferrer">aka.ms/MinecraftEULA</a>.
+                </p>
+            </div>
+            <div class="card-footer d-flex flex-wrap gap-2 justify-content-end">
+                <button class="btn btn-primary btn-sm" @onclick="Accept">Accept</button>
+                <button class="btn btn-outline-secondary btn-sm" @onclick="Decline">Decline</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    protected override void OnInitialized()
+    {
+        PersistentServerEula.StateChanged += HandleStateChanged;
+    }
+
+    private void HandleStateChanged()
+        => InvokeAsync(StateHasChanged);
+
+    private void Accept()
+        => PersistentServerEula.Accept();
+
+    private void Decline()
+        => PersistentServerEula.Decline();
+
+    public void Dispose()
+        => PersistentServerEula.StateChanged -= HandleStateChanged;
+}

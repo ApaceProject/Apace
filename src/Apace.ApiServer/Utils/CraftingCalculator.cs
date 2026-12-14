@@ -12,7 +12,9 @@ public static class CraftingCalculator
         Catalog.RecipesCatalogR.CraftingRecipe recipe = catalog.RecipesCatalog.Crafting.Where(craftingRecipe => craftingRecipe.Id == activeJob.RecipeId).First();
 
         long roundDuration = recipe.Duration * 1000;
-        int completedRounds = activeJob.FinishedEarly ? activeJob.TotalRounds : int.Min((int)((currentTime - activeJob.StartTime) / roundDuration), activeJob.TotalRounds);
+        long elapsed = WorkshopSpeed.EffectiveElapsed(activeJob.StartTime, currentTime, activeJob.SpeedWindows);
+        int completedRounds = activeJob.FinishedEarly ? activeJob.TotalRounds : int.Min((int)(elapsed / roundDuration), activeJob.TotalRounds);
+        completedRounds = int.Max(completedRounds, activeJob.CollectedRounds);
         int availableRounds = completedRounds - activeJob.CollectedRounds;
 
         LinkedList<InputItem> input = [];
@@ -62,8 +64,8 @@ public static class CraftingCalculator
             activeJob.TotalRounds,
             [.. input],
             new State.OutputItem(recipe.Output.ItemId, recipe.Output.Count),
-            activeJob.StartTime + roundDuration * (completedRounds + 1),
-            activeJob.StartTime + roundDuration * activeJob.TotalRounds,
+            WorkshopSpeed.RealTime(activeJob.StartTime, roundDuration * (completedRounds + 1), activeJob.SpeedWindows),
+            WorkshopSpeed.RealTime(activeJob.StartTime, roundDuration * activeJob.TotalRounds, activeJob.SpeedWindows),
             completedRounds == activeJob.TotalRounds
         );
     }
@@ -93,15 +95,8 @@ public static class CraftingCalculator
             throw new ArgumentException($"{nameof(remainingTime)} is negative.", nameof(remainingTime));
         }
 
-        int periods = remainingTime / 10000;
-        if (remainingTime % 10000 > 0)
-        {
-            periods = periods + 1;
-        }
-
-        int price = periods * 5;
-        int changesAt = (periods - 1) * 10000;
-        int validFor = remainingTime - changesAt;
+        int price = FinishPriceSteps.Price(remainingTime);
+        int validFor = remainingTime - FinishPriceSteps.LongestTimeFor(price - 1);
 
         return new FinishPrice(price, validFor);
     }
@@ -111,9 +106,12 @@ public static class CraftingCalculator
         int ValidFor
     );
 
-    // TODO: make this configurable
     public static int CalculateUnlockPrice(int slotIndex)
-        => slotIndex < 1 || slotIndex > 3
-        ? throw new ArgumentOutOfRangeException(nameof(slotIndex))
-        : slotIndex * 5;
+        => slotIndex switch
+        {
+            1 => 0,
+            2 => 380,
+            3 => 630,
+            _ => throw new ArgumentOutOfRangeException(nameof(slotIndex)),
+        };
 }
