@@ -30,7 +30,7 @@ The easiest and fastest way to play Minecraft Earth™ again — a Minecraft Ear
 | Map            | :white_check_mark: | Tiles render in parallel and are cached on disk; backs off when MapTiler rate-limits |
 | Profile       | :white_check_mark: | Activity log, settings, player statistics — play time, crafted, smelted, blocks placed, tools broken, mobs killed, deaths, adventures |
 | Dressing Room  | :white_check_mark: | Pack-gated marketplace pieces, skin packs, custom cosmetics — [docs/marketplace-management.md](docs/marketplace-management.md) |
-| Journal       | :white_check_mark: | Challenge, adventure and death entries in the activity log (`dev`) |
+| Journal       | :white_check_mark: | Challenge, adventure and death entries in the activity log |
 | Activity Log   | :white_check_mark: |                                                                                           |
 | Inventory      | :white_check_mark: |                                                                                           |
 | Crafting       | :white_check_mark: | Crafting times per recipe; finishing a job early costs rubies by the time left |
@@ -39,15 +39,15 @@ The easiest and fastest way to play Minecraft Earth™ again — a Minecraft Ear
 | Boost Minis    | :white_check_mark: | NFC minifig activation with Mattel tag decoding                                           |
 | Tappables      | :white_check_mark: |                                                                                           |
 | Mobs           | :white_check_mark: | Earth mobs including the muddy pig and mud, moobloom, moolip, jolly llama and bone spider |
-| Buildplates   | :white_check_mark: | Life-size by default; `.buildplate` import from the [Apace Creator Mod](https://github.com/ApaceProject/Apace-Creator-Mod) (`dev`) |
+| Buildplates   | :white_check_mark: | Life-size by default; `.buildplate` import from the [Apace Creator Mod](https://github.com/ApaceProject/Apace-Creator-Mod) |
 | Multiplayer    | :white_check_mark: | Shared buildplates via QR join codes; remote players render as AR nametags; arm swings and critical hits are shown; quick rejoin after leaving |
-| Friends        | :white_check_mark: | Friend codes, requests and search; live shared buildplate sessions with friends (`dev`) |
-| Store         | :white_check_mark: | Tab titles do not load; panel-imported buildplates purchasable with a settable price (`dev`) |
+| Friends        | :white_check_mark: | Friend codes, requests and search; live shared buildplate sessions with friends |
+| Store         | :white_check_mark: | Tab titles do not load; panel-imported buildplates purchasable with a settable price |
 | iOS Sign-in    | :white_check_mark: | XAL sisu flow served; confirmed working on patched installs                                |
 | Challenges     | :construction:     | Season 17 progress, challenge events and daily challenges with progress, claims and rewards; rare and epic mobs, bone spiders and flint and steel on creepers count; encounter-based objectives not yet |
 | Seasons        | :construction:     | Stub season endpoints (single tier, no rewards); active challenge selection persists      |
-| Adventures     | :construction:     | Adventure worlds, chests, loot, map adventures and experience; play map adventures together with shared chest loot; players lose their items when they die; adventure crystals held at three per type; adventures authored in the [Apace Creator Mod](https://github.com/ApaceProject/Apace-Creator-Mod) work — their `adventure.json` travels inside the `.buildplate` and the launcher publishes it to the adventure-chests config when the instance starts (`dev`); persistent encounter state not emulated, AR shared anchors only relayed with `FOUNTAIN_RELAY_SHARE_ANCHOR` |
-| Daily Rewards | :white_check_mark: | Per-day login rewards with streak tracking and sign-in day challenges (`dev`) |
+| Adventures     | :construction:     | Adventure worlds, chests, loot, map adventures and experience; play map adventures together with shared chest loot; players lose their items when they die; adventure crystals held at three per type; adventures authored in the [Apace Creator Mod](https://github.com/ApaceProject/Apace-Creator-Mod) work — their `adventure.json` travels inside the `.buildplate` and the launcher publishes it to the adventure-chests config when the instance starts; persistent encounter state not emulated, AR shared anchors only relayed with `FOUNTAIN_RELAY_SHARE_ANCHOR` |
+| Daily Rewards | :white_check_mark: | Per-day login rewards with streak tracking and sign-in day challenges |
 | Tokens         | :white_check_mark: | Token claim/redeem system                                                                 |
 | Tutorial       | :white_check_mark: | New accounts get the client's tutorial (on by default); the tutorial world is a reconstruction |
 
@@ -58,9 +58,9 @@ The easiest and fastest way to play Minecraft Earth™ again — a Minecraft Ear
 
 Remaining work lives in [TODO.md](TODO.md).
 
-### Fresh on `dev`
+### Recently landed
 
-Landed on the [`dev`](https://github.com/ApaceProject/Apace/tree/dev) branch, not yet on `main`:
+On `main` since the latest release:
 
 * **Friends** — friend codes, requests and search; friends online with live buildplate sessions (play or build together), block-head avatars built from persona colors, deliverable invites and admin-set display names.
 * **Adventure experience** — mob-kill experience and encounter experience for items collected in adventures, with adventure experience totals; adventure crystals capped at three per type: rewards past three are dropped, and stacks players already hold are kept.
@@ -79,7 +79,7 @@ Landed on the [`dev`](https://github.com/ApaceProject/Apace/tree/dev) branch, no
 * **Bridge and Fabric jars** — rebuilt from ApaceProject dev.
 * **Adventure chests mod** — the server-side adventure chests Fabric mod is bundled at 0.9.2.
 
-See the [dev site preview](https://apaceproject.github.io/dev/) for the live feature status of this branch.
+See the [Apace site](https://apaceproject.github.io/) for the project's pages.
 
 ## Apace v0.1 vs the previous architecture
 

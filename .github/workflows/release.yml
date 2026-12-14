@@ -2,6 +2,11 @@ name: Release Build
 
 on:
   workflow_dispatch:
+    inputs:
+      version_suffix:
+        description: 'Optional suffix on the computed version, e.g. -a — the tag becomes vX.Y.Z-a'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -82,13 +87,23 @@ jobs:
         shell: pwsh
         run: |
           git fetch --tags
-          $latestTag = git tag --list "v*" | Sort-Object {[version]($_ -replace 'v','')} -Descending | Select-Object -First 1
+          # Tags may carry a suffix (vX.Y.Z-a) — sort and bump by the bare
+          # version, and stamp the requested suffix on the new tag.
+          $suffix = '${{ inputs.version_suffix }}'
+          if ($suffix -ne '' -and $suffix -notmatch '^-?[A-Za-z0-9]+(\.[A-Za-z0-9]+)*$') {
+              Write-Error "version_suffix must be letters/digits with an optional leading dash (like -a), got: $suffix"
+              exit 1
+          }
+          if ($suffix -ne '' -and -not $suffix.StartsWith('-')) { $suffix = "-$suffix" }
+          $latestTag = git tag --list "v*" |
+            Sort-Object {[version](($_ -replace '^v','') -replace '-.*$','')]} -Descending |
+            Select-Object -First 1
           if (-not $latestTag) {
-              $nextTag = "v0.0.1"
+              $nextTag = "v0.0.1$suffix"
               $previousTag = ""
           } else {
               $previousTag = $latestTag
-              $versionStr = $latestTag -replace 'v', ''
+              $versionStr = ($latestTag -replace '^v','') -replace '-.*$',''
               $version = [version]$versionStr
               if ($version.Build -eq 9) {
                   if ($version.Minor -eq 9) {
@@ -99,7 +114,7 @@ jobs:
               } else {
                   $nextVersion = "{0}.{1}.{2}" -f $version.Major, $version.Minor, ($version.Build + 1)
               }
-              $nextTag = "v$nextVersion"
+              $nextTag = "v$nextVersion$suffix"
           }
           echo "next_tag=$nextTag" >> $env:GITHUB_OUTPUT
           echo "previous_tag=$previousTag" >> $env:GITHUB_OUTPUT
