@@ -142,6 +142,16 @@ else
     {
         <button type="button" class="btn btn-primary" @onclick="ApplyContent">Apply content</button>
     }
+    @if (_pushing)
+    {
+        <button type="button" class="btn btn-outline-primary" disabled="true">
+            <span class="spinner-border spinner-border-sm me-1" role="status"></span> Pushing...
+        </button>
+    }
+    else
+    {
+        <button type="button" class="btn btn-outline-primary" @onclick="PushPackToClients" disabled="@_applying">Push pack to all clients</button>
+    }
 </div>
 
 <div class="form-text text-white mb-2">
@@ -198,8 +208,9 @@ else
     private bool _applying;
     private string? _applyError;
     private List<string> _applyLog = [];
+    private bool _pushing;
 
-    private bool IsBusy => _applying;
+    private bool IsBusy => _applying || _pushing;
 
     protected override async Task OnInitializedAsync()
     {
@@ -387,6 +398,32 @@ else
     {
         _applyLog.Add(line);
         InvokeAsync(StateHasChanged);
+    }
+
+    private async Task PushPackToClients()
+    {
+        if (_pushing || _applying)
+        {
+            return;
+        }
+
+        _pushing = true;
+        _applyError = null;
+        try
+        {
+            _applyLog = [];
+            await ClientContentPackBuilder.PushServedPackToClientsAsync(LogApplyLine);
+        }
+        catch (Exception ex)
+        {
+            _applyError = ex.Message;
+            Log.Warning(ex, "Pushing the served pack to the clients failed");
+        }
+        finally
+        {
+            _pushing = false;
+            await InvokeAsync(StateHasChanged);
+        }
     }
 
     private void ClearFeedback()

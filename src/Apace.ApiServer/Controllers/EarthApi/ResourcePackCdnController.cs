@@ -26,8 +26,23 @@ internal sealed class ResourcePackController : ControllerBase
             return NotFound();
         }
 
+        // The served pack can be re-injected while the server runs (the
+        // content self-heal on the tappable-generator start); clients only
+        // re-download the pack when the announced version moves, so re-read
+        // it from the pack on every request - the size+mtime sidecar cache
+        // makes this cheap. An explicit --resource-pack-version pin always
+        // wins over the manifest.
+        string version = Program.ResourcePackVersion;
+        if (!Program.ResourcePackVersionPinned
+            && TryReadManifestVersion(
+                Path.GetFullPath(Path.Combine(Program.staticData.Directory, "resourcepacks/vanilla.zip")),
+                out string manifestVersion))
+        {
+            version = manifestVersion;
+        }
+
         string resp = Json.Serialize(new EarthApiResponse(new ResourcePackResponse[]{
-            Describe(Program.ResourcePackVersion)
+            Describe(version)
         }));
         return Content(resp, "application/json");
     }

@@ -46,6 +46,11 @@ public static class Program
     internal static bool FriendsScreens { get; set; }
     internal static bool ResourcePackPrefixedRoute { get; set; }
     internal static string ResourcePackVersion { get; set; } = Controllers.EarthApi.ResourcePackController.DefaultVersion;
+
+    /// <summary>Whether the announced pack version was pinned explicitly
+    /// (--resource-pack-version): a pin is never overridden by the live
+    /// manifest re-read in the resourcepack endpoint.</summary>
+    internal static bool ResourcePackVersionPinned { get; set; }
     internal static bool LivePersonaCatalogEnabled { get; private set; }
     internal static bool TutorialEnabled { get; private set; }
     internal static bool TutorialForEveryone { get; private set; }
@@ -205,6 +210,7 @@ public static class Program
         if (Controllers.EarthApi.ResourcePackController.TryParseVersion(options.ResourcePackVersion, out _))
         {
             ResourcePackVersion = options.ResourcePackVersion!;
+            ResourcePackVersionPinned = true;
         }
         else if (options.ResourcePackVersion is not null)
         {

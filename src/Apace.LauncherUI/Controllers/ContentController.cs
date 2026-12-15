@@ -124,6 +124,33 @@ internal sealed class ContentController : ControllerBase
         }
     }
 
+    /// <summary>
+    /// Bumps the served pack's manifest version so every client redownloads
+    /// the pack on its next sync - the Content page's "Push pack to all
+    /// clients" button. No content changes, no re-injection: the pack
+    /// already carries the saved definition.
+    /// </summary>
+    [HttpPost("push")]
+    public async Task<IActionResult> Push(CancellationToken cancellationToken)
+    {
+        var log = new List<string>();
+        try
+        {
+            await ClientContentPackBuilder.PushServedPackToClientsAsync(line => log.Add(line), cancellationToken);
+            return Ok(new ContentApplyResultDto(Succeeded: true, Error: null, log));
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Pushing the served pack to the clients failed");
+            return StatusCode(StatusCodes.Status500InternalServerError,
+                new ContentApplyResultDto(Succeeded: false, Error: ex.Message, log));
+        }
+    }
+
     /// <summary>Reads the definition state the same way the Content page does.</summary>
     private ContentStatusDto BuildStatus()
     {

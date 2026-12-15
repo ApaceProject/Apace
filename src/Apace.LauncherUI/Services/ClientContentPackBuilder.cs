@@ -889,6 +889,77 @@ public static class ClientContentPackBuilder
     }
 
     /// <summary>
+    /// Bumps the served pack's manifest patch version so every client
+    /// redownloads it on the next pack sync - the operator's "push the
+    /// update to everyone" button. No content changes: the pack already
+    /// carries the definition (Apply content put it there); only the
+    /// version number moves, which is exactly what the client's pack cache
+    /// keys on. Serialized with the injections through the same gate.
+    /// </summary>
+    internal static async Task PushServedPackToClientsAsync(Action<string>? log = null, CancellationToken cancellationToken = default)
+    {
+        if (!File.Exists(ServedPackPath))
+        {
+            throw new InvalidOperationException("No served resource pack yet - run Apply content first.");
+        }
+
+        await InjectionGate.WaitAsync(cancellationToken);
+        try
+        {
+            string workDir = Path.Combine(Path.GetTempPath(), $"apace-push-{Guid.NewGuid():N}");
+            try
+            {
+                // extract the inner genoa.mcpack out of the served zip
+                using (var outer = ZipFile.OpenRead(ServedPackPath))
+                {
+                    var genoa = outer.GetEntry("genoa.mcpack")
+                        ?? throw new InvalidOperationException("The served resource pack has no genoa.mcpack inside - it is not a Minecraft Earth resource pack.");
+                    using var inner = new ZipArchive(genoa.Open(), ZipArchiveMode.Read);
+                    inner.ExtractToDirectory(workDir, overwriteFiles: true);
+                }
+
+                ContentInjector.BumpManifestVersion(workDir);
+                log?.Invoke("Bumped the pack's manifest version - clients will see the pack as updated.");
+
+                // swap the served pack in, keeping the previous one as a backup
+                string backup = ServedPackPath + ".bak-" + DateTimeOffset.UtcNow.ToString("yyyyMMdd-HHmmss");
+                File.Move(ServedPackPath, backup);
+
+                string mcpackPath = Path.Combine(Path.GetTempPath(), $"genoa-{Guid.NewGuid():N}.mcpack");
+                try
+                {
+                    ZipFile.CreateFromDirectory(workDir, mcpackPath);
+                    using (var output = new FileStream(ServedPackPath, FileMode.Create, FileAccess.Write))
+                    using (var zip = new ZipArchive(output, ZipArchiveMode.Create))
+                    {
+                        zip.CreateEntryFromFile(mcpackPath, "genoa.mcpack");
+                    }
+                }
+                finally
+                {
+                    File.Delete(mcpackPath);
+                }
+
+                log?.Invoke($"Served resource pack re-announced (previous one kept as {Path.GetFileName(backup)}). Every client picks the new pack up on its next pack sync or login - no cache clearing, no reinstall.");
+            }
+            finally
+            {
+                try
+                {
+                    Directory.Delete(workDir, recursive: true);
+                }
+                catch
+                {
+                }
+            }
+        }
+        finally
+        {
+            InjectionGate.Release();
+        }
+    }
+
+    /// <summary>
     /// Runs the whole content pipeline for the effective definition: rewrites
     /// the tappable spawn pool on the staticdata volume, injects the
     /// definition into the served client pack
