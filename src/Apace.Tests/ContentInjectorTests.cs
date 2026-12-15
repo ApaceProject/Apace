@@ -16,8 +16,8 @@ namespace Apace.Tests;
 /// Fixture tests for the definition-driven content injector: the mob
 /// tappable sets (one "auto" animations mob, one "verbatim"), the item
 /// files with deterministic catalog UUIDs, the tappables pool entries, the
-/// catalog merge, the sniffer/camel default-definition fallback, and an
-/// env-gated smoke test against the real community genoa pack and
+/// catalog merge, the sniffer/camel + wave-one default-definition fallback,
+/// and an env-gated smoke test against the real community genoa pack and
 /// bedrock-samples.
 /// </summary>
 public sealed class ContentInjectorTests : IDisposable
@@ -121,6 +121,65 @@ public sealed class ContentInjectorTests : IDisposable
         Assert.Contains("geometry.sniffer_tappable_map", mapGeo);
         Assert.Contains("minecraft:geometry", mapGeo);
 
+        // the map idle is the mob's own animation, not the cow clone: the
+        // sniffer's samples entity maps no "idle" short name, so its
+        // signature sniffing becomes the map idle - the nose bone matches
+        // the real geometry by construction - under the name the map actor
+        // references, with the loop forced on
+        string mapIdle = File.ReadAllText(Path.Combine(pack, "tappables", "sniffer", "map", "sniffer_tappable_mapIdle.anim.json"));
+        JsonNode idle = JsonNode.Parse(mapIdle)!["animations"]!["animation.sniffer.tappable.mapIdle"]!;
+        Assert.True(idle["loop"]!.GetValue<bool>());
+        Assert.Contains("\"nose\"", mapIdle);
+        Assert.DoesNotContain("leg0", mapIdle);
+        Assert.DoesNotContain("\"body\"", mapIdle);
+
+        // the map FX animations retarget onto the mob's own skeleton: the
+        // cow's whole-model bones (world/root/body - the tappable cow hangs
+        // every limb under body) collapse onto the sniffer's root bone
+        // ("bone"), the head maps onto the sniffer's head, and the cow-only
+        // legs drop out - no cow curve can land on a half-model bone and
+        // tear the mob apart anymore
+        string mapSpawn = File.ReadAllText(Path.Combine(pack, "tappables", "sniffer", "map", "sniffer_tappable_mapSpawn.anim.json"));
+        JsonObject spawnBones = JsonNode.Parse(mapSpawn)!["animations"]!.AsObject()
+            .First().Value!["bones"]!.AsObject();
+        Assert.Equal(["bone", "head"], spawnBones.Select(bone => bone.Key).OrderBy(name => name).ToArray());
+        Assert.Equal(
+            [0.0, 55.8, 0.0],
+            spawnBones["bone"]!["position"]!["0.2"]!.AsArray().Select(value => value!.GetValue<double>()).ToArray());
+
+        // the camel's whole-model FX land on its own "root" bone instead of
+        // tearing the torso away from the standing legs, and the sequence
+        // award holds the whole camel at the cow's collect turn instead of
+        // swinging the sniffer's neck around its standing legs
+        string camelAwardLoop = File.ReadAllText(Path.Combine(pack, "tappables", "camel", "sequence", "camel_tap_seq_award_loop.anim.json"));
+        JsonObject awardBones = JsonNode.Parse(camelAwardLoop)!["animations"]!.AsObject()
+            .First().Value!["bones"]!.AsObject();
+        Assert.Equal(["head", "root"], awardBones.Select(bone => bone.Key).OrderBy(name => name).ToArray());
+        Assert.Equal(
+            [0.0, -45.0, 0.0],
+            awardBones["root"]!["rotation"]!["0"]!.AsArray().Select(value => value!.GetValue<double>()).ToArray());
+
+        // the tap sequence entity renders the real mob texture alpha-tested:
+        // the cow clone's opaque "entity" material painted the transparent
+        // texels (black RGB underneath) black - the black camel when tapped
+        string sequenceEntity = File.ReadAllText(Path.Combine(pack, "tappables", "camel", "sequence", "camel_tap_seq.ent.json"));
+        Assert.Equal(
+            "entity_alphatest",
+            JsonNode.Parse(sequenceEntity)!["minecraft:client_entity"]!["description"]!["materials"]!["default"]!.GetValue<string>());
+
+        // the goat's skeleton has no single root (its legs and body are all
+        // parentless in the samples geometry): the tappable geometry copies
+        // gain the synthetic root every top-level bone re-parents under,
+        // while the plain entity copy stays exactly the samples' geometry,
+        // and the goat's map idle falls back to its own idle-named animation
+        string goatMapGeo = File.ReadAllText(Path.Combine(pack, "tappables", "goat", "map", "goat_tap_map.geo.json"));
+        Assert.Contains("\"tappable_root\"", goatMapGeo);
+        Assert.Contains("\"parent\": \"tappable_root\"", goatMapGeo);
+        Assert.DoesNotContain("tappable_root", File.ReadAllText(Path.Combine(pack, "models", "entity", "goat.geo.json")));
+        Assert.Contains(
+            "\"animation.goat.tappable.mapIdle\"",
+            File.ReadAllText(Path.Combine(pack, "tappables", "goat", "map", "goat_tappable_mapIdle.anim.json")));
+
         // the four renamed geometry copies, the sequence files, the AR entity
         Assert.True(File.Exists(Path.Combine(pack, "models", "entity", "sniffer.geo.json")));
         Assert.True(File.Exists(Path.Combine(pack, "tappables", "sniffer", "sequence", "sniffer_tap.geo.json")));
@@ -144,7 +203,7 @@ public sealed class ContentInjectorTests : IDisposable
 
         string snifferEntityJson = File.ReadAllText(Path.Combine(pack, "entity", "sniffer.entity.json"));
         JsonNode snifferDescription = JsonNode.Parse(snifferEntityJson)!["minecraft:client_entity"]!["description"]!;
-        Assert.Contains("\"default\": \"default\"", snifferEntityJson);
+        Assert.Contains("\"default\": \"entity_alphatest\"", snifferEntityJson);
         Assert.DoesNotContain("sound_effects", snifferEntityJson);
         Assert.Equal(
             AnimationControllerRewriter.PreAnimationFor("sniffer").Replace("\r", "")
@@ -350,16 +409,75 @@ public sealed class ContentInjectorTests : IDisposable
 
     /// <summary>
     /// With no content-update.json the panel falls back to the built-in
-    /// sniffer + camel definition: the same tappable configs the generated
-    /// staticdata-extras files used to carry, verbatim samples animations,
-    /// and the injection still works.
+    /// definition: the sniffer and the camel with the exact tappable configs
+    /// the generated staticdata-extras files used to carry and their original
+    /// verbatim samples animations, plus the seven wave-one mobs (goat, allay,
+    /// tadpole, hoglin, zoglin, piglin, piglin_brute) as tappables whose
+    /// drop tables only use catalog item UUIDs. The whole fallback is pinned
+    /// by a deep-equal against the expected serialization, and the injection
+    /// still works for all nine mobs.
     /// </summary>
     [Fact]
-    public void TheDefaultDefinitionFallbackKeepsTheSnifferCamelBehavior()
+    public void TheDefaultDefinitionFallbackCoversTheSnifferCamelAndTheWaveOneMobs()
     {
         ContentDefinition fallback = ClientContentPackBuilder.LoadContentDefinition(Path.Combine(_dir, "no-such-content-update.json"));
-        Assert.Equal(["sniffer", "camel"], fallback.Mobs.Select(mob => mob.Id));
-        Assert.All(fallback.Mobs, mob => Assert.Equal("verbatim", mob.Animations));
+        Assert.Equal(
+            ["sniffer", "camel", .. WaveOneMobIds],
+            fallback.Mobs.Select(mob => mob.Id));
+
+        // the first wave stays verbatim; the wave-one animal mobs run the
+        // rewritten pseudo-brain, and the humanoid piglins keep the samples'
+        // controllers - their animations lean on the humanoid machinery the
+        // old client already carries
+        Assert.Equal(
+            new Dictionary<string, string>
+            {
+                ["sniffer"] = "verbatim",
+                ["camel"] = "verbatim",
+                ["goat"] = "auto",
+                ["allay"] = "auto",
+                ["tadpole"] = "auto",
+                ["hoglin"] = "auto",
+                ["zoglin"] = "auto",
+                ["piglin"] = "verbatim",
+                ["piglin_brute"] = "verbatim",
+            },
+            fallback.Mobs.ToDictionary(mob => mob.Id, mob => mob.Animations));
+
+        // like the first wave, the fallback never spawns the mobs on buildplates
+        Assert.All(fallback.Mobs, mob => Assert.False(mob.Buildplate));
+
+        // every wave-one mob is a tappable with a complete drop table:
+        // non-empty sets, and every dropped item carries a count
+        foreach (string id in WaveOneMobIds)
+        {
+            MobDefinition mob = fallback.Mobs.Single(definition => definition.Id == id);
+            Assert.NotNull(mob.Tappable);
+            Assert.NotEmpty(mob.Tappable!.DropSets);
+            Assert.All(mob.Tappable.DropSets, set => Assert.NotEmpty(set.Items));
+            Assert.All(
+                mob.Tappable.DropSets.SelectMany(set => set.Items),
+                item => Assert.Contains(item, mob.Tappable.ItemCounts.Keys));
+        }
+
+        // the whole fallback is pinned: the serialization deep-equals the
+        // expected definition (the very same JSON the Content page pre-fills
+        // its editor with when no content-update.json exists)
+        Assert.True(JsonNode.DeepEquals(
+            JsonNode.Parse(ExpectedDefaultDefinitionJson),
+            JsonNode.Parse(ClientContentPackBuilder.SerializeDefinition(fallback))));
+
+        // every drop UUID of every fallback mob resolves to a shipped catalog
+        // item (the repository's items_catalog.json - the C# side registry
+        // copy of the same records the runtime catalog loads)
+        HashSet<string> catalogUuids = [.. JsonNode.Parse(File.ReadAllText(ItemsCatalogPath))!.AsArray()
+            .Select(item => item!["uuid"]!.GetValue<string>())];
+        foreach (MobDefinition mob in fallback.Mobs)
+        {
+            Assert.All(
+                mob.Tappable!.DropSets.SelectMany(set => set.Items),
+                item => Assert.Contains(item, catalogUuids));
+        }
 
         // the tappable configs are the ones the deleted generated files
         // (staticdata-extras/tappables/modern) used to ship
@@ -373,6 +491,14 @@ public sealed class ContentInjectorTests : IDisposable
             JsonNode.Parse(OriginalCamelTappableMap),
             JsonNode.Parse(File.ReadAllText(Path.Combine(tappablesDir, "modern", "camel_tappable_map.json")))));
 
+        // every wave-one mob's pool entry carries its drop table
+        foreach (string id in WaveOneMobIds)
+        {
+            JsonNode poolEntry = JsonNode.Parse(File.ReadAllText(Path.Combine(tappablesDir, "modern", $"{id}_tappable_map.json")))!;
+            Assert.Equal($"genoa:{id}_tappable_map", poolEntry["icon"]!.GetValue<string>());
+            Assert.NotEmpty(poolEntry["dropSets"]!.AsArray());
+        }
+
         // the facade still injects the default definition's tappable sets
         string samples = ContentPackFixtures.WriteSamplesFixture(_dir);
         string pack = ContentPackFixtures.WriteGenoaPackFixture(_dir);
@@ -384,6 +510,18 @@ public sealed class ContentInjectorTests : IDisposable
         Assert.True(File.Exists(Path.Combine(pack, "tappables", "camel", "sequence", "camel_tap_seq_idle.anim.json")));
         Assert.True(File.Exists(Path.Combine(pack, "entity", "sniffer.entity.json")));
 
+        // every wave-one mob's tappable set lands in the pack
+        foreach (string id in WaveOneMobIds)
+        {
+            Assert.True(File.Exists(Path.Combine(pack, "tappables", id, "map", $"{id}_tap_map.ent.json")));
+            Assert.True(File.Exists(Path.Combine(pack, "entity", $"{id}.entity.json")));
+            Assert.True(File.Exists(Path.Combine(pack, "textures", "entity", id, $"{id}.png")));
+        }
+
+        // the tappable metadata covers all nine mobs
+        string metadata = File.ReadAllText(Path.Combine(pack, "tappables", "tappable_metadata.json"));
+        Assert.All(fallback.Mobs, mob => Assert.Contains($"genoa:{mob.Id}_tappable_map", metadata));
+
         // the default is verbatim: the controllers stay byte-identical to
         // the samples and the pre_animation is the single variable.moving line
         Assert.Equal(
@@ -393,6 +531,22 @@ public sealed class ContentInjectorTests : IDisposable
         Assert.Equal(
             "variable.moving = query.modified_move_speed > 0.0;",
             snifferDescription["scripts"]!["pre_animation"]![0]!.GetValue<string>());
+
+        // the wave-one auto mobs take the rewritten pseudo-brain controllers
+        // instead, with the idle-cycle pre_animation lines (goat here); the
+        // piglins stay verbatim like the first wave
+        Assert.Equal(
+            AnimationControllerRewriter.Rewrite(
+                File.ReadAllText(Path.Combine(samples, "animation_controllers", "goat.animation_controllers.json")), "goat"),
+            File.ReadAllText(Path.Combine(pack, "animation_controllers", "goat.animation_controllers.json")));
+        JsonNode goatDescription = JsonNode.Parse(File.ReadAllText(Path.Combine(pack, "entity", "goat.entity.json")))!["minecraft:client_entity"]!["description"]!;
+        Assert.Contains(
+            "variable.goat_idle_at",
+            string.Join('\n', goatDescription["scripts"]!["pre_animation"]!.AsArray().Select(line => line!.GetValue<string>())));
+        Assert.Equal(
+            File.ReadAllText(Path.Combine(samples, "animation_controllers", "piglin.animation_controllers.json")),
+            File.ReadAllText(Path.Combine(pack, "animation_controllers", "piglin.animation_controllers.json")));
+
         Assert.Equal(originalVersion + 1, ContentPackFixtures.ReadManifestPatch(pack));
     }
 
@@ -614,6 +768,236 @@ public sealed class ContentInjectorTests : IDisposable
               "max": 2
             }
           }
+        }
+        """;
+
+    // the wave-one tappable mobs of the built-in fallback definition
+    private static readonly string[] WaveOneMobIds =
+        ["goat", "allay", "tadpole", "hoglin", "zoglin", "piglin", "piglin_brute"];
+
+    /// <summary>
+    /// The shipped MCE catalog every fallback drop UUID must resolve in: the
+    /// C# side registry copy in src/Apace.Buildplate/registry, the same
+    /// records the runtime catalog loads.
+    /// </summary>
+    private static string ItemsCatalogPath
+    {
+        get
+        {
+            DirectoryInfo? dir = new(AppContext.BaseDirectory);
+            while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Apace.slnx")))
+            {
+                dir = dir.Parent;
+            }
+
+            Assert.NotNull(dir);
+            return Path.Combine(dir!.FullName, "src", "Apace.Buildplate", "registry", "items_catalog.json");
+        }
+    }
+
+    // the pinned built-in fallback definition: exactly what
+    // ClientContentPackBuilder.DefaultContentDefinition serializes to (the
+    // JSON the Content page pre-fills its editor with when no
+    // content-update.json exists) - sniffer + camel exactly as the first wave
+    // shipped them, plus the seven wave-one tappables
+    private const string ExpectedDefaultDefinitionJson = """
+        {
+          "Mobs": [
+            {
+              "Id": "sniffer",
+              "Tappable": {
+                "DropSets": [
+                  { "Items": [ "e5a9653f-62bf-1782-cc4c-4deafd4ab098" ], "Chance": 140 },
+                  { "Items": [ "f67bacad-40aa-b7bc-0a53-629aed2b3ae0" ], "Chance": 120 },
+                  { "Items": [ "b99f2db1-bb67-0fca-6f3b-85cccda6bfe9" ], "Chance": 90 },
+                  { "Items": [ "21959c50-9406-299c-f8ad-5300052eb31b" ], "Chance": 80 },
+                  { "Items": [ "e5a9653f-62bf-1782-cc4c-4deafd4ab098", "f67bacad-40aa-b7bc-0a53-629aed2b3ae0" ], "Chance": 60 },
+                  { "Items": [ "16efd285-2ece-c1cf-9b31-632c8958e482" ], "Chance": 30 }
+                ],
+                "ItemCounts": {
+                  "e5a9653f-62bf-1782-cc4c-4deafd4ab098": { "Min": 1, "Max": 3 },
+                  "f67bacad-40aa-b7bc-0a53-629aed2b3ae0": { "Min": 1, "Max": 3 },
+                  "b99f2db1-bb67-0fca-6f3b-85cccda6bfe9": { "Min": 1, "Max": 2 },
+                  "21959c50-9406-299c-f8ad-5300052eb31b": { "Min": 1, "Max": 2 },
+                  "16efd285-2ece-c1cf-9b31-632c8958e482": { "Min": 1, "Max": 2 }
+                }
+              },
+              "Buildplate": false,
+              "Animations": "verbatim"
+            },
+            {
+              "Id": "camel",
+              "Tappable": {
+                "DropSets": [
+                  { "Items": [ "5b81110c-1152-d4d4-a7c6-849fe93795d8" ], "Chance": 150 },
+                  { "Items": [ "16efd285-2ece-c1cf-9b31-632c8958e482" ], "Chance": 120 },
+                  { "Items": [ "c1b685da-0e59-9877-0834-dddf39c46a26" ], "Chance": 90 },
+                  { "Items": [ "051081b4-0e56-33c6-23db-1fab31aa7143" ], "Chance": 70 },
+                  { "Items": [ "5b81110c-1152-d4d4-a7c6-849fe93795d8", "16efd285-2ece-c1cf-9b31-632c8958e482" ], "Chance": 50 },
+                  { "Items": [ "c1b685da-0e59-9877-0834-dddf39c46a26", "051081b4-0e56-33c6-23db-1fab31aa7143" ], "Chance": 20 }
+                ],
+                "ItemCounts": {
+                  "5b81110c-1152-d4d4-a7c6-849fe93795d8": { "Min": 1, "Max": 3 },
+                  "16efd285-2ece-c1cf-9b31-632c8958e482": { "Min": 1, "Max": 2 },
+                  "c1b685da-0e59-9877-0834-dddf39c46a26": { "Min": 1, "Max": 2 },
+                  "051081b4-0e56-33c6-23db-1fab31aa7143": { "Min": 1, "Max": 2 }
+                }
+              },
+              "Buildplate": false,
+              "Animations": "verbatim"
+            },
+            {
+              "Id": "goat",
+              "Tappable": {
+                "DropSets": [
+                  { "Items": [ "ab7b4993-c7f9-bfd9-9ada-7f60b1953466" ], "Chance": 140 },
+                  { "Items": [ "f1d30067-013c-0e1a-d648-59a016413ae1" ], "Chance": 120 },
+                  { "Items": [ "e5a9653f-62bf-1782-cc4c-4deafd4ab098" ], "Chance": 90 },
+                  { "Items": [ "127aa17d-3087-564d-718f-568b4a695e30" ], "Chance": 80 },
+                  { "Items": [ "ab7b4993-c7f9-bfd9-9ada-7f60b1953466", "f1d30067-013c-0e1a-d648-59a016413ae1" ], "Chance": 60 },
+                  { "Items": [ "127aa17d-3087-564d-718f-568b4a695e30", "e5a9653f-62bf-1782-cc4c-4deafd4ab098" ], "Chance": 30 }
+                ],
+                "ItemCounts": {
+                  "ab7b4993-c7f9-bfd9-9ada-7f60b1953466": { "Min": 1, "Max": 3 },
+                  "f1d30067-013c-0e1a-d648-59a016413ae1": { "Min": 1, "Max": 3 },
+                  "e5a9653f-62bf-1782-cc4c-4deafd4ab098": { "Min": 1, "Max": 2 },
+                  "127aa17d-3087-564d-718f-568b4a695e30": { "Min": 1, "Max": 2 }
+                }
+              },
+              "Buildplate": false,
+              "Animations": "auto"
+            },
+            {
+              "Id": "allay",
+              "Tappable": {
+                "DropSets": [
+                  { "Items": [ "a278b35c-297d-f144-8625-be5fe5d46143" ], "Chance": 140 },
+                  { "Items": [ "98d448b8-4f4c-7470-db01-e5f8b1e065e5" ], "Chance": 120 },
+                  { "Items": [ "e5a9653f-62bf-1782-cc4c-4deafd4ab098" ], "Chance": 90 },
+                  { "Items": [ "d78d2bdc-766f-e977-f0fb-15edc49d01e9" ], "Chance": 80 },
+                  { "Items": [ "a278b35c-297d-f144-8625-be5fe5d46143", "98d448b8-4f4c-7470-db01-e5f8b1e065e5" ], "Chance": 60 },
+                  { "Items": [ "bfa1ceb6-2ec2-24b0-f664-2b34bdf923bb" ], "Chance": 30 }
+                ],
+                "ItemCounts": {
+                  "a278b35c-297d-f144-8625-be5fe5d46143": { "Min": 1, "Max": 3 },
+                  "98d448b8-4f4c-7470-db01-e5f8b1e065e5": { "Min": 1, "Max": 2 },
+                  "e5a9653f-62bf-1782-cc4c-4deafd4ab098": { "Min": 1, "Max": 2 },
+                  "d78d2bdc-766f-e977-f0fb-15edc49d01e9": { "Min": 1, "Max": 2 },
+                  "bfa1ceb6-2ec2-24b0-f664-2b34bdf923bb": { "Min": 1, "Max": 2 }
+                }
+              },
+              "Buildplate": false,
+              "Animations": "auto"
+            },
+            {
+              "Id": "tadpole",
+              "Tappable": {
+                "DropSets": [
+                  { "Items": [ "0dcb11b1-f725-7a04-f77a-eb2fef0c7e12" ], "Chance": 140 },
+                  { "Items": [ "c3a5c83b-9c0f-275a-b101-bc0ae6d32e1e" ], "Chance": 120 },
+                  { "Items": [ "e5a9653f-62bf-1782-cc4c-4deafd4ab098" ], "Chance": 90 },
+                  { "Items": [ "4165940c-458f-e81c-b694-9446460ef9f5" ], "Chance": 80 },
+                  { "Items": [ "0dcb11b1-f725-7a04-f77a-eb2fef0c7e12", "c3a5c83b-9c0f-275a-b101-bc0ae6d32e1e" ], "Chance": 60 },
+                  { "Items": [ "0dcb11b1-f725-7a04-f77a-eb2fef0c7e12", "4165940c-458f-e81c-b694-9446460ef9f5" ], "Chance": 30 }
+                ],
+                "ItemCounts": {
+                  "0dcb11b1-f725-7a04-f77a-eb2fef0c7e12": { "Min": 1, "Max": 3 },
+                  "c3a5c83b-9c0f-275a-b101-bc0ae6d32e1e": { "Min": 1, "Max": 2 },
+                  "e5a9653f-62bf-1782-cc4c-4deafd4ab098": { "Min": 1, "Max": 2 },
+                  "4165940c-458f-e81c-b694-9446460ef9f5": { "Min": 1, "Max": 2 }
+                }
+              },
+              "Buildplate": false,
+              "Animations": "auto"
+            },
+            {
+              "Id": "hoglin",
+              "Tappable": {
+                "DropSets": [
+                  { "Items": [ "4790d989-80ae-e654-e0b3-05081cf6e026" ], "Chance": 140 },
+                  { "Items": [ "c1b685da-0e59-9877-0834-dddf39c46a26" ], "Chance": 120 },
+                  { "Items": [ "c6692b8d-e595-591a-bd8a-0f468df3af07" ], "Chance": 90 },
+                  { "Items": [ "16efd285-2ece-c1cf-9b31-632c8958e482" ], "Chance": 80 },
+                  { "Items": [ "4790d989-80ae-e654-e0b3-05081cf6e026", "c1b685da-0e59-9877-0834-dddf39c46a26" ], "Chance": 60 },
+                  { "Items": [ "c6692b8d-e595-591a-bd8a-0f468df3af07", "16efd285-2ece-c1cf-9b31-632c8958e482" ], "Chance": 30 }
+                ],
+                "ItemCounts": {
+                  "4790d989-80ae-e654-e0b3-05081cf6e026": { "Min": 1, "Max": 3 },
+                  "c1b685da-0e59-9877-0834-dddf39c46a26": { "Min": 1, "Max": 3 },
+                  "c6692b8d-e595-591a-bd8a-0f468df3af07": { "Min": 1, "Max": 2 },
+                  "16efd285-2ece-c1cf-9b31-632c8958e482": { "Min": 1, "Max": 2 }
+                }
+              },
+              "Buildplate": false,
+              "Animations": "auto"
+            },
+            {
+              "Id": "zoglin",
+              "Tappable": {
+                "DropSets": [
+                  { "Items": [ "4cc1bab0-5584-7b47-a534-4422a5f571b3" ], "Chance": 140 },
+                  { "Items": [ "4790d989-80ae-e654-e0b3-05081cf6e026" ], "Chance": 120 },
+                  { "Items": [ "16efd285-2ece-c1cf-9b31-632c8958e482" ], "Chance": 90 },
+                  { "Items": [ "4cc1bab0-5584-7b47-a534-4422a5f571b3", "4790d989-80ae-e654-e0b3-05081cf6e026" ], "Chance": 80 },
+                  { "Items": [ "4cc1bab0-5584-7b47-a534-4422a5f571b3", "16efd285-2ece-c1cf-9b31-632c8958e482" ], "Chance": 60 },
+                  { "Items": [ "4790d989-80ae-e654-e0b3-05081cf6e026", "16efd285-2ece-c1cf-9b31-632c8958e482" ], "Chance": 30 }
+                ],
+                "ItemCounts": {
+                  "4cc1bab0-5584-7b47-a534-4422a5f571b3": { "Min": 1, "Max": 3 },
+                  "4790d989-80ae-e654-e0b3-05081cf6e026": { "Min": 1, "Max": 2 },
+                  "16efd285-2ece-c1cf-9b31-632c8958e482": { "Min": 1, "Max": 2 }
+                }
+              },
+              "Buildplate": false,
+              "Animations": "auto"
+            },
+            {
+              "Id": "piglin",
+              "Tappable": {
+                "DropSets": [
+                  { "Items": [ "6194f06e-2462-25e0-0710-f1f39d7e1680" ], "Chance": 140 },
+                  { "Items": [ "1c548de0-92d4-3ba2-84d1-fc2671d388cb" ], "Chance": 120 },
+                  { "Items": [ "18f14347-4294-ec5a-9d47-62b8791084ac" ], "Chance": 90 },
+                  { "Items": [ "9daf4912-7cd2-172d-6d1b-aa4bd3fc8319" ], "Chance": 80 },
+                  { "Items": [ "6194f06e-2462-25e0-0710-f1f39d7e1680", "1c548de0-92d4-3ba2-84d1-fc2671d388cb" ], "Chance": 60 },
+                  { "Items": [ "5383ea79-1e8e-7809-a612-67157b86830c" ], "Chance": 30 }
+                ],
+                "ItemCounts": {
+                  "6194f06e-2462-25e0-0710-f1f39d7e1680": { "Min": 1, "Max": 3 },
+                  "1c548de0-92d4-3ba2-84d1-fc2671d388cb": { "Min": 1, "Max": 2 },
+                  "18f14347-4294-ec5a-9d47-62b8791084ac": { "Min": 1, "Max": 2 },
+                  "9daf4912-7cd2-172d-6d1b-aa4bd3fc8319": { "Min": 1, "Max": 2 },
+                  "5383ea79-1e8e-7809-a612-67157b86830c": { "Min": 1, "Max": 2 }
+                }
+              },
+              "Buildplate": false,
+              "Animations": "verbatim"
+            },
+            {
+              "Id": "piglin_brute",
+              "Tappable": {
+                "DropSets": [
+                  { "Items": [ "1c548de0-92d4-3ba2-84d1-fc2671d388cb" ], "Chance": 140 },
+                  { "Items": [ "6194f06e-2462-25e0-0710-f1f39d7e1680" ], "Chance": 120 },
+                  { "Items": [ "18f14347-4294-ec5a-9d47-62b8791084ac" ], "Chance": 90 },
+                  { "Items": [ "9daf4912-7cd2-172d-6d1b-aa4bd3fc8319" ], "Chance": 80 },
+                  { "Items": [ "1c548de0-92d4-3ba2-84d1-fc2671d388cb", "6194f06e-2462-25e0-0710-f1f39d7e1680" ], "Chance": 60 },
+                  { "Items": [ "198e4b14-f7e1-1f8a-2a8d-9055d5a7697d" ], "Chance": 30 }
+                ],
+                "ItemCounts": {
+                  "1c548de0-92d4-3ba2-84d1-fc2671d388cb": { "Min": 1, "Max": 3 },
+                  "6194f06e-2462-25e0-0710-f1f39d7e1680": { "Min": 1, "Max": 3 },
+                  "18f14347-4294-ec5a-9d47-62b8791084ac": { "Min": 1, "Max": 2 },
+                  "9daf4912-7cd2-172d-6d1b-aa4bd3fc8319": { "Min": 1, "Max": 2 },
+                  "198e4b14-f7e1-1f8a-2a8d-9055d5a7697d": { "Min": 1, "Max": 1 }
+                }
+              },
+              "Buildplate": false,
+              "Animations": "verbatim"
+            }
+          ],
+          "Items": [],
+          "BlockMappings": []
         }
         """;
 }

@@ -44,6 +44,28 @@ internal static class TappablesGenerator
             {
                 logger.Error($"Could not refresh the modern tappable pool: {ex.Message} - the generator starts with whatever pool is on disk");
             }
+
+            // The served pack on the persistent volume can also lag the
+            // definition after an image update (an old wave - or the same
+            // wave with fixed animations). Re-inject it in the background
+            // so clients pick the current content up on their next pack
+            // sync, without any manual Apply; injections are serialized
+            // against the settings-save path by the builder's own gate.
+            if (!Services.ClientContentPackBuilder.ServedPackHasModernMobs())
+            {
+                logger.Information("The served resource pack lags the content definition - re-injecting it in the background");
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        await Services.ClientContentPackBuilder.InjectIntoServedPackAsync(_ => { });
+                    }
+                    catch (Exception ex)
+                    {
+                        logger.Error($"Background pack re-injection failed: {ex.Message} - run Apply content on the Content page");
+                    }
+                });
+            }
         }
 
         logger.Debug($"Running {DispName}");

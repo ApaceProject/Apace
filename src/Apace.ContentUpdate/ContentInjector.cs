@@ -44,7 +44,16 @@ namespace Apace.ContentUpdate;
 /// </summary>
 public static class ContentInjector
 {
-    private static readonly JsonSerializerOptions IndentJson = new() { WriteIndented = true };
+    // relaxed escaping for everything the injector serializes: the adapted
+    // entity definitions, the rewritten tappable animations and the mob's own
+    // map idle all carry Molang, whose > and + the default JSON encoder would
+    // escape as \u003E/\u002B - they parse identically, but the samples these
+    // files derive from keep them literal, and so does the output
+    private static readonly JsonSerializerOptions IndentJson = new()
+    {
+        WriteIndented = true,
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
 
     /// <summary>
     /// The testable core of the served-pack injection: mutates an extracted
@@ -131,18 +140,45 @@ public static class ContentInjector
             File.WriteAllText(targetPath, text);
         }
 
+        // most mobs own every file they render with; reuse mobs (the
+        // zoglin, the piglin brute) ship only an entity definition and a
+        // texture of their own and render with a sibling's rig - resolve
+        // the real sources from the entity definition up front
+        EntityAssets assets = ResolveEntityAssets(samplesDir, id);
+
         // real mob geometry, four times (the plain entity, the map actor, the
-        // tap sequence, the AR entity)
-        foreach ((string identifier, string target) in new[]
+        // tap sequence, the AR entity). The three tappable copies also
+        // carry the synthetic root bone when the mob has no single root of
+        // its own (the goat's legs and body are all parentless) - the
+        // retargeted whole-model FX below need a bone that moves the entire
+        // model, and only the tappable copies may gain one; the plain copy
+        // stays exactly the samples' geometry (identifier included - the
+        // zoglin's entity definition references geometry.hoglin, so that is
+        // the identifier the pack must carry)
+        MobSkeleton skeleton = LoadMobSkeleton(assets.GeometryFile, id);
+        foreach ((string? identifier, string target, bool tappable) in new[]
                  {
-                     ($"geometry.{id}", $"models/entity/{id}.geo.json"),
-                     ($"geometry.{id}_tappable_map", $"tappables/{id}/map/{id}_tap_map.geo.json"),
-                     ($"geometry.{id}_tappable_sequence", $"tappables/{id}/sequence/{id}_tap.geo.json"),
-                     ($"geometry.{id}_tappable", $"models/entity/{id}_tappable.geo.json"),
+                     (null, $"models/entity/{id}.geo.json", false),
+                     ($"geometry.{id}_tappable_map", $"tappables/{id}/map/{id}_tap_map.geo.json", true),
+                     ($"geometry.{id}_tappable_sequence", $"tappables/{id}/sequence/{id}_tap.geo.json", true),
+                     ($"geometry.{id}_tappable", $"models/entity/{id}_tappable.geo.json", true),
                  })
         {
-            WriteRenamedGeometry(samplesDir, packDir, id, identifier, target);
+            WriteRenamedGeometry(assets.GeometryFile, packDir, id, identifier, target,
+                tappable ? skeleton.RootBone : null);
         }
+
+        // the cow clone animations address the cow tappable skeleton
+        // (world/root/body/head/legN); retarget them onto the mob's own
+        // skeleton, then replace the map idle with the mob's own idle
+        RetargetTappableAnimations(packDir, id, skeleton);
+        WriteMobMapIdle(samplesDir, Path.Combine(samplesDir, assets.AnimationsRelative), packDir, id);
+
+        // the tap sequence entity keeps the cow's opaque "entity" material,
+        // but the real mob textures are largely transparent with black RGB
+        // underneath - alpha-test them like vanilla mob entities do, or the
+        // tapped mob renders black
+        AlphaTestTappableSequence(packDir, id);
 
         // the plain entity definition - the only file that needs adaptation
         // for the 1.16-era engine. "auto" mobs take the idle-cycle
@@ -165,23 +201,30 @@ public static class ContentInjector
 
         // animations and render controllers verbatim from the official
         // samples; the animation controllers verbatim too, unless the
-        // definition asked for the rewritten client-side pseudo-brain
-        foreach (string[] relative in new string[][]
+        // definition asked for the rewritten client-side pseudo-brain.
+        // Reuse mobs copy the sibling's files: the animations land at the
+        // path the entity definition references (animation.hoglin.* for
+        // the zoglin), the controllers at the mob's own path (never
+        // colliding with the sibling's own rewritten copy), the render
+        // controller at the name the definition gives. Shared namespaces
+        // (humanoid, the generic look_at_target) are left alone - the
+        // served genoa pack already carries versions the old engine knows
+        foreach ((string sourceRelative, string targetRelative) in new[]
                  {
-                     ["animations", $"{id}.animation.json"],
-                     ["animation_controllers", $"{id}.animation_controllers.json"],
-                     ["render_controllers", $"{id}.render_controllers.json"],
+                     (assets.AnimationsRelative, assets.AnimationsRelative),
+                     (assets.ControllersSourceRelative, assets.ControllersRelative),
+                     (assets.RenderControllersRelative, assets.RenderControllersRelative),
                  })
         {
-            string source = Path.Combine(samplesDir, Path.Combine(relative));
+            string source = Path.Combine(samplesDir, sourceRelative);
             if (!File.Exists(source))
             {
-                throw new InvalidOperationException($"bedrock-samples has no {string.Join('/', relative)} for '{id}'");
+                throw new InvalidOperationException($"bedrock-samples has no {sourceRelative} for '{id}'");
             }
 
-            string targetPath = Path.Combine(packDir, Path.Combine(relative));
+            string targetPath = Path.Combine(packDir, targetRelative);
             Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
-            if (usesAuto && relative[0] == "animation_controllers")
+            if (usesAuto && targetRelative == assets.ControllersRelative)
             {
                 File.WriteAllText(targetPath, AnimationControllerRewriter.Rewrite(File.ReadAllText(source), id));
             }
@@ -192,16 +235,16 @@ public static class ContentInjector
         }
 
         // the mob texture from the samples, used for the plain entity, the
-        // tappables path and the AR entity path
-        string texture = Path.Combine(samplesDir, "textures", "entity", id, $"{id}.png");
-        if (!File.Exists(texture))
-        {
-            throw new InvalidOperationException($"bedrock-samples has no texture for '{id}' at textures/entity/{id}/{id}.png");
-        }
+        // tappables path and the AR entity path. The plain copy lands at
+        // the path the entity definition references (reuse mobs reference
+        // the sibling's texture directory - the piglin brute's texture is
+        // textures/entity/piglin/piglin_brute, not .../piglin_brute/...)
+        string texture = assets.TextureFile;
+        string textureReference = assets.TextureReference;
 
-        string baseTextureDir = Path.Combine(packDir, "textures", "entity", id);
-        Directory.CreateDirectory(baseTextureDir);
-        File.Copy(texture, Path.Combine(baseTextureDir, $"{id}.png"), overwrite: true);
+        string baseTexturePath = Path.Combine(packDir, textureReference + ".png");
+        Directory.CreateDirectory(Path.GetDirectoryName(baseTexturePath)!);
+        File.Copy(texture, baseTexturePath, overwrite: true);
 
         foreach (string target in new[] { $"tappables/{id}/{id}_tappable.png", $"textures/entity/{id}_tappable.png" })
         {
@@ -401,13 +444,16 @@ public static class ContentInjector
         JsonNode description = root?["minecraft:client_entity"]?["description"]
             ?? throw new InvalidOperationException($"Malformed entity definition for '{mob}'");
 
-        // the samples' materials do not exist on the 1.16-era engine -
-        // every geometry renders fine with the default entity material
+        // the samples' materials do not exist on the 1.16-era engine, and
+        // the samples' mob textures carry transparent texels with black RGB
+        // underneath - the alpha-tested material vanilla mob entities use
+        // renders them correctly (an opaque fallback would paint the mob
+        // black wherever its texture is transparent)
         if (description["materials"] is JsonObject materials)
         {
             foreach (KeyValuePair<string, JsonNode?> material in materials)
             {
-                material.Value?.ReplaceWith("default");
+                material.Value?.ReplaceWith("entity_alphatest");
             }
         }
 
@@ -484,26 +530,443 @@ public static class ContentInjector
             .Replace("\r", "")
             .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-    private static void WriteRenamedGeometry(string samplesDir, string packDir, string mob, string identifier, string target)
+    private static void WriteRenamedGeometry(string geometryFile, string packDir, string mob, string? identifier, string target, string? syntheticRoot = null)
     {
-        string source = Path.Combine(samplesDir, "models", "entity", $"{mob}.geo.json");
-        if (!File.Exists(source))
+        if (!File.Exists(geometryFile))
         {
-            throw new InvalidOperationException($"bedrock-samples has no geometry for '{mob}' at models/entity/{mob}.geo.json");
+            throw new InvalidOperationException($"bedrock-samples has no geometry for '{mob}' at {geometryFile}");
         }
 
-        JsonNode? root = JsonNode.Parse(File.ReadAllText(source));
+        JsonNode? root = JsonNode.Parse(File.ReadAllText(geometryFile));
         JsonArray geometries = root?["minecraft:geometry"]?.AsArray()
             ?? throw new InvalidOperationException($"Malformed geometry for '{mob}'");
 
         foreach (JsonNode? geometry in geometries)
         {
-            geometry!["description"]!["identifier"] = identifier;
+            // the plain copy keeps the identifier the entity definition
+            // references (null); the tappable copies rename to the names
+            // the cloned cow entities reference
+            if (identifier is not null)
+            {
+                geometry!["description"]!["identifier"] = identifier;
+            }
+
+            // a mob whose skeleton has no single root bone (the goat's legs
+            // and body are all parentless) gains one on the tappable copies:
+            // every top-level bone is re-parented under it (the rest pose is
+            // unchanged - the synthetic bone sits at the origin with no
+            // rotation) so the retargeted whole-model FX have a bone that
+            // moves the entire model
+            if (syntheticRoot is not null && geometry["bones"] is JsonArray bones)
+            {
+                foreach (JsonNode? bone in bones)
+                {
+                    if (bone!["parent"] is null)
+                    {
+                        bone["parent"] = syntheticRoot;
+                    }
+                }
+
+                bones.Insert(0, new JsonObject
+                {
+                    ["name"] = syntheticRoot,
+                    ["pivot"] = new JsonArray(0, 0, 0),
+                });
+            }
         }
 
         string targetPath = Path.Combine(packDir, target);
         Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
         File.WriteAllText(targetPath, root!.ToJsonString(IndentJson));
+    }
+
+    // ------------------------------------------------------------------
+    // tappable animation retargeting
+
+    /// <summary>
+    /// The tappable map and sequence animation file names that keep the
+    /// cow-clone content (everything except the map idle, which becomes the
+    /// mob's own idle). The names are the same for every tappable cloned
+    /// from the cow: the short stems the map actor and the sequence entity
+    /// reference.
+    /// </summary>
+    private static readonly string[] RetargetedMapAnimations =
+        ["mapSpawn", "mapDespawn", "tapped", "awardTransition"];
+
+    private static readonly string[] RetargetedSequenceAnimations =
+        ["award", "award_loop", "award_transition", "enter", "idle",
+         "tap_1", "tap_2", "tap_3", "tap_4", "tap_5", "tap_6", "tap_7"];
+
+    /// <summary>
+    /// The mob's skeleton from the samples geometry: the bone names the cow
+    /// animations retarget onto, and the root bone that carries the
+    /// whole-model motion. Mobs without a single root bone (several
+    /// parentless bones and none named "root") get the synthetic
+    /// <see cref="SyntheticRootBone"/> instead, which the tappable geometry
+    /// copies carry.
+    /// </summary>
+    private sealed record MobSkeleton(IReadOnlySet<string> Bones, string RootBone);
+
+    /// <summary>
+    /// The synthetic root bone the tappable geometry copies gain when the
+    /// mob's own skeleton has no single root: never collides with a real
+    /// bone name (the mob that names a bone "tappable_root" has not been
+    /// shipped yet).
+    /// </summary>
+    private const string SyntheticRootBone = "tappable_root";
+
+    // ------------------------------------------------------------------
+    // where a reuse mob's assets live
+
+    /// <summary>
+    /// The samples files a mob actually renders with. Most mobs own every
+    /// file they use (the sniffer, the camel); reuse mobs ship only an
+    /// entity definition and a texture and render with a sibling's rig -
+    /// the zoglin is the hoglin's geometry and animations with the zoglin
+    /// texture, the piglin brute is the piglin's rig with its own texture
+    /// and render controller. The entity definition is the source of
+    /// truth: its geometry, textures and render controller names say which
+    /// samples files to copy, and to which pack paths.
+    /// </summary>
+    public sealed record EntityAssets(
+        string GeometryFile,
+        string AnimationsRelative,
+        string ControllersRelative,
+        string ControllersSourceRelative,
+        string RenderControllersRelative,
+        string TextureFile,
+        string TextureReference);
+
+    public static EntityAssets ResolveEntityAssets(string samplesDir, string mob)
+    {
+        string entityPath = Path.Combine(samplesDir, "entity", $"{mob}.entity.json");
+        if (!File.Exists(entityPath))
+        {
+            throw new InvalidOperationException($"bedrock-samples has no entity definition for '{mob}' at entity/{mob}.entity.json");
+        }
+
+        JsonObject description = JsonNode.Parse(File.ReadAllText(entityPath))?["minecraft:client_entity"]?["description"]?.AsObject()
+            ?? throw new InvalidOperationException($"Malformed entity definition for '{mob}'");
+
+        // geometry: the value names the sibling (geometry.hoglin -> the
+        // hoglin's files); own-file mobs reference geometry.<mob> and
+        // resolve to themselves
+        string geometryShort = mob;
+        if (description["geometry"] is JsonObject geometries)
+        {
+            foreach (KeyValuePair<string, JsonNode?> geometry in geometries)
+            {
+                if (geometry.Value?.GetValue<string>() is { } named)
+                {
+                    geometryShort = ShortIdentifier(named);
+                }
+            }
+        }
+
+        string geometryFile = Path.Combine(samplesDir, "models", "entity", $"{geometryShort}.geo.json");
+        if (!File.Exists(geometryFile))
+        {
+            throw new InvalidOperationException($"bedrock-samples has no geometry for '{mob}' at models/entity/{geometryShort}.geo.json");
+        }
+
+        // animations: the sibling's file, copied to the path the entity
+        // definition references (the zoglin's definition names
+        // animation.hoglin.*, so the pack must carry hoglin.animation.json)
+        string animationsRelative = $"animations/{geometryShort}.animation.json";
+        if (!File.Exists(Path.Combine(samplesDir, animationsRelative)))
+        {
+            throw new InvalidOperationException($"bedrock-samples has no {animationsRelative} for '{mob}'");
+        }
+
+        // animation controllers: the sibling's file, written at the mob's
+        // OWN path (never colliding with the sibling's own rewritten copy)
+        string controllersSourceRelative = $"animation_controllers/{geometryShort}.animation_controllers.json";
+        string controllersRelative = $"animation_controllers/{mob}.animation_controllers.json";
+        if (!File.Exists(Path.Combine(samplesDir, controllersSourceRelative)))
+        {
+            throw new InvalidOperationException($"bedrock-samples has no {controllersSourceRelative} for '{mob}'");
+        }
+
+        // render controllers: the name the definition gives (reuse mobs
+        // have their own - same rig, different texture)
+        string renderShort = mob;
+        if (description["render_controllers"] is JsonArray renderControllers && renderControllers.Count > 0)
+        {
+            renderShort = ShortIdentifier(renderControllers[0]!.GetValue<string>());
+        }
+
+        string renderControllersRelative = $"render_controllers/{renderShort}.render_controllers.json";
+        if (!File.Exists(Path.Combine(samplesDir, renderControllersRelative)))
+        {
+            throw new InvalidOperationException($"bedrock-samples has no {renderControllersRelative} for '{mob}'");
+        }
+
+        // texture: the path the definition references (reuse mobs point
+        // into the sibling's directory - the piglin brute's texture is
+        // textures/entity/piglin/piglin_brute)
+        string textureReference = $"textures/entity/{mob}/{mob}";
+        if (description["textures"] is JsonObject textures)
+        {
+            foreach (KeyValuePair<string, JsonNode?> texture in textures)
+            {
+                if (texture.Value?.GetValue<string>() is { } referenced)
+                {
+                    textureReference = referenced;
+                }
+            }
+        }
+
+        string textureFile = Path.Combine(samplesDir, textureReference + ".png");
+        if (!File.Exists(textureFile))
+        {
+            throw new InvalidOperationException($"bedrock-samples has no texture for '{mob}' at {textureReference}.png");
+        }
+
+        return new EntityAssets(
+            geometryFile,
+            animationsRelative,
+            controllersRelative,
+            controllersSourceRelative,
+            renderControllersRelative,
+            textureFile,
+            textureReference);
+    }
+
+    private static string ShortIdentifier(string identifier)
+        => identifier[(identifier.LastIndexOf('.') + 1)..];
+
+    private static MobSkeleton LoadMobSkeleton(string geometryFile, string mob)
+    {
+        if (!File.Exists(geometryFile))
+        {
+            throw new InvalidOperationException($"bedrock-samples has no geometry for '{mob}' at {geometryFile}");
+        }
+
+        JsonNode? root = JsonNode.Parse(File.ReadAllText(geometryFile));
+        JsonArray geometries = root?["minecraft:geometry"]?.AsArray()
+            ?? throw new InvalidOperationException($"Malformed geometry for '{mob}'");
+
+        HashSet<string> bones = new(StringComparer.Ordinal);
+        List<string> parentless = [];
+        foreach (JsonNode? geometry in geometries)
+        {
+            if (geometry!["bones"] is not JsonArray geometryBones)
+            {
+                continue;
+            }
+
+            foreach (JsonNode? bone in geometryBones)
+            {
+                string name = bone!["name"]!.GetValue<string>();
+                bones.Add(name);
+                if (bone["parent"] is null)
+                {
+                    parentless.Add(name);
+                }
+            }
+        }
+
+        string rootBone = parentless.Count == 1 ? parentless[0]
+            : parentless.FirstOrDefault(name => name == "root") ?? SyntheticRootBone;
+        return new MobSkeleton(bones, rootBone);
+    }
+
+    /// <summary>
+    /// Rewrites the cloned tappable animations (every map FX file except
+    /// the idle, and every sequence file) onto the mob's own skeleton: the
+    /// cow's whole-model bones (root and body - the tappable cow hangs
+    /// every limb under body, so its curves move the entire cow) collapse
+    /// onto the mob's root bone, the cow's head maps onto the mob's head
+    /// bone, the world container is dropped (its keyframes are identity),
+    /// and bones the mob does not have are dropped - the client skips
+    /// unknown bones exactly like it did before, only now no cow curve can
+    /// land on a half-model bone and tear the mob apart (the camel's torso
+    /// flying off while its legs stayed, the sniffer's neck swinging around
+    /// its standing legs).
+    /// </summary>
+    private static void RetargetTappableAnimations(string packDir, string mob, MobSkeleton skeleton)
+    {
+        foreach (string relative in RetargetedMapAnimations
+                     .Select(name => $"tappables/{mob}/map/{mob}_tappable_{name}.anim.json")
+                     .Concat(RetargetedSequenceAnimations
+                         .Select(name => $"tappables/{mob}/sequence/{mob}_tap_seq_{name}.anim.json")))
+        {
+            string path = Path.Combine(packDir, relative.Replace('/', Path.DirectorySeparatorChar));
+            JsonNode? root = JsonNode.Parse(StripJsonComments(File.ReadAllText(path)))
+                ?? throw new InvalidOperationException($"Malformed tappable animation '{relative}'");
+            if (root["animations"] is not JsonObject animations)
+            {
+                throw new InvalidOperationException($"Malformed tappable animation '{relative}'");
+            }
+
+            foreach (KeyValuePair<string, JsonNode?> animation in animations)
+            {
+                if (animation.Value?["bones"] is JsonObject bones)
+                {
+                    animation.Value["bones"] = RetargetBones(bones, skeleton);
+                }
+            }
+
+            File.WriteAllText(path, root.ToJsonString(IndentJson));
+        }
+    }
+
+    private static JsonObject RetargetBones(JsonObject bones, MobSkeleton skeleton)
+    {
+        JsonObject retargeted = new();
+        JsonObject? wholeModelBody = null;
+        JsonObject? wholeModelRoot = null;
+        foreach (KeyValuePair<string, JsonNode?> bone in bones)
+        {
+            switch (bone.Key)
+            {
+                case "world":
+                    // the identity container of the tappable geometries -
+                    // every world keyframe in the cow animations is a zero
+                    continue;
+                case "root" or "body":
+                    // whole-model motion: body is the primary mover (it
+                    // carries the position curves), root only fills the
+                    // channels body does not have
+                    if (bone.Key == "body")
+                    {
+                        wholeModelBody = bone.Value!.DeepClone() as JsonObject;
+                    }
+                    else
+                    {
+                        wholeModelRoot = bone.Value!.DeepClone() as JsonObject;
+                    }
+
+                    continue;
+                case "head":
+                    if (skeleton.Bones.Contains("head"))
+                    {
+                        retargeted["head"] = bone.Value!.DeepClone();
+                    }
+
+                    continue;
+                default:
+                    // legs and anything else: kept verbatim when the mob
+                    // happens to have a bone by that name (a mob that does
+                    // not simply skips them, as the client always has)
+                    if (skeleton.Bones.Contains(bone.Key))
+                    {
+                        retargeted[bone.Key] = bone.Value!.DeepClone();
+                    }
+
+                    continue;
+            }
+        }
+
+        if (wholeModelBody is not null || wholeModelRoot is not null)
+        {
+            JsonObject wholeModel = new();
+            foreach (KeyValuePair<string, JsonNode?> channel in wholeModelBody ?? [])
+            {
+                wholeModel[channel.Key] = channel.Value!.DeepClone();
+            }
+
+            foreach (KeyValuePair<string, JsonNode?> channel in wholeModelRoot ?? [])
+            {
+                if (!wholeModel.ContainsKey(channel.Key))
+                {
+                    wholeModel[channel.Key] = channel.Value!.DeepClone();
+                }
+            }
+
+            retargeted[skeleton.RootBone] = wholeModel;
+        }
+
+        return retargeted;
+    }
+
+    /// <summary>
+    /// Replaces the cloned cow map idle with the mob's own idle animation
+    /// from the samples, renamed to the animation name the map actor's
+    /// entity definition references (the clone's renamed
+    /// animation.&lt;id&gt;.tappable.mapIdle) and forced to loop - the map
+    /// controller plays it forever. The selection walks, in order: the
+    /// animation the mob's own entity definition maps the "idle" short
+    /// name to, the first animation whose short name (the fragment after
+    /// the last dot - every id carries the mob name in its namespace, and
+    /// the sniffer's own name contains "sniff") contains "idle", the
+    /// first containing "sniff" (the sniffer's signature idle - its
+    /// samples entity has no "idle" mapping), then the file's first
+    /// animation; a mob with no usable animation at all gets a static
+    /// no-bone idle, so the tappable just stands still.
+    /// </summary>
+    private static void WriteMobMapIdle(string samplesDir, string? animationsFile, string packDir, string mob)
+    {
+        JsonNode? idle = SelectMobIdle(samplesDir, animationsFile, mob)?.DeepClone() ?? new JsonObject();
+        idle["loop"] = true;
+
+        string target = Path.Combine(packDir, "tappables", mob, "map", $"{mob}_tappable_mapIdle.anim.json");
+        File.WriteAllText(target, new JsonObject
+        {
+            ["format_version"] = "1.8.0",
+            ["animations"] = new JsonObject { [$"animation.{mob}.tappable.mapIdle"] = idle },
+        }.ToJsonString(IndentJson));
+    }
+
+    private static JsonNode? SelectMobIdle(string samplesDir, string? animationsFile, string mob)
+    {
+        if (animationsFile is null || !File.Exists(animationsFile)
+            || JsonNode.Parse(File.ReadAllText(animationsFile))?["animations"] is not JsonObject animations
+            || animations.Count == 0)
+        {
+            return null;
+        }
+
+        // the mob's own entity definition first - the animation it plays
+        // as its idle
+        string entityPath = Path.Combine(samplesDir, "entity", $"{mob}.entity.json");
+        if (File.Exists(entityPath)
+            && JsonNode.Parse(File.ReadAllText(entityPath))?["minecraft:client_entity"]?["description"]?["animations"]
+                is JsonObject entityAnimations
+            && entityAnimations["idle"] is JsonValue idleName
+            && idleName.TryGetValue<string>(out string? mapped)
+            && animations.TryGetPropertyValue(mapped, out JsonNode? mappedNode))
+        {
+            return mappedNode;
+        }
+
+        // then the animation names - matched on the fragment after the last
+        // dot, because every id carries the mob's name in its namespace and
+        // the sniffer's own name contains "sniff"; look_at_target follows
+        // (a gentle head motion - the best idle a mob with only locomotion
+        // animations has, like the hoglin family), then the file's first
+        // animation
+        Func<string, string> shortName = id => id[(id.LastIndexOf('.') + 1)..];
+        return animations.FirstOrDefault(pair => shortName(pair.Key).Contains("idle", StringComparison.OrdinalIgnoreCase)).Value
+            ?? animations.FirstOrDefault(pair => shortName(pair.Key).Contains("sniff", StringComparison.OrdinalIgnoreCase)).Value
+            ?? animations.FirstOrDefault(pair => shortName(pair.Key).Contains("look_at_target", StringComparison.OrdinalIgnoreCase)).Value
+            ?? animations.First().Value;
+    }
+
+    /// <summary>
+    /// Points the cloned tap sequence entity's default material at the
+    /// alpha-tested entity material: the cow clone carries the opaque
+    /// "entity" material, which is fine for the cow's own texture pair but
+    /// paints black wherever the real mob textures are transparent (they
+    /// store black RGB under transparent texels) - the black camel when
+    /// tapped. The genoa pack itself uses entity_alphatest (the dressing
+    /// room entity), so the old client knows the material.
+    /// </summary>
+    private static void AlphaTestTappableSequence(string packDir, string mob)
+    {
+        string path = Path.Combine(packDir, "tappables", mob, "sequence", $"{mob}_tap_seq.ent.json");
+        JsonNode? root = JsonNode.Parse(StripJsonComments(File.ReadAllText(path)));
+        JsonObject description = root?["minecraft:client_entity"]?["description"]?.AsObject()
+            ?? throw new InvalidOperationException($"Malformed tappable sequence entity for '{mob}'");
+
+        if (description["materials"] is not JsonObject materials)
+        {
+            materials = [];
+            description["materials"] = materials;
+        }
+
+        materials["default"] = "entity_alphatest";
+        File.WriteAllText(path, root!.ToJsonString(IndentJson));
     }
 
     private static string StripJsonComments(string text)

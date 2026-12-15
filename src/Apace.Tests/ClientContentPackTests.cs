@@ -27,7 +27,7 @@ public sealed class ClientContentPackTests : IDisposable
     }
 
     [Fact]
-    public void ThePackCarriesBothMobsWithDefinitionsAdaptedToTheOldClient()
+    public void ThePackCarriesEveryDefaultDefinitionMobAdaptedToTheOldClient()
     {
         string samples = WriteSamplesFixture();
         string output = Path.Combine(_dir, "resourcepack-1.20.4.zip");
@@ -44,7 +44,8 @@ public sealed class ClientContentPackTests : IDisposable
         using var mcpack = new ZipArchive(mcpackStream, ZipArchiveMode.Read);
         HashSet<string> entries = [.. mcpack.Entries.Select(entry => entry.FullName)];
 
-        foreach (string mob in new[] { "sniffer", "camel" })
+        // the default definition's mobs: the first wave plus the wave-one set
+        foreach (string mob in new[] { "sniffer", "camel", "goat", "allay", "tadpole", "hoglin", "zoglin", "piglin", "piglin_brute" })
         {
             Assert.Contains($"entity/{mob}.entity.json", entries);
             Assert.Contains($"models/entity/{mob}.geo.json", entries);
@@ -58,8 +59,10 @@ public sealed class ClientContentPackTests : IDisposable
         JsonNode sniffer = JsonNode.Parse(snifferJson)!;
         JsonNode description = sniffer["minecraft:client_entity"]!["description"]!;
 
-        // the sniffer material does not exist on the 1.16-era engine
-        Assert.Equal("default", description["materials"]!["default"]!.GetValue<string>());
+        // the sniffer material does not exist on the 1.16-era engine, and its
+        // texture carries transparent texels with black RGB underneath - the
+        // alpha-tested vanilla material renders them correctly
+        Assert.Equal("entity_alphatest", description["materials"]!["default"]!.GetValue<string>());
 
         // sounds and particles the old engine has no definitions for
         Assert.Null(description["sound_effects"]);
@@ -150,12 +153,17 @@ public sealed class ClientContentPackTests : IDisposable
         using var mcpackStream = resourcePack.GetEntry("genoa.mcpack")!.Open();
         using var mcpack = new ZipArchive(mcpackStream, ZipArchiveMode.Read);
 
-        Assert.Equal(12, mcpack.Entries.Count);
+        // 6 entries per mob (the adapted entity plus the five verbatim
+        // files), for the nine mobs of the default definition, minus the
+        // rig files the two reuse mobs share with their siblings (the
+        // zoglin and the piglin brute render with the hoglin's and the
+        // piglin's geometry, animations and controllers)
+        Assert.Equal(48, mcpack.Entries.Count);
 
         string snifferJson = ReadEntry(mcpack, "entity/sniffer.entity.json");
         JsonNode sniffer = JsonNode.Parse(snifferJson)!;
         JsonNode description = sniffer["minecraft:client_entity"]!["description"]!;
-        Assert.Equal("default", description["materials"]!["default"]!.GetValue<string>());
+        Assert.Equal("entity_alphatest", description["materials"]!["default"]!.GetValue<string>());
         Assert.Null(description["sound_effects"]);
         Assert.Equal("minecraft:sniffer", description["identifier"]!.GetValue<string>());
     }
@@ -191,7 +199,7 @@ public sealed class ClientContentPackTests : IDisposable
         // own geometry identifier, animations and texture
         string baseEntity = File.ReadAllText(Path.Combine(pack, "entity", "sniffer.entity.json"));
         Assert.Contains("minecraft:sniffer", baseEntity);
-        Assert.Contains("\"default\": \"default\"", baseEntity);
+        Assert.Contains("\"default\": \"entity_alphatest\"", baseEntity);
         Assert.DoesNotContain("sound_effects", baseEntity);
         Assert.True(File.Exists(Path.Combine(pack, "models", "entity", "sniffer.geo.json")));
         Assert.True(File.Exists(Path.Combine(pack, "animations", "sniffer.animation.json")));

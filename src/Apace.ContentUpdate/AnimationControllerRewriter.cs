@@ -110,7 +110,15 @@ public static class AnimationControllerRewriter
     private const int FallbackMinSeconds = 20;
     private const int FallbackMaxSeconds = 60;
 
-    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+    // relaxed escaping: the rewritten controllers keep the samples' own
+    // Molang punctuation (>, +) as literal characters instead of the JSON
+    // \u003E/\u002B escapes the default encoder would emit - the escapes
+    // parse identically, but the output stays diffable against the source
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
 
     /// <summary>
     /// Rewrites a bedrock-samples animation_controllers document for the

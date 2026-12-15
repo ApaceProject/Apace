@@ -50,15 +50,59 @@ internal static class ContentPackFixtures
             }
             """);
 
-        foreach (string anim in new[] { "cow_tappable_mapIdle", "cow_tappable_mapSpawn", "cow_tappable_mapDespawn", "cow_tappable_tapped", "cow_tappable_awardTransition" })
+        // the cow tappable animations mirror the real pack: the map FX hang
+        // the whole cow under body (with root/world above it) while the
+        // short tap reactions shake the head and kick the legs
+        File.WriteAllText(Path.Combine(pack, "tappables", "cow", "map", "cow_tappable_mapIdle.anim.json"), """
+            {
+              "format_version": "1.8.0",
+              "animations": { "animation.cow.tappable.mapIdle": { "loop": true, "bones": {
+                "head": { "rotation": { "0": [0, 0, 0], "2": [-11, 0, 0] } },
+                "leg0": { "rotation": { "0": [0, 0, 0], "8.3": [19.4, 0, 0] } },
+                "leg1": { "rotation": { "0": [0, 0, 0], "8.3": [-14.1, 0, 0] } },
+                "leg2": { "rotation": { "0": [0, 0, 0], "8.3": [-14.1, 0, 0] } },
+                "leg3": { "rotation": { "0": [0, 0, 0], "8.3": [19.4, 0, 0] } },
+                "body": { "position": { "0": [0, 0, 0], "9.3": [0, 0, -16.9] } }
+              } } }
+            }
+            """);
+
+        foreach (string anim in new[] { "mapSpawn", "mapDespawn" })
         {
-            File.WriteAllText(Path.Combine(pack, "tappables", "cow", "map", $"{anim}.anim.json"), $$"""
+            File.WriteAllText(Path.Combine(pack, "tappables", "cow", "map", $"cow_tappable_{anim}.anim.json"), $$"""
                 {
                   "format_version": "1.8.0",
-                  "animations": { "animation.cow.tappable.{{anim}}": { "loop": true, "bones": { "head": { "rotation": { "0": [0, 0, 0] } } } } }
+                  "animations": { "animation.cow.tappable.{{anim}}": { "loop": false, "bones": {
+                    "world": { "position": { "0": [0, 0, 0] }, "scale": { "0": [1, 1, 1] } },
+                    "root": { "scale": { "0": [0.1, 0.1, 0.1], "0.03333334": [1, 1, 1] } },
+                    "body": { "position": { "0": [0, -17.5, 0], "0.2": [0, 55.8, 0], "0.4": [0, 0, 0] }, "scale": { "0.03333334": [0.067, 0.047, 0.067], "0.1333333": [1, 1, 1] } },
+                    "leg0": { "rotation": { "0.2": [0.7, -0.2, 0], "0.3": [11.4, 0, 0] } },
+                    "leg1": { "rotation": { "0.2": [0.3, 0, 0] } },
+                    "leg2": { "rotation": { "0.2": [-1.7, 0.2, 0] } },
+                    "leg3": { "rotation": { "0.1333333": [4.1, 0, 0] } },
+                    "head": { "rotation": { "0": [-11.2, 0, 0], "0.1": [16.7, 0, 0] } }
+                  } } }
                 }
                 """);
         }
+
+        File.WriteAllText(Path.Combine(pack, "tappables", "cow", "map", "cow_tappable_tapped.anim.json"), """
+            {
+              "format_version": "1.8.0",
+              "animations": { "animation.cow.tappable.tapped": { "loop": false, "bones": {
+                "root": { "position": { "0": [0, 0, 0], "0.2": [0, 0, 0] }, "rotation": { "0": [0, 0, 0], "0.2": [0, 0, 0] }, "scale": { "0": [1, 1, 1], "0.1": [1.5, 1.5, 1.5], "0.2": [1, 1, 1] } }
+              } } }
+            }
+            """);
+
+        File.WriteAllText(Path.Combine(pack, "tappables", "cow", "map", "cow_tappable_awardTransition.anim.json"), """
+            {
+              "format_version": "1.8.0",
+              "animations": { "animation.cow.tappable.awardTransition": { "loop": false, "bones": {
+                "root": { "position": { "0": [0, 0, 0], "0.27": [0, 1.6, 0] }, "rotation": { "0": [0, 0, 0], "0.27": [0, 90, 0], "0.53": [0, 180, 0], "0.8": [0, 270, 0], "1.03": [0, 0, 0] } }
+              } } }
+            }
+            """);
 
         File.WriteAllText(Path.Combine(pack, "tappables", "cow", "sequence", "cow_tap_seq.ent.json"), """
             {
@@ -84,7 +128,12 @@ internal static class ContentPackFixtures
             File.WriteAllText(Path.Combine(pack, "tappables", "cow", "sequence", $"{anim}.anim.json"), $$"""
                 {
                   "format_version": "1.8.0",
-                  "animations": { "animation.{{anim}}": { "loop": false, "bones": { "head": { "rotation": { "0": [21, 0, 0] } } } } }
+                  "animations": { "animation.{{anim}}": { "loop": false, "bones": {
+                    "head": { "rotation": { "0": [21, 0, 0] } },
+                    "leg0": { "rotation": { "0.2333333": [6.9, 0, 0] } },
+                    "leg1": { "rotation": { "0.2333333": [10.2, 0, 0] } },
+                    "body": { "position": { "0.1666667": [0, -2.9, 0], "0.2333333": [0, 3.3, 0] }, "rotation": { "0": [0, -45, 0] } }
+                  } } }
                 }
                 """);
         }
@@ -174,15 +223,20 @@ internal static class ContentPackFixtures
         return pack;
     }
 
-    /// <summary>A minimal bedrock-samples resource_pack folder for both mobs.</summary>
+    /// <summary>
+    /// A minimal bedrock-samples resource_pack folder for the default-definition mobs.
+    /// </summary>
     public static string WriteSamplesFixture(string dir)
     {
         string root = Path.Combine(dir, "resource_pack");
         Directory.CreateDirectory(root);
 
-        // sniffer + camel (the first wave), plus goat as a mob with no
-        // tappable config
-        foreach (string mob in new[] { "sniffer", "camel", "goat" })
+        // the sniffer + camel (the first wave) plus the wave-one tappable mobs
+        // of the default definition (goat, allay, tadpole, hoglin, zoglin,
+        // piglin, piglin_brute) - goat also doubles as a no-tappable mob in
+        // the ContentInjectorTests definition
+        foreach (string mob in new[]
+                 { "sniffer", "camel", "goat", "allay", "tadpole", "hoglin", "zoglin", "piglin", "piglin_brute" })
         {
             Directory.CreateDirectory(Path.Combine(root, "entity"));
             Directory.CreateDirectory(Path.Combine(root, "models", "entity"));
@@ -208,6 +262,13 @@ internal static class ContentPackFixtures
                     }
                   """;
 
+            // the camel maps an "idle" short name like the real samples (the
+            // sniffer does not - its signature idle is the sniffing - and the
+            // rest only map their walk)
+            string entityAnimations = mob == "camel"
+                ? """{ "walk": "animation.camel.walk", "idle": "animation.camel.idle" }"""
+                : $$"""{ "walk": "animation.{{mob}}.walk" }""";
+
             File.WriteAllText(Path.Combine(root, "entity", $"{mob}.entity.json"), $$"""
                 {
                   "format_version": "1.8.0",
@@ -218,7 +279,7 @@ internal static class ContentPackFixtures
                       "textures": { "default": "textures/entity/{{mob}}/{{mob}}" },
                       {{scripts}},
                       "geometry": { "default": "geometry.{{mob}}" },
-                      "animations": { "walk": "animation.{{mob}}.walk" },
+                      "animations": {{entityAnimations}},
                       "animation_controllers": [ { "general": "controller.animation.{{mob}}.general" } ],
                       "render_controllers": [ "controller.render.{{mob}}" ],
                       "sound_effects": { "dig": "mob.{{mob}}.dig" },
@@ -229,19 +290,105 @@ internal static class ContentPackFixtures
                 }
                 """);
 
+            // the skeleton slices the retargeting exercises: the sniffer's
+            // root is "bone" (body and head hang above the legs), the camel's
+            // is "root", the goat's legs and body are all parentless like
+            // the real samples geometry (no single root - its tappable copies
+            // gain the synthetic one), and the piglins hang everything under
+            // body like the real piglin
+            string bones = mob switch
+            {
+                "sniffer" => """
+                    [
+                      { "name": "bone", "pivot": [0, 0, 0] },
+                      { "name": "body", "parent": "bone", "pivot": [0, 19, -21] },
+                      { "name": "head", "parent": "body", "pivot": [0, 26, -32] },
+                      { "name": "nose", "parent": "head", "pivot": [0, 22, -41] },
+                      { "name": "right_front_leg", "parent": "bone", "pivot": [9, 17, -12] },
+                      { "name": "left_front_leg", "parent": "bone", "pivot": [-9, 17, -12] }
+                    ]
+                    """,
+                "camel" => """
+                    [
+                      { "name": "root", "pivot": [0, 0, 0] },
+                      { "name": "body", "parent": "root", "pivot": [0, 24, 8] },
+                      { "name": "head", "parent": "body", "pivot": [0, 30, -14] },
+                      { "name": "tail", "parent": "body", "pivot": [0, 22, 16] },
+                      { "name": "right_front_leg", "parent": "root", "pivot": [11, 24, -9] },
+                      { "name": "left_front_leg", "parent": "root", "pivot": [-11, 24, -9] },
+                      { "name": "right_hind_leg", "parent": "root", "pivot": [11, 24, 9] },
+                      { "name": "left_hind_leg", "parent": "root", "pivot": [-11, 24, 9] }
+                    ]
+                    """,
+                "goat" => """
+                    [
+                      { "name": "body", "pivot": [0, 12, 0] },
+                      { "name": "head", "pivot": [0, 16, -6] },
+                      { "name": "left_back_leg", "pivot": [4, 6, 5] },
+                      { "name": "right_back_leg", "pivot": [-4, 6, 5] },
+                      { "name": "right_front_leg", "pivot": [-4, 6, -4] },
+                      { "name": "left_front_leg", "pivot": [4, 6, -4] },
+                      { "name": "right_horn", "parent": "head", "pivot": [-3, 18, -6] },
+                      { "name": "left_horn", "parent": "head", "pivot": [3, 18, -6] }
+                    ]
+                    """,
+                _ => """[ { "name": "body", "pivot": [0, 12, 0] }, { "name": "head", "parent": "body", "pivot": [0, 16, -6] } ]""",
+            };
+
             File.WriteAllText(Path.Combine(root, "models", "entity", $"{mob}.geo.json"), $$"""
                 {
                   "format_version": "1.12.0",
                   "minecraft:geometry": [
                     {
-                      "description": { "identifier": "geometry.{{mob}}", "texture_width": 64, "texture_height": 64 }
+                      "description": { "identifier": "geometry.{{mob}}", "texture_width": 64, "texture_height": 64 },
+                      "bones": {{bones}}
                     }
                   ]
                 }
                 """);
 
             File.WriteAllText(Path.Combine(root, "textures", "entity", mob, $"{mob}.png"), "png-bytes");
-            File.WriteAllText(Path.Combine(root, "animations", $"{mob}.animation.json"), "{}");
+
+            // the sniffer has no "idle" of its own - its samples entity maps
+            // the sniffing instead - so the map idle selection falls through
+            // to the sniff fragment; the camel's entity maps "idle" directly
+            // and the goat only names an idle animation without mapping it
+            string animations = mob switch
+            {
+                "sniffer" => """
+                    {
+                      "format_version": "1.8.0",
+                      "animations": {
+                        "animation.sniffer.sniffsniff": { "loop": true, "animation_length": 2.5, "bones": { "nose": { "rotation": { "0": [0, 0, 0], "1.25": [0, 0, 5] } } } },
+                        "animation.sniffer.walk": { "loop": true, "bones": { "right_front_leg": { "rotation": [0, 0, 0] } } }
+                      }
+                    }
+                    """,
+                "camel" => """
+                    {
+                      "format_version": "1.8.0",
+                      "animations": {
+                        "animation.camel.idle": { "loop": true, "animation_length": 4, "bones": {
+                          "tail": { "rotation": { "0": [5, 0, 0] } },
+                          "head": { "rotation": ["variable.xHeadRot", "variable.yHeadRot", 0] }
+                        } },
+                        "animation.camel.walk": { "loop": true, "bones": { "right_front_leg": { "rotation": [0, 0, 0] } } }
+                      }
+                    }
+                    """,
+                "goat" => """
+                    {
+                      "format_version": "1.8.0",
+                      "animations": {
+                        "animation.goat.idle": { "loop": true, "bones": { "head": { "rotation": { "0": [3, 0, 0] } } } },
+                        "animation.goat.walk": { "loop": true, "bones": { "left_front_leg": { "rotation": [0, 0, 0] } } }
+                      }
+                    }
+                    """,
+                _ => $$"""{ "format_version": "1.8.0", "animations": { "animation.{{mob}}.walk": { "loop": true, "bones": { "head": { "rotation": [0, 0, 0] } } } } }""",
+            };
+
+            File.WriteAllText(Path.Combine(root, "animations", $"{mob}.animation.json"), animations);
             File.WriteAllText(Path.Combine(root, "animation_controllers", $"{mob}.animation_controllers.json"), $$"""
                 {
                   "format_version": "1.10.0",

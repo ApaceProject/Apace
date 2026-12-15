@@ -20,9 +20,10 @@ namespace Apace.LauncherUI.Services;
 /// community genoa pack, and delegates the actual content work to
 /// <see cref="ContentInjector"/> driven by a <see cref="ContentDefinition"/>.
 /// The mobs and items come from content-update.json on the panel data
-/// volume; when the operator has not written one, the built-in first wave
-/// (the sniffer and the camel, <see cref="DefaultContentDefinition"/>) keeps
-/// the panel working exactly as before.
+/// volume; when the operator has not written one, the built-in fallback
+/// (<see cref="DefaultContentDefinition"/> - the sniffer and the camel plus
+/// the wave-one goat, allay, tadpole, hoglin, zoglin, piglin and
+/// piglin_brute) keeps the panel working.
 ///
 /// Two delivery paths:
 /// - <see cref="Build"/> assembles a resourcepack.zip (genoa.mcpack inside)
@@ -79,72 +80,324 @@ public static class ClientContentPackBuilder
     /// <summary>
     /// The effective content definition: content-update.json from the panel
     /// data volume when the operator wrote one, otherwise the built-in
-    /// sniffer + camel first wave.
+    /// fallback (the sniffer and the camel plus the wave-one set).
     /// </summary>
     internal static ContentDefinition LoadContentDefinition(string? path = null)
         => ContentDefinition.TryLoad(path ?? ContentDefinitionPath) ?? DefaultContentDefinition();
+
+    // catalog item UUIDs (src/Apace.Buildplate/registry/items_catalog.json)
+    // the fallback drop tables hand out - every id verified against the
+    // shipped catalog, so a fallback tappable never promises an item the
+    // game lacks (there is no netherite scrap, no ink sac and no music disc
+    // in the catalog, so none of those appear here)
+    private const string WheatSeedsItemId = "e5a9653f-62bf-1782-cc4c-4deafd4ab098";      // minecraft:wheat_seeds
+    private const string BeetrootSeedsItemId = "f67bacad-40aa-b7bc-0a53-629aed2b3ae0";   // minecraft:beetroot_seeds
+    private const string PumpkinSeedsItemId = "b99f2db1-bb67-0fca-6f3b-85cccda6bfe9";    // minecraft:pumpkin_seeds
+    private const string MelonSeedsItemId = "21959c50-9406-299c-f8ad-5300052eb31b";      // minecraft:melon_seeds
+    private const string BoneItemId = "16efd285-2ece-c1cf-9b31-632c8958e482";            // minecraft:bone
+    private const string SandItemId = "5b81110c-1152-d4d4-a7c6-849fe93795d8";            // minecraft:sand
+    private const string LeatherItemId = "c1b685da-0e59-9877-0834-dddf39c46a26";         // minecraft:leather
+    private const string CactusItemId = "051081b4-0e56-33c6-23db-1fab31aa7143";          // minecraft:cactus
+    private const string WheatItemId = "ab7b4993-c7f9-bfd9-9ada-7f60b1953466";           // minecraft:wheat
+    private const string WoolItemId = "f1d30067-013c-0e1a-d648-59a016413ae1";            // minecraft:wool
+    private const string HornItemId = "127aa17d-3087-564d-718f-568b4a695e30";            // minecraft:horn
+    private const string StickItemId = "a278b35c-297d-f144-8625-be5fe5d46143";           // minecraft:stick
+    private const string PaperItemId = "98d448b8-4f4c-7470-db01-e5f8b1e065e5";           // minecraft:paper
+    private const string FeatherItemId = "d78d2bdc-766f-e977-f0fb-15edc49d01e9";         // minecraft:feather
+    private const string NoteBlockItemId = "bfa1ceb6-2ec2-24b0-f664-2b34bdf923bb";       // minecraft:noteblock
+    private const string SeagrassItemId = "0dcb11b1-f725-7a04-f77a-eb2fef0c7e12";        // minecraft:seagrass
+    private const string SlimeBallItemId = "c3a5c83b-9c0f-275a-b101-bc0ae6d32e1e";       // minecraft:slime_ball
+    private const string ClayBallItemId = "4165940c-458f-e81c-b694-9446460ef9f5";        // minecraft:clay_ball
+    private const string PorkchopItemId = "4790d989-80ae-e654-e0b3-05081cf6e026";        // minecraft:porkchop
+    private const string CookedPorkchopItemId = "c6692b8d-e595-591a-bd8a-0f468df3af07";  // minecraft:cooked_porkchop
+    private const string RottenFleshItemId = "4cc1bab0-5584-7b47-a534-4422a5f571b3";     // minecraft:rotten_flesh
+    private const string GoldNuggetItemId = "6194f06e-2462-25e0-0710-f1f39d7e1680";      // minecraft:gold_nugget
+    private const string GoldIngotItemId = "1c548de0-92d4-3ba2-84d1-fc2671d388cb";       // minecraft:gold_ingot
+    private const string GlowstoneDustItemId = "18f14347-4294-ec5a-9d47-62b8791084ac";   // minecraft:glowstone_dust
+    private const string GoldenCarrotItemId = "9daf4912-7cd2-172d-6d1b-aa4bd3fc8319";    // minecraft:golden_carrot
+    private const string GoldenAppleItemId = "5383ea79-1e8e-7809-a612-67157b86830c";     // minecraft:golden_apple
+    private const string GoldBlockItemId = "198e4b14-f7e1-1f8a-2a8d-9055d5a7697d";       // minecraft:gold_block
 
     /// <summary>
     /// The built-in fallback definition, used when no content-update.json
     /// exists: the sniffer and the camel with the exact tappable configs the
     /// panel shipped before the definition pipeline (the generated
     /// tappables/modern JSONs) and their original verbatim samples
-    /// animations - byte-identical behavior to the pre-definition code.
+    /// animations - byte-identical behavior to the pre-definition code - plus
+    /// the wave-one mobs (goat, allay, tadpole, hoglin, zoglin, piglin,
+    /// piglin_brute) as tappables that only ever drop catalog items. The
+    /// animal mobs run the rewritten client-side pseudo-brain ("auto"); the
+    /// humanoid piglins keep the samples' controllers verbatim, which lean on
+    /// the humanoid machinery the old client already carries.
     /// </summary>
     internal static ContentDefinition DefaultContentDefinition() => new()
     {
         Mobs =
         [
-            new MobDefinition
-            {
-                Id = "sniffer",
-                Animations = "verbatim",
-                Tappable = new TappableDefinition
-                {
-                    DropSets =
-                    [
-                        new TappableDropSet { Items = ["e5a9653f-62bf-1782-cc4c-4deafd4ab098"], Chance = 140 },
-                        new TappableDropSet { Items = ["f67bacad-40aa-b7bc-0a53-629aed2b3ae0"], Chance = 120 },
-                        new TappableDropSet { Items = ["b99f2db1-bb67-0fca-6f3b-85cccda6bfe9"], Chance = 90 },
-                        new TappableDropSet { Items = ["21959c50-9406-299c-f8ad-5300052eb31b"], Chance = 80 },
-                        new TappableDropSet { Items = ["e5a9653f-62bf-1782-cc4c-4deafd4ab098", "f67bacad-40aa-b7bc-0a53-629aed2b3ae0"], Chance = 60 },
-                        new TappableDropSet { Items = ["16efd285-2ece-c1cf-9b31-632c8958e482"], Chance = 30 },
-                    ],
-                    ItemCounts = new Dictionary<string, TappableItemCount>
-                    {
-                        { "e5a9653f-62bf-1782-cc4c-4deafd4ab098", new TappableItemCount(1, 3) },
-                        { "f67bacad-40aa-b7bc-0a53-629aed2b3ae0", new TappableItemCount(1, 3) },
-                        { "b99f2db1-bb67-0fca-6f3b-85cccda6bfe9", new TappableItemCount(1, 2) },
-                        { "21959c50-9406-299c-f8ad-5300052eb31b", new TappableItemCount(1, 2) },
-                        { "16efd285-2ece-c1cf-9b31-632c8958e482", new TappableItemCount(1, 2) },
-                    },
-                },
-            },
-            new MobDefinition
-            {
-                Id = "camel",
-                Animations = "verbatim",
-                Tappable = new TappableDefinition
-                {
-                    DropSets =
-                    [
-                        new TappableDropSet { Items = ["5b81110c-1152-d4d4-a7c6-849fe93795d8"], Chance = 150 },
-                        new TappableDropSet { Items = ["16efd285-2ece-c1cf-9b31-632c8958e482"], Chance = 120 },
-                        new TappableDropSet { Items = ["c1b685da-0e59-9877-0834-dddf39c46a26"], Chance = 90 },
-                        new TappableDropSet { Items = ["051081b4-0e56-33c6-23db-1fab31aa7143"], Chance = 70 },
-                        new TappableDropSet { Items = ["5b81110c-1152-d4d4-a7c6-849fe93795d8", "16efd285-2ece-c1cf-9b31-632c8958e482"], Chance = 50 },
-                        new TappableDropSet { Items = ["c1b685da-0e59-9877-0834-dddf39c46a26", "051081b4-0e56-33c6-23db-1fab31aa7143"], Chance = 20 },
-                    ],
-                    ItemCounts = new Dictionary<string, TappableItemCount>
-                    {
-                        { "5b81110c-1152-d4d4-a7c6-849fe93795d8", new TappableItemCount(1, 3) },
-                        { "16efd285-2ece-c1cf-9b31-632c8958e482", new TappableItemCount(1, 2) },
-                        { "c1b685da-0e59-9877-0834-dddf39c46a26", new TappableItemCount(1, 2) },
-                        { "051081b4-0e56-33c6-23db-1fab31aa7143", new TappableItemCount(1, 2) },
-                    },
-                },
-            },
+            SnifferMob(),
+            CamelMob(),
+            GoatMob(),
+            AllayMob(),
+            TadpoleMob(),
+            HoglinMob(),
+            ZoglinMob(),
+            PiglinMob(),
+            PiglinBruteMob(),
         ],
+    };
+
+    /// <summary>The sniffer, exactly the first wave shipped it.</summary>
+    private static MobDefinition SnifferMob() => new()
+    {
+        Id = "sniffer",
+        Animations = "verbatim",
+        Tappable = new TappableDefinition
+        {
+            DropSets =
+            [
+                new TappableDropSet { Items = [WheatSeedsItemId], Chance = 140 },
+                new TappableDropSet { Items = [BeetrootSeedsItemId], Chance = 120 },
+                new TappableDropSet { Items = [PumpkinSeedsItemId], Chance = 90 },
+                new TappableDropSet { Items = [MelonSeedsItemId], Chance = 80 },
+                new TappableDropSet { Items = [WheatSeedsItemId, BeetrootSeedsItemId], Chance = 60 },
+                new TappableDropSet { Items = [BoneItemId], Chance = 30 },
+            ],
+            ItemCounts = new Dictionary<string, TappableItemCount>
+            {
+                { WheatSeedsItemId, new TappableItemCount(1, 3) },
+                { BeetrootSeedsItemId, new TappableItemCount(1, 3) },
+                { PumpkinSeedsItemId, new TappableItemCount(1, 2) },
+                { MelonSeedsItemId, new TappableItemCount(1, 2) },
+                { BoneItemId, new TappableItemCount(1, 2) },
+            },
+        },
+    };
+
+    /// <summary>The camel, exactly the first wave shipped it.</summary>
+    private static MobDefinition CamelMob() => new()
+    {
+        Id = "camel",
+        Animations = "verbatim",
+        Tappable = new TappableDefinition
+        {
+            DropSets =
+            [
+                new TappableDropSet { Items = [SandItemId], Chance = 150 },
+                new TappableDropSet { Items = [BoneItemId], Chance = 120 },
+                new TappableDropSet { Items = [LeatherItemId], Chance = 90 },
+                new TappableDropSet { Items = [CactusItemId], Chance = 70 },
+                new TappableDropSet { Items = [SandItemId, BoneItemId], Chance = 50 },
+                new TappableDropSet { Items = [LeatherItemId, CactusItemId], Chance = 20 },
+            ],
+            ItemCounts = new Dictionary<string, TappableItemCount>
+            {
+                { SandItemId, new TappableItemCount(1, 3) },
+                { BoneItemId, new TappableItemCount(1, 2) },
+                { LeatherItemId, new TappableItemCount(1, 2) },
+                { CactusItemId, new TappableItemCount(1, 2) },
+            },
+        },
+    };
+
+    /// <summary>
+    /// The goat: a farm animal in the sheep/cow mold - wheat, wool and seeds,
+    /// with the MCE horn as its signature drop (a rare catalog item).
+    /// </summary>
+    private static MobDefinition GoatMob() => new()
+    {
+        Id = "goat",
+        Animations = "auto",
+        Tappable = new TappableDefinition
+        {
+            DropSets =
+            [
+                new TappableDropSet { Items = [WheatItemId], Chance = 140 },
+                new TappableDropSet { Items = [WoolItemId], Chance = 120 },
+                new TappableDropSet { Items = [WheatSeedsItemId], Chance = 90 },
+                new TappableDropSet { Items = [HornItemId], Chance = 80 },
+                new TappableDropSet { Items = [WheatItemId, WoolItemId], Chance = 60 },
+                new TappableDropSet { Items = [HornItemId, WheatSeedsItemId], Chance = 30 },
+            ],
+            ItemCounts = new Dictionary<string, TappableItemCount>
+            {
+                { WheatItemId, new TappableItemCount(1, 3) },
+                { WoolItemId, new TappableItemCount(1, 3) },
+                { WheatSeedsItemId, new TappableItemCount(1, 2) },
+                { HornItemId, new TappableItemCount(1, 2) },
+            },
+        },
+    };
+
+    /// <summary>
+    /// The allay: a collector sprite - sticks, paper, a feather, seeds, and
+    /// the noteblock it dances around as the rare finale.
+    /// </summary>
+    private static MobDefinition AllayMob() => new()
+    {
+        Id = "allay",
+        Animations = "auto",
+        Tappable = new TappableDefinition
+        {
+            DropSets =
+            [
+                new TappableDropSet { Items = [StickItemId], Chance = 140 },
+                new TappableDropSet { Items = [PaperItemId], Chance = 120 },
+                new TappableDropSet { Items = [WheatSeedsItemId], Chance = 90 },
+                new TappableDropSet { Items = [FeatherItemId], Chance = 80 },
+                new TappableDropSet { Items = [StickItemId, PaperItemId], Chance = 60 },
+                new TappableDropSet { Items = [NoteBlockItemId], Chance = 30 },
+            ],
+            ItemCounts = new Dictionary<string, TappableItemCount>
+            {
+                { StickItemId, new TappableItemCount(1, 3) },
+                { PaperItemId, new TappableItemCount(1, 2) },
+                { WheatSeedsItemId, new TappableItemCount(1, 2) },
+                { FeatherItemId, new TappableItemCount(1, 2) },
+                { NoteBlockItemId, new TappableItemCount(1, 2) },
+            },
+        },
+    };
+
+    /// <summary>
+    /// The tadpole: pond drops - seagrass, the slimeball that feeds frogs,
+    /// seeds and pond clay (there is no ink sac in the catalog to echo the
+    /// squid, so the tappable leans on the pond instead).
+    /// </summary>
+    private static MobDefinition TadpoleMob() => new()
+    {
+        Id = "tadpole",
+        Animations = "auto",
+        Tappable = new TappableDefinition
+        {
+            DropSets =
+            [
+                new TappableDropSet { Items = [SeagrassItemId], Chance = 140 },
+                new TappableDropSet { Items = [SlimeBallItemId], Chance = 120 },
+                new TappableDropSet { Items = [WheatSeedsItemId], Chance = 90 },
+                new TappableDropSet { Items = [ClayBallItemId], Chance = 80 },
+                new TappableDropSet { Items = [SeagrassItemId, SlimeBallItemId], Chance = 60 },
+                new TappableDropSet { Items = [SeagrassItemId, ClayBallItemId], Chance = 30 },
+            ],
+            ItemCounts = new Dictionary<string, TappableItemCount>
+            {
+                { SeagrassItemId, new TappableItemCount(1, 3) },
+                { SlimeBallItemId, new TappableItemCount(1, 2) },
+                { WheatSeedsItemId, new TappableItemCount(1, 2) },
+                { ClayBallItemId, new TappableItemCount(1, 2) },
+            },
+        },
+    };
+
+    /// <summary>The hoglin: pig-family drops - porkchop, leather, cooked porkchop and tusk bones.</summary>
+    private static MobDefinition HoglinMob() => new()
+    {
+        Id = "hoglin",
+        Animations = "auto",
+        Tappable = new TappableDefinition
+        {
+            DropSets =
+            [
+                new TappableDropSet { Items = [PorkchopItemId], Chance = 140 },
+                new TappableDropSet { Items = [LeatherItemId], Chance = 120 },
+                new TappableDropSet { Items = [CookedPorkchopItemId], Chance = 90 },
+                new TappableDropSet { Items = [BoneItemId], Chance = 80 },
+                new TappableDropSet { Items = [PorkchopItemId, LeatherItemId], Chance = 60 },
+                new TappableDropSet { Items = [CookedPorkchopItemId, BoneItemId], Chance = 30 },
+            ],
+            ItemCounts = new Dictionary<string, TappableItemCount>
+            {
+                { PorkchopItemId, new TappableItemCount(1, 3) },
+                { LeatherItemId, new TappableItemCount(1, 3) },
+                { CookedPorkchopItemId, new TappableItemCount(1, 2) },
+                { BoneItemId, new TappableItemCount(1, 2) },
+            },
+        },
+    };
+
+    /// <summary>The zoglin: the zombified end of the same pig - rotten flesh with porkchop and bone left over.</summary>
+    private static MobDefinition ZoglinMob() => new()
+    {
+        Id = "zoglin",
+        Animations = "auto",
+        Tappable = new TappableDefinition
+        {
+            DropSets =
+            [
+                new TappableDropSet { Items = [RottenFleshItemId], Chance = 140 },
+                new TappableDropSet { Items = [PorkchopItemId], Chance = 120 },
+                new TappableDropSet { Items = [BoneItemId], Chance = 90 },
+                new TappableDropSet { Items = [RottenFleshItemId, PorkchopItemId], Chance = 80 },
+                new TappableDropSet { Items = [RottenFleshItemId, BoneItemId], Chance = 60 },
+                new TappableDropSet { Items = [PorkchopItemId, BoneItemId], Chance = 30 },
+            ],
+            ItemCounts = new Dictionary<string, TappableItemCount>
+            {
+                { RottenFleshItemId, new TappableItemCount(1, 3) },
+                { PorkchopItemId, new TappableItemCount(1, 2) },
+                { BoneItemId, new TappableItemCount(1, 2) },
+            },
+        },
+    };
+
+    /// <summary>
+    /// The piglin: gold-obsessed - nuggets, ingots, nether glowstone dust and
+    /// a golden carrot, with the golden apple as the rare treat (no netherite
+    /// scrap exists in the catalog, so gold stays the theme).
+    /// </summary>
+    private static MobDefinition PiglinMob() => new()
+    {
+        Id = "piglin",
+        Animations = "verbatim",
+        Tappable = new TappableDefinition
+        {
+            DropSets =
+            [
+                new TappableDropSet { Items = [GoldNuggetItemId], Chance = 140 },
+                new TappableDropSet { Items = [GoldIngotItemId], Chance = 120 },
+                new TappableDropSet { Items = [GlowstoneDustItemId], Chance = 90 },
+                new TappableDropSet { Items = [GoldenCarrotItemId], Chance = 80 },
+                new TappableDropSet { Items = [GoldNuggetItemId, GoldIngotItemId], Chance = 60 },
+                new TappableDropSet { Items = [GoldenAppleItemId], Chance = 30 },
+            ],
+            ItemCounts = new Dictionary<string, TappableItemCount>
+            {
+                { GoldNuggetItemId, new TappableItemCount(1, 3) },
+                { GoldIngotItemId, new TappableItemCount(1, 2) },
+                { GlowstoneDustItemId, new TappableItemCount(1, 2) },
+                { GoldenCarrotItemId, new TappableItemCount(1, 2) },
+                { GoldenAppleItemId, new TappableItemCount(1, 2) },
+            },
+        },
+    };
+
+    /// <summary>
+    /// The piglin brute: the same gold obsession, led by whole ingots and
+    /// topped with the epic gold block as the jackpot.
+    /// </summary>
+    private static MobDefinition PiglinBruteMob() => new()
+    {
+        Id = "piglin_brute",
+        Animations = "verbatim",
+        Tappable = new TappableDefinition
+        {
+            DropSets =
+            [
+                new TappableDropSet { Items = [GoldIngotItemId], Chance = 140 },
+                new TappableDropSet { Items = [GoldNuggetItemId], Chance = 120 },
+                new TappableDropSet { Items = [GlowstoneDustItemId], Chance = 90 },
+                new TappableDropSet { Items = [GoldenCarrotItemId], Chance = 80 },
+                new TappableDropSet { Items = [GoldIngotItemId, GoldNuggetItemId], Chance = 60 },
+                new TappableDropSet { Items = [GoldBlockItemId], Chance = 30 },
+            ],
+            ItemCounts = new Dictionary<string, TappableItemCount>
+            {
+                { GoldIngotItemId, new TappableItemCount(1, 3) },
+                { GoldNuggetItemId, new TappableItemCount(1, 3) },
+                { GlowstoneDustItemId, new TappableItemCount(1, 2) },
+                { GoldenCarrotItemId, new TappableItemCount(1, 2) },
+                { GoldBlockItemId, new TappableItemCount(1, 1) },
+            },
+        },
     };
 
     // the same options ContentDefinition.Save writes with, so the editor's
@@ -308,9 +561,13 @@ public static class ClientContentPackBuilder
             using (var mcpackStream = new FileStream(mcpackPath, FileMode.Create, FileAccess.Write))
             using (var mcpack = new ZipArchive(mcpackStream, ZipArchiveMode.Create))
             {
+                // ZipArchive in Create mode cannot be queried for existing
+                // entries - track them to keep the reuse mobs' shared rig
+                // files from being written twice
+                HashSet<string> addedEntries = new(StringComparer.Ordinal);
                 foreach (MobDefinition mob in LoadContentDefinition().Mobs)
                 {
-                    AddMob(mcpack, samplesResourcePackDir, mob.Id);
+                    AddMob(mcpack, samplesResourcePackDir, mob.Id, addedEntries);
                 }
             }
 
@@ -329,36 +586,34 @@ public static class ClientContentPackBuilder
         }
     }
 
-    private static void AddMob(ZipArchive mcpack, string samplesDir, string mob)
+    private static void AddMob(ZipArchive mcpack, string samplesDir, string mob, HashSet<string> addedEntries)
     {
         // entity definition - the only file that needs adaptation for the
-        // 1.16-era engine; everything else is copied verbatim
-        string entityPath = Path.Combine(samplesDir, "entity", $"{mob}.entity.json");
-        if (!File.Exists(entityPath))
+        // 1.16-era engine; everything else is copied verbatim from the
+        // files the entity definition actually references (reuse mobs
+        // render with a sibling's rig: the zoglin ships no files of its
+        // own, the piglin brute only its texture and render controller)
+        ContentInjector.EntityAssets assets = ContentInjector.ResolveEntityAssets(samplesDir, mob);
+
+        AddAdaptedEntity(mcpack, Path.Combine(samplesDir, "entity", $"{mob}.entity.json"), mob);
+
+        foreach ((string sourcePath, string entryPath) in new[]
+                 {
+                     (assets.GeometryFile, $"models/entity/{Path.GetFileName(assets.GeometryFile)}"),
+                     (assets.TextureFile, assets.TextureReference + ".png"),
+                     (Path.Combine(samplesDir, assets.AnimationsRelative), assets.AnimationsRelative),
+                     (Path.Combine(samplesDir, assets.ControllersSourceRelative), assets.ControllersSourceRelative),
+                     (Path.Combine(samplesDir, assets.RenderControllersRelative), assets.RenderControllersRelative),
+                 })
         {
-            throw new InvalidOperationException($"bedrock-samples has no entity definition for '{mob}'");
-        }
-
-        AddAdaptedEntity(mcpack, entityPath, mob);
-
-        string[][] verbatimFiles =
-        [
-            ["models", "entity", $"{mob}.geo.json"],
-            ["textures", "entity", mob, $"{mob}.png"],
-            ["animations", $"{mob}.animation.json"],
-            ["animation_controllers", $"{mob}.animation_controllers.json"],
-            ["render_controllers", $"{mob}.render_controllers.json"],
-        ];
-
-        foreach (string[] relative in verbatimFiles)
-        {
-            string source = Path.Combine(samplesDir, Path.Combine(relative));
-            if (!File.Exists(source))
+            // reuse mobs share the sibling's rig files - the sibling's own
+            // entry already carries the identical content
+            if (!addedEntries.Add(entryPath))
             {
-                throw new InvalidOperationException($"bedrock-samples has no {string.Join('/', relative)} for '{mob}'");
+                continue;
             }
 
-            mcpack.CreateEntryFromFile(source, string.Join('/', relative));
+            mcpack.CreateEntryFromFile(sourcePath, entryPath);
         }
     }
 
@@ -451,8 +706,27 @@ public static class ClientContentPackBuilder
     /// icons and client entries. The tappables spawn pool and the item
     /// catalog on the staticdata volume are rewritten from the same
     /// definition. The original pack is kept next to the new one as a backup.
+    /// The injections are serialized: the settings-save path runs one while
+    /// the tappable-generator startup self-heal may fire a background one
+    /// right after a component restart - without the gate the two could
+    /// interleave the vanilla.zip swap and corrupt it.
     /// </summary>
+    private static readonly SemaphoreSlim InjectionGate = new(1, 1);
+
     public static async Task InjectIntoServedPackAsync(Action<string>? log = null, CancellationToken cancellationToken = default)
+    {
+        await InjectionGate.WaitAsync(cancellationToken);
+        try
+        {
+            await InjectIntoServedPackLockedAsync(log, cancellationToken);
+        }
+        finally
+        {
+            InjectionGate.Release();
+        }
+    }
+
+    private static async Task InjectIntoServedPackLockedAsync(Action<string>? log = null, CancellationToken cancellationToken = default)
     {
         ContentDefinition definition = LoadContentDefinition();
 
