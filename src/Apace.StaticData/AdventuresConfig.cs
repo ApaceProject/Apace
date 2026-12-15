@@ -7,7 +7,7 @@ namespace Apace.StaticData;
 
 public sealed class AdventuresConfig
 {
-    private static readonly string[] DefaultFolders = ["common", "uncommon", "rare", "epic", "legendary", "oobe", "tutorial"];
+    private static readonly string[] DefaultFolders = ["common", "uncommon", "rare", "epic", "legendary", "oobe", "tutorial", "nether"];
 
     public readonly AdventureSpawnConfig SpawnConfig;
     private readonly Dictionary<string, ImmutableArray<AdventureBuildplate>> _buildplatesByFolder = [];
@@ -16,7 +16,12 @@ public sealed class AdventuresConfig
     {
         try
         {
-            SpawnConfig = LoadSpawnConfig(dir);
+            // the NE wave's "Adventures - Nether" category: the nether folder
+            // rides beside the stock rarities (its pool stays empty - the
+            // nether adventures are post-test content) and a NETHER-rarity
+            // crystal type joins the spawn config's own so the category is
+            // visible even before any buildplates land in the folder
+            SpawnConfig = EnsureNetherCategory(LoadSpawnConfig(dir));
 
             HashSet<string> folders = [.. DefaultFolders];
             foreach (AdventureCrystalType crystalType in SpawnConfig.CrystalTypes)
@@ -129,6 +134,27 @@ public sealed class AdventuresConfig
         return spawnConfig;
     }
 
+    /// <summary>
+    /// Appends the nether crystal type when the spawn config carries none:
+    /// the NE wave's category, present from the config's own folders
+    /// ("nether" is in <see cref="DefaultFolders"/>) with a pick weight of
+    /// zero - the nether pool is served by the event window, never by a
+    /// random crystal spawn. A config that already knows the folder keeps
+    /// its own entry untouched.
+    /// </summary>
+    private static AdventureSpawnConfig EnsureNetherCategory(AdventureSpawnConfig config)
+    {
+        if (config.CrystalTypes.Any(crystalType => crystalType.Folder.Equals("nether", StringComparison.OrdinalIgnoreCase)))
+        {
+            return config;
+        }
+
+        return config with
+        {
+            CrystalTypes = [.. config.CrystalTypes, new AdventureCrystalType("nether", "genoa:adventure_crystal_nether", AdventureCrystalType.RarityE.NETHER, 0)],
+        };
+    }
+
     private static T? PickWeighted<T>(IReadOnlyList<T> items, Func<T, int> weightSelector, Random random)
     {
         int totalWeight = items.Sum(weightSelector);
@@ -179,7 +205,8 @@ public sealed class AdventuresConfig
             RARE,
             EPIC,
             LEGENDARY,
-            OOBE
+            OOBE,
+            NETHER
         }
     }
 

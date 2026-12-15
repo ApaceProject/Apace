@@ -450,6 +450,34 @@ internal sealed class CatalogController : ApaceControllerBase
     private static readonly Guid HomeL1ItemId = Guid.Parse("06e44b91-e7f5-46b6-9986-ca755890f3bf");
     private const string BuildplateTabId = "buildplate";
 
+    /// <summary>
+    /// The daily rotation's contribution to the store: today's offers as
+    /// catalog items plus a rebuilt Home L1 manifest whose
+    /// InventoryItemOffer-carrying queries (the boosts tab's) list them.
+    /// Empty when the day's offers all fail the catalog check (no content
+    /// pipeline yet) - then the store serves exactly as before.
+    /// </summary>
+    private static Item[] DailyRotationShopItems()
+    {
+        CItem[] rotation = Services.DailyRotationShop.TodayItems(out _);
+        if (rotation.Length == 0)
+        {
+            return [];
+        }
+
+        Item[] items = [.. rotation.Select(CIItemToItem)];
+
+        if (StaticData.Playfab.Items.TryGetValue(HomeL1ItemId, out CItem? homeL1)
+            && homeL1.Data is CItem.QueryManifestData manifest)
+        {
+            CItem rebuilt = RebuildHomeL1Manifest(homeL1, manifest, ShopBuildplates.Offers,
+                [.. rotation.Select(item => item.Id)]);
+            return [CIItemToItem(rebuilt), .. items];
+        }
+
+        return items;
+    }
+
     private static readonly object ShopBuildplateCacheLock = new();
     private static IReadOnlyList<ShopBuildplateOffer>? _shopBuildplateOfferGeneration;
     private static Item[]? _shopBuildplateOfferItems;
@@ -479,7 +507,7 @@ internal sealed class CatalogController : ApaceControllerBase
         if (customOffers.Count > 0 && StaticData.Playfab.Items.TryGetValue(HomeL1ItemId, out CItem? homeL1)
             && homeL1.Data is CItem.QueryManifestData manifest)
         {
-            items.Add(CIItemToItem(RebuildHomeL1Manifest(homeL1, manifest, offers)));
+            items.Add(CIItemToItem(RebuildHomeL1Manifest(homeL1, manifest, offers, Array.Empty<Guid>())));
 
             foreach (ShopBuildplateOffer offer in customOffers)
             {
@@ -532,8 +560,10 @@ internal sealed class CatalogController : ApaceControllerBase
     }
 
     // the Home L1 item verbatim, with the panel-priced template ids appended to
-    // every buildplate-tab query that can match a BuildplateOffer
-    private static CItem RebuildHomeL1Manifest(CItem homeL1, CItem.QueryManifestData manifest, IReadOnlyList<ShopBuildplateOffer> offers)
+    // every buildplate-tab query that can match a BuildplateOffer, and the
+    // day's rotation offer ids appended to every query that can match an
+    // InventoryItemOffer (the boosts tab's)
+    private static CItem RebuildHomeL1Manifest(CItem homeL1, CItem.QueryManifestData manifest, IReadOnlyList<ShopBuildplateOffer> offers, IReadOnlyList<Guid> rotationOfferIds)
     {
         var tabs = new List<StaticData.Playfab.Tab>();
         foreach (StaticData.Playfab.Tab tab in manifest.Tabs)
@@ -560,6 +590,18 @@ internal sealed class CatalogController : ApaceControllerBase
                             {
                                 productIds.Add(offer.Id);
                                 topCount++; // keep every appended item under the client's page size
+                            }
+                        }
+                    }
+
+                    if (rotationOfferIds.Count > 0 && query.QueryContentTypes.Contains(Apace.StaticData.Playfab.ContentType.InventoryItemOffer))
+                    {
+                        foreach (Guid offerId in rotationOfferIds)
+                        {
+                            if (!productIds.Contains(offerId.ToString(), StringComparer.OrdinalIgnoreCase))
+                            {
+                                productIds.Add(offerId.ToString());
+                                topCount++;
                             }
                         }
                     }
@@ -1129,9 +1171,23 @@ internal sealed class CatalogController : ApaceControllerBase
                 // manifest (buildplate tab listing them) replaces the static one and
                 // each template joins the offer — see CustomShopBuildplateOfferItems
                 Item[] customShopBuildplateItems = CustomShopBuildplateOfferItems();
-                if (customShopBuildplateItems.Length > 0)
+
+                // the NE wave's daily rotation: six premium content-item offers
+                // in rubies, deterministic per UTC date; the manifest is rebuilt
+                // (again) so the InventoryItemOffer-carrying queries list them,
+                // and the rebuilt manifest covers the buildplate appends too
+                Item[] dailyRotationItems = DailyRotationShopItems();
+                if (customShopBuildplateItems.Length > 0 || dailyRotationItems.Length > 0)
                 {
-                    source = source.Where(item => item.Id != HomeL1ItemId).Concat(customShopBuildplateItems);
+                    IEnumerable<Item> extra = customShopBuildplateItems;
+                    if (dailyRotationItems.Length > 0)
+                    {
+                        // the rotation's manifest covers the buildplate appends
+                        // - the buildplate set's own manifest would collide
+                        extra = extra.Where(item => item.Id != HomeL1ItemId);
+                    }
+
+                    source = source.Where(item => item.Id != HomeL1ItemId).Concat(extra).Concat(dailyRotationItems);
                 }
 
                 int categoryLimit = PersonaPackGate.CategoryLimit;

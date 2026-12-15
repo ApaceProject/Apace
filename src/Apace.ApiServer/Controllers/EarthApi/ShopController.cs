@@ -175,6 +175,29 @@ internal sealed class ShopController : ApaceControllerBase
                 return await PurchaseShopBuildplate(playerId, shopBuildplate, expectedPurchasePrice, cancellationToken);
             }
 
+            // the daily rotation's offer: not a staticdata playfab item either
+            // — the offer id is the day's deterministic rotation id
+            // (Services/DailyRotationShop; CatalogController serves the offer
+            // and the manifest lists it)
+            if (Services.DailyRotationShop.TryFindOffer(itemId) is { Data: Playfab.Item.InventoryItemData rotationData } rotation)
+            {
+                if (expectedPurchasePrice != rotationData.Cost)
+                {
+                    Log.Debug($"Player {playerId} tried to purchase the rotation offer '{itemId}' for {expectedPurchasePrice} rubies (current price {rotationData.Cost})");
+                    return null;
+                }
+
+                try
+                {
+                    Rubies? rubies = await PurchaseInventoryItemGrant(playerId, rotationData, expectedPurchasePrice, cancellationToken);
+                    return rubies is null ? null : (rubies.Purchased, rubies.Earned);
+                }
+                catch (EarthDB.DatabaseException ex)
+                {
+                    throw new ServerErrorException(ex);
+                }
+            }
+
             Log.Debug($"Player {playerId} tried to purchase unknown item '{itemId}' (playfab)");
             return null;
         }
@@ -243,42 +266,7 @@ internal sealed class ShopController : ApaceControllerBase
                     break;
                 case Playfab.Item.InventoryItemData data:
                     {
-                        var results = await new EarthDB.Query(true)
-                           .Get("profile", playerId, typeof(Profile))
-                           .Get("journal", playerId, typeof(Journal))
-                           .Get("inventory", playerId, typeof(Inventory))
-                           .Then(results =>
-                           {
-                               var profile = results.Get<Profile>("profile");
-                               var journal = results.Get<Journal>("journal");
-                               var inventory = results.Get<Inventory>("inventory");
-
-                               if (profile.Rubies.Total < expectedPurchasePrice)
-                               {
-                                   Log.Debug($"Player {playerId} tried to purchase item '{itemId}' but does not have enough rubies");
-                                   return EarthDB.Query.Empty;
-                               }
-
-                               var query = new EarthDB.Query(true);
-
-                               inventory.AddItems(data.Id.ToString(), data.Amount);
-                               journal.AddCollectedItem(data.Id.ToString(), U.CurrentTimeMillis(), data.Amount);
-
-                               query.Update("inventory", playerId, inventory);
-                               query.Update("journal", playerId, journal);
-                               // TODO: add to activity log?
-
-                               bool spent = profile.Rubies.Spend(expectedPurchasePrice);
-                               Debug.Assert(spent);
-
-                               query.Update("profile", playerId, profile);
-                               query.Extra("rubies", profile.Rubies);
-
-                               return query;
-                           })
-                           .ExecuteAsync(earthDB, cancellationToken);
-
-                        rubies = results.GetExtra("rubies") as Rubies;
+                        rubies = await PurchaseInventoryItemGrant(playerId, data, expectedPurchasePrice, cancellationToken);
                     }
 
                     break;
@@ -299,6 +287,51 @@ internal sealed class ShopController : ApaceControllerBase
         {
             throw new ServerErrorException(ex);
         }
+    }
+
+    /// <summary>
+    /// Charges rubies and grants an inventory item (with its journal
+    /// collect) - the purchase core behind both the staticdata
+    /// InventoryItem offers (the workshop boosts) and the daily rotation's
+    /// ruby offers. Returns null when the player cannot afford it.
+    /// </summary>
+    private static async Task<Rubies?> PurchaseInventoryItemGrant(string playerId, Playfab.Item.InventoryItemData data, int expectedPurchasePrice, CancellationToken cancellationToken)
+    {
+        var results = await new EarthDB.Query(true)
+           .Get("profile", playerId, typeof(Profile))
+           .Get("journal", playerId, typeof(Journal))
+           .Get("inventory", playerId, typeof(Inventory))
+           .Then(results =>
+           {
+               var profile = results.Get<Profile>("profile");
+               var journal = results.Get<Journal>("journal");
+               var inventory = results.Get<Inventory>("inventory");
+
+               if (profile.Rubies.Total < expectedPurchasePrice)
+               {
+                   Log.Debug($"Player {playerId} tried to purchase an inventory item '{data.Id}' but does not have enough rubies");
+                   return EarthDB.Query.Empty;
+               }
+
+               var query = new EarthDB.Query(true);
+
+               inventory.AddItems(data.Id.ToString(), data.Amount);
+               journal.AddCollectedItem(data.Id.ToString(), U.CurrentTimeMillis(), data.Amount);
+
+               query.Update("inventory", playerId, inventory);
+               query.Update("journal", playerId, journal);
+
+               bool spent = profile.Rubies.Spend(expectedPurchasePrice);
+               Debug.Assert(spent);
+
+               query.Update("profile", playerId, profile);
+               query.Extra("rubies", profile.Rubies);
+
+               return query;
+           })
+           .ExecuteAsync(earthDB, cancellationToken);
+
+        return results.GetExtra("rubies") as Rubies;
     }
 
     // the panel-priced twin of the staticdata BuildplateData purchase above:

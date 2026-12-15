@@ -1,3 +1,4 @@
+using Apace.StaticData;
 namespace Apace.Tests;
 
 public sealed class AdventuresConfigTests
@@ -135,5 +136,69 @@ public sealed class AdventuresConfigTests
         Assert.Equal("common", adventuresConfig.GetBuildplateFolder("aaaa"));
         Assert.Equal("rare", adventuresConfig.GetBuildplateFolder("bbbb"));
         Assert.Null(adventuresConfig.GetBuildplateFolder("cccc"));
+    }
+
+    [Fact]
+    public void TheNetherCategoryRidesBesideTheStockRarities()
+    {
+        using var data = new TempStaticData();
+        data.Write("adventures/adventures-spawn.json", """
+            {
+              "minCount": 1,
+              "maxCount": 2,
+              "minSpawnDelayMs": 1000,
+              "maxSpawnDelayMs": 2000,
+              "minDurationMs": 3000,
+              "maxDurationMs": 4000,
+              "chancePerSpawnCycle": 50,
+              "crystalTypes": [
+                { "folder": "common", "icon": "a", "rarity": "COMMON", "pickWeight": 10 }
+              ]
+            }
+            """);
+
+        var config = data.Load().AdventuresConfig;
+
+        // the NE category joins the spawn config's own folders: NETHER
+        // rarity, zero pick weight (the nether pool is served by the event
+        // window, never by a random crystal spawn), and the stock entry a
+        // config already carries stays untouched
+        AdventuresConfig.AdventureCrystalType nether = Assert.Single(
+            config.SpawnConfig.CrystalTypes.Where(crystalType => crystalType.Folder == "nether"));
+        Assert.Equal(AdventuresConfig.AdventureCrystalType.RarityE.NETHER, nether.Rarity);
+        Assert.Equal(0, nether.PickWeight);
+        Assert.Equal(2, config.SpawnConfig.CrystalTypes.Length);
+
+        // the folder itself is known but its pool is empty - no buildplates
+        // on disk, nothing to pick, the category waits for content
+        Assert.Null(config.PickTemplateForFolder("nether", new Random(1)));
+        Assert.Null(config.TryPickTemplateForCrystalItem("adventure_crystal_nether", new Random(1)));
+    }
+
+    [Fact]
+    public void AConfigThatAlreadyKnowsTheNetherFolderIsNotDuplicated()
+    {
+        using var data = new TempStaticData();
+        data.Write("adventures/adventures-spawn.json", """
+            {
+              "minCount": 1,
+              "maxCount": 2,
+              "minSpawnDelayMs": 1000,
+              "maxSpawnDelayMs": 2000,
+              "minDurationMs": 3000,
+              "maxDurationMs": 4000,
+              "chancePerSpawnCycle": 50,
+              "crystalTypes": [
+                { "folder": "nether", "icon": "n", "rarity": "NETHER", "pickWeight": 5 }
+              ]
+            }
+            """);
+
+        var config = data.Load().AdventuresConfig;
+
+        AdventuresConfig.AdventureCrystalType nether = Assert.Single(
+            config.SpawnConfig.CrystalTypes.Where(crystalType => crystalType.Folder == "nether"));
+        Assert.Equal(5, nether.PickWeight);
+        Assert.Equal("n", nether.Icon);
     }
 }
