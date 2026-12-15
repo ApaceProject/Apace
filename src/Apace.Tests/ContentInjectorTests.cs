@@ -644,7 +644,7 @@ public sealed class ContentInjectorTests : IDisposable
         Assert.Equal("miscellaneous", item["render_offsets"]!.GetValue<string>());
 
         string catalogDir = Path.Combine(_dir, "catalog");
-        ContentInjector.WriteCatalogItems(definition.Items, catalogDir);
+        ContentInjector.WriteCatalogItems(definition, catalogDir);
         string records = File.ReadAllText(Path.Combine(catalogDir, "items_content.json"));
 
         JsonNode torchflower = JsonNode.Parse(records)![0]!;
@@ -673,7 +673,7 @@ public sealed class ContentInjectorTests : IDisposable
 
         // stable across runs - a fresh directory produces identical bytes
         string catalogDir2 = Path.Combine(_dir, "catalog-again");
-        ContentInjector.WriteCatalogItems(definition.Items, catalogDir2);
+        ContentInjector.WriteCatalogItems(definition, catalogDir2);
         Assert.Equal(records, File.ReadAllText(Path.Combine(catalogDir2, "items_content.json")));
     }
 
@@ -699,7 +699,7 @@ public sealed class ContentInjectorTests : IDisposable
         File.WriteAllText(Path.Combine(catalogDir, "recipes.json"), """{ "crafting": [], "smelting": [] }""");
         File.WriteAllText(Path.Combine(catalogDir, "nfc.json"), """{ "miniFigs": [] }""");
 
-        ContentInjector.WriteCatalogItems(TestDefinition().Items, catalogDir);
+        ContentInjector.WriteCatalogItems(TestDefinition(), catalogDir);
 
         var catalog = new Catalog(catalogDir);
         Assert.Equal(3, catalog.ItemsCatalog.Items.Length);
@@ -943,6 +943,27 @@ public sealed class ContentInjectorTests : IDisposable
         Assert.Contains("\"brush\"", clientItems);
         Assert.Contains("\"music_disc_pigstep\"", clientItems);
 
+        // the golden tappables: every map actor in the pack gains a gilded
+        // sibling with a gold-blended texture, the metadata carries them
+        // under a Golden tag with the base's vignettes, and the golden
+        // marker entry (never spawned as itself) carries the jackpot table
+        // with the per-mille chance the generator rolls
+        Assert.True(File.Exists(Path.Combine(pack, "tappables", "cow", "map", "cow_golden_tap_map.ent.json")), "the cow's golden map actor");
+        Assert.True(File.Exists(Path.Combine(pack, "tappables", "cow", "cow_tappable_golden.png")), "the cow's golden texture");
+        Assert.True(File.Exists(Path.Combine(pack, "tappables", "suspicious_sand", "map", "suspicious_sand_golden_tap_map.ent.json")), "the suspicious sand's golden map actor");
+        string cowGoldenEnt = File.ReadAllText(Path.Combine(pack, "tappables", "cow", "map", "cow_golden_tap_map.ent.json"));
+        Assert.Contains("genoa:cow_golden_tappable_map", cowGoldenEnt);
+        Assert.Contains("tappables/cow/cow_tappable_golden", cowGoldenEnt);
+        Assert.Contains("\"Golden\"", metadata);
+        Assert.Contains("genoa:cow_golden_tappable_map", metadata);
+        Assert.Contains("genoa:suspicious_sand_golden_tappable_map", metadata);
+
+        JsonNode goldenPool = JsonNode.Parse(File.ReadAllText(Path.Combine(tappablesDir, "golden_tappable_map.json")))!;
+        Assert.Equal("genoa:golden", goldenPool["icon"]!.GetValue<string>());
+        Assert.Equal(15, goldenPool["chance"]!.GetValue<int>());
+        Assert.NotEmpty(goldenPool["dropSets"]!.AsArray());
+        Assert.Null(goldenPool["terrain"]);
+
         // the default is verbatim: the controllers stay byte-identical to
         // the samples and the pre_animation is the single variable.moving line
         Assert.Equal(
@@ -996,7 +1017,7 @@ public sealed class ContentInjectorTests : IDisposable
 
         ContentInjector.Inject(definition, copy, samples);
         string catalogDir = Path.Combine(_dir, "catalog");
-        ContentInjector.WriteCatalogItems(definition.Items, catalogDir);
+        ContentInjector.WriteCatalogItems(definition, catalogDir);
 
         Assert.True(File.Exists(Path.Combine(copy, "tappables", "sniffer", "map", "sniffer_tap_map.ent.json")));
         Assert.True(File.Exists(Path.Combine(copy, "tappables", "camel", "sequence", "camel_tap_seq_tap_7.anim.json")));
@@ -1133,6 +1154,12 @@ public sealed class ContentInjectorTests : IDisposable
                 "16efd285-2ece-c1cf-9b31-632c8958e482"
               ],
               "chance": 30
+            },
+            {
+              "items": [
+                "8fe97d0e-bfff-52a4-bb43-a39357ed7198"
+              ],
+              "chance": 8
             }
           ],
           "itemCounts": {
@@ -1155,6 +1182,10 @@ public sealed class ContentInjectorTests : IDisposable
             "16efd285-2ece-c1cf-9b31-632c8958e482": {
               "min": 1,
               "max": 2
+            },
+            "8fe97d0e-bfff-52a4-bb43-a39357ed7198": {
+              "min": 1,
+              "max": 1
             }
           }
         }
@@ -1202,6 +1233,12 @@ public sealed class ContentInjectorTests : IDisposable
                 "051081b4-0e56-33c6-23db-1fab31aa7143"
               ],
               "chance": 20
+            },
+            {
+              "items": [
+                "dbf2dccb-1fe6-5027-bc05-bd96ad55f734"
+              ],
+              "chance": 8
             }
           ],
           "itemCounts": {
@@ -1220,6 +1257,10 @@ public sealed class ContentInjectorTests : IDisposable
             "051081b4-0e56-33c6-23db-1fab31aa7143": {
               "min": 1,
               "max": 2
+            },
+            "dbf2dccb-1fe6-5027-bc05-bd96ad55f734": {
+              "min": 1,
+              "max": 1
             }
           }
         }
@@ -1312,6 +1353,12 @@ public sealed class ContentInjectorTests : IDisposable
                       "16efd285-2ece-c1cf-9b31-632c8958e482"
                     ],
                     "Chance": 30
+                  },
+                  {
+                    "Items": [
+                      "8fe97d0e-bfff-52a4-bb43-a39357ed7198"
+                    ],
+                    "Chance": 8
                   }
                 ],
                 "ItemCounts": {
@@ -1334,12 +1381,27 @@ public sealed class ContentInjectorTests : IDisposable
                   "16efd285-2ece-c1cf-9b31-632c8958e482": {
                     "Min": 1,
                     "Max": 2
+                  },
+                  "8fe97d0e-bfff-52a4-bb43-a39357ed7198": {
+                    "Min": 1,
+                    "Max": 1
                   }
                 }
               },
               "Buildplate": false,
               "Animations": "verbatim",
-              "Terrain": "land"
+              "Terrain": "land",
+              "Collection": {
+                "Health": 14,
+                "Rarity": "RARE",
+                "EggTint": "#a5895e",
+                "JournalGroup": "1.20.4 mobs",
+                "Order": 1,
+                "Biome": "PLAINS",
+                "Behavior": "PASSIVE",
+                "JournalExperience": 50,
+                "EggDropChance": 8
+              }
             },
             {
               "Id": "camel",
@@ -1382,6 +1444,12 @@ public sealed class ContentInjectorTests : IDisposable
                       "051081b4-0e56-33c6-23db-1fab31aa7143"
                     ],
                     "Chance": 20
+                  },
+                  {
+                    "Items": [
+                      "dbf2dccb-1fe6-5027-bc05-bd96ad55f734"
+                    ],
+                    "Chance": 8
                   }
                 ],
                 "ItemCounts": {
@@ -1400,12 +1468,27 @@ public sealed class ContentInjectorTests : IDisposable
                   "051081b4-0e56-33c6-23db-1fab31aa7143": {
                     "Min": 1,
                     "Max": 2
+                  },
+                  "dbf2dccb-1fe6-5027-bc05-bd96ad55f734": {
+                    "Min": 1,
+                    "Max": 1
                   }
                 }
               },
               "Buildplate": false,
               "Animations": "verbatim",
-              "Terrain": "land"
+              "Terrain": "land",
+              "Collection": {
+                "Health": 32,
+                "Rarity": "RARE",
+                "EggTint": "#c8b088",
+                "JournalGroup": "1.20.4 mobs",
+                "Order": 2,
+                "Biome": "DESERT",
+                "Behavior": "PASSIVE",
+                "JournalExperience": 50,
+                "EggDropChance": 8
+              }
             },
             {
               "Id": "goat",
@@ -1448,6 +1531,12 @@ public sealed class ContentInjectorTests : IDisposable
                       "e5a9653f-62bf-1782-cc4c-4deafd4ab098"
                     ],
                     "Chance": 30
+                  },
+                  {
+                    "Items": [
+                      "f449fc40-0f3f-504c-87b5-185146536b1c"
+                    ],
+                    "Chance": 8
                   }
                 ],
                 "ItemCounts": {
@@ -1466,12 +1555,27 @@ public sealed class ContentInjectorTests : IDisposable
                   "127aa17d-3087-564d-718f-568b4a695e30": {
                     "Min": 1,
                     "Max": 2
+                  },
+                  "f449fc40-0f3f-504c-87b5-185146536b1c": {
+                    "Min": 1,
+                    "Max": 1
                   }
                 }
               },
               "Buildplate": false,
               "Animations": "auto",
-              "Terrain": "land"
+              "Terrain": "land",
+              "Collection": {
+                "Health": 10,
+                "Rarity": "RARE",
+                "EggTint": "#dcdcdc",
+                "JournalGroup": "1.20.4 mobs",
+                "Order": 3,
+                "Biome": "SAVANNA",
+                "Behavior": "PASSIVE",
+                "JournalExperience": 50,
+                "EggDropChance": 8
+              }
             },
             {
               "Id": "allay",
@@ -1513,6 +1617,12 @@ public sealed class ContentInjectorTests : IDisposable
                       "bfa1ceb6-2ec2-24b0-f664-2b34bdf923bb"
                     ],
                     "Chance": 30
+                  },
+                  {
+                    "Items": [
+                      "8b9234a1-7855-5240-ab62-c6af119aa9de"
+                    ],
+                    "Chance": 8
                   }
                 ],
                 "ItemCounts": {
@@ -1535,13 +1645,28 @@ public sealed class ContentInjectorTests : IDisposable
                   "bfa1ceb6-2ec2-24b0-f664-2b34bdf923bb": {
                     "Min": 1,
                     "Max": 2
+                  },
+                  "8b9234a1-7855-5240-ab62-c6af119aa9de": {
+                    "Min": 1,
+                    "Max": 1
                   }
                 }
               },
               "Buildplate": false,
               "Animations": "auto",
               "Fly": 2,
-              "Terrain": "land"
+              "Terrain": "land",
+              "Collection": {
+                "Health": 20,
+                "Rarity": "RARE",
+                "EggTint": "#1c9dc9",
+                "JournalGroup": "1.20.4 mobs",
+                "Order": 4,
+                "Biome": "FLOWER_FOREST",
+                "Behavior": "PASSIVE",
+                "JournalExperience": 50,
+                "EggDropChance": 8
+              }
             },
             {
               "Id": "tadpole",
@@ -1584,6 +1709,12 @@ public sealed class ContentInjectorTests : IDisposable
                       "4165940c-458f-e81c-b694-9446460ef9f5"
                     ],
                     "Chance": 30
+                  },
+                  {
+                    "Items": [
+                      "91225d07-1f05-557e-9380-83e3121b1ee4"
+                    ],
+                    "Chance": 8
                   }
                 ],
                 "ItemCounts": {
@@ -1602,12 +1733,27 @@ public sealed class ContentInjectorTests : IDisposable
                   "4165940c-458f-e81c-b694-9446460ef9f5": {
                     "Min": 1,
                     "Max": 2
+                  },
+                  "91225d07-1f05-557e-9380-83e3121b1ee4": {
+                    "Min": 1,
+                    "Max": 1
                   }
                 }
               },
               "Buildplate": false,
               "Animations": "auto",
-              "Terrain": "water"
+              "Terrain": "water",
+              "Collection": {
+                "Health": 14,
+                "Rarity": "RARE",
+                "EggTint": "#3e6c38",
+                "JournalGroup": "1.20.4 mobs",
+                "Order": 5,
+                "Biome": "SWAMP",
+                "Behavior": "PASSIVE",
+                "JournalExperience": 50,
+                "EggDropChance": 8
+              }
             },
             {
               "Id": "hoglin",
@@ -1650,6 +1796,12 @@ public sealed class ContentInjectorTests : IDisposable
                       "16efd285-2ece-c1cf-9b31-632c8958e482"
                     ],
                     "Chance": 30
+                  },
+                  {
+                    "Items": [
+                      "4e5b1fbd-792b-5c23-b620-09d0139f205e"
+                    ],
+                    "Chance": 8
                   }
                 ],
                 "ItemCounts": {
@@ -1668,12 +1820,27 @@ public sealed class ContentInjectorTests : IDisposable
                   "16efd285-2ece-c1cf-9b31-632c8958e482": {
                     "Min": 1,
                     "Max": 2
+                  },
+                  "4e5b1fbd-792b-5c23-b620-09d0139f205e": {
+                    "Min": 1,
+                    "Max": 1
                   }
                 }
               },
               "Buildplate": false,
               "Animations": "auto",
-              "Terrain": "land"
+              "Terrain": "land",
+              "Collection": {
+                "Health": 40,
+                "Rarity": "RARE",
+                "EggTint": "#b45d54",
+                "JournalGroup": "1.20.4 mobs",
+                "Order": 6,
+                "Biome": "NETHER",
+                "Behavior": "HOSTILE",
+                "JournalExperience": 50,
+                "EggDropChance": 8
+              }
             },
             {
               "Id": "zoglin",
@@ -1717,6 +1884,12 @@ public sealed class ContentInjectorTests : IDisposable
                       "16efd285-2ece-c1cf-9b31-632c8958e482"
                     ],
                     "Chance": 30
+                  },
+                  {
+                    "Items": [
+                      "c3243e88-1be9-5f8d-b947-04d2da5e076b"
+                    ],
+                    "Chance": 8
                   }
                 ],
                 "ItemCounts": {
@@ -1731,12 +1904,27 @@ public sealed class ContentInjectorTests : IDisposable
                   "16efd285-2ece-c1cf-9b31-632c8958e482": {
                     "Min": 1,
                     "Max": 2
+                  },
+                  "c3243e88-1be9-5f8d-b947-04d2da5e076b": {
+                    "Min": 1,
+                    "Max": 1
                   }
                 }
               },
               "Buildplate": false,
               "Animations": "auto",
-              "Terrain": "land"
+              "Terrain": "land",
+              "Collection": {
+                "Health": 40,
+                "Rarity": "RARE",
+                "EggTint": "#5c6b4a",
+                "JournalGroup": "1.20.4 mobs",
+                "Order": 7,
+                "Biome": "NETHER",
+                "Behavior": "HOSTILE",
+                "JournalExperience": 50,
+                "EggDropChance": 8
+              }
             },
             {
               "Id": "piglin",
@@ -1778,6 +1966,12 @@ public sealed class ContentInjectorTests : IDisposable
                       "5383ea79-1e8e-7809-a612-67157b86830c"
                     ],
                     "Chance": 30
+                  },
+                  {
+                    "Items": [
+                      "8da3df09-44f5-5ba9-865c-01880a63c15d"
+                    ],
+                    "Chance": 8
                   }
                 ],
                 "ItemCounts": {
@@ -1800,12 +1994,27 @@ public sealed class ContentInjectorTests : IDisposable
                   "5383ea79-1e8e-7809-a612-67157b86830c": {
                     "Min": 1,
                     "Max": 2
+                  },
+                  "8da3df09-44f5-5ba9-865c-01880a63c15d": {
+                    "Min": 1,
+                    "Max": 1
                   }
                 }
               },
               "Buildplate": false,
               "Animations": "verbatim",
-              "Terrain": "land"
+              "Terrain": "land",
+              "Collection": {
+                "Health": 16,
+                "Rarity": "RARE",
+                "EggTint": "#e8b3a5",
+                "JournalGroup": "1.20.4 mobs",
+                "Order": 8,
+                "Biome": "NETHER",
+                "Behavior": "NEUTRAL",
+                "JournalExperience": 50,
+                "EggDropChance": 8
+              }
             },
             {
               "Id": "piglin_brute",
@@ -1847,6 +2056,12 @@ public sealed class ContentInjectorTests : IDisposable
                       "198e4b14-f7e1-1f8a-2a8d-9055d5a7697d"
                     ],
                     "Chance": 30
+                  },
+                  {
+                    "Items": [
+                      "46203512-5c46-528a-81f5-58e5fcb6d2bb"
+                    ],
+                    "Chance": 8
                   }
                 ],
                 "ItemCounts": {
@@ -1869,12 +2084,27 @@ public sealed class ContentInjectorTests : IDisposable
                   "198e4b14-f7e1-1f8a-2a8d-9055d5a7697d": {
                     "Min": 1,
                     "Max": 1
+                  },
+                  "46203512-5c46-528a-81f5-58e5fcb6d2bb": {
+                    "Min": 1,
+                    "Max": 1
                   }
                 }
               },
               "Buildplate": false,
               "Animations": "verbatim",
-              "Terrain": "land"
+              "Terrain": "land",
+              "Collection": {
+                "Health": 50,
+                "Rarity": "RARE",
+                "EggTint": "#c78f7f",
+                "JournalGroup": "1.20.4 mobs",
+                "Order": 9,
+                "Biome": "NETHER",
+                "Behavior": "HOSTILE",
+                "JournalExperience": 50,
+                "EggDropChance": 8
+              }
             },
             {
               "Id": "frog",
@@ -1916,6 +2146,12 @@ public sealed class ContentInjectorTests : IDisposable
                       "4aacd62f-ebb0-adb9-82ef-a9606efd1b6e"
                     ],
                     "Chance": 30
+                  },
+                  {
+                    "Items": [
+                      "d8596c21-2b34-5bb7-bd6a-c23258c9e575"
+                    ],
+                    "Chance": 8
                   }
                 ],
                 "ItemCounts": {
@@ -1938,12 +2174,27 @@ public sealed class ContentInjectorTests : IDisposable
                   "4aacd62f-ebb0-adb9-82ef-a9606efd1b6e": {
                     "Min": 1,
                     "Max": 2
+                  },
+                  "d8596c21-2b34-5bb7-bd6a-c23258c9e575": {
+                    "Min": 1,
+                    "Max": 1
                   }
                 }
               },
               "Buildplate": false,
               "Animations": "auto",
-              "Terrain": "land"
+              "Terrain": "land",
+              "Collection": {
+                "Health": 10,
+                "Rarity": "RARE",
+                "EggTint": "#96bf5e",
+                "JournalGroup": "1.20.4 mobs",
+                "Order": 10,
+                "Biome": "SWAMP",
+                "Behavior": "PASSIVE",
+                "JournalExperience": 50,
+                "EggDropChance": 8
+              }
             },
             {
               "Id": "axolotl",
@@ -1985,6 +2236,12 @@ public sealed class ContentInjectorTests : IDisposable
                       "4165940c-458f-e81c-b694-9446460ef9f5"
                     ],
                     "Chance": 30
+                  },
+                  {
+                    "Items": [
+                      "063d50cb-b7a4-5768-816c-9c091c5fd194"
+                    ],
+                    "Chance": 8
                   }
                 ],
                 "ItemCounts": {
@@ -2007,12 +2264,27 @@ public sealed class ContentInjectorTests : IDisposable
                   "4165940c-458f-e81c-b694-9446460ef9f5": {
                     "Min": 1,
                     "Max": 2
+                  },
+                  "063d50cb-b7a4-5768-816c-9c091c5fd194": {
+                    "Min": 1,
+                    "Max": 1
                   }
                 }
               },
               "Buildplate": false,
               "Animations": "verbatim",
-              "Terrain": "water"
+              "Terrain": "water",
+              "Collection": {
+                "Health": 14,
+                "Rarity": "RARE",
+                "EggTint": "#facdd6",
+                "JournalGroup": "1.20.4 mobs",
+                "Order": 11,
+                "Biome": "SWAMP",
+                "Behavior": "PASSIVE",
+                "JournalExperience": 50,
+                "EggDropChance": 8
+              }
             },
             {
               "Id": "strider",
@@ -2054,6 +2326,12 @@ public sealed class ContentInjectorTests : IDisposable
                       "bc7973d3-488f-54a0-3f59-93285b2fda7f"
                     ],
                     "Chance": 30
+                  },
+                  {
+                    "Items": [
+                      "811510ab-e760-5dba-9818-91580115388b"
+                    ],
+                    "Chance": 8
                   }
                 ],
                 "ItemCounts": {
@@ -2076,12 +2354,27 @@ public sealed class ContentInjectorTests : IDisposable
                   "bc7973d3-488f-54a0-3f59-93285b2fda7f": {
                     "Min": 1,
                     "Max": 1
+                  },
+                  "811510ab-e760-5dba-9818-91580115388b": {
+                    "Min": 1,
+                    "Max": 1
                   }
                 }
               },
               "Buildplate": false,
               "Animations": "auto",
-              "Terrain": "lava"
+              "Terrain": "lava",
+              "Collection": {
+                "Health": 20,
+                "Rarity": "RARE",
+                "EggTint": "#96483f",
+                "JournalGroup": "1.20.4 mobs",
+                "Order": 12,
+                "Biome": "NETHER",
+                "Behavior": "PASSIVE",
+                "JournalExperience": 50,
+                "EggDropChance": 8
+              }
             }
           ],
           "Items": [
@@ -2664,6 +2957,163 @@ public sealed class ContentInjectorTests : IDisposable
               "ReturnItems": []
             }
           ],
+          "Golden": {
+            "ChancePerMille": 15,
+            "DropSets": [
+              {
+                "Items": [
+                  "1c548de0-92d4-3ba2-84d1-fc2671d388cb"
+                ],
+                "Chance": 100
+              },
+              {
+                "Items": [
+                  "6194f06e-2462-25e0-0710-f1f39d7e1680"
+                ],
+                "Chance": 60
+              },
+              {
+                "Items": [
+                  "18f14347-4294-ec5a-9d47-62b8791084ac"
+                ],
+                "Chance": 50
+              },
+              {
+                "Items": [
+                  "957ed6b5-06c1-5753-999a-8721dfbde25f"
+                ],
+                "Chance": 40
+              },
+              {
+                "Items": [
+                  "198e4b14-f7e1-1f8a-2a8d-9055d5a7697d"
+                ],
+                "Chance": 30
+              },
+              {
+                "Items": [
+                  "dd997d31-578d-58f7-9f45-98fdd8a4cb25"
+                ],
+                "Chance": 30
+              },
+              {
+                "Items": [
+                  "bfbd146d-74c0-55b6-87e6-0e7dd5d42c30"
+                ],
+                "Chance": 25
+              },
+              {
+                "Items": [
+                  "89ccf208-4cc2-5d99-8cfd-f6c9ad373c29"
+                ],
+                "Chance": 20
+              },
+              {
+                "Items": [
+                  "e7dcfd2b-c479-5a44-b885-6899a6ce6f76"
+                ],
+                "Chance": 15
+              },
+              {
+                "Items": [
+                  "74742eec-8464-59b6-964c-3431f80a5451"
+                ],
+                "Chance": 10
+              },
+              {
+                "Items": [
+                  "2baaa9e9-7194-5901-91b5-bd34bfcad0cd"
+                ],
+                "Chance": 8
+              },
+              {
+                "Items": [
+                  "61239231-1ca6-521a-b343-416fdb2b2c06"
+                ],
+                "Chance": 8
+              },
+              {
+                "Items": [
+                  "70837bdd-a104-599e-a8a1-cd8d39ccff69"
+                ],
+                "Chance": 8
+              },
+              {
+                "Items": [
+                  "c8ed755f-962a-5681-bab6-982a73ac3fc7"
+                ],
+                "Chance": 5
+              },
+              {
+                "Items": [
+                  "01ffa323-8f35-56c8-a9c6-f8bb88b44a88"
+                ],
+                "Chance": 5
+              }
+            ],
+            "ItemCounts": {
+              "1c548de0-92d4-3ba2-84d1-fc2671d388cb": {
+                "Min": 3,
+                "Max": 6
+              },
+              "6194f06e-2462-25e0-0710-f1f39d7e1680": {
+                "Min": 6,
+                "Max": 12
+              },
+              "18f14347-4294-ec5a-9d47-62b8791084ac": {
+                "Min": 4,
+                "Max": 9
+              },
+              "957ed6b5-06c1-5753-999a-8721dfbde25f": {
+                "Min": 2,
+                "Max": 4
+              },
+              "198e4b14-f7e1-1f8a-2a8d-9055d5a7697d": {
+                "Min": 1,
+                "Max": 2
+              },
+              "dd997d31-578d-58f7-9f45-98fdd8a4cb25": {
+                "Min": 1,
+                "Max": 2
+              },
+              "bfbd146d-74c0-55b6-87e6-0e7dd5d42c30": {
+                "Min": 1,
+                "Max": 2
+              },
+              "89ccf208-4cc2-5d99-8cfd-f6c9ad373c29": {
+                "Min": 1,
+                "Max": 1
+              },
+              "e7dcfd2b-c479-5a44-b885-6899a6ce6f76": {
+                "Min": 1,
+                "Max": 1
+              },
+              "74742eec-8464-59b6-964c-3431f80a5451": {
+                "Min": 1,
+                "Max": 1
+              },
+              "2baaa9e9-7194-5901-91b5-bd34bfcad0cd": {
+                "Min": 1,
+                "Max": 1
+              },
+              "61239231-1ca6-521a-b343-416fdb2b2c06": {
+                "Min": 1,
+                "Max": 1
+              },
+              "70837bdd-a104-599e-a8a1-cd8d39ccff69": {
+                "Min": 1,
+                "Max": 1
+              },
+              "c8ed755f-962a-5681-bab6-982a73ac3fc7": {
+                "Min": 1,
+                "Max": 1
+              },
+              "01ffa323-8f35-56c8-a9c6-f8bb88b44a88": {
+                "Min": 1,
+                "Max": 1
+              }
+            }
+          },
           "BlockMappings": []
         }
     """;

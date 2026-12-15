@@ -120,6 +120,14 @@
     "rarity": "legendary"
   },
   {
+    "uuid": "01ffa323-8f35-56c8-a9c6-f8bb88b44a88",
+    "name": "minecraft:adventure_crystal_nether",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "LEGENDARY"
+  },
+  {
     "uuid": "b46ac8e2-6a31-5fb4-2217-cf9ff019d05c",
     "name": "minecraft:adventure_crystal_oobe",
     "aux": 0,
@@ -176,12 +184,36 @@
     "rarity": "common"
   },
   {
+    "uuid": "8b9234a1-7855-5240-ab62-c6af119aa9de",
+    "name": "minecraft:allay",
+    "aux": 0,
+    "stackable": true,
+    "category": "MOBS",
+    "rarity": "RARE"
+  },
+  {
+    "uuid": "957ed6b5-06c1-5753-999a-8721dfbde25f",
+    "name": "minecraft:amethyst_shard",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "UNCOMMON"
+  },
+  {
     "uuid": "62d03062-a0a8-6f9a-3826-a72d9ca683de",
     "name": "minecraft:andesite_stairs",
     "aux": 0,
     "stackable": true,
     "category": "construction",
     "rarity": "uncommon"
+  },
+  {
+    "uuid": "a156ad98-26fe-5f08-b554-91ac255be6b8",
+    "name": "minecraft:angler_pottery_sherd",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "RARE"
   },
   {
     "uuid": "bd3db2c5-1dbd-8f99-9064-4547590523ef",
@@ -192,12 +224,36 @@
     "rarity": "common"
   },
   {
+    "uuid": "bea5f037-98d5-5341-b66d-949a7a5d915d",
+    "name": "minecraft:archer_pottery_sherd",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "RARE"
+  },
+  {
+    "uuid": "7ac39a50-485d-50e4-8599-0f00c23647e8",
+    "name": "minecraft:arms_up_pottery_sherd",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "RARE"
+  },
+  {
     "uuid": "eea50131-e909-214f-d5d2-e8b83febe31a",
     "name": "minecraft:arrow",
     "aux": 0,
     "stackable": true,
     "category": "equipment",
     "rarity": "uncommon"
+  },
+  {
+    "uuid": "063d50cb-b7a4-5768-816c-9c091c5fd194",
+    "name": "minecraft:axolotl",
+    "aux": 0,
+    "stackable": true,
+    "category": "MOBS",
+    "rarity": "RARE"
   },
   {
     "uuid": "a1aaafc1-3fe0-118d-15f7-1edec233ce78",
@@ -432,6 +488,14 @@
     "rarity": "epic"
   },
   {
+    "uuid": "e2be409d-e853-5bbf-b90b-87726ed80368",
+    "name": "minecraft:blade_pottery_sherd",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "RARE"
+  },
+  {
     "uuid": "86981f2f-0515-7a53-17e3-8daec5062489",
     "name": "minecraft:blend_constraint",
     "aux": 0,
@@ -513,6 +577,14 @@
     "rarity": "uncommon"
   },
   {
+    "uuid": "dfa45c54-0ff1-5702-8c23-e30cf639c9e3",
+    "name": "minecraft:brewer_pottery_sherd",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "RARE"
+  },
+  {
     "uuid": "c14ba849-ef0b-6b26-cfeb-f6b7c6cc7d00",
     "name": "minecraft:brick",
     "aux": 0,
@@ -575,6 +647,14 @@
     "stackable": true,
     "category": "nature",
     "rarity": "rare"
+  },
+  {
+    "uuid": "67ad33ed-970e-57c8-bff0-174c03346700",
+    "name": "minecraft:brush",
+    "aux": 0,
+    "stackable": false,
+    "category": "EQUIPMENT",
+    "rarity": "UNCOMMON"
   },
   {
     "uuid": "4bc79724-545b-4c45-3092-c25cca657d16",
@@ -641,6 +721,14 @@
     "rarity": "rare"
   },
   {
+    "uuid": "b4872e7e-4934-58f8-92c5-2b7b8316c27b",
+    "name": "minecraft:burn_pottery_sherd",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "RARE"
+  },
+  {
     "uuid": "5e396bc3-febe-701e-c9da-80fa28036237",
     "name": "minecraft:buttercup",
     "aux": 0,
@@ -663,6 +751,14 @@
     "stackable": true,
     "category": "construction",
     "rarity": "common"
+  },
+  {
+    "uuid": "dbf2dccb-1fe6-5027-bc05-bd96ad55f734",
+    "name": "minecraft:camel",
+    "aux": 0,
+    "stackable": true,
+    "category": "MOBS",
+    "rarity": "RARE"
   },
   {
     "uuid": "85f55023-664a-dbf3-82f6-5f768b96622b",
@@ -1361,6 +1457,14 @@
     "rarity": "epic"
   },
   {
+    "uuid": "21d27a44-6dbe-53e6-8561-7253cae249ae",
+    "name": "minecraft:danger_pottery_sherd",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "RARE"
+  },
+  {
     "uuid": "310675c9-bdec-f765-dfbe-b1c0abf2cae3",
     "name": "minecraft:dark_oak_button",
     "aux": 0,
@@ -1806,12 +1910,28 @@
     "rarity": "common"
   },
   {
+    "uuid": "bfbd146d-74c0-55b6-87e6-0e7dd5d42c30",
+    "name": "minecraft:echo_shard",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "RARE"
+  },
+  {
     "uuid": "01eb6e48-c264-8670-e4fe-eb3d84b38083",
     "name": "minecraft:egg",
     "aux": 0,
     "stackable": true,
     "category": "nature",
     "rarity": "common"
+  },
+  {
+    "uuid": "bf76df20-d05f-5aa2-8649-c3eefd1ce451",
+    "name": "minecraft:explorer_pottery_sherd",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "RARE"
   },
   {
     "uuid": "dedf28a7-278d-2c32-99ac-d313aae25a45",
@@ -1983,6 +2103,22 @@
     "rarity": "uncommon"
   },
   {
+    "uuid": "c4aa5ec1-2d87-5bbf-9e8c-8a1959e79ed1",
+    "name": "minecraft:friend_pottery_sherd",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "RARE"
+  },
+  {
+    "uuid": "d8596c21-2b34-5bb7-bd6a-c23258c9e575",
+    "name": "minecraft:frog",
+    "aux": 0,
+    "stackable": true,
+    "category": "MOBS",
+    "rarity": "RARE"
+  },
+  {
     "uuid": "971df7ad-033d-f849-0600-8872bd8e4d2e",
     "name": "minecraft:genoa_cake_item",
     "aux": 0,
@@ -2007,6 +2143,22 @@
     "rarity": "common"
   },
   {
+    "uuid": "4ba593e3-9a6b-5afb-9082-d97a35139044",
+    "name": "minecraft:glow_berries",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "COMMON"
+  },
+  {
+    "uuid": "dd997d31-578d-58f7-9f45-98fdd8a4cb25",
+    "name": "minecraft:glow_ink_sac",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "UNCOMMON"
+  },
+  {
     "uuid": "a1c6f586-c60c-929c-276d-bf24f0e174d1",
     "name": "minecraft:glowstone",
     "aux": 0,
@@ -2021,6 +2173,22 @@
     "stackable": true,
     "category": "items",
     "rarity": "common"
+  },
+  {
+    "uuid": "f449fc40-0f3f-504c-87b5-185146536b1c",
+    "name": "minecraft:goat",
+    "aux": 0,
+    "stackable": true,
+    "category": "MOBS",
+    "rarity": "RARE"
+  },
+  {
+    "uuid": "89ccf208-4cc2-5d99-8cfd-f6c9ad373c29",
+    "name": "minecraft:goat_horn",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "RARE"
   },
   {
     "uuid": "198e4b14-f7e1-1f8a-2a8d-9055d5a7697d",
@@ -2196,6 +2364,22 @@
     "rarity": "uncommon"
   },
   {
+    "uuid": "e24f2268-7dca-5688-af7e-f9d7a5ed72c8",
+    "name": "minecraft:heart_pottery_sherd",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "RARE"
+  },
+  {
+    "uuid": "2413c07b-70b2-5906-9879-38c147cc49a1",
+    "name": "minecraft:heartbreak_pottery_sherd",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "RARE"
+  },
+  {
     "uuid": "bef8b1c2-54c6-4f69-a6c9-f1aa1ee18119",
     "name": "minecraft:hoarding_1",
     "aux": 0,
@@ -2220,12 +2404,28 @@
     "rarity": "common"
   },
   {
+    "uuid": "4e5b1fbd-792b-5c23-b620-09d0139f205e",
+    "name": "minecraft:hoglin",
+    "aux": 0,
+    "stackable": true,
+    "category": "MOBS",
+    "rarity": "RARE"
+  },
+  {
     "uuid": "127aa17d-3087-564d-718f-568b4a695e30",
     "name": "minecraft:horn",
     "aux": 0,
     "stackable": true,
     "category": "items",
     "rarity": "rare"
+  },
+  {
+    "uuid": "34cad477-d7b5-5c42-980e-1cee10da1b82",
+    "name": "minecraft:howl_pottery_sherd",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "RARE"
   },
   {
     "uuid": "135f3b43-2404-31ba-e51a-d8f14eb76d1e",
@@ -2697,6 +2897,14 @@
     "rarity": "epic"
   },
   {
+    "uuid": "1553015e-188d-506d-a3a5-14d928ef0759",
+    "name": "minecraft:miner_pottery_sherd",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "RARE"
+  },
+  {
     "uuid": "1b527574-8260-42f4-bd34-49d2cad6b91f",
     "name": "minecraft:miningspeed_1",
     "aux": 0,
@@ -2753,6 +2961,14 @@
     "rarity": "uncommon"
   },
   {
+    "uuid": "6fa7aced-1d11-5806-a725-6cab0d5f40d8",
+    "name": "minecraft:mourner_pottery_sherd",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "RARE"
+  },
+  {
     "uuid": "6c882b13-0cce-1ccd-d956-728675a17ef7",
     "name": "minecraft:movingblock",
     "aux": 0,
@@ -2775,6 +2991,38 @@
     "stackable": true,
     "category": "equipment",
     "rarity": "uncommon"
+  },
+  {
+    "uuid": "70837bdd-a104-599e-a8a1-cd8d39ccff69",
+    "name": "minecraft:music_disc_5",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "EPIC"
+  },
+  {
+    "uuid": "61239231-1ca6-521a-b343-416fdb2b2c06",
+    "name": "minecraft:music_disc_otherside",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "EPIC"
+  },
+  {
+    "uuid": "2baaa9e9-7194-5901-91b5-bd34bfcad0cd",
+    "name": "minecraft:music_disc_pigstep",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "EPIC"
+  },
+  {
+    "uuid": "74742eec-8464-59b6-964c-3431f80a5451",
+    "name": "minecraft:music_disc_relic",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "EPIC"
   },
   {
     "uuid": "04b60854-7133-be6c-caeb-3ab7919b8a62",
@@ -2807,6 +3055,22 @@
     "stackable": true,
     "category": "construction",
     "rarity": "uncommon"
+  },
+  {
+    "uuid": "c8ed755f-962a-5681-bab6-982a73ac3fc7",
+    "name": "minecraft:netherite_ingot",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "LEGENDARY"
+  },
+  {
+    "uuid": "e7dcfd2b-c479-5a44-b885-6899a6ce6f76",
+    "name": "minecraft:netherite_scrap",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "EPIC"
   },
   {
     "uuid": "74fd51d4-ff6d-c2b7-b3d0-1a24c87b6de1",
@@ -2857,6 +3121,22 @@
     "rarity": "uncommon"
   },
   {
+    "uuid": "8da3df09-44f5-5ba9-865c-01880a63c15d",
+    "name": "minecraft:piglin",
+    "aux": 0,
+    "stackable": true,
+    "category": "MOBS",
+    "rarity": "RARE"
+  },
+  {
+    "uuid": "46203512-5c46-528a-81f5-58e5fcb6d2bb",
+    "name": "minecraft:piglin_brute",
+    "aux": 0,
+    "stackable": true,
+    "category": "MOBS",
+    "rarity": "RARE"
+  },
+  {
     "uuid": "96c15281-3347-1b4e-b464-4613d4047bba",
     "name": "minecraft:pink_glazed_terracotta",
     "aux": 0,
@@ -2887,6 +3167,14 @@
     "stackable": true,
     "category": "items",
     "rarity": "legendary"
+  },
+  {
+    "uuid": "e5dd2afd-bf6d-5541-b6a8-59f989eb7ebf",
+    "name": "minecraft:pitcher_pod",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "RARE"
   },
   {
     "uuid": "ab844b9a-055f-55c2-a708-40245a6d81cb",
@@ -2935,6 +3223,14 @@
     "stackable": true,
     "category": "construction",
     "rarity": "rare"
+  },
+  {
+    "uuid": "0618275f-6eee-5a98-8ac7-14c0a726247a",
+    "name": "minecraft:plenty_pottery_sherd",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "RARE"
   },
   {
     "uuid": "b13ff23c-7c39-c14e-c04f-61f43fe55570",
@@ -2999,6 +3295,14 @@
     "stackable": true,
     "category": "items",
     "rarity": "epic"
+  },
+  {
+    "uuid": "3979b783-d7d9-5473-8f36-52a063d3184f",
+    "name": "minecraft:prize_pottery_sherd",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "RARE"
   },
   {
     "uuid": "2aa3d77b-9dc8-2879-a8f5-b7d9f5c40a65",
@@ -3151,6 +3455,14 @@
     "stackable": true,
     "category": "construction",
     "rarity": "epic"
+  },
+  {
+    "uuid": "a6f0f902-81d1-5c65-9158-f6ce6e1c6c11",
+    "name": "minecraft:recovery_compass",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "RARE"
   },
   {
     "uuid": "7739e1ec-1ba2-82be-af9e-26e445fd0b5b",
@@ -3537,6 +3849,14 @@
     "rarity": "common"
   },
   {
+    "uuid": "baf3f0e0-6b38-5156-844e-c12b74b0d57c",
+    "name": "minecraft:sheaf_pottery_sherd",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "RARE"
+  },
+  {
     "uuid": "d08fb88b-e670-2a8d-3b83-8edb363e7ba4",
     "name": "minecraft:shears",
     "aux": 0,
@@ -3546,12 +3866,28 @@
     "rarity": "rare"
   },
   {
+    "uuid": "1bd4fd57-1e59-5ada-beb8-6862a4262cb4",
+    "name": "minecraft:shelter_pottery_sherd",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "RARE"
+  },
+  {
     "uuid": "c0589660-aa65-740c-f0c9-08349929460a",
     "name": "minecraft:silver_glazed_terracotta",
     "aux": 0,
     "stackable": true,
     "category": "construction",
     "rarity": "epic"
+  },
+  {
+    "uuid": "99c79a79-c467-5930-9bb8-7fe6d21e530f",
+    "name": "minecraft:skull_pottery_sherd",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "RARE"
   },
   {
     "uuid": "b584305e-7ff3-54b9-af7d-7e9c07c890d1",
@@ -3624,6 +3960,22 @@
     "stackable": true,
     "category": "construction",
     "rarity": "uncommon"
+  },
+  {
+    "uuid": "8fe97d0e-bfff-52a4-bb43-a39357ed7198",
+    "name": "minecraft:sniffer",
+    "aux": 0,
+    "stackable": true,
+    "category": "MOBS",
+    "rarity": "RARE"
+  },
+  {
+    "uuid": "fe24e916-9808-5fc5-bdea-647fa3bdc3bd",
+    "name": "minecraft:snort_pottery_sherd",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "RARE"
   },
   {
     "uuid": "a3be4f81-d501-ba71-a343-925a8106316e",
@@ -5047,6 +5399,14 @@
     "rarity": "common"
   },
   {
+    "uuid": "811510ab-e760-5dba-9818-91580115388b",
+    "name": "minecraft:strider",
+    "aux": 0,
+    "stackable": true,
+    "category": "MOBS",
+    "rarity": "RARE"
+  },
+  {
     "uuid": "815afac8-1606-7013-a2aa-1ccb6cf74de3",
     "name": "minecraft:string",
     "aux": 0,
@@ -5111,6 +5471,14 @@
     "rarity": "uncommon"
   },
   {
+    "uuid": "91225d07-1f05-557e-9380-83e3121b1ee4",
+    "name": "minecraft:tadpole",
+    "aux": 0,
+    "stackable": true,
+    "category": "MOBS",
+    "rarity": "RARE"
+  },
+  {
     "uuid": "f9890ebf-f8db-55dc-38a3-ff87ed94f0f1",
     "name": "minecraft:tallgrass",
     "aux": 1,
@@ -5165,6 +5533,14 @@
     "stackable": true,
     "category": "items",
     "rarity": "uncommon"
+  },
+  {
+    "uuid": "d63d43d4-494f-5cd4-b442-e5e28d2b53cd",
+    "name": "minecraft:torchflower_seeds",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "UNCOMMON"
   },
   {
     "uuid": "e92ffb35-71a8-18c9-78ef-e0931801d164",
@@ -5530,5 +5906,13 @@
     "stackable": true,
     "category": "construction",
     "rarity": "epic"
+  },
+  {
+    "uuid": "c3243e88-1be9-5f8d-b947-04d2da5e076b",
+    "name": "minecraft:zoglin",
+    "aux": 0,
+    "stackable": true,
+    "category": "MOBS",
+    "rarity": "RARE"
   }
 ]

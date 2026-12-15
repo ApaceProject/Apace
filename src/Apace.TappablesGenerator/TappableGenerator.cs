@@ -26,6 +26,11 @@ public class TappableGenerator
 
     private readonly Random _random;
 
+    // the spawn pool without the golden marker entry, and the marker itself
+    // (the jackpot table + the per-mille roll) when the definition wrote one
+    private readonly TappablesConfig.TappableConfig[] _pool;
+    private readonly TappablesConfig.TappableConfig? _goldenPool;
+
     public TappableGenerator(StaticData.StaticData staticData, TerrainClassifier? terrainClassifier = null)
     {
         _staticData = staticData;
@@ -34,6 +39,13 @@ public class TappableGenerator
         if (_staticData.TappablesConfig.Tappables.Length == 0)
         {
             Log.Warning("No tappable configs provided");
+        }
+
+        _pool = [.. _staticData.TappablesConfig.Tappables.Where(config => config.Icon != TappablesConfig.GoldenIcon)];
+        _goldenPool = _staticData.TappablesConfig.Tappables.FirstOrDefault(config => config.Icon == TappablesConfig.GoldenIcon);
+        if (_goldenPool is not null)
+        {
+            Log.Information("Golden tappables are on - {ChancePerMille} per mille of spawns come out golden", _goldenPool.Chance ?? 0);
         }
 
         _random = new Random();
@@ -54,7 +66,7 @@ public class TappableGenerator
     /// </summary>
     public async Task<Tappable[]> GenerateTappablesAsync(int tileX, int tileY, long currentTime, CancellationToken cancellationToken = default)
     {
-        if (_staticData.TappablesConfig.Tappables.Length == 0)
+        if (_pool.Length == 0)
         {
             return [];
         }
@@ -74,11 +86,26 @@ public class TappableGenerator
             long spawnDelay = _random.NextInt64(MIN_DELAY, MAX_DELAY + 1);
             long duration = _random.NextInt64(MIN_DURATION, MAX_DURATION + 1);
 
-            TappablesConfig.TappableConfig tappableConfig = _staticData.TappablesConfig.Tappables[_random.Next(0, _staticData.TappablesConfig.Tappables.Length)];
+            TappablesConfig.TappableConfig tappableConfig = _pool[_random.Next(0, _pool.Length)];
 
-            // the terrain requirement of the entry (water-bound classic
-            // icons resolve by icon when the entry predates the field)
+            // the terrain requirement resolves from the base icon BEFORE the
+            // golden roll (the squid's golden variant is still a water mob)
             TerrainKind terrainKind = TerrainRules.Resolve(tappableConfig.Terrain, tappableConfig.Icon);
+
+            // the golden roll: a gilded spawn swaps the map pin for its
+            // golden variant (the injector gilds every tappable in the pack)
+            // and digs the golden marker's jackpot table instead
+            if (_goldenPool is { } goldenPool && tappableConfig.Icon.EndsWith("_tappable_map", StringComparison.Ordinal)
+                && _random.Next(1000) < (goldenPool.Chance ?? 0))
+            {
+                tappableConfig = tappableConfig with
+                {
+                    Icon = tappableConfig.Icon.Replace("_tappable_map", "_golden_tappable_map"),
+                    DropSets = goldenPool.DropSets,
+                    ItemCounts = goldenPool.ItemCounts,
+                };
+            }
+
 
             // place the tappable on ground the map actually paints
             (float Lat, float Lon, byte? AreaType)? placed = null;

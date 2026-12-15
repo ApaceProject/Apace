@@ -51,7 +51,7 @@ internal static class ContentPackFixtures
         foreach ((string relative, string content) in new (string, string)[]
                  {
                      ("tappables/sand_mound/map/sand_mound_a_tap_map.ent.json",
-                      """{ "identifier": "genoa:sand_mound_a_tappable_map", "textures": { "default": "tappables/sand_mound/sand_mound_a" }, "geometry": "geometry.sand_mound_a_tappable_map", "animations": { "tapped": "animation.sand.tappable.tapped" } }"""),
+                      """{ "minecraft:client_entity": { "description": { "identifier": "genoa:sand_mound_a_tappable_map", "textures": { "default": "tappables/sand_mound/sand_mound_a" }, "geometry": { "default": "geometry.sand_mound_a_tappable_map" }, "animations": { "tapped": "animation.sand.tappable.tapped" } } } }"""),
                      ("tappables/sand_mound/map/sand_mound_a_tap_map.geo.json",
                       """{ "geometry.sand_mound_a_tappable_map": { "bones": [ { "name": "world" }, { "name": "root" } ] } }"""),
                      ("tappables/sand_mound/map/sand_tappable_tapped.anim.json",
@@ -264,6 +264,12 @@ internal static class ContentPackFixtures
               }
             }
             """);
+
+        // the cow map actor's texture the golden variants gild from
+        File.WriteAllBytes(Path.Combine(pack, "tappables", "cow", "cow_tappable.png"), Convert.FromBase64String(SandPngBase64));
+
+        // the sand_mound map actor's texture the golden variants gild from
+        File.WriteAllBytes(Path.Combine(pack, "tappables", "sand_mound", "sand_mound_a.png"), Convert.FromBase64String(SandPngBase64));
 
         // the client item journal and the item atlas, carrying the
         // Bedrock-typical // comments the injector must strip
@@ -542,8 +548,10 @@ internal static class ContentPackFixtures
             // the wave-two variant textures: the fixed skins the resolver
             // pins must exist - the frog's temperate, the axolotl's lucy
             // (first entry of the render controller array, not the first
-            // declared texture), the strider's base
-            File.WriteAllText(Path.Combine(root, "textures", "entity", mob, $"{mob}.png"), "png-bytes");
+            // declared texture), the strider's base. All real PNGs: the
+            // golden-tappable gilding decodes every tappable texture.
+            byte[] mobPng = Convert.FromBase64String(SandPngBase64);
+            File.WriteAllBytes(Path.Combine(root, "textures", "entity", mob, $"{mob}.png"), mobPng);
             string[] variantSkins = mob switch
             {
                 "frog" => ["temperate_frog", "cold_frog", "warm_frog"],
@@ -553,7 +561,7 @@ internal static class ContentPackFixtures
             };
             foreach (string skin in variantSkins)
             {
-                File.WriteAllText(Path.Combine(root, "textures", "entity", mob, $"{skin}.png"), $"{skin}-png-bytes");
+                File.WriteAllBytes(Path.Combine(root, "textures", "entity", mob, $"{skin}.png"), mobPng);
             }
 
             // the sniffer has no "idle" of its own - its samples entity maps
@@ -771,6 +779,9 @@ internal static class ContentPackFixtures
         {
             File.WriteAllBytes(Path.Combine(blocks, $"suspicious_sand_{stage}.png"), sandPng);
         }
+
+        // the spawn-egg base the collection mobs' tinted egg icons come from
+        File.WriteAllBytes(Path.Combine(root, "textures", "items", "egg.png"), sandPng);
 
         return root;
     }

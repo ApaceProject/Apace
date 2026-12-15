@@ -37,6 +37,12 @@ public sealed record ContentDefinition
     /// <summary>Custom crafting recipes merged over the staticdata recipes.</summary>
     public IReadOnlyList<CraftingRecipeDefinition> Crafting { get; init; } = [];
 
+    /// <summary>
+    /// The golden tappables: every tappable can spawn as its golden variant
+    /// (the gilded map pin, the epic vignette and the jackpot loot below).
+    /// </summary>
+    public GoldenTappablesDefinition? Golden { get; init; }
+
     public IReadOnlyList<BlockMappingDefinition> BlockMappings { get; init; } = [];
 
     public static ContentDefinition? TryLoad(string path)
@@ -208,6 +214,30 @@ public sealed record ContentDefinition
             }
         }
 
+        if (Golden is { } golden)
+        {
+            if (golden.DropSets.Count == 0)
+            {
+                errors.Add("the golden tappables have no drop sets");
+            }
+
+            if (golden.ChancePerMille is < 1 or > 250)
+            {
+                errors.Add($"the golden tappables chance {golden.ChancePerMille} is outside 1-250 per mille");
+            }
+
+            foreach (TappableDropSet dropSet in golden.DropSets)
+            {
+                foreach (string item in dropSet.Items)
+                {
+                    if (!golden.ItemCounts.TryGetValue(item, out _))
+                    {
+                        errors.Add($"the golden tappables drop item {item} without an item count");
+                    }
+                }
+            }
+        }
+
         foreach (BlockMappingDefinition mapping in BlockMappings)
         {
             if (string.IsNullOrWhiteSpace(mapping.Java) || string.IsNullOrWhiteSpace(mapping.Bedrock))
@@ -270,6 +300,14 @@ public sealed record MobDefinition
     /// that is not water, a road or a restricted area.
     /// </summary>
     public string Terrain { get; init; } = "land";
+
+    /// <summary>
+    /// The mob joins the collection economy: a MOB catalog item (the spawn
+    /// egg with the mob's journal entry - the bestiary), the egg icon
+    /// tinted from bedrock-samples' egg.png, and the tap of the mob itself
+    /// rarely drops its own egg.
+    /// </summary>
+    public MobCollectionDefinition? Collection { get; init; }
 }
 
 /// <summary>Tappable spawn config - mirrors the tappables JSON pool format.</summary>
@@ -327,6 +365,12 @@ public sealed record ItemDefinition
 
     /// <summary>Tool stats for a <c>"TOOL"</c> item; null otherwise.</summary>
     public ToolDefinition? Tool { get; init; }
+
+    /// <summary>
+    /// A #rrggbb tint multiplied over the icon pixels (the egg tinted into
+    /// a spawn egg); default null = the icon verbatim.
+    /// </summary>
+    public string? Tint { get; init; }
 }
 
 /// <summary>Catalog tool info for a tool item - the wear bar and damage.</summary>
@@ -413,6 +457,59 @@ public sealed record CraftingOutputDefinition
     public required string ItemId { get; init; }
 
     public int Count { get; init; } = 1;
+}
+
+/// <summary>
+/// The mob's collection profile: the MOB catalog item (the spawn egg), its
+/// journal entry - the bestiary - and the egg icon tint.
+/// </summary>
+public sealed record MobCollectionDefinition
+{
+    /// <summary>The mob's health for the bestiary card.</summary>
+    public int Health { get; init; } = 10;
+
+    /// <summary>Catalog rarity of the egg; default <c>"RARE"</c>.</summary>
+    public string Rarity { get; init; } = "RARE";
+
+    /// <summary>
+    /// The hex tint (e.g. <c>"#1c9dc9"</c>) applied to bedrock-samples'
+    /// egg.png - the mob's spawn-egg colour.
+    /// </summary>
+    public required string EggTint { get; init; }
+
+    /// <summary>The journal group the bestiary card files under (the MOBS collection).</summary>
+    public string JournalGroup { get; init; } = "1.20.4 mobs";
+
+    /// <summary>The card's order inside the journal group.</summary>
+    public int Order { get; init; }
+
+    /// <summary>The bestiary card's biome tag (e.g. <c>"FOREST"</c>, <c>"NETHER"</c>).</summary>
+    public string Biome { get; init; } = "NONE";
+
+    /// <summary>PASSIVE, NEUTRAL or HOSTILE for the card.</summary>
+    public string Behavior { get; init; } = "PASSIVE";
+
+    /// <summary>The journal unlock experience points.</summary>
+    public int JournalExperience { get; init; } = 50;
+
+    /// <summary>The chance weight of the mob dropping its own egg on a tap; default 8.</summary>
+    public int EggDropChance { get; init; } = 8;
+}
+
+/// <summary>
+/// The golden tappables: the gilded map pin every tappable may spawn as, and
+/// the jackpot it digs up.
+/// </summary>
+public sealed record GoldenTappablesDefinition
+{
+    /// <summary>
+    /// The golden chance per mille (15 = 1.5% of spawns); default 15.
+    /// </summary>
+    public int ChancePerMille { get; init; } = 15;
+
+    public IReadOnlyList<TappableDropSet> DropSets { get; init; } = [];
+
+    public Dictionary<string, TappableItemCount> ItemCounts { get; init; } = [];
 }
 
 /// <summary>Maps a Java 1.20.4 blockstate prefix to a 0.33 client block.</summary>

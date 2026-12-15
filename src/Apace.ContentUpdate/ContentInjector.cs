@@ -92,6 +92,16 @@ public static class ContentInjector
             AddBlockTappable(tappable, packDir, samplesDir);
         }
 
+        // the collection mobs' egg icons: egg.png tinted per mob
+        AddMobEggIcons(definition.Mobs, packDir, samplesDir);
+
+        // the golden variants of every tappable in the pack, when the
+        // definition rolled golden tappables on
+        if (definition.Golden is not null)
+        {
+            AddGoldenTappables(packDir);
+        }
+
         PatchTappableMetadata(definition.Mobs, definition.Tappables, packDir);
         BumpManifestVersion(packDir);
         RegeneratePackIndexes(packDir);
@@ -328,7 +338,14 @@ public static class ContentInjector
 
             string targetPath = Path.Combine(packDir, "textures", "items", $"{item.Id}.png");
             Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
-            File.Copy(source, targetPath, overwrite: true);
+            if (item.Tint is { } tint)
+            {
+                WriteTintedTexture(source, targetPath, tint);
+            }
+            else
+            {
+                File.Copy(source, targetPath, overwrite: true);
+            }
         }
 
         string atlasPath = Path.Combine(packDir, "textures", "item_texture.json");
@@ -372,15 +389,16 @@ public static class ContentInjector
 
     /// <summary>
     /// Writes the definition's items to <c>catalog/items_content.json</c> as
-    /// a JSON array of items.json-format records. The item ids are
-    /// deterministic (see <see cref="ItemUuid"/>) so repeated runs are
-    /// stable; rewriting the whole array keeps the file exactly in sync with
-    /// the definition. The server catalog merges it over the game's own
-    /// items.
+    /// a JSON array of items.json-format records: every definition item plus
+    /// a MOB record (the spawn egg with its journal entry) for every mob that
+    /// carries a collection profile. The item ids are deterministic (see
+    /// <see cref="ItemUuid"/>) so repeated runs are stable; rewriting the
+    /// whole array keeps the file exactly in sync with the definition. The
+    /// server catalog merges it over the game's own items.
     /// </summary>
-    public static void WriteCatalogItems(IReadOnlyList<ItemDefinition> items, string catalogDir)
+    public static void WriteCatalogItems(ContentDefinition definition, string catalogDir)
     {
-        foreach (ItemDefinition item in items)
+        foreach (ItemDefinition item in definition.Items)
         {
             if (!Rarities.Contains(item.Rarity, StringComparer.Ordinal))
             {
@@ -388,8 +406,16 @@ public static class ContentInjector
             }
         }
 
+        foreach (MobDefinition mob in definition.Mobs)
+        {
+            if (mob.Collection is { } collection && !Rarities.Contains(collection.Rarity, StringComparer.Ordinal))
+            {
+                throw new InvalidOperationException($"Mob '{mob.Id}' has a collection rarity '{collection.Rarity}' that is unknown");
+            }
+        }
+
         var records = new JsonArray();
-        foreach (ItemDefinition item in items)
+        foreach (ItemDefinition item in definition.Items)
         {
             bool isTool = item.Type.Equals("TOOL", StringComparison.OrdinalIgnoreCase);
             JsonObject record = new()
@@ -431,8 +457,73 @@ public static class ContentInjector
             records.Add(record);
         }
 
+        // the collection mobs' spawn eggs: MOB records with their health and
+        // the journal entry - the bestiary card
+        foreach (MobDefinition mob in definition.Mobs)
+        {
+            if (mob.Collection is not { } collection)
+            {
+                continue;
+            }
+
+            records.Add(new JsonObject
+            {
+                ["id"] = ItemUuid(mob.Id),
+                ["name"] = $"minecraft:{mob.Id}",
+                ["aux"] = 0,
+                ["stackable"] = true,
+                ["type"] = "MOB",
+                ["category"] = "MOBS",
+                ["rarity"] = collection.Rarity,
+                ["useType"] = "NONE",
+                ["alternativeUseType"] = "NONE",
+                ["mobInfo"] = new JsonObject
+                {
+                    ["health"] = collection.Health,
+                },
+                ["journalEntry"] = new JsonObject
+                {
+                    ["group"] = collection.JournalGroup,
+                    ["order"] = collection.Order,
+                    ["biome"] = collection.Biome,
+                    ["behavior"] = collection.Behavior,
+                    ["sound"] = null,
+                },
+                ["experience"] = new JsonObject
+                {
+                    ["tappable"] = 0,
+                    ["encounter"] = 0,
+                    ["crafting"] = 0,
+                    ["journal"] = collection.JournalExperience,
+                },
+            });
+        }
+
         Directory.CreateDirectory(catalogDir);
         File.WriteAllText(Path.Combine(catalogDir, "items_content.json"), records.ToJsonString(IndentJson));
+
+        // the bestiary journal groups the MOB cards file under, merged over
+        // the game's own groups by the runtime catalog
+        HashSet<string> groupNames = [.. definition.Mobs
+            .Where(mob => mob.Collection is not null)
+            .Select(mob => mob.Collection!.JournalGroup)];
+        if (groupNames.Count > 0)
+        {
+            var groups = new JsonArray();
+            foreach (string name in groupNames)
+            {
+                groups.Add(new JsonObject
+                {
+                    ["id"] = ItemUuid("journal-group:" + name),
+                    ["name"] = name,
+                    ["parentCollection"] = "MOBS",
+                    ["order"] = 900,
+                    ["defaultSound"] = null,
+                });
+            }
+
+            File.WriteAllText(Path.Combine(catalogDir, "itemJournalGroups_content.json"), groups.ToJsonString(IndentJson));
+        }
     }
 
     /// <summary>
@@ -618,6 +709,222 @@ public static class ContentInjector
             };
             WriteTiledTexture(StagePath(stage), Path.Combine(packDir, "tappables", id, "sequence", $"{id}_{frame:D2}.png"), 128);
         }
+    }
+
+    /// <summary>
+    /// Writes the collection mobs' egg icons: bedrock-samples' egg.png tinted
+    /// with each mob's spawn-egg colour, registered in the atlas and the
+    /// client journal under the mob's own id.
+    /// </summary>
+    public static void AddMobEggIcons(IReadOnlyList<MobDefinition> mobs, string packDir, string samplesDir)
+    {
+        List<MobDefinition> collection = [.. mobs.Where(mob => mob.Collection is not null)];
+        if (collection.Count == 0)
+        {
+            return;
+        }
+
+        string egg = Path.Combine(samplesDir, "textures", "items", "egg.png");
+        if (!File.Exists(egg))
+        {
+            throw new InvalidOperationException("bedrock-samples has no egg.png to tint the collection mobs' eggs from");
+        }
+
+        foreach (MobDefinition mob in collection)
+        {
+            string targetPath = Path.Combine(packDir, "textures", "items", $"{mob.Id}.png");
+            Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
+            WriteTintedTexture(egg, targetPath, mob.Collection!.EggTint);
+        }
+
+        string atlasPath = Path.Combine(packDir, "textures", "item_texture.json");
+        JsonNode? atlas = JsonNode.Parse(StripJsonComments(File.ReadAllText(atlasPath)))
+            ?? throw new InvalidOperationException("Malformed textures/item_texture.json.");
+        JsonObject textureData = atlas["texture_data"]!.AsObject();
+        foreach (MobDefinition mob in collection)
+        {
+            textureData[mob.Id] = new JsonObject { ["textures"] = $"textures/items/{mob.Id}" };
+        }
+
+        File.WriteAllText(atlasPath, atlas.ToJsonString(IndentJson));
+
+        string itemsClientPath = Path.Combine(packDir, "items_client.json");
+        JsonNode? itemsClient = JsonNode.Parse(StripJsonComments(File.ReadAllText(itemsClientPath)))
+            ?? throw new InvalidOperationException("Malformed items_client.json.");
+        JsonObject clientItems = itemsClient["items"]!.AsObject();
+        foreach (MobDefinition mob in collection)
+        {
+            clientItems[mob.Id] = new JsonObject
+            {
+                ["icon"] = mob.Id,
+                ["category"] = "Nature",
+                ["use_animation"] = null,
+                ["render_offsets"] = "miscellaneous",
+            };
+        }
+
+        File.WriteAllText(itemsClientPath, itemsClient.ToJsonString(IndentJson));
+    }
+
+    /// <summary>
+    /// Gilds every tappable map actor in the pack: each *_tap_map.ent.json
+    /// gains a *_golden_tap_map.ent.json sibling beside it (same geometry
+    /// and animations as the base actor, the identifier gilded and the
+    /// texture a gold-blended copy of the base), and the tappable metadata
+    /// learns the icons under a Golden tag with the base's vignette trio.
+    /// The generator rolls the gilded icon as a spawn modifier; the client
+    /// renders the same model in gold and digs the base's epic vignette.
+    /// </summary>
+    public static void AddGoldenTappables(string packDir)
+    {
+        string metadataPath = Path.Combine(packDir, "tappables", "tappable_metadata.json");
+        if (!File.Exists(metadataPath))
+        {
+            throw new InvalidOperationException("The served resource pack has no tappables/tappable_metadata.json.");
+        }
+
+        JsonNode? metadata = JsonNode.Parse(StripJsonComments(File.ReadAllText(metadataPath)))
+            ?? throw new InvalidOperationException("Malformed tappable_metadata.json.");
+        JsonObject tags = metadata["tags"]!.AsObject();
+        JsonObject vignettes = metadata["vignettes"]!.AsObject();
+
+        var goldenIcons = new List<string>();
+        foreach (string entFile in Directory.EnumerateFiles(packDir, "*_tap_map.ent.json", SearchOption.AllDirectories))
+        {
+            string fileName = Path.GetFileName(entFile);
+            if (fileName.Contains("_golden_"))
+            {
+                continue;
+            }
+
+            JsonNode? ent = JsonNode.Parse(StripJsonComments(File.ReadAllText(entFile)));
+            JsonObject? description = ent?["minecraft:client_entity"]?["description"]?.AsObject();
+            if (description is null || description["identifier"] is not JsonValue identifierValue
+                || !identifierValue.TryGetValue<string>(out string? icon) || string.IsNullOrWhiteSpace(icon)
+                || !icon.EndsWith("_tappable_map", StringComparison.Ordinal) || icon.Contains("_golden_"))
+            {
+                continue;
+            }
+
+            string texture = description["textures"]?["default"]?.GetValue<string>()
+                ?? throw new InvalidOperationException($"The map actor '{icon}' has no default texture");
+            string baseTexturePath = Path.Combine(packDir, texture + ".png");
+            if (!File.Exists(baseTexturePath))
+            {
+                throw new InvalidOperationException($"The map actor '{icon}' texture '{texture}' is missing from the pack");
+            }
+
+            // the gilded sibling: the same rig and animations, the golden
+            // identifier and a gold-blended copy of the texture beside it
+            string goldenTexture = texture + "_golden";
+            WriteGoldenTexture(baseTexturePath, Path.Combine(packDir, goldenTexture + ".png"));
+            description["identifier"] = icon.Replace("_tappable_map", "_golden_tappable_map");
+            description["textures"]!["default"] = goldenTexture;
+
+            string targetEnt = Path.Combine(Path.GetDirectoryName(entFile)!, fileName.Replace("_tap_map.ent.json", "_golden_tap_map.ent.json"));
+            File.WriteAllText(targetEnt, ent!.ToJsonString(IndentJson));
+
+            string goldenIcon = icon.Replace("_tappable_map", "_golden_tappable_map");
+            goldenIcons.Add(goldenIcon);
+        }
+
+        if (goldenIcons.Count == 0)
+        {
+            return;
+        }
+
+        tags["Golden"] = new JsonArray([.. goldenIcons.Select(icon => JsonValue.Create(icon))]);
+        foreach (string goldenIcon in goldenIcons)
+        {
+            // the golden tap plays the base's vignette trio (the epic one is
+            // the gilded experience the definition aimed at)
+            string baseIcon = goldenIcon.Replace("_golden_tappable_map", "_tappable_map");
+            if (vignettes[baseIcon] is { } baseVignettes)
+            {
+                vignettes[goldenIcon] = baseVignettes.DeepClone();
+            }
+        }
+
+        File.WriteAllText(metadataPath, metadata!.ToJsonString(IndentJson));
+    }
+
+    /// <summary>
+    /// Blends a texture toward gold (60% of the way, the alpha kept) - the
+    /// gilded variant of a map actor's texture.
+    /// </summary>
+    private static void WriteGoldenTexture(string sourcePath, string targetPath)
+    {
+        using SKBitmap source = SKBitmap.Decode(sourcePath)
+            ?? throw new InvalidOperationException($"Could not decode the texture '{sourcePath}'.");
+        using SKBitmap target = new(source.Width, source.Height);
+        using (SKCanvas canvas = new(target))
+        {
+            canvas.Clear(SKColors.Transparent);
+            for (int y = 0; y < source.Height; y++)
+            {
+                for (int x = 0; x < source.Width; x++)
+                {
+                    SKColor pixel = source.GetPixel(x, y);
+                    canvas.DrawPoint(x, y, new SKColor(
+                        (byte)((pixel.Red * 40 + 246 * 60) / 100),
+                        (byte)((pixel.Green * 40 + 201 * 60) / 100),
+                        (byte)((pixel.Blue * 40 + 68 * 60) / 100),
+                        pixel.Alpha));
+                }
+            }
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
+        using SKImage image = SKImage.FromBitmap(target);
+        using SKData data = image.Encode(SKEncodedImageFormat.Png, 100);
+        using FileStream stream = File.Create(targetPath);
+        data.SaveTo(stream);
+    }
+
+    /// <summary>
+    /// Copies a PNG tinted with a hex colour (every pixel's RGB multiplied by
+    /// the tint) - egg.png tinted into a spawn egg, a texture gilded for a
+    /// golden variant.
+    /// </summary>
+    private static void WriteTintedTexture(string sourcePath, string targetPath, string hexTint)
+    {
+        SKColor tint = ParseHexColor(hexTint);
+        using SKBitmap source = SKBitmap.Decode(sourcePath)
+            ?? throw new InvalidOperationException($"Could not decode the texture '{sourcePath}'.");
+        using SKBitmap target = new(source.Width, source.Height);
+        using (SKCanvas canvas = new(target))
+        {
+            canvas.Clear(SKColors.Transparent);
+            for (int y = 0; y < source.Height; y++)
+            {
+                for (int x = 0; x < source.Width; x++)
+                {
+                    SKColor pixel = source.GetPixel(x, y);
+                    canvas.DrawPoint(x, y, new SKColor(
+                        (byte)(pixel.Red * tint.Red / 255),
+                        (byte)(pixel.Green * tint.Green / 255),
+                        (byte)(pixel.Blue * tint.Blue / 255),
+                        pixel.Alpha));
+                }
+            }
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
+        using SKImage image = SKImage.FromBitmap(target);
+        using SKData data = image.Encode(SKEncodedImageFormat.Png, 100);
+        using FileStream stream = File.Create(targetPath);
+        data.SaveTo(stream);
+    }
+
+    private static SKColor ParseHexColor(string hex)
+    {
+        string digits = hex.TrimStart('#');
+        if (digits.Length != 6 || !uint.TryParse(digits, System.Globalization.NumberStyles.HexNumber, null, out uint value))
+        {
+            throw new InvalidOperationException($"The tint '{hex}' is not a #rrggbb colour");
+        }
+
+        return new SKColor((byte)(value >> 16), (byte)(value >> 8), (byte)value);
     }
 
     /// <summary>

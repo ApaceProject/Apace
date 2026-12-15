@@ -23,11 +23,14 @@ public static class TappableWriter
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         WriteIndented = true,
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
     };
 
     /// <summary>
     /// Writes a pool entry for every mob of the definition that has a
-    /// tappable config, and for every block tappable.
+    /// tappable config, and for every block tappable, plus the golden
+    /// tappables' marker entry (never spawned as-is: the generator rolls it
+    /// as a modifier over a regular spawn).
     /// </summary>
     public static void WriteAll(ContentDefinition definition, string tappablesDir)
     {
@@ -42,6 +45,11 @@ public static class TappableWriter
         foreach (BlockTappableDefinition tappable in definition.Tappables)
         {
             Write(tappable.Id, tappable.Tappable, tappablesDir, tappable.Terrain);
+        }
+
+        if (definition.Golden is { } golden)
+        {
+            WriteGolden(golden, tappablesDir);
         }
     }
 
@@ -58,18 +66,36 @@ public static class TappableWriter
         File.WriteAllText(
             Path.Combine(modernDir, $"{mob}_tappable_map.json"),
             JsonSerializer.Serialize(
-                new TappableConfig($"genoa:{mob}_tappable_map", tappable.DropSets, tappable.ItemCounts, terrain),
+                new TappableConfig($"genoa:{mob}_tappable_map", tappable.DropSets, tappable.ItemCounts, terrain, null),
                 Json));
     }
 
     // the wire record of a tappable pool entry - written camelCase exactly
     // like the hand-maintained tappables JSONs the loader already reads; the
     // optional terrain tells the generator where the tappable may spawn
-    // (absent = the loader's own defaults, e.g. the squid on water)
+    // (absent = the loader's own defaults, e.g. the squid on water) and the
+    // optional chance carries the golden marker's per-mille roll
     private sealed record TappableConfig(
         string Icon,
         IReadOnlyList<TappableDropSet> DropSets,
         Dictionary<string, TappableItemCount> ItemCounts,
-        string? Terrain
+        string? Terrain,
+        int? Chance
     );
+
+    /// <summary>
+    /// Writes the golden tappables' marker entry - <paramref name="tappablesDir"/>
+    /// /golden_tappable_map.json with the reserved icon <c>genoa:golden</c>,
+    /// the jackpot drop table and the chance field the generator rolls.
+    /// The entry sits in the classic pool directory (not modern/) so it is
+    /// always loaded; the generator never picks it as a spawn of its own.
+    /// </summary>
+    public static void WriteGolden(GoldenTappablesDefinition golden, string tappablesDir)
+    {
+        File.WriteAllText(
+            Path.Combine(tappablesDir, "golden_tappable_map.json"),
+            JsonSerializer.Serialize(
+                new TappableConfig("genoa:golden", golden.DropSets, golden.ItemCounts, null, golden.ChancePerMille),
+                Json));
+    }
 }

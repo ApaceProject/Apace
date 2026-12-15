@@ -132,7 +132,8 @@ namespace Apace.StaticData;
         string Icon,
         TappableConfig.DropSetR[] DropSets,
         Dictionary<string, TappableConfig.ItemCount> ItemCounts,
-        string? Terrain = null
+        string? Terrain = null,
+        int? Chance = null
     )
     {
         public record DropSetR(
@@ -145,4 +146,7 @@ namespace Apace.StaticData;
             int Max
         );
     }
+
+    /// <summary>The reserved icon of the golden tappables' marker entry.</summary>
+    public const string GoldenIcon = "genoa:golden";
 }

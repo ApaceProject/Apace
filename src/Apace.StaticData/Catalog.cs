@@ -378,17 +378,32 @@ public sealed class Catalog
 
         internal ItemJournalGroupsCatalogR(string file)
         {
-            using (var stream = File.OpenRead(file))
-            {
-                JournalGroup[]? groups = Json.Deserialize<JournalGroup[]>(File.ReadAllText(file));
+            JournalGroup[] groups = LoadGroups(file);
 
-                Debug.Assert(groups is not null);
-                Groups = ImmutableCollectionsMarshal.AsImmutableArray(groups);
+            // custom operator groups (the content injector writes this file
+            // from the panel's content definition) merge over the game's own
+            // groups - a custom group wins over a base group with the same
+            // name
+            string customFile = Path.Combine(Path.GetDirectoryName(file)!, "itemJournalGroups_content.json");
+            if (File.Exists(customFile))
+            {
+                Dictionary<string, JournalGroup> merged = [];
+                foreach (JournalGroup group in groups)
+                {
+                    merged[group.Name] = group;
+                }
+
+                foreach (JournalGroup group in LoadGroups(customFile))
+                {
+                    merged[group.Name] = group;
+                }
+
+                groups = [.. merged.Values];
             }
 
             HashSet<string> ids = [];
             HashSet<string> names = [];
-            foreach (JournalGroup journalGroup in Groups)
+            foreach (JournalGroup journalGroup in groups)
             {
                 if (!ids.Add(journalGroup.Id))
                 {
@@ -400,6 +415,16 @@ public sealed class Catalog
                     throw new StaticDataException($"Duplicate journal group name {journalGroup.Name}");
                 }
             }
+
+            Groups = ImmutableCollectionsMarshal.AsImmutableArray(groups);
+        }
+
+        private static JournalGroup[] LoadGroups(string file)
+        {
+            using var stream = File.OpenRead(file);
+            JournalGroup[]? groups = Json.Deserialize<JournalGroup[]>(File.ReadAllText(file));
+            Debug.Assert(groups is not null);
+            return groups;
         }
 
         public record JournalGroup(

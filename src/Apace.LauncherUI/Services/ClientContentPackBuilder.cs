@@ -150,23 +150,92 @@ public static class ClientContentPackBuilder
     {
         Mobs =
         [
-            SnifferMob(),
-            CamelMob(),
-            GoatMob(),
-            AllayMob(),
-            TadpoleMob(),
-            HoglinMob(),
-            ZoglinMob(),
-            PiglinMob(),
-            PiglinBruteMob(),
-            FrogMob(),
-            AxolotlMob(),
-            StriderMob(),
+            WithCollection(SnifferMob(), eggTint: "#a5895e", health: 14, biome: "PLAINS", order: 1),
+            WithCollection(CamelMob(), eggTint: "#c8b088", health: 32, biome: "DESERT", order: 2),
+            WithCollection(GoatMob(), eggTint: "#dcdcdc", health: 10, biome: "SAVANNA", order: 3),
+            WithCollection(AllayMob(), eggTint: "#1c9dc9", health: 20, biome: "FLOWER_FOREST", order: 4),
+            WithCollection(TadpoleMob(), eggTint: "#3e6c38", health: 14, biome: "SWAMP", order: 5),
+            WithCollection(HoglinMob(), eggTint: "#b45d54", health: 40, biome: "NETHER", behavior: "HOSTILE", order: 6),
+            WithCollection(ZoglinMob(), eggTint: "#5c6b4a", health: 40, biome: "NETHER", behavior: "HOSTILE", order: 7),
+            WithCollection(PiglinMob(), eggTint: "#e8b3a5", health: 16, biome: "NETHER", behavior: "NEUTRAL", order: 8),
+            WithCollection(PiglinBruteMob(), eggTint: "#c78f7f", health: 50, biome: "NETHER", behavior: "HOSTILE", order: 9),
+            WithCollection(FrogMob(), eggTint: "#96bf5e", health: 10, biome: "SWAMP", order: 10),
+            WithCollection(AxolotlMob(), eggTint: "#facdd6", health: 14, biome: "SWAMP", order: 11),
+            WithCollection(StriderMob(), eggTint: "#96483f", health: 20, biome: "NETHER", order: 12),
         ],
         Items = WaveThreeItems(),
         Tappables = [SuspiciousSandTappable()],
         Crafting = [BrushRecipe()],
+        Golden = GoldenTappables(),
     };
+
+    /// <summary>
+    /// The golden tappables: 1.5% of spawns come out gilded (the gold-blended
+    /// map pin and the base's epic vignette) and dig the jackpot table below
+    /// - premium materials at gold weights, the netherite and the discs at
+    /// jackpot weights, the nether crystal to bank the NE event with.
+    /// </summary>
+    private static GoldenTappablesDefinition GoldenTappables() => new()
+    {
+        ChancePerMille = 15,
+        DropSets =
+        [
+            new TappableDropSet { Items = [GoldIngotItemId], Chance = 100 },
+            new TappableDropSet { Items = [GoldNuggetItemId], Chance = 60 },
+            new TappableDropSet { Items = [GlowstoneDustItemId], Chance = 50 },
+            new TappableDropSet { Items = [ContentInjector.ItemUuid("amethyst_shard")], Chance = 40 },
+            new TappableDropSet { Items = [GoldBlockItemId], Chance = 30 },
+            new TappableDropSet { Items = [ContentInjector.ItemUuid("glow_ink_sac")], Chance = 30 },
+            new TappableDropSet { Items = [ContentInjector.ItemUuid("echo_shard")], Chance = 25 },
+            new TappableDropSet { Items = [ContentInjector.ItemUuid("goat_horn")], Chance = 20 },
+            new TappableDropSet { Items = [ContentInjector.ItemUuid("netherite_scrap")], Chance = 15 },
+            new TappableDropSet { Items = [ContentInjector.ItemUuid("music_disc_relic")], Chance = 10 },
+            new TappableDropSet { Items = [ContentInjector.ItemUuid("music_disc_pigstep")], Chance = 8 },
+            new TappableDropSet { Items = [ContentInjector.ItemUuid("music_disc_otherside")], Chance = 8 },
+            new TappableDropSet { Items = [ContentInjector.ItemUuid("music_disc_5")], Chance = 8 },
+            new TappableDropSet { Items = [ContentInjector.ItemUuid("netherite_ingot")], Chance = 5 },
+            new TappableDropSet { Items = [ContentInjector.ItemUuid("adventure_crystal_nether")], Chance = 5 },
+        ],
+        ItemCounts = new Dictionary<string, TappableItemCount>
+        {
+            { GoldIngotItemId, new TappableItemCount(3, 6) },
+            { GoldNuggetItemId, new TappableItemCount(6, 12) },
+            { GlowstoneDustItemId, new TappableItemCount(4, 9) },
+            { ContentInjector.ItemUuid("amethyst_shard"), new TappableItemCount(2, 4) },
+            { GoldBlockItemId, new TappableItemCount(1, 2) },
+            { ContentInjector.ItemUuid("glow_ink_sac"), new TappableItemCount(1, 2) },
+            { ContentInjector.ItemUuid("echo_shard"), new TappableItemCount(1, 2) },
+            { ContentInjector.ItemUuid("goat_horn"), new TappableItemCount(1, 1) },
+            { ContentInjector.ItemUuid("netherite_scrap"), new TappableItemCount(1, 1) },
+            { ContentInjector.ItemUuid("music_disc_relic"), new TappableItemCount(1, 1) },
+            { ContentInjector.ItemUuid("music_disc_pigstep"), new TappableItemCount(1, 1) },
+            { ContentInjector.ItemUuid("music_disc_otherside"), new TappableItemCount(1, 1) },
+            { ContentInjector.ItemUuid("music_disc_5"), new TappableItemCount(1, 1) },
+            { ContentInjector.ItemUuid("netherite_ingot"), new TappableItemCount(1, 1) },
+            { ContentInjector.ItemUuid("adventure_crystal_nether"), new TappableItemCount(1, 1) },
+        },
+    };
+
+    /// <summary>
+    /// Gives a definition mob its collection profile: the spawn-egg MOB item
+    /// with its bestiary journal entry (the tinted-egg icon, the health, the
+    /// biome and the behavior), and the mob's own tap rarely dropping the
+    /// egg - one egg out of every ~70 taps of that mob.
+    /// </summary>
+    private static MobDefinition WithCollection(
+        MobDefinition mob, string eggTint, int health, string biome, int order, string behavior = "PASSIVE", string rarity = "RARE")
+    {
+        string egg = ContentInjector.ItemUuid(mob.Id);
+        TappableDefinition tappable = mob.Tappable is { } config
+            ? config with
+            {
+                DropSets = [.. config.DropSets, new TappableDropSet { Items = [egg], Chance = mob.Collection?.EggDropChance ?? 8 }],
+                ItemCounts = new Dictionary<string, TappableItemCount>(config.ItemCounts) { [egg] = new TappableItemCount(1, 1) },
+            }
+            : null;
+
+        return mob with { Tappable = tappable, Collection = new MobCollectionDefinition { EggTint = eggTint, Health = health, Biome = biome, Behavior = behavior, Order = order, Rarity = rarity } };
+    }
 
     /// <summary>The wave-three catalog UUID of the brush tool.</summary>
     private const string BrushItemId = "67ad33ed-970e-57c8-bff0-174c03346700";             // minecraft:brush (ContentInjector.ItemUuid)
@@ -1036,7 +1105,7 @@ public static class ClientContentPackBuilder
         // are pure definition data - refresh them first so the servers pick
         // the definition up even when the served pack is already current
         TappableWriter.WriteAll(definition, Path.Combine(Program.StaticDataDir, "tappables"));
-        ContentInjector.WriteCatalogItems(definition.Items, Path.Combine(Program.StaticDataDir, "catalog"));
+        ContentInjector.WriteCatalogItems(definition, Path.Combine(Program.StaticDataDir, "catalog"));
         ContentInjector.WriteCatalogRecipes(definition.Crafting, Path.Combine(Program.StaticDataDir, "catalog"));
 
         if (ServedPackHasContent(definition))
@@ -1188,7 +1257,7 @@ public static class ClientContentPackBuilder
     {
         ContentDefinition definition = LoadContentDefinition();
         TappableWriter.WriteAll(definition, Path.Combine(Program.StaticDataDir, "tappables"));
-        ContentInjector.WriteCatalogItems(definition.Items, Path.Combine(Program.StaticDataDir, "catalog"));
+        ContentInjector.WriteCatalogItems(definition, Path.Combine(Program.StaticDataDir, "catalog"));
         ContentInjector.WriteCatalogRecipes(definition.Crafting, Path.Combine(Program.StaticDataDir, "catalog"));
     }
 
