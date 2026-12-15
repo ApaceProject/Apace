@@ -152,6 +152,16 @@ public sealed record MobDefinition
     /// keeps the samples' controllers unchanged. Default <c>"auto"</c>.
     /// </summary>
     public string Animations { get; init; } = "auto";
+
+    /// <summary>
+    /// The map actor flies: hover height in blocks above the spot the
+    /// tappable would stand on. The map idle becomes the mob's own flight
+    /// animation (the <c>"fly"</c> mapping of its entity definition, when
+    /// it has one) lifted to this height with a gentle bob; mobs without
+    /// a flight animation keep their best idle, still hovering. Default
+    /// null = grounded tappable.
+    /// </summary>
+    public float? Fly { get; init; }
 }
 
 /// <summary>Tappable spawn config - mirrors the tappables JSON pool format.</summary>

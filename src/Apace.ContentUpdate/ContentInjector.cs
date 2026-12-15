@@ -4,6 +4,7 @@
 // no AI training. Do not use this file as a basis for other software.
 // -----------------------------------------------------------------------------
 
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -181,7 +182,7 @@ public static class ContentInjector
         // (world/root/body/head/legN); retarget them onto the mob's own
         // skeleton, then replace the map idle with the mob's own idle
         RetargetTappableAnimations(packDir, id, skeleton);
-        WriteMobMapIdle(samplesDir, Path.Combine(samplesDir, assets.AnimationsRelative), packDir, id);
+        WriteMobMapIdle(mob, samplesDir, Path.Combine(samplesDir, assets.AnimationsRelative), packDir, skeleton.RootBone);
 
         // the tap sequence entity keeps the cow's opaque "entity" material,
         // but the real mob textures are largely transparent with black RGB
@@ -1153,28 +1154,77 @@ public static class ContentInjector
     /// animation.&lt;id&gt;.tappable.mapIdle) and forced to loop - the map
     /// controller plays it forever. The selection walks, in order: the
     /// animation the mob's own entity definition maps the "idle" short
-    /// name to, the first animation whose short name (the fragment after
-    /// the last dot - every id carries the mob name in its namespace, and
-    /// the sniffer's own name contains "sniff") contains "idle", the
-    /// first containing "sniff" (the sniffer's signature idle - its
-    /// samples entity has no "idle" mapping), then the file's first
-    /// animation; a mob with no usable animation at all gets a static
-    /// no-bone idle, so the tappable just stands still.
+    /// name to (or its "fly" mapping first, for a mob with
+    /// <see cref="MobDefinition.Fly"/> set - the flight animation is the
+    /// pose a hovering tappable wants), the first animation whose short
+    /// name (the fragment after the last dot - every id carries the mob
+    /// name in its namespace, and the sniffer's own name contains
+    /// "sniff") contains "idle", the first containing "sniff" (the
+    /// sniffer's signature idle - its samples entity has no "idle"
+    /// mapping), then the file's first animation; a mob with no usable
+    /// animation at all gets a static no-bone idle, so the tappable just
+    /// stands still. A flying mob additionally hovers: the root bone
+    /// lifts the whole model to the fly height and bobs it through the
+    /// loop, so the map actor hangs in the air instead of standing on
+    /// the ground.
     /// </summary>
-    private static void WriteMobMapIdle(string samplesDir, string? animationsFile, string packDir, string mob)
+    private static void WriteMobMapIdle(MobDefinition mob, string samplesDir, string? animationsFile, string packDir, string rootBone)
     {
-        JsonNode? idle = SelectMobIdle(samplesDir, animationsFile, mob)?.DeepClone() ?? new JsonObject();
+        JsonNode? idle = SelectMobIdle(mob, samplesDir, animationsFile)?.DeepClone() ?? new JsonObject();
         idle["loop"] = true;
 
-        string target = Path.Combine(packDir, "tappables", mob, "map", $"{mob}_tappable_mapIdle.anim.json");
+        if (mob.Fly is float height)
+        {
+            HoverMapIdle(idle, rootBone, height);
+        }
+
+        string target = Path.Combine(packDir, "tappables", mob.Id, "map", $"{mob.Id}_tappable_mapIdle.anim.json");
         File.WriteAllText(target, new JsonObject
         {
             ["format_version"] = "1.8.0",
-            ["animations"] = new JsonObject { [$"animation.{mob}.tappable.mapIdle"] = idle },
+            ["animations"] = new JsonObject { [$"animation.{mob.Id}.tappable.mapIdle"] = idle },
         }.ToJsonString(IndentJson));
     }
 
-    private static JsonNode? SelectMobIdle(string samplesDir, string? animationsFile, string mob)
+    /// <summary>
+    /// The whole-model hover of a flying mob's map idle: the root bone's
+    /// position channel becomes a full sine bob around the fly height
+    /// (an existing channel on the root is replaced - the bob subsumes
+    /// whatever whole-model drift the animation itself carried), and the
+    /// animation stretches to at least two seconds so the bob completes a
+    /// full cycle. Every other bone and channel is untouched - the flight
+    /// pose (flapping arms, pitched body) keeps playing under the hover.
+    /// </summary>
+    private static void HoverMapIdle(JsonNode idle, string rootBone, float height)
+    {
+        const float amplitude = 0.35f;
+
+        float length = (float?)idle["animation_length"] ?? 2f;
+        length = MathF.Max(length, 2f);
+        idle["animation_length"] = length;
+
+        JsonObject bones = (idle["bones"] as JsonObject) ?? new JsonObject();
+        idle["bones"] = bones;
+        JsonObject root = (bones[rootBone] as JsonObject) ?? new JsonObject();
+        bones[rootBone] = root;
+
+        // nine samples of a full sine cycle - linear interpolation between
+        // them is smooth enough at this spacing (45 degrees per step)
+        JsonObject position = new();
+        for (int step = 0; step <= 8; step++)
+        {
+            float t = step / 8f;
+            float y = height + amplitude * MathF.Sin(2f * MathF.PI * t);
+            position[NumberKey(t * length)] = new JsonArray(0, y, 0);
+        }
+
+        root["position"] = position;
+    }
+
+    private static string NumberKey(float value)
+        => value.ToString("0.###", CultureInfo.InvariantCulture);
+
+    private static JsonNode? SelectMobIdle(MobDefinition mob, string samplesDir, string? animationsFile)
     {
         if (animationsFile is null || !File.Exists(animationsFile)
             || JsonNode.Parse(File.ReadAllText(animationsFile))?["animations"] is not JsonObject animations
@@ -1184,16 +1234,24 @@ public static class ContentInjector
         }
 
         // the mob's own entity definition first - the animation it plays
-        // as its idle
-        string entityPath = Path.Combine(samplesDir, "entity", $"{mob}.entity.json");
+        // as its idle (or as its flight, when the mob hovers on the map:
+        // the flight animation is exactly the pose a flying tappable
+        // wants, and a mob without one falls back to the same idle walk)
+        string entityPath = Path.Combine(samplesDir, "entity", $"{mob.Id}.entity.json");
         if (File.Exists(entityPath)
             && JsonNode.Parse(File.ReadAllText(entityPath))?["minecraft:client_entity"]?["description"]?["animations"]
-                is JsonObject entityAnimations
-            && entityAnimations["idle"] is JsonValue idleName
-            && idleName.TryGetValue<string>(out string? mapped)
-            && animations.TryGetPropertyValue(mapped, out JsonNode? mappedNode))
+                is JsonObject entityAnimations)
         {
-            return mappedNode;
+            string[] shortNames = mob.Fly is null ? ["idle"] : ["fly", "idle"];
+            foreach (string candidate in shortNames)
+            {
+                if (entityAnimations[candidate] is JsonValue idleName
+                    && idleName.TryGetValue<string>(out string? mapped)
+                    && animations.TryGetPropertyValue(mapped, out JsonNode? mappedNode))
+                {
+                    return mappedNode;
+                }
+            }
         }
 
         // then the animation names - matched on the fragment after the last

@@ -530,6 +530,85 @@ public sealed class ContentInjectorTests : IDisposable
     }
 
     /// <summary>
+    /// A flying mob's map actor hovers: the map idle becomes the mob's own
+    /// flight animation (the entity definition's "fly" mapping beats the
+    /// grounded idle) with the root bone lifted to the fly height and
+    /// bobbing a full sine cycle through the loop - the map figure hangs
+    /// in the air instead of standing on the ground. A grounded mob's
+    /// idle stays untouched by the hover.
+    /// </summary>
+    [Fact]
+    public void FlyingMobsHoverOnTheMap()
+    {
+        string samples = ContentPackFixtures.WriteSamplesFixture(_dir);
+        string pack = ContentPackFixtures.WriteGenoaPackFixture(_dir);
+
+        ContentInjector.Inject(new ContentDefinition
+        {
+            Mobs =
+            [
+                new MobDefinition
+                {
+                    Id = "allay",
+                    Animations = "auto",
+                    Fly = 2,
+                    Tappable = new TappableDefinition
+                    {
+                        DropSets = [new TappableDropSet { Items = [CactusItemId], Chance = 100 }],
+                        ItemCounts = new Dictionary<string, TappableItemCount>
+                        {
+                            { CactusItemId, new TappableItemCount(1, 2) },
+                        },
+                    },
+                },
+                new MobDefinition
+                {
+                    Id = "sniffer",
+                    Animations = "auto",
+                    Tappable = new TappableDefinition
+                    {
+                        DropSets = [new TappableDropSet { Items = [WheatSeedsItemId], Chance = 140 }],
+                        ItemCounts = new Dictionary<string, TappableItemCount>
+                        {
+                            { WheatSeedsItemId, new TappableItemCount(1, 3) },
+                        },
+                    },
+                },
+            ],
+        }, pack, samples);
+
+        string idleJson = File.ReadAllText(Path.Combine(pack, "tappables", "allay", "map", "allay_tappable_mapIdle.anim.json"));
+        JsonNode idle = JsonNode.Parse(idleJson)!["animations"]!["animation.allay.tappable.mapIdle"]!;
+
+        // the flight animation, not the grounded idle: the fly's pitched
+        // body and flapping arms, with no idle-only keyframe shape
+        Assert.Equal(45f, idle["bones"]!["body"]!["rotation"]!["0"]![0]!.GetValue<float>());
+        Assert.NotNull(idle["bones"]!["right_arm"]!["rotation"]);
+
+        // the hover: the root bone bobs around the fly height, nine
+        // keyframes of a full sine cycle, all within the bob band
+        JsonNode position = idle["bones"]!["root"]!["position"]!;
+        Assert.Equal(9, position!.AsObject().Count);
+        Assert.All(
+            position.AsObject().Select(keyframe => keyframe.Value![1]!.GetValue<float>()),
+            y => Assert.InRange(y, 1.6f, 2.4f));
+
+        // the loop starts and ends at the height itself
+        Assert.Equal(2f, position["0"]![1]!.GetValue<float>());
+        Assert.Equal(2f, position["2"]![1]!.GetValue<float>());
+
+        // looped, and stretched to at least the two-second bob cycle
+        Assert.True(idle["loop"]!.GetValue<bool>());
+        Assert.True(idle["animation_length"]!.GetValue<float>() >= 2f);
+
+        // a grounded mob's idle is untouched by the hover: the sniffer's
+        // root bone carries no position at all
+        string snifferJson = File.ReadAllText(Path.Combine(pack, "tappables", "sniffer", "map", "sniffer_tappable_mapIdle.anim.json"));
+        JsonNode snifferIdle = JsonNode.Parse(snifferJson)!["animations"]!["animation.sniffer.tappable.mapIdle"]!;
+        Assert.Null(snifferIdle["bones"]?["bone"]?["position"]);
+    }
+
+    /// <summary>
     /// The definition's items land in the pack (icon, atlas entry, client
     /// journal entry) and in catalog/items_content.json with deterministic
     /// UUID v5 ids that stay identical across runs.
@@ -1226,7 +1305,8 @@ public sealed class ContentInjectorTests : IDisposable
                 }
               },
               "Buildplate": false,
-              "Animations": "auto"
+              "Animations": "auto",
+              "Fly": 2
             },
             {
               "Id": "tadpole",

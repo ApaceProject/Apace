@@ -288,10 +288,13 @@ internal static class ContentPackFixtures
             // sniffer does not - its signature idle is the sniffing - and the
             // rest only map their walk); the wave-two mobs map like their real
             // samples too - no "idle" on the frog or the strider, the
-            // axolotl's idle_float
+            // axolotl's idle_float - and the allay maps its "idle" and its
+            // "fly" like the real samples (the flight animation is what a
+            // hovering map actor plays)
             string entityAnimations = mob switch
             {
                 "camel" => """{ "walk": "animation.camel.walk", "idle": "animation.camel.idle" }""",
+                "allay" => """{ "walk": "animation.allay.walk", "idle": "animation.allay.idle", "fly": "animation.allay.fly" }""",
                 "frog" => """{ "croak": "animation.frog.croak", "walk": "animation.frog.walk", "idle_water": "animation.frog.idle.water" }""",
                 "axolotl" => """{ "idle_float": "animation.axolotl.idle_underwater", "walk": "animation.axolotl.walk" }""",
                 "strider" => """{ "look_at_target": "animation.strider.look_at_target.default", "walk": "animation.strider.walk", "bristle_flow": "animation.strider.bristle_flow" }""",
@@ -400,6 +403,18 @@ internal static class ContentPackFixtures
                       { "name": "left_horn", "parent": "head", "pivot": [3, 18, -6] }
                     ]
                     """,
+                // like the real allay: a single "root" bone with the head,
+                // body and arms under it - the root is what the whole-model
+                // hover rides on the map
+                "allay" => """
+                    [
+                      { "name": "root", "pivot": [0, 1, 0] },
+                      { "name": "body", "parent": "root", "pivot": [0, 5, 0] },
+                      { "name": "head", "parent": "root", "pivot": [0, 5, 0] },
+                      { "name": "right_arm", "parent": "body", "pivot": [-1.75, 4.5, 0] },
+                      { "name": "left_arm", "parent": "body", "pivot": [1.75, 4.5, 0] }
+                    ]
+                    """,
                 "frog" => """
                     [
                       { "name": "root", "pivot": [0, 0, 0] },
@@ -498,6 +513,23 @@ internal static class ContentPackFixtures
                       "animations": {
                         "animation.goat.idle": { "loop": true, "bones": { "head": { "rotation": { "0": [3, 0, 0] } } } },
                         "animation.goat.walk": { "loop": true, "bones": { "left_front_leg": { "rotation": [0, 0, 0] } } }
+                      }
+                    }
+                    """,
+                // the allay's flight: the arms flap and the body pitches,
+                // over a two-second loop - exactly what the hovering map
+                // actor plays under its whole-model bob
+                "allay" => """
+                    {
+                      "format_version": "1.8.0",
+                      "animations": {
+                        "animation.allay.idle": { "loop": true, "animation_length": 2, "bones": { "body": { "rotation": { "0": [0, 0, 0], "1": [5, 0, 0], "2": [0, 0, 0] } } } },
+                        "animation.allay.fly": { "loop": true, "animation_length": 2, "bones": {
+                          "body": { "rotation": { "0": [45, 0, 0], "1": [55, 0, 0], "2": [45, 0, 0] } },
+                          "right_arm": { "rotation": { "0": [0, 0, 30], "1": [0, 0, -30], "2": [0, 0, 30] } },
+                          "left_arm": { "rotation": { "0": [0, 0, -30], "1": [0, 0, 30], "2": [0, 0, -30] } }
+                        } },
+                        "animation.allay.walk": { "loop": true, "bones": { "right_arm": { "rotation": [0, 0, 0] } } }
                       }
                     }
                     """,

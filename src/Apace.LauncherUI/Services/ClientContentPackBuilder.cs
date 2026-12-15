@@ -249,12 +249,15 @@ public static class ClientContentPackBuilder
 
     /// <summary>
     /// The allay: a collector sprite - sticks, paper, a feather, seeds, and
-    /// the noteblock it dances around as the rare finale.
+    /// the noteblock it dances around as the rare finale. It flies on the
+    /// map: the map actor hangs two blocks up, bobbing on its flight
+    /// animation, instead of standing on the ground.
     /// </summary>
     private static MobDefinition AllayMob() => new()
     {
         Id = "allay",
         Animations = "auto",
+        Fly = 2,
         Tappable = new TappableDefinition
         {
             DropSets =
