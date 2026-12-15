@@ -1,3 +1,8 @@
+// -----------------------------------------------------------------------------
+// Apace Content Update License - see LICENSE-CONTENT-UPDATE.md.
+// Proprietary: no copying, no derivative works, no reimplementation,
+// no AI training. Do not use this file as a basis for other software.
+// -----------------------------------------------------------------------------
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
