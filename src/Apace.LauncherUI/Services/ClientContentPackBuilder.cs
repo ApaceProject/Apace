@@ -204,7 +204,20 @@ public static class ClientContentPackBuilder
 
     private static void AddAdaptedEntity(ZipArchive mcpack, string entityPath, string mob)
     {
-        JsonNode? root = JsonNode.Parse(File.ReadAllText(entityPath));
+        var entry = mcpack.CreateEntry($"entity/{mob}.entity.json");
+        using Stream entryStream = entry.Open();
+        using var writer = new StreamWriter(entryStream, leaveOpen: true);
+        writer.Write(AdaptEntityDefinition(File.ReadAllText(entityPath), mob));
+    }
+
+    /// <summary>
+    /// Adapts a bedrock-samples entity definition for the 1.16-era engine and
+    /// returns the serialized JSON. Used by both delivery paths (the patcher
+    /// overlay zip and the served genoa pack).
+    /// </summary>
+    internal static string AdaptEntityDefinition(string json, string mob)
+    {
+        JsonNode? root = JsonNode.Parse(json);
         JsonNode description = root?["minecraft:client_entity"]?["description"]
             ?? throw new InvalidOperationException($"Malformed entity definition for '{mob}'");
 
@@ -219,9 +232,11 @@ public static class ClientContentPackBuilder
         }
 
         // sounds and particles the old engine has no definitions for
-        // (assigning null removes the property from a JsonObject)
-        description["sound_effects"] = null;
-        description["particle_effects"] = null;
+        if (description is JsonObject descriptionObject)
+        {
+            descriptionObject.Remove("sound_effects");
+            descriptionObject.Remove("particle_effects");
+        }
 
         // keep only Molang the 1.16 engine knows: the camel's dash-cooldown
         // lines call query.has_dash_cooldown (added in 1.20). Every mob we
@@ -234,10 +249,7 @@ public static class ClientContentPackBuilder
             };
         }
 
-        var entry = mcpack.CreateEntry($"entity/{mob}.entity.json");
-        using Stream entryStream = entry.Open();
-        using var writer = new StreamWriter(entryStream, leaveOpen: true);
-        writer.Write(root!.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        return root!.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
     }
 
     // ---------------------------------------------------------------------
@@ -489,9 +501,11 @@ public static class ClientContentPackBuilder
             File.WriteAllText(targetPath, text);
         }
 
-        // real mob geometry, three times (map actor, tap sequence, AR entity)
+        // real mob geometry, four times (the plain entity, the map actor, the
+        // tap sequence, the AR entity)
         foreach ((string identifier, string target) in new[]
                  {
+                     ($"geometry.{mob}", $"models/entity/{mob}.geo.json"),
                      ($"geometry.{mob}_tappable_map", $"tappables/{mob}/map/{mob}_tap_map.geo.json"),
                      ($"geometry.{mob}_tappable_sequence", $"tappables/{mob}/sequence/{mob}_tap.geo.json"),
                      ($"geometry.{mob}_tappable", $"models/entity/{mob}_tappable.geo.json"),
@@ -500,12 +514,41 @@ public static class ClientContentPackBuilder
             WriteRenamedGeometry(samplesDir, packDir, mob, identifier, target);
         }
 
-        // the mob texture, for both the tappables path and the AR entity path
+        // the plain entity definition (adapted for the old engine) plus its
+        // animations, animation controllers and render controller, verbatim
+        // from the official samples - this is what makes the mob render as a
+        // spawned entity in buildplates and adventures, not just as a tappable
+        File.WriteAllText(
+            Path.Combine(packDir, "entity", $"{mob}.entity.json"),
+            AdaptEntityDefinition(File.ReadAllText(Path.Combine(samplesDir, "entity", $"{mob}.entity.json")), mob));
+        foreach (string[] relative in new string[][]
+                 {
+                     ["animations", $"{mob}.animation.json"],
+                     ["animation_controllers", $"{mob}.animation_controllers.json"],
+                     ["render_controllers", $"{mob}.render_controllers.json"],
+                 })
+        {
+            string source = Path.Combine(samplesDir, Path.Combine(relative));
+            if (!File.Exists(source))
+            {
+                throw new InvalidOperationException($"bedrock-samples has no {string.Join('/', relative)} for '{mob}'");
+            }
+            string targetPath = Path.Combine(packDir, Path.Combine(relative));
+            Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
+            File.Copy(source, targetPath, overwrite: true);
+        }
+
+        // the mob texture from the samples, used for the plain entity, the
+        // tappables path and the AR entity path
         string texture = Path.Combine(samplesDir, "textures", "entity", mob, $"{mob}.png");
         if (!File.Exists(texture))
         {
             throw new InvalidOperationException($"bedrock-samples has no texture for '{mob}' at textures/entity/{mob}/{mob}.png");
         }
+
+        string baseTextureDir = Path.Combine(packDir, "textures", "entity", mob);
+        Directory.CreateDirectory(baseTextureDir);
+        File.Copy(texture, Path.Combine(baseTextureDir, $"{mob}.png"), overwrite: true);
 
         foreach (string target in new[] { $"tappables/{mob}/{mob}_tappable.png", $"textures/entity/{mob}_tappable.png" })
         {

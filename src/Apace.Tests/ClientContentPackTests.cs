@@ -187,6 +187,18 @@ public sealed class ClientContentPackTests : IDisposable
         Assert.Contains("geometry.sniffer_tappable_map", mapGeo);
         Assert.Contains("minecraft:geometry", mapGeo);
 
+        // the plain entity definition - adapted for the old engine, with its
+        // own geometry identifier, animations and texture
+        string baseEntity = File.ReadAllText(Path.Combine(pack, "entity", "sniffer.entity.json"));
+        Assert.Contains("minecraft:sniffer", baseEntity);
+        Assert.Contains("\"default\": \"default\"", baseEntity);
+        Assert.DoesNotContain("sound_effects", baseEntity);
+        Assert.True(File.Exists(Path.Combine(pack, "models", "entity", "sniffer.geo.json")));
+        Assert.True(File.Exists(Path.Combine(pack, "animations", "sniffer.animation.json")));
+        Assert.True(File.Exists(Path.Combine(pack, "animation_controllers", "sniffer.animation_controllers.json")));
+        Assert.True(File.Exists(Path.Combine(pack, "render_controllers", "sniffer.render_controllers.json")));
+        Assert.True(File.Exists(Path.Combine(pack, "textures", "entity", "sniffer", "sniffer.png")));
+
         // the tap sequence and the AR entity
         Assert.True(File.Exists(Path.Combine(pack, "tappables", "sniffer", "sequence", "sniffer_tap_seq.ent.json")));
         Assert.True(File.Exists(Path.Combine(pack, "tappables", "sniffer", "sequence", "sniffer_tap_seq_tap_1.anim.json")));
@@ -245,6 +257,9 @@ public sealed class ClientContentPackTests : IDisposable
         Assert.True(File.Exists(Path.Combine(copy, "tappables", "sniffer", "sequence", "sniffer_tap_seq_tap_7.anim.json")));
         Assert.True(File.Exists(Path.Combine(copy, "tappables", "camel", "camel_tappable.png")));
         Assert.True(File.Exists(Path.Combine(copy, "models", "entity", "sniffer_tappable.geo.json")));
+        Assert.True(File.Exists(Path.Combine(copy, "entity", "sniffer.entity.json")));
+        Assert.True(File.Exists(Path.Combine(copy, "animations", "sniffer.animation.json")));
+        Assert.True(File.Exists(Path.Combine(copy, "textures", "entity", "sniffer", "sniffer.png")));
         Assert.Equal(originalVersion + 1, ReadManifestPatch(copy));
 
         string metadata = File.ReadAllText(Path.Combine(copy, "tappables", "tappable_metadata.json"));
@@ -262,6 +277,8 @@ public sealed class ClientContentPackTests : IDisposable
             "textures/textures_list.json",
             "entity/tappable_sniffer.ent.json",
             "entity/tappable_camel.ent.json",
+            "entity/sniffer.entity.json",
+            "entity/camel.entity.json",
             "models/entity/sniffer_tappable.geo.json",
             "models/entity/camel_tappable.geo.json",
             "tappables/sniffer/map/sniffer_tap_map.ent.json",
