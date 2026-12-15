@@ -18,7 +18,7 @@ public sealed class Catalog
     {
         try
         {
-            ItemsCatalog = new ItemsCatalogR(Path.Combine(dir, "items.json"));
+            ItemsCatalog = new ItemsCatalogR(dir);
             ItemEfficiencyCategoriesCatalog = new ItemEfficiencyCategoriesCatalogR(Path.Combine(dir, "itemEfficiencyCategories.json"));
             ItemJournalGroupsCatalog = new ItemJournalGroupsCatalogR(Path.Combine(dir, "itemJournalGroups.json"));
             RecipesCatalog = new RecipesCatalogR(Path.Combine(dir, "recipes.json"), Path.Combine(dir, "recipeDurations.json"));
@@ -40,20 +40,33 @@ public sealed class Catalog
 
         private readonly Dictionary<string, Item> itemsById = [];
 
-        internal ItemsCatalogR(string file)
+        internal ItemsCatalogR(string dir)
         {
-            using (var stream = File.OpenRead(file))
+            Item[] items = LoadItems(Path.Combine(dir, "items.json"));
+
+            // custom operator content (the content injector writes this file
+            // from the panel's content definition) merges over the game's own
+            // items - a custom entry wins over a base item with the same id
+            string customFile = Path.Combine(dir, "items_content.json");
+            if (File.Exists(customFile))
             {
-                Item[]? items = Json.Deserialize<Item[]>(stream);
+                Dictionary<string, Item> merged = [];
+                foreach (Item item in items)
+                {
+                    merged[item.Id] = item;
+                }
 
-                Debug.Assert(items is not null);
+                foreach (Item item in LoadItems(customFile))
+                {
+                    merged[item.Id] = item;
+                }
 
-                Items = ImmutableCollectionsMarshal.AsImmutableArray(items);
+                items = [.. merged.Values];
             }
 
             HashSet<string> ids = [];
             HashSet<string> names = [];
-            foreach (Item item in Items)
+            foreach (Item item in items)
             {
                 if (!ids.Add(item.Id))
                 {
@@ -66,9 +79,23 @@ public sealed class Catalog
                 }
             }
 
+            Items = ImmutableCollectionsMarshal.AsImmutableArray(items);
+
             foreach (Item item in Items)
             {
                 itemsById[item.Id] = item;
+            }
+        }
+
+        private static Item[] LoadItems(string file)
+        {
+            using (var stream = File.OpenRead(file))
+            {
+                Item[]? items = Json.Deserialize<Item[]>(stream);
+
+                Debug.Assert(items is not null);
+
+                return items;
             }
         }
 

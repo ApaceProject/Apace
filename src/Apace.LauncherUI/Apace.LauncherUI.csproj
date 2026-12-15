@@ -62,6 +62,7 @@
     <ProjectReference Include="../Apace.BuildplateImporter/Apace.BuildplateImporter.csproj" />
     <ProjectReference Include="../Apace.BuildplateRenderer/Apace.BuildplateRenderer.csproj" />
     <ProjectReference Include="../Apace.Common/Apace.Common.csproj" />
+    <ProjectReference Include="../Apace.ContentUpdate/Apace.ContentUpdate.csproj" />
     <ProjectReference Include="../Apace.DB/Apace.DB.csproj" />
     <ProjectReference Include="../Apace.ObjectStore.Client/Apace.ObjectStore.Client.csproj" />
     <ProjectReference Include="../Apace.StaticData/Apace.StaticData.csproj" />

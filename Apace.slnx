@@ -17,6 +17,7 @@
   <Project Path="src/Apace.BuildplateImporter/Apace.BuildplateImporter.csproj" />
   <Project Path="src/Apace.Common/Apace.Common.csproj">
   </Project>
+  <Project Path="src/Apace.ContentUpdate/Apace.ContentUpdate.csproj" />
   <Project Path="src/Apace.DB/Apace.DB.csproj">
   </Project>
   <Project Path="src/Apace.EventBus.Client/Apace.EventBus.Client.csproj">
