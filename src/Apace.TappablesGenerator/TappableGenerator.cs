@@ -92,6 +92,14 @@ public class TappableGenerator
             // golden roll (the squid's golden variant is still a water mob)
             TerrainKind terrainKind = TerrainRules.Resolve(tappableConfig.Terrain, tappableConfig.Icon);
 
+            // the nether event window: while it runs the lava gate opens -
+            // the piglins, the hoglins, the strider and the nether blocks
+            // (all lava-terrain) walk the overworld's land
+            if (terrainKind == TerrainKind.LAVA && NetherEvent.Active(U.CurrentTimeMillis()))
+            {
+                terrainKind = TerrainKind.LAND;
+            }
+
             // the golden roll: a gilded spawn swaps the map pin for its
             // golden variant (the injector gilds every tappable in the pack)
             // and digs the golden marker's jackpot table instead

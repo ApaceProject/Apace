@@ -625,37 +625,73 @@ public static class ContentInjector
     {
         string id = tappable.Id;
 
-        // the map actor + its four shared sand animations
-        string[][] clonedFiles =
-        [
-            ["tappables", "sand_mound", "map", "sand_mound_a_tap_map.ent.json"],
-            ["tappables", "sand_mound", "map", "sand_mound_a_tap_map.geo.json"],
-            ["tappables", "sand_mound", "map", "sand_tappable_awardTransition.anim.json"],
-            ["tappables", "sand_mound", "map", "sand_tappable_mapDespawn.anim.json"],
-            ["tappables", "sand_mound", "map", "sand_tappable_mapSpawn.anim.json"],
-            ["tappables", "sand_mound", "map", "sand_tappable_tapped.anim.json"],
-            ["tappables", "sand_mound", "sequence", "sand_mound_a_tap_seq.ent.json"],
-            ["tappables", "sand_mound", "sequence", "sand_mound_a_tap_seq.geo.json"],
-            ["tappables", "sand_mound", "sequence", "sand_mound_a_tap_seq.vig.json"],
-            ["tappables", "sand_mound", "sequence", "sand_mound_a_tap_seq_rare.ent.json"],
-            ["tappables", "sand_mound", "sequence", "sand_mound_a_tap_seq_rare.vig.json"],
-            ["tappables", "sand_mound", "sequence", "sand_mound_a_tap_seq_epic.ent.json"],
-            ["tappables", "sand_mound", "sequence", "sand_mound_a_tap_seq_epic.vig.json"],
-            ["tappables", "sand_mound", "sequence", "sand_mound_tap_seq_award.anim.json"],
-            ["tappables", "sand_mound", "sequence", "sand_mound_tap_seq_award_loop.anim.json"],
-            ["tappables", "sand_mound", "sequence", "sand_mound_tap_seq_award_transition.anim.json"],
-            ["tappables", "sand_mound", "sequence", "sand_mound_tap_seq_tap_1.anim.json"],
-            ["tappables", "sand_mound", "sequence", "sand_mound_tap_seq_tap_2.anim.json"],
-            ["tappables", "sand_mound", "sequence", "sand_mound_tap_seq_tap_3.anim.json"],
-            ["tappables", "sand_mound", "sequence", "sand_mound_tap_seq_tap_4.anim.json"],
-            ["tappables", "sand_mound", "sequence", "sand_mound_tap_seq_tap_5.anim.json"],
-            ["tappables", "sand_mound", "sequence", "sand_mound_tap_seq_tap_6.anim.json"],
-            ["tappables", "sand_mound", "sequence", "sand_mound_tap_seq_tap_7.anim.json"],
-            ["tappables", "sand_mound", "sequence", "sand_mound_tappable_enter.anim.json"],
-            ["tappables", "sand_mound", "sequence", "sand_mound_tappable_idle.anim.json"],
-            ["entity", "tappable_sand_mound_a.ent.json"],
-            ["models", "entity", "sand_mound_a.geo.json"],
-        ];
+        // the clone sources per template: the staged sand mound (with its
+        // four shared sand animations and the rare/epic sequence entities)
+        // or the single-texture chest
+        List<string[]> clonedFiles = tappable.CloneFrom switch
+        {
+            "chest" =>
+            [
+                ["tappables", "chest", "map", "chest_tap_map.ent.json"],
+                ["tappables", "chest", "map", "chest_tap_map.geo.json"],
+                ["tappables", "chest", "map", "chest_tappable_awardTransition.anim.json"],
+                ["tappables", "chest", "map", "chest_tappable_mapDespawn.anim.json"],
+                ["tappables", "chest", "map", "chest_tappable_mapIdle.anim.json"],
+                ["tappables", "chest", "map", "chest_tappable_mapSpawn.anim.json"],
+                ["tappables", "chest", "map", "chest_tappable_tapped.anim.json"],
+                ["tappables", "chest", "sequence", "chest_tap_seq.ent.json"],
+                ["tappables", "chest", "sequence", "chest_tap_seq.geo.json"],
+                ["tappables", "chest", "sequence", "chest_tap_seq.vig.json"],
+                ["tappables", "chest", "sequence", "chest_tap_seq_epic.vig.json"],
+                ["tappables", "chest", "sequence", "chest_tap_seq_rare.vig.json"],
+                ["tappables", "chest", "sequence", "chest_tap_seq_award.anim.json"],
+                ["tappables", "chest", "sequence", "chest_tap_seq_award_loop.anim.json"],
+                ["tappables", "chest", "sequence", "chest_tap_seq_award_transition.anim.json"],
+                ["tappables", "chest", "sequence", "chest_tap_seq_enter.anim.json"],
+                ["tappables", "chest", "sequence", "chest_tap_seq_idle.anim.json"],
+                ["tappables", "chest", "sequence", "chest_tap_seq_tap_1.anim.json"],
+                ["tappables", "chest", "sequence", "chest_tap_seq_tap_2.anim.json"],
+                ["tappables", "chest", "sequence", "chest_tap_seq_tap_3.anim.json"],
+                ["tappables", "chest", "sequence", "chest_tap_seq_tap_4.anim.json"],
+                ["tappables", "chest", "sequence", "chest_tap_seq_tap_5.anim.json"],
+                ["tappables", "chest", "sequence", "chest_tap_seq_tap_6.anim.json"],
+                ["tappables", "chest", "sequence", "chest_tap_seq_tap_7.anim.json"],
+                ["entity", "tappable_chest.ent.json"],
+                ["models", "entity", "chest_tappable.geo.json"],
+            ],
+            _ =>
+            [
+                ["tappables", "sand_mound", "map", "sand_mound_a_tap_map.ent.json"],
+                ["tappables", "sand_mound", "map", "sand_mound_a_tap_map.geo.json"],
+                ["tappables", "sand_mound", "map", "sand_tappable_awardTransition.anim.json"],
+                ["tappables", "sand_mound", "map", "sand_tappable_mapDespawn.anim.json"],
+                ["tappables", "sand_mound", "map", "sand_tappable_mapSpawn.anim.json"],
+                ["tappables", "sand_mound", "map", "sand_tappable_tapped.anim.json"],
+                ["tappables", "sand_mound", "sequence", "sand_mound_a_tap_seq.ent.json"],
+                ["tappables", "sand_mound", "sequence", "sand_mound_a_tap_seq.geo.json"],
+                ["tappables", "sand_mound", "sequence", "sand_mound_a_tap_seq.vig.json"],
+                ["tappables", "sand_mound", "sequence", "sand_mound_a_tap_seq_rare.ent.json"],
+                ["tappables", "sand_mound", "sequence", "sand_mound_a_tap_seq_rare.vig.json"],
+                ["tappables", "sand_mound", "sequence", "sand_mound_a_tap_seq_epic.ent.json"],
+                ["tappables", "sand_mound", "sequence", "sand_mound_a_tap_seq_epic.vig.json"],
+                ["tappables", "sand_mound", "sequence", "sand_mound_tap_seq_award.anim.json"],
+                ["tappables", "sand_mound", "sequence", "sand_mound_tap_seq_award_loop.anim.json"],
+                ["tappables", "sand_mound", "sequence", "sand_mound_tap_seq_award_transition.anim.json"],
+                ["tappables", "sand_mound", "sequence", "sand_mound_tap_seq_tap_1.anim.json"],
+                ["tappables", "sand_mound", "sequence", "sand_mound_tap_seq_tap_2.anim.json"],
+                ["tappables", "sand_mound", "sequence", "sand_mound_tap_seq_tap_3.anim.json"],
+                ["tappables", "sand_mound", "sequence", "sand_mound_tap_seq_tap_4.anim.json"],
+                ["tappables", "sand_mound", "sequence", "sand_mound_tap_seq_tap_5.anim.json"],
+                ["tappables", "sand_mound", "sequence", "sand_mound_tap_seq_tap_6.anim.json"],
+                ["tappables", "sand_mound", "sequence", "sand_mound_tap_seq_tap_7.anim.json"],
+                ["tappables", "sand_mound", "sequence", "sand_mound_tappable_enter.anim.json"],
+                ["tappables", "sand_mound", "sequence", "sand_mound_tappable_idle.anim.json"],
+                ["entity", "tappable_sand_mound_a.ent.json"],
+                ["models", "entity", "sand_mound_a.geo.json"],
+            ],
+        };
+
+        string template = tappable.CloneFrom;
 
         foreach (string[] relative in clonedFiles)
         {
@@ -663,27 +699,57 @@ public static class ContentInjector
             if (!File.Exists(source))
             {
                 throw new InvalidOperationException(
-                    "The served resource pack has no sand_mound tappable to clone from " +
+                    $"The served resource pack has no {template} tappable to clone from " +
                     $"({string.Join('/', relative)}) - it must be the standard Minecraft Earth genoa pack.");
             }
 
-            // the content renames only whole sand_mound tokens and the
-            // sand-namespace animation names; the sand_tappable file-name
+            // the content renames only whole template tokens and the
+            // template-namespace animation names; the sand_tappable file-name
             // prefix must NOT be replaced in the content - "sand_tappable"
             // is a substring of the renamed "suspicious_sand_tappable" and
             // would double-replace
-            string text = File.ReadAllText(source)
-                .Replace("sand_mound_a", id)
-                .Replace("sand_mound", id)
-                .Replace("animation.sand.tappable", $"animation.{id}.tappable")
-                .Replace("textures/entity/tappable_sand_mound", $"textures/entity/tappable_{id}");
-            string target = string.Join('/', relative)
-                .Replace("sand_mound_a", id)
-                .Replace("sand_mound", id)
-                .Replace("sand_tappable", $"{id}_tappable");
+            string text;
+            string target;
+            if (template == "chest")
+            {
+                text = File.ReadAllText(source).Replace("chest", id);
+                target = string.Join('/', relative).Replace("chest", id);
+            }
+            else
+            {
+                text = File.ReadAllText(source)
+                    .Replace("sand_mound_a", id)
+                    .Replace("sand_mound", id)
+                    .Replace("animation.sand.tappable", $"animation.{id}.tappable")
+                    .Replace("textures/entity/tappable_sand_mound", $"textures/entity/tappable_{id}");
+                target = string.Join('/', relative)
+                    .Replace("sand_mound_a", id)
+                    .Replace("sand_mound", id)
+                    .Replace("sand_tappable", $"{id}_tappable");
+            }
+
             string targetPath = Path.Combine(packDir, Path.Combine(target.Split('/')));
             Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
             File.WriteAllText(targetPath, text);
+        }
+
+        if (template == "chest")
+        {
+            // the chest keeps its single texture, tinted with the definition's
+            // nether hue (the map actor and the sequence share it)
+            string chestTexture = Path.Combine(packDir, "tappables", "chest", "chest.png");
+            if (tappable.Tint is { } tint)
+            {
+                WriteTintedTexture(chestTexture, Path.Combine(packDir, "tappables", id, $"{id}.png"), tint);
+                WriteTintedTexture(chestTexture, Path.Combine(packDir, "textures", "entity", $"tappable_{id}.png"), tint);
+            }
+            else
+            {
+                File.Copy(chestTexture, Path.Combine(packDir, "tappables", id, $"{id}.png"), overwrite: true);
+                File.Copy(chestTexture, Path.Combine(packDir, "textures", "entity", $"tappable_{id}.png"), overwrite: true);
+            }
+
+            return;
         }
 
         // the cloned entities reference these texture stages (the vig files
@@ -691,11 +757,11 @@ public static class ContentInjector
         // renamed consistently above)
         string stagesDir = Path.Combine(samplesDir, "textures", "blocks");
         string StagePath(int index)
-            => Path.Combine(stagesDir, $"{tappable.TextureStages[Math.Clamp(index, 0, tappable.TextureStages.Count - 1)]}.png");
+            => Path.Combine(stagesDir, $"{tappable.TextureStages![Math.Clamp(index, 0, tappable.TextureStages.Count - 1)]}.png");
 
         // the untouched look: the map actor and world entity texture
-        WriteTiledTexture(StagePath(0), Path.Combine(packDir, "tappables", id, $"{id}.png"), 128);
-        WriteTiledTexture(StagePath(0), Path.Combine(packDir, "textures", "entity", $"tappable_{id}.png"), 64);
+        WriteTiledTexture(StagePath(0), Path.Combine(packDir, "tappables", id, $"{id}.png"), 128, tappable.Tint);
+        WriteTiledTexture(StagePath(0), Path.Combine(packDir, "textures", "entity", $"tappable_{id}.png"), 64, tappable.Tint);
 
         // the tap-sequence frames dig deeper with every tap: frame 02 opens
         // the block, 03 digs on, 04 and later are the dug-out bottom
@@ -707,7 +773,7 @@ public static class ContentInjector
                 3 => 2,
                 _ => tappable.TextureStages.Count - 1,
             };
-            WriteTiledTexture(StagePath(stage), Path.Combine(packDir, "tappables", id, "sequence", $"{id}_{frame:D2}.png"), 128);
+            WriteTiledTexture(StagePath(stage), Path.Combine(packDir, "tappables", id, "sequence", $"{id}_{frame:D2}.png"), 128, tappable.Tint);
         }
     }
 
@@ -883,37 +949,42 @@ public static class ContentInjector
 
     /// <summary>
     /// Copies a PNG tinted with a hex colour (every pixel's RGB multiplied by
-    /// the tint) - egg.png tinted into a spawn egg, a texture gilded for a
-    /// golden variant.
+    /// the tint) - egg.png tinted into a spawn egg, the nether chest's
+    /// texture purpled.
     /// </summary>
     private static void WriteTintedTexture(string sourcePath, string targetPath, string hexTint)
     {
-        SKColor tint = ParseHexColor(hexTint);
-        using SKBitmap source = SKBitmap.Decode(sourcePath)
-            ?? throw new InvalidOperationException($"Could not decode the texture '{sourcePath}'.");
-        using SKBitmap target = new(source.Width, source.Height);
-        using (SKCanvas canvas = new(target))
+        if (!File.Exists(sourcePath))
         {
-            canvas.Clear(SKColors.Transparent);
-            for (int y = 0; y < source.Height; y++)
-            {
-                for (int x = 0; x < source.Width; x++)
-                {
-                    SKColor pixel = source.GetPixel(x, y);
-                    canvas.DrawPoint(x, y, new SKColor(
-                        (byte)(pixel.Red * tint.Red / 255),
-                        (byte)(pixel.Green * tint.Green / 255),
-                        (byte)(pixel.Blue * tint.Blue / 255),
-                        pixel.Alpha));
-                }
-            }
+            throw new InvalidOperationException($"The texture '{sourcePath}' is missing for the tinted copy");
         }
 
+        using SKBitmap source = SKBitmap.Decode(sourcePath)
+            ?? throw new InvalidOperationException($"Could not decode the texture '{sourcePath}'.");
+        ApplyTint(source, hexTint);
+
         Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
-        using SKImage image = SKImage.FromBitmap(target);
+        using SKImage image = SKImage.FromBitmap(source);
         using SKData data = image.Encode(SKEncodedImageFormat.Png, 100);
         using FileStream stream = File.Create(targetPath);
         data.SaveTo(stream);
+    }
+
+    private static void ApplyTint(SKBitmap bitmap, string hexTint)
+    {
+        SKColor tint = ParseHexColor(hexTint);
+        for (int y = 0; y < bitmap.Height; y++)
+        {
+            for (int x = 0; x < bitmap.Width; x++)
+            {
+                SKColor pixel = bitmap.GetPixel(x, y);
+                bitmap.SetPixel(x, y, new SKColor(
+                    (byte)(pixel.Red * tint.Red / 255),
+                    (byte)(pixel.Green * tint.Green / 255),
+                    (byte)(pixel.Blue * tint.Blue / 255),
+                    pixel.Alpha));
+            }
+        }
     }
 
     private static SKColor ParseHexColor(string hex)
@@ -933,7 +1004,7 @@ public static class ContentInjector
     /// entity) - every cube face samples a region of tiled block pixels, so
     /// the cloned mound renders as solid suspicious sand.
     /// </summary>
-    private static void WriteTiledTexture(string sourcePath, string targetPath, int size)
+    private static void WriteTiledTexture(string sourcePath, string targetPath, int size, string? hexTint = null)
     {
         if (!File.Exists(sourcePath))
         {
@@ -952,6 +1023,11 @@ public static class ContentInjector
                     canvas.DrawBitmap(source, x, y);
                 }
             }
+        }
+
+        if (hexTint is not null)
+        {
+            ApplyTint(target, hexTint);
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);

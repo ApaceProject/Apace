@@ -44,10 +44,72 @@ internal static class ContentPackFixtures
             }
             """);
 
-        // the sand_mound block tappable the wave-three block tappables clone
-        // from: the injector renames tokens, so each placeholder carries the
-        // tokens the clone must rewrite (identifiers, geometry keys, texture
-        // paths, animation names)
+        // the chest template the NE nether chest clones from (the injector
+        // renames every "chest" token to the new id)
+        Directory.CreateDirectory(Path.Combine(pack, "tappables", "chest", "map"));
+        Directory.CreateDirectory(Path.Combine(pack, "tappables", "chest", "sequence"));
+        foreach ((string relative, string content) in new (string, string)[]
+                 {
+                     ("tappables/chest/map/chest_tap_map.ent.json",
+                      """{ "minecraft:client_entity": { "description": { "identifier": "genoa:chest_tappable_map", "textures": { "default": "tappables/chest/chest" }, "geometry": { "default": "geometry.chest_tappable_map" }, "animations": { "tapped": "animation.chest.tappable.tapped" } } } }"""),
+                     ("tappables/chest/map/chest_tap_map.geo.json",
+                      """{ "geometry.chest_tappable_map": { "bones": [ { "name": "world" }, { "name": "root" } ] } }"""),
+                     ("tappables/chest/map/chest_tappable_tapped.anim.json",
+                      """{ "animation.chest_tappable_tapped": {} }"""),
+                     ("tappables/chest/map/chest_tappable_mapSpawn.anim.json",
+                      """{ "animation.chest_tappable_mapSpawn": {} }"""),
+                     ("tappables/chest/map/chest_tappable_mapDespawn.anim.json",
+                      """{ "animation.chest_tappable_mapDespawn": {} }"""),
+                     ("tappables/chest/map/chest_tappable_mapIdle.anim.json",
+                      """{ "animation.chest_tappable_mapIdle": {} }"""),
+                     ("tappables/chest/map/chest_tappable_awardTransition.anim.json",
+                      """{ "animation.chest_tappable_awardTransition": {} }"""),
+                     ("tappables/chest/sequence/chest_tap_seq.ent.json",
+                      """{ "minecraft:client_entity": { "description": { "identifier": "genoa:chest_tappable_sequence", "textures": { "default": "tappables/chest/chest" }, "geometry": { "default": "geometry.chest_tappable_sequence" } } } }"""),
+                     ("tappables/chest/sequence/chest_tap_seq.geo.json",
+                      """{ "geometry.chest_tappable_sequence": { "bones": [ { "name": "world" }, { "name": "root" } ] } }"""),
+                     ("tappables/chest/sequence/chest_tap_seq.vig.json",
+                      """{ "vignette": { "name": "genoa:chest_tappable_sequence_vignette", "entities": [ { "name": "chest", "entity_definition": "genoa:chest_tappable_sequence" } ] } }"""),
+                     ("tappables/chest/sequence/chest_tap_seq_rare.vig.json",
+                      """{ "vignette": { "name": "genoa:chest_tappable_sequence_rare_vignette" } }"""),
+                     ("tappables/chest/sequence/chest_tap_seq_epic.vig.json",
+                      """{ "vignette": { "name": "genoa:chest_tappable_sequence_epic_vignette" } }"""),
+                     ("tappables/chest/sequence/chest_tap_seq_tap_1.anim.json",
+                      """{ "animation.chest_tappable_tap_1": {} }"""),
+                     ("tappables/chest/sequence/chest_tap_seq_tap_2.anim.json",
+                      """{ "animation.chest_tappable_tap_2": {} }"""),
+                     ("tappables/chest/sequence/chest_tap_seq_tap_3.anim.json",
+                      """{ "animation.chest_tappable_tap_3": {} }"""),
+                     ("tappables/chest/sequence/chest_tap_seq_tap_4.anim.json",
+                      """{ "animation.chest_tappable_tap_4": {} }"""),
+                     ("tappables/chest/sequence/chest_tap_seq_tap_5.anim.json",
+                      """{ "animation.chest_tappable_tap_5": {} }"""),
+                     ("tappables/chest/sequence/chest_tap_seq_tap_6.anim.json",
+                      """{ "animation.chest_tappable_tap_6": {} }"""),
+                     ("tappables/chest/sequence/chest_tap_seq_tap_7.anim.json",
+                      """{ "animation.chest_tappable_tap_7": {} }"""),
+                     ("tappables/chest/sequence/chest_tap_seq_enter.anim.json",
+                      """{ "animation.chest_tappable_enter": {} }"""),
+                     ("tappables/chest/sequence/chest_tap_seq_idle.anim.json",
+                      """{ "animation.chest_tappable_idle": {} }"""),
+                     ("tappables/chest/sequence/chest_tap_seq_award.anim.json",
+                      """{ "animation.chest_tappable_award": {} }"""),
+                     ("tappables/chest/sequence/chest_tap_seq_award_loop.anim.json",
+                      """{ "animation.chest_tappable_award_loop": {} }"""),
+                     ("tappables/chest/sequence/chest_tap_seq_award_transition.anim.json",
+                      """{ "animation.chest_tappable_award_transition": {} }"""),
+                     ("entity/tappable_chest.ent.json",
+                      """{ "identifier": "genoa:tappable_chest", "textures": { "default": "textures/entity/tappable_chest" }, "geometry": "geometry.chest_tappable", "animations": { "tapped": "animation.chest.tappable.tapped" } }"""),
+                     ("models/entity/chest_tappable.geo.json",
+                      """{ "geometry.chest_tappable": { "texturewidth": 64, "textureheight": 64, "bones": [ { "name": "world" }, { "name": "root" } ] } }"""),
+                 })
+        {
+            File.WriteAllText(Path.Combine(pack, Path.Combine(relative.Split('/'))), content);
+        }
+
+        // the chest texture the nether chest clone tints from
+        File.WriteAllBytes(Path.Combine(pack, "tappables", "chest", "chest.png"), Convert.FromBase64String(SandPngBase64));
+        File.WriteAllBytes(Path.Combine(pack, "textures", "entity", "tappable_chest.png"), Convert.FromBase64String(SandPngBase64));
         foreach ((string relative, string content) in new (string, string)[]
                  {
                      ("tappables/sand_mound/map/sand_mound_a_tap_map.ent.json",
@@ -771,7 +833,7 @@ internal static class ContentPackFixtures
         }
 
         // the suspicious sand block-texture stages (real PNGs - the injector
-        // decodes and tiles them)
+        // decodes and tiles them) plus the gold block the NE gold mound tiles
         string blocks = Path.Combine(root, "textures", "blocks");
         Directory.CreateDirectory(blocks);
         byte[] sandPng = Convert.FromBase64String(SandPngBase64);
@@ -779,6 +841,8 @@ internal static class ContentPackFixtures
         {
             File.WriteAllBytes(Path.Combine(blocks, $"suspicious_sand_{stage}.png"), sandPng);
         }
+
+        File.WriteAllBytes(Path.Combine(blocks, "gold_block.png"), sandPng);
 
         // the spawn-egg base the collection mobs' tinted egg icons come from
         File.WriteAllBytes(Path.Combine(root, "textures", "items", "egg.png"), sandPng);

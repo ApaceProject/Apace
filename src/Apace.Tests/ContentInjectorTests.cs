@@ -1742,7 +1742,7 @@ public sealed class ContentInjectorTests : IDisposable
               },
               "Buildplate": false,
               "Animations": "auto",
-              "Terrain": "water",
+              "Terrain": "land",
               "Collection": {
                 "Health": 14,
                 "Rarity": "RARE",
@@ -1829,7 +1829,7 @@ public sealed class ContentInjectorTests : IDisposable
               },
               "Buildplate": false,
               "Animations": "auto",
-              "Terrain": "land",
+              "Terrain": "lava",
               "Collection": {
                 "Health": 40,
                 "Rarity": "RARE",
@@ -1913,7 +1913,7 @@ public sealed class ContentInjectorTests : IDisposable
               },
               "Buildplate": false,
               "Animations": "auto",
-              "Terrain": "land",
+              "Terrain": "lava",
               "Collection": {
                 "Health": 40,
                 "Rarity": "RARE",
@@ -2003,7 +2003,7 @@ public sealed class ContentInjectorTests : IDisposable
               },
               "Buildplate": false,
               "Animations": "verbatim",
-              "Terrain": "land",
+              "Terrain": "lava",
               "Collection": {
                 "Health": 16,
                 "Rarity": "RARE",
@@ -2093,7 +2093,7 @@ public sealed class ContentInjectorTests : IDisposable
               },
               "Buildplate": false,
               "Animations": "verbatim",
-              "Terrain": "land",
+              "Terrain": "lava",
               "Collection": {
                 "Health": 50,
                 "Rarity": "RARE",
@@ -2273,7 +2273,7 @@ public sealed class ContentInjectorTests : IDisposable
               },
               "Buildplate": false,
               "Animations": "verbatim",
-              "Terrain": "water",
+              "Terrain": "land",
               "Collection": {
                 "Health": 14,
                 "Rarity": "RARE",
@@ -2363,7 +2363,7 @@ public sealed class ContentInjectorTests : IDisposable
               },
               "Buildplate": false,
               "Animations": "auto",
-              "Terrain": "lava",
+              "Terrain": "land",
               "Collection": {
                 "Health": 20,
                 "Rarity": "RARE",
@@ -2640,6 +2640,7 @@ public sealed class ContentInjectorTests : IDisposable
           "Tappables": [
             {
               "Id": "suspicious_sand",
+              "CloneFrom": "sand_mound",
               "TextureStages": [
                 "suspicious_sand_0",
                 "suspicious_sand_1",
@@ -2918,6 +2919,174 @@ public sealed class ContentInjectorTests : IDisposable
                     "Max": 1
                   },
                   "bfbd146d-74c0-55b6-87e6-0e7dd5d42c30": {
+                    "Min": 1,
+                    "Max": 1
+                  }
+                }
+              }
+            },
+            {
+              "Id": "gold_block",
+              "CloneFrom": "sand_mound",
+              "TextureStages": [
+                "gold_block",
+                "gold_block",
+                "gold_block"
+              ],
+              "Terrain": "lava",
+              "Tappable": {
+                "DropSets": [
+                  {
+                    "Items": [
+                      "1c548de0-92d4-3ba2-84d1-fc2671d388cb"
+                    ],
+                    "Chance": 120
+                  },
+                  {
+                    "Items": [
+                      "6194f06e-2462-25e0-0710-f1f39d7e1680"
+                    ],
+                    "Chance": 90
+                  },
+                  {
+                    "Items": [
+                      "e7dcfd2b-c479-5a44-b885-6899a6ce6f76"
+                    ],
+                    "Chance": 25
+                  },
+                  {
+                    "Items": [
+                      "18f14347-4294-ec5a-9d47-62b8791084ac"
+                    ],
+                    "Chance": 40
+                  },
+                  {
+                    "Items": [
+                      "bc7973d3-488f-54a0-3f59-93285b2fda7f"
+                    ],
+                    "Chance": 35
+                  },
+                  {
+                    "Items": [
+                      "198e4b14-f7e1-1f8a-2a8d-9055d5a7697d"
+                    ],
+                    "Chance": 15
+                  },
+                  {
+                    "Items": [
+                      "c8ed755f-962a-5681-bab6-982a73ac3fc7"
+                    ],
+                    "Chance": 4
+                  }
+                ],
+                "ItemCounts": {
+                  "1c548de0-92d4-3ba2-84d1-fc2671d388cb": {
+                    "Min": 2,
+                    "Max": 5
+                  },
+                  "6194f06e-2462-25e0-0710-f1f39d7e1680": {
+                    "Min": 3,
+                    "Max": 8
+                  },
+                  "e7dcfd2b-c479-5a44-b885-6899a6ce6f76": {
+                    "Min": 1,
+                    "Max": 1
+                  },
+                  "18f14347-4294-ec5a-9d47-62b8791084ac": {
+                    "Min": 2,
+                    "Max": 5
+                  },
+                  "bc7973d3-488f-54a0-3f59-93285b2fda7f": {
+                    "Min": 2,
+                    "Max": 4
+                  },
+                  "198e4b14-f7e1-1f8a-2a8d-9055d5a7697d": {
+                    "Min": 1,
+                    "Max": 1
+                  },
+                  "c8ed755f-962a-5681-bab6-982a73ac3fc7": {
+                    "Min": 1,
+                    "Max": 1
+                  }
+                }
+              }
+            },
+            {
+              "Id": "nether_chest",
+              "CloneFrom": "chest",
+              "Tint": "#a06ec9",
+              "Terrain": "lava",
+              "Tappable": {
+                "DropSets": [
+                  {
+                    "Items": [
+                      "e7dcfd2b-c479-5a44-b885-6899a6ce6f76"
+                    ],
+                    "Chance": 80
+                  },
+                  {
+                    "Items": [
+                      "bc7973d3-488f-54a0-3f59-93285b2fda7f"
+                    ],
+                    "Chance": 90
+                  },
+                  {
+                    "Items": [
+                      "1c548de0-92d4-3ba2-84d1-fc2671d388cb"
+                    ],
+                    "Chance": 70
+                  },
+                  {
+                    "Items": [
+                      "dd997d31-578d-58f7-9f45-98fdd8a4cb25"
+                    ],
+                    "Chance": 40
+                  },
+                  {
+                    "Items": [
+                      "bfbd146d-74c0-55b6-87e6-0e7dd5d42c30"
+                    ],
+                    "Chance": 30
+                  },
+                  {
+                    "Items": [
+                      "c8ed755f-962a-5681-bab6-982a73ac3fc7"
+                    ],
+                    "Chance": 6
+                  },
+                  {
+                    "Items": [
+                      "01ffa323-8f35-56c8-a9c6-f8bb88b44a88"
+                    ],
+                    "Chance": 10
+                  }
+                ],
+                "ItemCounts": {
+                  "e7dcfd2b-c479-5a44-b885-6899a6ce6f76": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "bc7973d3-488f-54a0-3f59-93285b2fda7f": {
+                    "Min": 2,
+                    "Max": 4
+                  },
+                  "1c548de0-92d4-3ba2-84d1-fc2671d388cb": {
+                    "Min": 1,
+                    "Max": 3
+                  },
+                  "dd997d31-578d-58f7-9f45-98fdd8a4cb25": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "bfbd146d-74c0-55b6-87e6-0e7dd5d42c30": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "c8ed755f-962a-5681-bab6-982a73ac3fc7": {
+                    "Min": 1,
+                    "Max": 1
+                  },
+                  "01ffa323-8f35-56c8-a9c6-f8bb88b44a88": {
                     "Min": 1,
                     "Max": 1
                   }

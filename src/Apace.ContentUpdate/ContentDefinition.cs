@@ -194,6 +194,16 @@ public sealed record ContentDefinition
                     }
                 }
             }
+
+            if (tappable.CloneFrom is not ("sand_mound" or "chest"))
+            {
+                errors.Add($"block tappable '{tappable.Id}' clones from unknown '{tappable.CloneFrom}' (sand_mound or chest)");
+            }
+
+            if (tappable.CloneFrom == "sand_mound" && tappable.TextureStages is null or { Count: < 2 })
+            {
+                errors.Add($"block tappable '{tappable.Id}' needs at least two texture stages for a sand_mound clone");
+            }
         }
 
         foreach (CraftingRecipeDefinition recipe in Crafting)
@@ -393,9 +403,9 @@ public sealed record ToolDefinition
 }
 
 /// <summary>
-/// A block-shaped map tappable cloned from the genoa pack's own
-/// <c>sand_mound</c> tappable (the map actor, the tap sequence and the
-/// vignette trio), textured from bedrock-samples block textures.
+/// A block-shaped map tappable cloned from one of the genoa pack's own
+/// tappables (the sand_mound with its dig stages, the chest with its single
+/// texture), textured from bedrock-samples block textures or tinted.
 /// </summary>
 public sealed record BlockTappableDefinition
 {
@@ -407,16 +417,31 @@ public sealed record BlockTappableDefinition
     public required string Id { get; init; }
 
     /// <summary>
+    /// The genoa tappable to clone from: <c>"sand_mound"</c> (the staged
+    /// mound) or <c>"chest"</c> (the single-texture chest).
+    /// </summary>
+    public string CloneFrom { get; init; } = "sand_mound";
+
+    /// <summary>
     /// The bedrock-samples block texture stages that paint the tappable:
     /// stage 0 is the untouched look, later stages are dug/brushed away.
-    /// The 16x16 block textures tile up to the mound texture sizes.
+    /// The 16x16 block textures tile up to the mound texture sizes. Null
+    /// for a chest clone - it keeps the base texture, tinted.
     /// </summary>
-    public required IReadOnlyList<string> TextureStages { get; init; }
+    public IReadOnlyList<string>? TextureStages { get; init; }
+
+    /// <summary>
+    /// A #rrggbb tint multiplied over the cloned textures - the nether
+    /// chest's purple. Null = the textures untinted.
+    /// </summary>
+    public string? Tint { get; init; }
 
     /// <summary>
     /// Where the tappable spawns on the map: <c>"sand"</c> only on sand
-    /// pixels (the suspicious sand), anything else per the mob rules.
-    /// Default <c>"sand"</c>.
+    /// pixels (the suspicious sand), <c>"lava"</c> nowhere in the
+    /// overworld (the nether event's gold blocks and nether chests - the
+    /// lava gate opens while the event runs), anything else per the mob
+    /// rules. Default <c>"sand"</c>.
     /// </summary>
     public string Terrain { get; init; } = "sand";
 

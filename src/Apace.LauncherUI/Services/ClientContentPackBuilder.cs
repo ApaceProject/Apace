@@ -155,19 +155,95 @@ public static class ClientContentPackBuilder
             WithCollection(GoatMob(), eggTint: "#dcdcdc", health: 10, biome: "SAVANNA", order: 3),
             WithCollection(AllayMob(), eggTint: "#1c9dc9", health: 20, biome: "FLOWER_FOREST", order: 4),
             WithCollection(TadpoleMob(), eggTint: "#3e6c38", health: 14, biome: "SWAMP", order: 5),
-            WithCollection(HoglinMob(), eggTint: "#b45d54", health: 40, biome: "NETHER", behavior: "HOSTILE", order: 6),
-            WithCollection(ZoglinMob(), eggTint: "#5c6b4a", health: 40, biome: "NETHER", behavior: "HOSTILE", order: 7),
-            WithCollection(PiglinMob(), eggTint: "#e8b3a5", health: 16, biome: "NETHER", behavior: "NEUTRAL", order: 8),
-            WithCollection(PiglinBruteMob(), eggTint: "#c78f7f", health: 50, biome: "NETHER", behavior: "HOSTILE", order: 9),
+            WithCollection(HoglinMob(), eggTint: "#b45d54", health: 40, biome: "NETHER", behavior: "HOSTILE", order: 6, terrain: "lava"),
+            WithCollection(ZoglinMob(), eggTint: "#5c6b4a", health: 40, biome: "NETHER", behavior: "HOSTILE", order: 7, terrain: "lava"),
+            WithCollection(PiglinMob(), eggTint: "#e8b3a5", health: 16, biome: "NETHER", behavior: "NEUTRAL", order: 8, terrain: "lava"),
+            WithCollection(PiglinBruteMob(), eggTint: "#c78f7f", health: 50, biome: "NETHER", behavior: "HOSTILE", order: 9, terrain: "lava"),
             WithCollection(FrogMob(), eggTint: "#96bf5e", health: 10, biome: "SWAMP", order: 10),
             WithCollection(AxolotlMob(), eggTint: "#facdd6", health: 14, biome: "SWAMP", order: 11),
             WithCollection(StriderMob(), eggTint: "#96483f", health: 20, biome: "NETHER", order: 12),
         ],
         Items = WaveThreeItems(),
-        Tappables = [SuspiciousSandTappable()],
+        Tappables = [SuspiciousSandTappable(), GoldBlockTappable(), NetherChestTappable()],
         Crafting = [BrushRecipe()],
         Golden = GoldenTappables(),
     };
+
+    /// <summary>
+    /// The NE wave's first nether block tappable: a mound of solid gold that
+    /// spawns ONLY while the nether event runs (the lava terrain gate opens
+    /// with the event) - gold ingots, nuggets, the netherite scrap.
+    /// </summary>
+    private static BlockTappableDefinition GoldBlockTappable()
+    {
+        var dropSets = new List<TappableDropSet>
+        {
+            new() { Items = [GoldIngotItemId], Chance = 120 },
+            new() { Items = [GoldNuggetItemId], Chance = 90 },
+            new() { Items = [ContentInjector.ItemUuid("netherite_scrap")], Chance = 25 },
+            new() { Items = [GlowstoneDustItemId], Chance = 40 },
+            new() { Items = [QuartzItemId], Chance = 35 },
+            new() { Items = [GoldBlockItemId], Chance = 15 },
+            new() { Items = [ContentInjector.ItemUuid("netherite_ingot")], Chance = 4 },
+        };
+        var itemCounts = new Dictionary<string, TappableItemCount>
+        {
+            { GoldIngotItemId, new TappableItemCount(2, 5) },
+            { GoldNuggetItemId, new TappableItemCount(3, 8) },
+            { ContentInjector.ItemUuid("netherite_scrap"), new TappableItemCount(1, 1) },
+            { GlowstoneDustItemId, new TappableItemCount(2, 5) },
+            { QuartzItemId, new TappableItemCount(2, 4) },
+            { GoldBlockItemId, new TappableItemCount(1, 1) },
+            { ContentInjector.ItemUuid("netherite_ingot"), new TappableItemCount(1, 1) },
+        };
+
+        return new BlockTappableDefinition
+        {
+            Id = "gold_block",
+            CloneFrom = "sand_mound",
+            Terrain = "lava",
+            TextureStages = ["gold_block", "gold_block", "gold_block"],
+            Tappable = new TappableDefinition { DropSets = dropSets, ItemCounts = itemCounts },
+        };
+    }
+
+    /// <summary>
+    /// The NE wave's nether chest: the pack's own chest cloned and purpled,
+    /// spawning ONLY while the nether event runs - the only other source of
+    /// the netherite besides the golden tappables' jackpot.
+    /// </summary>
+    private static BlockTappableDefinition NetherChestTappable()
+    {
+        var dropSets = new List<TappableDropSet>
+        {
+            new() { Items = [ContentInjector.ItemUuid("netherite_scrap")], Chance = 80 },
+            new() { Items = [QuartzItemId], Chance = 90 },
+            new() { Items = [GoldIngotItemId], Chance = 70 },
+            new() { Items = [ContentInjector.ItemUuid("glow_ink_sac")], Chance = 40 },
+            new() { Items = [ContentInjector.ItemUuid("echo_shard")], Chance = 30 },
+            new() { Items = [ContentInjector.ItemUuid("netherite_ingot")], Chance = 6 },
+            new() { Items = [ContentInjector.ItemUuid("adventure_crystal_nether")], Chance = 10 },
+        };
+        var itemCounts = new Dictionary<string, TappableItemCount>
+        {
+            { ContentInjector.ItemUuid("netherite_scrap"), new TappableItemCount(1, 2) },
+            { QuartzItemId, new TappableItemCount(2, 4) },
+            { GoldIngotItemId, new TappableItemCount(1, 3) },
+            { ContentInjector.ItemUuid("glow_ink_sac"), new TappableItemCount(1, 2) },
+            { ContentInjector.ItemUuid("echo_shard"), new TappableItemCount(1, 2) },
+            { ContentInjector.ItemUuid("netherite_ingot"), new TappableItemCount(1, 1) },
+            { ContentInjector.ItemUuid("adventure_crystal_nether"), new TappableItemCount(1, 1) },
+        };
+
+        return new BlockTappableDefinition
+        {
+            Id = "nether_chest",
+            CloneFrom = "chest",
+            Terrain = "lava",
+            Tint = "#a06ec9",
+            Tappable = new TappableDefinition { DropSets = dropSets, ItemCounts = itemCounts },
+        };
+    }
 
     /// <summary>
     /// The golden tappables: 1.5% of spawns come out gilded (the gold-blended
@@ -223,7 +299,7 @@ public static class ClientContentPackBuilder
     /// egg - one egg out of every ~70 taps of that mob.
     /// </summary>
     private static MobDefinition WithCollection(
-        MobDefinition mob, string eggTint, int health, string biome, int order, string behavior = "PASSIVE", string rarity = "RARE")
+        MobDefinition mob, string eggTint, int health, string biome, int order, string behavior = "PASSIVE", string rarity = "RARE", string terrain = "land")
     {
         string egg = ContentInjector.ItemUuid(mob.Id);
         TappableDefinition tappable = mob.Tappable is { } config
@@ -234,7 +310,7 @@ public static class ClientContentPackBuilder
             }
             : null;
 
-        return mob with { Tappable = tappable, Collection = new MobCollectionDefinition { EggTint = eggTint, Health = health, Biome = biome, Behavior = behavior, Order = order, Rarity = rarity } };
+        return mob with { Tappable = tappable, Terrain = terrain, Collection = new MobCollectionDefinition { EggTint = eggTint, Health = health, Biome = biome, Behavior = behavior, Order = order, Rarity = rarity } };
     }
 
     /// <summary>The wave-three catalog UUID of the brush tool.</summary>

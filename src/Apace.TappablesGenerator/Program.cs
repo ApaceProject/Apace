@@ -168,6 +168,31 @@ internal static class Program
 
         var tappableGenerator = new TappableGenerator(staticData, terrainClassifier);
         var encounterGenerator = new EncounterGenerator(staticData);
+
+        // The nether event window: the ApiServer publishes the window on the
+        // event bus when a player uses the nether crystal; while it runs the
+        // lava terrain gate opens and the nether pool spawns.
+        _ = await eventBusClient.AddSubscriberAsync("nether-event", new SubscriberListener(
+            async netherEvent =>
+            {
+                try
+                {
+                    NetherEventWindow? window = Json.Deserialize<NetherEventWindow>(netherEvent.Data);
+                    if (window?.End is { } end)
+                    {
+                        NetherEvent.OpenUntil(end);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Log.Warning(ex, "Malformed nether event message: {Data}", netherEvent.Data);
+                }
+            },
+            async () =>
+            {
+                Log.Warning("The nether event subscriber hit an error - the event window keeps its last state");
+            }));
+
         var spawner = new Spawner[1];
         ActiveTiles activeTiles = await ActiveTiles.CreateAsync(eventBusClient, new ActiveTiles.ActiveTileListener(
             async activeTiles =>
@@ -187,4 +212,7 @@ internal static class Program
     }
 
     private sealed record RenderTileRequest(int TileX, int TileY, int Zoom);
+
+    /// <summary>The nether event announcement the ApiServer publishes.</summary>
+    private sealed record NetherEventWindow(long Start, long End);
 }
