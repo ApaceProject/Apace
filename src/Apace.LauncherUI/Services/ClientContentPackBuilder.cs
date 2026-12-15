@@ -62,27 +62,17 @@ public static class ClientContentPackBuilder
     public static bool IsBuilt => File.Exists(OutputPath);
 
     /// <summary>
-    /// Returns the built pack, downloading the samples and building it first
-    /// if needed. Safe to call for every patch job - once built it is reused.
+    /// Returns the resource pack the patcher should overlay: the served genoa
+    /// pack with the modern content injected into it. The patcher needs the
+    /// FULL community pack, not a mobs-only overlay - its resource-pack path
+    /// also feeds patches like the crystal-slots UI, which live in the genoa
+    /// UI files. Using the served pack also means a patched APK and the pack
+    /// every client downloads can never drift apart.
     /// </summary>
     public static async Task<string> EnsureBuiltAsync(Action<string>? log = null, CancellationToken cancellationToken = default)
     {
-        if (!IsBuilt)
-        {
-            Directory.CreateDirectory(ContentPacksDir);
-
-            if (!Directory.Exists(SamplesResourcePackDir))
-            {
-                log?.Invoke($"Downloading bedrock-samples {SamplesTag} from Mojang's GitHub (one-time, ~100 MB)...");
-                await DownloadSamplesAsync(cancellationToken);
-            }
-
-            log?.Invoke("Building the 1.20.4 client content pack...");
-            Build(SamplesResourcePackDir);
-            log?.Invoke($"Content pack ready: {OutputPath}");
-        }
-
-        return OutputPath;
+        await InjectIntoServedPackAsync(log, cancellationToken);
+        return ServedPackPath;
     }
 
     private static async Task DownloadSamplesAsync(CancellationToken cancellationToken)
