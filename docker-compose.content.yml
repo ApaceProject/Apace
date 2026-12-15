@@ -1,0 +1,56 @@
+# The 1.20.4 content-update build (branch feat/mce-1.20.4).
+# Same layout as docker-compose.dev.yml, different image tag - deploy with:
+#   docker compose -f docker-compose.content.yml up -d
+# Port map (shared services, not per-instance):
+#   5000      launcher UI / panel
+#   1808      public HTTP API (ApiPort from config.json; 1808 on fresh installs)
+#   5532      event bus (TCP)
+#   19132/udp single shared bridge Bedrock port (all instances)
+services:
+  apace:
+    image: ghcr.io/apaceproject/apace:content
+    pull_policy: always
+
+    restart: unless-stopped
+
+    ports:
+      - "5000:5000"        # launcher UI / panel
+      - "1808:1808"        # public HTTP API (ApiPort from config.json)
+      - "5532:5532"        # event bus (TCP)
+      - "${BRIDGE_PORT:-19132}:${BRIDGE_PORT:-19132}/udp"  # single shared bridge Bedrock port; set BRIDGE_PORT to match the panel's "Buildplate Bridge Port" setting
+
+    volumes:
+      - /opt/apace-persistent/launcher-data:/app/launcher/Data
+      - /opt/apace-persistent/config.json:/app/launcher/config.json
+      # ApiServer login secrets — must survive image updates (lives in the container
+      # layer otherwise, so every update rotates the secrets and kills sessions)
+      - /opt/apace-persistent/api-config/api_config.json:/app/components/api_config.json
+      - /opt/apace-persistent/launcher-logs:/app/launcher/logs
+      - /opt/apace-persistent/data:/app/data
+      - /opt/apace-persistent/dataprotection-keys:/root/.aspnet/DataProtection-Keys
+      - /opt/apace-persistent/resourcepacks:/app/staticdata/resourcepacks
+      - /opt/apace-persistent/server-template-dir:/app/staticdata/server_template_dir
+      - /opt/apace-persistent/logs:/app/logs
+      - /opt/apace-persistent/fabric-data:/app/launcher/persistent_fabric
+      # SECURITY: the docker socket is root-equivalent on the host. It is mounted
+      # on purpose so the panel can run its "Update now" self-update (About page,
+      # SelfUpdateService: docker compose pull + up -d on this very stack).
+      # Remove this line if you prefer the panel to never touch docker.
+      - /var/run/docker.sock:/var/run/docker.sock
+
+    environment:
+      - DOTNET_SYSTEM_NET_DISABLEIPV6=1
+      - COMPlus_gcServer=0
+      - COMPlus_gcConcurrent=1
+      - DOTNET_GCHeapHardLimit=536870912
+      - ASPNETCORE_URLS=http://0.0.0.0:5000
+      - APACE_LOG_CLIENT_REQUESTS=1
+      - APACE_CHANNEL=dev
+      # Host bridge port mapping, mirrored into the container so the panel's
+      # in-place self-update re-publishes the same port (SelfUpdateService).
+      - BRIDGE_PORT=${BRIDGE_PORT:-19132}
+
+    deploy:
+      resources:
+        limits:
+          memory: 4g
