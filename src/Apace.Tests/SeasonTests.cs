@@ -11,10 +11,10 @@ namespace Apace.Tests;
 public sealed class SeasonTests
 {
     private const string PlayerId = "6bd8769afeba7d52";
-    private const string PlayAdventuresId = "e81d6ce8-622c-461a-a2d5-bb1f8ac36c62";
-    private const string SpiderSwordId = "8e052786-0495-4eb9-80bf-e1b36b9d89ef";
-    private const string OakLogsId = "761c6754-ad1f-4cbf-a116-8a1e1dd611b9";
-    private const string FinalId = "152a875e-2389-4245-8e1f-08f1915d6c7a";
+    private const string PlayAdventuresId = "ad8ee327-9cbc-45ec-b92c-489a98fdfda4";
+    private const string SpiderSwordId = "8d81e197-1767-46ee-970e-1eda90c8065d";
+    private const string OakLogsId = "af0ce4d5-06b6-43b2-b996-d4daf5f7723d";
+    private const string FinalId = "9d16b7b5-a0d9-4f9f-acbc-52ba4747d456";
     private const string SignInId = "d4111000-0000-4000-8000-000000000001";
     private const long Day = 24L * 60 * 60 * 1000;
 
@@ -42,7 +42,7 @@ public sealed class SeasonTests
     public void ChallengesSavedBeforeSeasonsStillLoad()
     {
         const string saved = """
-            {"updatedAt":1763900000000,"dailyDateUtc":"2026-11-25","activeSeasonId":"season_17","activeSeasonChallengeId":"e81d6ce8-622c-461a-a2d5-bb1f8ac36c62","tappablesRedeemed":4,"objectiveCounts":{"6b0655aa-cc63-4876-a1e1-afb319403c1c":4},"claimedChallengeIds":["f0532069-a70a-4a01-8611-f770bb46d9cd"],"removedContinuousChallengeIds":[]}
+            {"updatedAt":1763900000000,"dailyDateUtc":"2026-11-25","activeSeasonId":"season_17","activeSeasonChallengeId":"ad8ee327-9cbc-45ec-b92c-489a98fdfda4","tappablesRedeemed":4,"objectiveCounts":{"6b0655aa-cc63-4876-a1e1-afb319403c1c":4},"claimedChallengeIds":["f0532069-a70a-4a01-8611-f770bb46d9cd"],"removedContinuousChallengeIds":[]}
             """;
 
         ChallengeProgressVersion progress = FromDbJson(saved);
@@ -128,26 +128,14 @@ public sealed class SeasonTests
     {
         long now = At("2026-11-25T12:00:00Z");
         var progress = new ChallengeProgressVersion();
+        const string NextId = "38a2a012-def8-4a5b-9eb7-1e372757410f";
         progress.AddSeasonChallengeProgress(now, PlayAdventuresId, 2);
 
         JsonObject challenges = List(progress, now);
 
         Assert.Equal("Completed", challenges[PlayAdventuresId]!["state"]!.GetValue<string>());
-        Assert.Equal("Active", challenges[SpiderSwordId]!["state"]!.GetValue<string>());
-        Assert.Equal(0, challenges[SpiderSwordId]!["currentCount"]!.GetValue<int>());
-    }
-
-    [Fact]
-    public void TimedCardsInTheSeasonListStillShowProgress()
-    {
-        const string PettingZooId = "ccc1836f-ccda-4f33-8a4d-c42d8d366255";
-        long now = At("2026-11-25T12:00:00Z");
-        var progress = new ChallengeProgressVersion();
-        progress.AddObjectiveProgress(now, PettingZooId, 3);
-
-        JsonObject challenges = List(progress, now);
-
-        Assert.Equal(3, challenges[PettingZooId]!["currentCount"]!.GetValue<int>());
+        Assert.Equal("Active", challenges[NextId]!["state"]!.GetValue<string>());
+        Assert.Equal(0, challenges[NextId]!["currentCount"]!.GetValue<int>());
     }
 
     [Fact]

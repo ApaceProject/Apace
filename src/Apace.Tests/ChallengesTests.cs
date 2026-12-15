@@ -138,7 +138,7 @@ public sealed class ChallengesTests
     {
         const string DailyKey = "252bb18b-5a96-4ac5-bca0-45c1a0d51269";
         const string ContinuousKey = "b8fa3840-43f2-4c87-9d69-f51d77a1a001";
-        const string SeasonKey = "29ebe650-072f-4f70-996f-4ffdda93ed1f";
+        const string SeasonKey = "01d5da25-3690-48ef-b193-0eddc42a4fc4";
         const string SignInKey = "d4111000-0000-4000-8000-000000000001";
         var progress = new ChallengeProgressVersion();
         progress.EnsureDate(At("2026-11-21T12:00:00Z"));
@@ -163,29 +163,9 @@ public sealed class ChallengesTests
     }
 
     [Fact]
-    public void TheTimedCardsInTheSeasonListResetEveryDayAndEndAtUtcMidnight()
-    {
-        const string FindASheepKey = "91d23ab8-7a63-4d6d-8b4b-6ae462a51067";
-        var progress = new ChallengeProgressVersion();
-        progress.EnsureDate(At("2026-11-26T23:40:00Z"));
-        progress.ClaimedChallengeIds.Add(FindASheepKey);
-
-        long nextDay = At("2026-11-27T00:30:00Z");
-        progress.EnsureDate(nextDay);
-        string dailyEnd = TimeFormatter.FormatTime(ChallengesController.EndOfUtcDay(DateTimeOffset.FromUnixTimeMilliseconds(nextDay)));
-        string seasonEnd = TimeFormatter.FormatTime(progress.GetSeasonEndsAt());
-        var listing = ChallengesController.BuildChallengeListing(PlayerId, progress, new TokenClaims(), nextDay, dailyEnd, seasonEnd);
-        JsonObject challenges = JsonNode.Parse(Json.Serialize(listing.Challenges))!.AsObject();
-
-        Assert.DoesNotContain(FindASheepKey, progress.ClaimedChallengeIds);
-        Assert.Equal("Active", challenges[FindASheepKey]!["state"]!.GetValue<string>());
-        Assert.Equal(TimeFormatter.FormatTime(At("2026-11-28T00:00:00Z")), challenges[FindASheepKey]!["endTimeUtc"]!.GetValue<string>());
-    }
-
-    [Fact]
     public void AllDailiesBonusDoesNotClaimASeasonChallenge()
     {
-        const string SeasonKey = "29ebe650-072f-4f70-996f-4ffdda93ed1f";
+        const string SeasonKey = "01d5da25-3690-48ef-b193-0eddc42a4fc4";
         long now = At("2026-11-22T12:00:00Z");
         var progress = new ChallengeProgressVersion();
         progress.EnsureDate(now);

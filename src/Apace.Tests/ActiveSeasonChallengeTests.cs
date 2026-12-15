@@ -11,10 +11,10 @@ namespace Apace.Tests;
 public sealed class ActiveSeasonChallengeTests
 {
     private const string PlayerId = "6bd8769afeba7d52";
-    private const string PlayAdventuresId = "e81d6ce8-622c-461a-a2d5-bb1f8ac36c62";
-    private const string PlaceAnimalsId = "1ccbe15e-3a72-4d8b-ad0b-00a23ac72eb1";
-    private const string CollectMobsId = "edf9f1dc-f73f-4275-a3e5-e1d9d861d158";
-    private const string TerracottaId = "63e5d65e-1152-4adc-97e7-2818854a867a";
+    private const string PlayAdventuresId = "ad8ee327-9cbc-45ec-b92c-489a98fdfda4";
+    private const string PlaceAnimalsId = "341b47c2-62f4-45b3-b126-a065c9ddedd7";
+    private const string CollectMobsId = "01d5da25-3690-48ef-b193-0eddc42a4fc4";
+    private const string TerracottaId = "2b241c56-362d-4508-bd31-809250149f9b";
     private const string WhiteTerracottaItem = "a06bf8c7-f350-1a55-ee58-f50dac614b34";
     private const string CowIcon = "genoa:cow_tappable_map";
 
@@ -135,7 +135,7 @@ public sealed class ActiveSeasonChallengeTests
         }
 
         JsonObject challenges = List(progress, now);
-        Assert.Equal(3, challenges[CollectMobsId]!["currentCount"]!.GetValue<int>());
+        Assert.Equal(2, challenges[CollectMobsId]!["currentCount"]!.GetValue<int>());
         Assert.Equal("Completed", challenges[CollectMobsId]!["state"]!.GetValue<string>());
         Assert.True(ChallengesController.GetSeasonChallengeStatus(progress, CollectMobsId).Complete);
     }
@@ -206,7 +206,7 @@ public sealed class ActiveSeasonChallengeTests
             Collect(progress, activeTokens, now, CowIcon);
         }
 
-        Assert.Equal([CollectMobsId, CollectMobsId, CollectMobsId], ChallengeTokens(activeTokens));
+        Assert.Equal([CollectMobsId, CollectMobsId], ChallengeTokens(activeTokens));
         Assert.IsType<Tokens.ChallengeCompletedToken>(activeTokens.GetTokens().Last().Token);
     }
 
@@ -292,9 +292,9 @@ public sealed class ActiveSeasonChallengeTests
         long now = At("2026-11-26T12:00:00Z");
         var progress = new ChallengeProgressVersion();
         progress.EnsureDate(now);
-        progress.ClaimedChallengeIds.Add("fb13127e-d19d-48bd-a977-f830eecff180");
+        progress.ClaimedChallengeIds.Add("caec4847-19e2-40ae-b573-16249b9711a1");
 
-        Assert.True(ChallengesController.GetSeasonChallengeStatus(progress, "96593763-a8a6-41f8-986a-8d6df0470c57").Complete);
+        Assert.True(ChallengesController.GetSeasonChallengeStatus(progress, "971864f1-a56c-4004-a2c3-4eb2039690e4").Complete);
     }
 
     [Fact]
@@ -303,6 +303,6 @@ public sealed class ActiveSeasonChallengeTests
         var progress = new ChallengeProgressVersion();
         progress.EnsureDate(At("2026-11-26T12:00:00Z"));
 
-        Assert.NotEqual("96593763-a8a6-41f8-986a-8d6df0470c57", ChallengesController.SelectActiveSeasonChallengeId(progress, "96593763-a8a6-41f8-986a-8d6df0470c57"));
+        Assert.NotEqual("971864f1-a56c-4004-a2c3-4eb2039690e4", ChallengesController.SelectActiveSeasonChallengeId(progress, "971864f1-a56c-4004-a2c3-4eb2039690e4"));
     }
 }

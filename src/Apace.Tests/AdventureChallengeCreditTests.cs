@@ -10,9 +10,9 @@ namespace Apace.Tests;
 public sealed class AdventureChallengeCreditTests : IDisposable
 {
     private const string PlayerId = "0a1b2c3d4e5f6071";
-    private const string PlayAdventuresId = "e81d6ce8-622c-461a-a2d5-bb1f8ac36c62";
-    private const string RareChestId = "ab2e0734-62b1-4383-a239-d1b4d4a93dc4";
-    private const string SpiderKillsId = "a1394f77-20ba-44c2-b46c-e8d7933f2e51";
+    private const string PlayAdventuresId = "ad8ee327-9cbc-45ec-b92c-489a98fdfda4";
+    private const string RareChestId = "ee34d4f5-acb4-4ced-9989-6557d3acb12f";
+    private const string SpiderKillsId = "30330af0-c67c-4df8-82f8-fe394319dd6d";
 
     private readonly DirectoryInfo _root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "apace-adventure-credit-" + Guid.NewGuid().ToString("N")));
     private readonly EarthDB _earthDB;
@@ -87,7 +87,7 @@ public sealed class AdventureChallengeCreditTests : IDisposable
     [Fact]
     public async Task AnAdventureDoesNotCountWhileAnotherChallengeIsActive()
     {
-        await ActivateAsync("edf9f1dc-f73f-4275-a3e5-e1d9d861d158");
+        await ActivateAsync("274c30d4-231f-46a3-96c3-b588ec37ee7c");
 
         Assert.True(await ChallengeEvents.RecordAdventureCompletedAsync(PlayerId, _earthDB));
 

@@ -86,7 +86,7 @@ public sealed class AdventureRewardTokenTests
     [Fact]
     public void RedeemAnswersWithTheTokenAndAnUpdatesKey()
     {
-        var token = new Tokens.ChallengeCompletedToken("e81d6ce8-622c-461a-a2d5-bb1f8ac36c62", "10986d40-516f-459b-bc24-a16296998c1e");
+        var token = new Tokens.ChallengeCompletedToken("09602727-a459-4ea3-9dcd-9cda24c7eee8", "10986d40-516f-459b-bc24-a16296998c1e");
 
         JsonObject result = JsonNode.Parse(Json.Serialize(TokensController.RedeemResponse(token)))!.AsObject();
 

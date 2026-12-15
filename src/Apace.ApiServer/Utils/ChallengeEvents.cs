@@ -8,48 +8,48 @@ namespace Apace.ApiServer.Utils;
 
 internal static class ChallengeEvents
 {
-    private const string AdventuresChallengeId = "e81d6ce8-622c-461a-a2d5-bb1f8ac36c62";
-    private const string AdventuresReferenceId = "10986d40-516f-459b-bc24-a16296998c1e";
+    private const string AdventuresChallengeId = "ad8ee327-9cbc-45ec-b92c-489a98fdfda4";
+    private const string AdventuresReferenceId = "c5ca8220-d28c-482f-bcb8-856393cdef0b";
     private const int AdventuresThreshold = 2;
-    private const string PlaceAnimalsChallengeId = "1ccbe15e-3a72-4d8b-ad0b-00a23ac72eb1";
-    private const string PlaceAnimalsReferenceId = "57f50f14-1b46-460b-82dc-e1220d53a15b";
+    private const string PlaceAnimalsChallengeId = "341b47c2-62f4-45b3-b126-a065c9ddedd7";
+    private const string PlaceAnimalsReferenceId = "0fe32f24-7132-47e4-b067-e836657502c7";
     private const int PlaceAnimalsThreshold = 2;
-    private const string SpiderChallengeId = "8e052786-0495-4eb9-80bf-e1b36b9d89ef";
-    private const string SpiderReferenceId = "f022ad24-44e4-484e-b839-77237bb3d1b8";
-    private const string SaplingsChallengeId = "d8d2abd5-f318-4c34-a257-57b9691a2774";
-    private const string SaplingsReferenceId = "bfd00245-4801-46fa-af1a-28979df23377";
-    private const string LeavesChallengeId = "242b6706-8112-4302-819b-bde98fd574f6";
-    private const string LeavesReferenceId = "543a0397-25c5-4e2d-b39d-6d6287c7cbed";
-    private const string OakLogsChallengeId = "761c6754-ad1f-4cbf-a116-8a1e1dd611b9";
-    private const string OakLogsReferenceId = "09e5a7ea-c4a7-4401-af88-dcb8b4f47abe";
-    private const string PlaceUncommonMobChallengeId = "d434c853-7fab-4ac7-b64b-80fb6dd9ddd9";
-    private const string PlaceUncommonMobReferenceId = "e02e6a5d-8541-4d34-a2ee-9bcdcc3381a4";
-    private const string HostileGoldPickaxeChallengeId = "fb13127e-d19d-48bd-a977-f830eecff180";
-    private const string HostileGoldPickaxeReferenceId = "92ed3b3a-a132-44c8-8045-2d6d828c0177";
-    private const string SuperPrizesChallengeId = "96593763-a8a6-41f8-986a-8d6df0470c57";
-    private const string SuperPrizesReferenceId = "0688f294-76a8-41ed-a34c-24b8d9e3bc98";
-    private const string TerracottaChallengeId = "63e5d65e-1152-4adc-97e7-2818854a867a";
-    private const string TerracottaReferenceId = "2a599738-efe0-45bf-8fec-1ff73b25f374";
-    private const string GoldOreChallengeId = "8ff3a6c3-0a1a-4343-8672-7f559cc8918d";
-    private const string GoldOreReferenceId = "d4a304cf-d6b5-4fcd-862c-8d7f3418443e";
-    private const string PlaceThreeMobsChallengeId = "2bb26b41-e841-4815-ade5-a0d93ac51258";
-    private const string PlaceThreeMobsReferenceId = "b8f5af67-ff23-4c1d-95a9-f6ccff5137e0";
-    private const string HostileTntChallengeId = "dbdb4592-4211-4ffe-a76c-8a3a2213c93c";
-    private const string HostileTntReferenceId = "af6d9346-4a07-458e-880e-3f3601db8739";
-    private const string PlaceSquidsChallengeId = "abd271f8-22cd-42ff-b985-cd5e642ea25a";
-    private const string PlaceSquidsReferenceId = "5a6fbcce-2d2d-47f9-b36e-4d34c351f8a3";
-    private const string SalmonChallengeId = "29ebe650-072f-4f70-996f-4ffdda93ed1f";
-    private const string SalmonReferenceId = "1282801b-a5a8-4339-a587-b16d31468b55";
-    private const string CreeperFlintChallengeId = "68337eb8-c1c8-4f57-876a-d262ca7a22f4";
-    private const string CreeperFlintReferenceId = "59c9d986-e9a0-4651-9575-9ecb30f932e6";
-    private const string DarkOakSlabChallengeId = "3183cf3d-19e5-4bf5-b8a8-3085f4e650d3";
-    private const string DarkOakSlabReferenceId = "857ba971-9a35-4119-b674-9cb12bfd0693";
-    private const string PlaceRareMobsChallengeId = "2ebbf878-5c69-4f55-8858-83bd53c57381";
-    private const string PlaceRareMobsReferenceId = "f3410363-8eee-4c60-8075-d785c02f158e";
-    private const string SpiderKillsChallengeId = "a1394f77-20ba-44c2-b46c-e8d7933f2e51";
-    private const string SpiderKillsReferenceId = "290e2c67-cdfb-4aab-8fae-f8b910a096c0";
-    private const string RareChestChallengeId = "ab2e0734-62b1-4383-a239-d1b4d4a93dc4";
-    private const string RareChestReferenceId = "1d4197fc-49b7-4cca-8397-8792aba78037";
+    private const string SpiderChallengeId = "8d81e197-1767-46ee-970e-1eda90c8065d";
+    private const string SpiderReferenceId = "40ff2fe2-f6ec-4f26-808f-884017064a73";
+    private const string SaplingsChallengeId = "57850a23-b7fe-4745-b1f2-901125804aa4";
+    private const string SaplingsReferenceId = "ee0facb4-b181-41d0-9041-156970abb4de";
+    private const string LeavesChallengeId = "ad8ee327-9cbc-45ec-b92c-489a98fdfda4";
+    private const string LeavesReferenceId = "c5ca8220-d28c-482f-bcb8-856393cdef0b";
+    private const string OakLogsChallengeId = "af0ce4d5-06b6-43b2-b996-d4daf5f7723d";
+    private const string OakLogsReferenceId = "6dfbd55f-a90a-4e90-aa07-001a95212b64";
+    private const string PlaceUncommonMobChallengeId = "f3191ef5-b54d-4f42-92c5-3eb12f73424d";
+    private const string PlaceUncommonMobReferenceId = "5ea707e4-7ec6-4676-8599-7c7f61f6254c";
+    private const string HostileGoldPickaxeChallengeId = "caec4847-19e2-40ae-b573-16249b9711a1";
+    private const string HostileGoldPickaxeReferenceId = "e6702081-beba-4986-b8f0-548f55a93d50";
+    private const string SuperPrizesChallengeId = "971864f1-a56c-4004-a2c3-4eb2039690e4";
+    private const string SuperPrizesReferenceId = "ac7277b4-8c7a-4577-8c08-148726a8c02d";
+    private const string TerracottaChallengeId = "2b241c56-362d-4508-bd31-809250149f9b";
+    private const string TerracottaReferenceId = "32802868-e10c-4258-86c7-3d334478cf44";
+    private const string GoldOreChallengeId = "0b5629e3-2c15-4c1a-afa7-c35d63db3fde";
+    private const string GoldOreReferenceId = "ff7bec0c-c576-46c4-a7fd-33eaaeb2a2d2";
+    private const string PlaceThreeMobsChallengeId = "38a2a012-def8-4a5b-9eb7-1e372757410f";
+    private const string PlaceThreeMobsReferenceId = "872fe67f-5057-4ae1-82af-8997debf4217";
+    private const string HostileTntChallengeId = "649d1b82-f5c8-4084-be8b-e99cdcf37a21";
+    private const string HostileTntReferenceId = "110b0f6a-49db-4e57-bc16-c8269fe72b68";
+    private const string PlaceSquidsChallengeId = "547ab9d5-3210-478f-8331-d2a1e71f0eea";
+    private const string PlaceSquidsReferenceId = "b1ec3dff-d433-42df-8488-246e6559fd6d";
+    private const string SalmonChallengeId = "01d5da25-3690-48ef-b193-0eddc42a4fc4";
+    private const string SalmonReferenceId = "a8315846-74fc-4393-bb87-1b695300ea99";
+    private const string CreeperFlintChallengeId = "b9b2dc74-31ec-443c-bbcf-84614278f83a";
+    private const string CreeperFlintReferenceId = "3302d408-e8ee-4a15-8e28-61d204d5ec11";
+    private const string DarkOakSlabChallengeId = "a8aae94f-6b50-47fd-a9db-23bdce408ddc";
+    private const string DarkOakSlabReferenceId = "68b75169-9e41-4895-91e0-99ae3611681d";
+    private const string PlaceRareMobsChallengeId = "78957d96-5bd9-425e-9e31-abdf9ed58ee0";
+    private const string PlaceRareMobsReferenceId = "3a91c3ce-dd27-4dc9-bcea-a7ccbb390436";
+    private const string SpiderKillsChallengeId = "30330af0-c67c-4df8-82f8-fe394319dd6d";
+    private const string SpiderKillsReferenceId = "5421e0ae-b851-450a-8846-c7f4f073f6e2";
+    private const string RareChestChallengeId = "ee34d4f5-acb4-4ced-9989-6557d3acb12f";
+    private const string RareChestReferenceId = "48a8ae9d-d4c0-4f6f-8365-c83db676cbdd";
 
     private static readonly string[] TerracottaColors = ["white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black"];
 
@@ -132,7 +132,7 @@ internal static class ChallengeEvents
 
         if (eventName == "hostile_tnt")
         {
-            return new EventRule(HostileTntChallengeId, HostileTntReferenceId, 7, false, false);
+            return new EventRule(HostileTntChallengeId, HostileTntReferenceId, 5, false, false);
         }
 
         if (eventName is "placed_squid" or "placed_glow_squid")

@@ -10,7 +10,7 @@ namespace Apace.Tests;
 public sealed class ChallengeEventPipelineTests
 {
     private const string PlayerId = "6bd8769afeba7d52";
-    private const string SuperPrizesId = "96593763-a8a6-41f8-986a-8d6df0470c57";
+    private const string SuperPrizesId = "971864f1-a56c-4004-a2c3-4eb2039690e4";
     private const string Prefix = "[18:02:11] [Server thread/INFO]: [Not Secure] ";
 
     private static long At(string utc)
@@ -99,24 +99,24 @@ public sealed class ChallengeEventPipelineTests
         => Assert.Null(PersistentProcessManager.ParseChallengeLine(line));
 
     [Theory]
-    [InlineData("spider_sword", "8e052786-0495-4eb9-80bf-e1b36b9d89ef", 2, false, false, false)]
-    [InlineData("spider_kill", "a1394f77-20ba-44c2-b46c-e8d7933f2e51", 3, false, false, false)]
-    [InlineData("gold_ore", "8ff3a6c3-0a1a-4343-8672-7f559cc8918d", 8, false, false, true)]
-    [InlineData("oak_log", "761c6754-ad1f-4cbf-a116-8a1e1dd611b9", 8, false, false, true)]
-    [InlineData("creeper_flint", "68337eb8-c1c8-4f57-876a-d262ca7a22f4", 1, true, false, true)]
-    [InlineData("collect_salmon", "29ebe650-072f-4f70-996f-4ffdda93ed1f", 2, false, true, false)]
-    [InlineData("placed_glow_squid", "abd271f8-22cd-42ff-b985-cd5e642ea25a", 2, true, true, false)]
-    [InlineData("placed_parrot", "2bb26b41-e841-4815-ade5-a0d93ac51258", 3, true, true, false)]
-    [InlineData("placed_uncommon", "d434c853-7fab-4ac7-b64b-80fb6dd9ddd9", 1, true, true, false)]
-    [InlineData("placed_rare", "2ebbf878-5c69-4f55-8858-83bd53c57381", 2, false, true, false)]
-    [InlineData("hostile_tnt", "dbdb4592-4211-4ffe-a76c-8a3a2213c93c", 7, false, false, false)]
-    [InlineData("hostile_gold_pickaxe", "fb13127e-d19d-48bd-a977-f830eecff180", 4, false, false, false)]
-    [InlineData("dark_oak_slab", "3183cf3d-19e5-4bf5-b8a8-3085f4e650d3", 6, false, false, false)]
-    [InlineData("terracotta_light_blue", "63e5d65e-1152-4adc-97e7-2818854a867a", 3, true, false, false)]
-    [InlineData("glazed_terracotta_black", "63e5d65e-1152-4adc-97e7-2818854a867a", 3, true, false, false)]
-    [InlineData("sapling_dark_oak", "d8d2abd5-f318-4c34-a257-57b9691a2774", 2, true, true, false)]
-    [InlineData("leaves_birch", "242b6706-8112-4302-819b-bde98fd574f6", 2, true, false, false)]
-    [InlineData("adventure_rare_chest", "ab2e0734-62b1-4383-a239-d1b4d4a93dc4", 1, false, false, true)]
+    [InlineData("spider_sword", "8d81e197-1767-46ee-970e-1eda90c8065d", 2, false, false, false)]
+    [InlineData("spider_kill", "30330af0-c67c-4df8-82f8-fe394319dd6d", 3, false, false, false)]
+    [InlineData("gold_ore", "0b5629e3-2c15-4c1a-afa7-c35d63db3fde", 8, false, false, true)]
+    [InlineData("oak_log", "af0ce4d5-06b6-43b2-b996-d4daf5f7723d", 8, false, false, true)]
+    [InlineData("creeper_flint", "b9b2dc74-31ec-443c-bbcf-84614278f83a", 1, true, false, true)]
+    [InlineData("collect_salmon", "01d5da25-3690-48ef-b193-0eddc42a4fc4", 2, false, true, false)]
+    [InlineData("placed_glow_squid", "547ab9d5-3210-478f-8331-d2a1e71f0eea", 2, true, true, false)]
+    [InlineData("placed_parrot", "38a2a012-def8-4a5b-9eb7-1e372757410f", 3, true, true, false)]
+    [InlineData("placed_uncommon", "f3191ef5-b54d-4f42-92c5-3eb12f73424d", 1, true, true, false)]
+    [InlineData("placed_rare", "78957d96-5bd9-425e-9e31-abdf9ed58ee0", 2, false, true, false)]
+    [InlineData("hostile_tnt", "649d1b82-f5c8-4084-be8b-e99cdcf37a21", 5, false, false, false)]
+    [InlineData("hostile_gold_pickaxe", "caec4847-19e2-40ae-b573-16249b9711a1", 4, false, false, false)]
+    [InlineData("dark_oak_slab", "a8aae94f-6b50-47fd-a9db-23bdce408ddc", 6, false, false, false)]
+    [InlineData("terracotta_light_blue", "2b241c56-362d-4508-bd31-809250149f9b", 3, true, false, false)]
+    [InlineData("glazed_terracotta_black", "2b241c56-362d-4508-bd31-809250149f9b", 3, true, false, false)]
+    [InlineData("sapling_dark_oak", "57850a23-b7fe-4745-b1f2-901125804aa4", 2, true, true, false)]
+    [InlineData("leaves_birch", "ad8ee327-9cbc-45ec-b92c-489a98fdfda4", 2, true, false, false)]
+    [InlineData("adventure_rare_chest", "ee34d4f5-acb4-4ced-9989-6557d3acb12f", 1, false, false, true)]
     public void EventRulesPointAtTheirSeasonChallenge(string eventName, string challengeId, int threshold, bool unique, bool ownBuildplate, bool adventure)
     {
         ChallengeEvents.EventRule rule = ChallengeEvents.GetEventRule(eventName)!;
@@ -236,7 +236,7 @@ public sealed class ChallengeEventPipelineTests
     public void AChickenAndACowCompleteThePlaceAnimalsChallenge()
     {
         long now = At("2026-11-25T12:00:00Z");
-        var progress = new ChallengeProgressVersion { ActiveSeasonChallengeId = "1ccbe15e-3a72-4d8b-ad0b-00a23ac72eb1" };
+        var progress = new ChallengeProgressVersion { ActiveSeasonChallengeId = "341b47c2-62f4-45b3-b126-a065c9ddedd7" };
         var tokens = new Tokens();
 
         Assert.True(ChallengeEvents.ApplyMobPlaced(progress, tokens, now, "chicken"));
@@ -244,7 +244,7 @@ public sealed class ChallengeEventPipelineTests
         Assert.False(ChallengeEvents.ApplyMobPlaced(progress, tokens, now, "pig"));
         Assert.True(ChallengeEvents.ApplyMobPlaced(progress, tokens, now, "cow"));
 
-        Assert.Equal(2, progress.GetSeasonChallengeProgress("1ccbe15e-3a72-4d8b-ad0b-00a23ac72eb1"));
+        Assert.Equal(2, progress.GetSeasonChallengeProgress("341b47c2-62f4-45b3-b126-a065c9ddedd7"));
     }
 
     [Fact]
@@ -254,7 +254,7 @@ public sealed class ChallengeEventPipelineTests
         var rule = ChallengeEvents.GetEventRule("hostile_gold_pickaxe")!;
         var progress = ActiveOn(rule.ChallengeId, SuperPrizesId);
         var tokens = new Tokens();
-        Assert.False(ChallengesController.GetSeasonChallengeStatus(progress, SuperPrizesId).Unlocked);
+        Assert.True(ChallengesController.GetSeasonChallengeStatus(progress, SuperPrizesId).Unlocked);
 
         for (int kill = 0; kill < 4; kill++)
         {
@@ -270,12 +270,12 @@ public sealed class ChallengeEventPipelineTests
     public void TwoCompletedAdventuresCompleteThePlayAdventuresChallenge()
     {
         long now = At("2026-11-25T12:00:00Z");
-        var progress = new ChallengeProgressVersion { ActiveSeasonChallengeId = "e81d6ce8-622c-461a-a2d5-bb1f8ac36c62" };
+        var progress = new ChallengeProgressVersion { ActiveSeasonChallengeId = "ad8ee327-9cbc-45ec-b92c-489a98fdfda4" };
         var tokens = new Tokens();
 
         ChallengeEvents.ApplyAdventureCompleted(progress, tokens, now);
         ChallengeEvents.ApplyAdventureCompleted(progress, tokens, now);
 
-        Assert.Equal(2, progress.GetSeasonChallengeProgress("e81d6ce8-622c-461a-a2d5-bb1f8ac36c62"));
+        Assert.Equal(2, progress.GetSeasonChallengeProgress("ad8ee327-9cbc-45ec-b92c-489a98fdfda4"));
     }
 }

@@ -11,13 +11,13 @@ namespace Apace.Tests;
 public sealed class TappableSeasonCreditTests
 {
     private const string PlayerId = "6bd8769afeba7d52";
-    private const string CollectMobsId = "edf9f1dc-f73f-4275-a3e5-e1d9d861d158";
-    private const string UncommonMobId = "0d4c99ce-b485-4890-be69-caab88400df3";
-    private const string TerracottaId = "63e5d65e-1152-4adc-97e7-2818854a867a";
-    private const string RabbitsId = "703c24f0-aedb-4fc1-bce8-6b06229b2006";
-    private const string UncommonCowsId = "26f62499-5996-477a-8530-22f852b1ccad";
-    private const string DarkOakSlabsId = "3183cf3d-19e5-4bf5-b8a8-3085f4e650d3";
-    private const string RareMobId = "0b346237-79a4-4f24-a45a-e2e6284e3e56";
+    private const string CollectMobsId = "01d5da25-3690-48ef-b193-0eddc42a4fc4";
+    private const string UncommonMobId = "ad8ee327-9cbc-45ec-b92c-489a98fdfda4";
+    private const string TerracottaId = "2b241c56-362d-4508-bd31-809250149f9b";
+    private const string RabbitsId = "bdfa39a1-2cf0-4fd5-99ba-b73374631986";
+    private const string UncommonCowsId = "341b47c2-62f4-45b3-b126-a065c9ddedd7";
+    private const string DarkOakSlabsId = "ad8ee327-9cbc-45ec-b92c-489a98fdfda4";
+    private const string RareMobId = "bdfa39a1-2cf0-4fd5-99ba-b73374631986";
     private const string WhiteTerracottaItem = "a06bf8c7-f350-1a55-ee58-f50dac614b34";
     private const string RedGlazedTerracottaItem = "e6e669cd-4fb6-dd0f-8eee-1644b53c3eaf";
     private const string RabbitItem = "bae634b3-6b3d-4ca0-8e1e-f223b6760727";
