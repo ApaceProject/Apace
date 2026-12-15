@@ -1,4 +1,5 @@
 using Serilog;
+using Apace.Buildplate.Model;
 using Apace.Common;
 using Apace.DB.Models.Global;
 
@@ -7,14 +8,18 @@ namespace Apace.ApiServer.Services;
 /// <summary>One panel-priced shop buildplate: a TemplateBuildplate row whose
 /// ShopPrice is not null (set from the panel's Buildplates page). Shaped into a
 /// BuildplateOffer catalog item by CatalogController and purchased through
-/// commerce/purchase like any staticdata buildplate.</summary>
+/// commerce/purchase like any staticdata buildplate. The description and the
+/// recommended items travel from the imported .buildplate's metadata into the
+/// catalog item — the fields the game's plate details render.</summary>
 public sealed record ShopBuildplateOffer(
     string Id,
     string Name,
     int Price,
     int Size,
     int Scale,
-    bool Night);
+    bool Night,
+    string? Description = null,
+    IReadOnlyList<RecommendedItemR>? RecommendedItems = null);
 
 // Panel-priced shop buildplates (the shop side of TemplateBuildplate.ShopPrice).
 //
@@ -98,7 +103,8 @@ public static class ShopBuildplates
                         continue;
                     }
 
-                    offers.Add(new ShopBuildplateOffer(id, template.Name, price, template.Size, template.Scale, template.Night));
+                    offers.Add(new ShopBuildplateOffer(id, template.Name, price, template.Size, template.Scale, template.Night,
+                        template.Description, template.RecommendedItems));
                 }
                 catch (Exception ex)
                 {

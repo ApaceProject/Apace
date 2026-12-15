@@ -10,6 +10,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Apace.ApiServer.Models.Playfab;
 using Apace.ApiServer.Services;
+using Apace.Buildplate.Model;
 using Apace.Common.Utils;
 using CItem = Apace.StaticData.Playfab.Item;
 
@@ -498,7 +499,9 @@ internal sealed class CatalogController : ApaceControllerBase
                         "1.0.0"
                     ),
                     offer.Name,
-                    "§", // built-in items' fallback description
+                    // The imported .buildplate's community description; § is the
+                    // built-in items' placeholder the game shows when a plate has none.
+                    string.IsNullOrWhiteSpace(offer.Description) ? "§" : offer.Description,
                     null, // ThumbnailImageId — the shop tile shows the 3D model from commerce/storeItemInfo
                     DateTime.UtcNow,
                     DateTime.UtcNow,
@@ -510,7 +513,7 @@ internal sealed class CatalogController : ApaceControllerBase
                     [offer.Id, "1P"],
                     new Dictionary<string, CItem.KeywordValues>(),
                     [],
-                    [],
+                    Services.RecommendedItemReferences.Map(StaticData.Catalog.ItemsCatalog.Items, offer.RecommendedItems),
                     new Dictionary<string, string>(),
                     new Dictionary<string, string>()
                 )));

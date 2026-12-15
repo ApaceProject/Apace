@@ -36,6 +36,7 @@ public sealed class BuildplateMetadataV2Tests : IDisposable
          "name":"The Ruined Shrine","description":"A short atmospheric adventure in an overgrown shrine.",
          "tags":["parkour","pvp"],"type":"adventure","price":120,
          "author":{"name":"KotPasztet","discordId":"123456789012345678","avatarUrl":"https://cdn.discordapp.com/avatars/a.png","futureAuthorField":true},
+         "recommendedItems":[{"id":"stone_sword","count":2},{"id":"minecraft:torch"}],
          "someFutureField":{"nested":["unknown"]},"anotherFutureOne":42}
         """;
 
@@ -153,6 +154,12 @@ public sealed class BuildplateMetadataV2Tests : IDisposable
         Assert.Equal("123456789012345678", template.Author?.DiscordId);
         Assert.Equal("https://cdn.discordapp.com/avatars/a.png", template.Author?.AvatarUrl);
         Assert.Equal(120, template.ShopPrice);
+        Assert.NotNull(template.RecommendedItems);
+        Assert.Equal(
+        [
+            new RecommendedItemR("stone_sword", 2),
+            new RecommendedItemR("minecraft:torch", 1),
+        ], template.RecommendedItems);
 
         // The thumbnail rides along in the stored world data (nothing is lost).
         byte[]? serverData = await objectStore.GetAsync(template.ServerDataObjectId);
@@ -182,6 +189,7 @@ public sealed class BuildplateMetadataV2Tests : IDisposable
         Assert.Null(template.Type);
         Assert.Null(template.Author);
         Assert.Null(template.ShopPrice);
+        Assert.Null(template.RecommendedItems);
     }
 
     [Fact]

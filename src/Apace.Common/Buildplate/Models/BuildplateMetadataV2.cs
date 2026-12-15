@@ -16,6 +16,14 @@ public sealed record BuildplateAuthor(
     [property: JsonPropertyName("avatarUrl")] string? AvatarUrl = null
 );
 
+// One recommended item (spec §2): a bare Minecraft item id and a count —
+// authored with /buildplate recommend while holding the item. The panel maps
+// them to the game's item catalog when the template joins the shop offer.
+public sealed record RecommendedItemR(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("count")] int Count = 1
+);
+
 // Metadata v2 (spec §2): the OPTIONAL fields a .buildplate's
 // buildplate_metadata.json may carry next to the v1 size/offset/night (the
 // metadata file keeps "version": 1 — these fields ride along, so a v1-only
@@ -27,7 +35,8 @@ public sealed record BuildplateMetadataV2(
     [property: JsonPropertyName("tags")] IReadOnlyList<string>? Tags = null,
     [property: JsonPropertyName("type")] string? Type = null,
     [property: JsonPropertyName("price")] int? Price = null,
-    [property: JsonPropertyName("author")] BuildplateAuthor? Author = null
+    [property: JsonPropertyName("author")] BuildplateAuthor? Author = null,
+    [property: JsonPropertyName("recommendedItems")] IReadOnlyList<RecommendedItemR>? RecommendedItems = null
 )
 {
     // Tolerant parse: a v2 section with wrong-typed fields must never break

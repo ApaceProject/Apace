@@ -864,6 +864,7 @@ public sealed class Importer : IAsyncDisposable
                 Tags: worldData.Metadata?.Tags,
                 Type: worldData.Metadata?.Type,
                 Author: worldData.Metadata?.Author,
+                RecommendedItems: worldData.Metadata?.RecommendedItems,
                 CommunityCode: communityCode);
 
             try
