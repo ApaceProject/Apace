@@ -289,6 +289,7 @@ public static class ClientContentPackBuilder
     {
         Id = "tadpole",
         Animations = "auto",
+        Terrain = "water",
         Tappable = new TappableDefinition
         {
             DropSets =
@@ -475,6 +476,7 @@ public static class ClientContentPackBuilder
     {
         Id = "axolotl",
         Animations = "verbatim",
+        Terrain = "water",
         Tappable = new TappableDefinition
         {
             DropSets =
@@ -512,6 +514,7 @@ public static class ClientContentPackBuilder
     {
         Id = "strider",
         Animations = "auto",
+        Terrain = "lava",
         Tappable = new TappableDefinition
         {
             DropSets =

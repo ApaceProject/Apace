@@ -15,13 +15,21 @@ public class TappableGenerator
     private static readonly long MIN_DELAY = 1 * 60 * 1000;
     private static readonly long MAX_DELAY = 2 * 60 * 1000;
 
+    // how many random points to try before giving up on placing a tappable
+    // whose terrain requirement the tile does not satisfy anywhere it was
+    // sampled (the tappable simply does not spawn that cycle)
+    private const int TerrainPlacementTries = 10;
+
     private readonly StaticData.StaticData _staticData;
+
+    private readonly TerrainClassifier? _terrainClassifier;
 
     private readonly Random _random;
 
-    public TappableGenerator(StaticData.StaticData staticData)
+    public TappableGenerator(StaticData.StaticData staticData, TerrainClassifier? terrainClassifier = null)
     {
         _staticData = staticData;
+        _terrainClassifier = terrainClassifier;
 
         if (_staticData.TappablesConfig.Tappables.Length == 0)
         {
@@ -34,12 +42,30 @@ public class TappableGenerator
     public static long GetMaxTappableLifetime()
         => MAX_DELAY + MAX_DURATION + 30 * 1000;
 
-    public Tappable[] GenerateTappables(int tileX, int tileY, long currentTime)
+    /// <summary>
+    /// Generates the tappables of one spawn cycle for the tile. When a
+    /// terrain classifier is attached, each tappable is placed on a random
+    /// point whose painted area type satisfies the entry's terrain
+    /// requirement (water mobs on water, land mobs off water and roads);
+    /// when the tile's terrain is unavailable (renderer down, timeout) the
+    /// placement falls back to the free random point, and when the tile
+    /// never satisfies the requirement the tappable does not spawn that
+    /// cycle at all (the strider's lava, reserved for the nether event).
+    /// </summary>
+    public async Task<Tappable[]> GenerateTappablesAsync(int tileX, int tileY, long currentTime, CancellationToken cancellationToken = default)
     {
         if (_staticData.TappablesConfig.Tappables.Length == 0)
         {
             return [];
         }
+
+        // the tile's terrain, fetched once for every tappable this cycle
+        // places on it (a classifier miss renders the terrain unknown and
+        // every check passes - the free placement of the terrain feature
+        // being off)
+        byte[]? terrain = _terrainClassifier is null
+            ? null
+            : await _terrainClassifier.GetAreaTypesAsync(tileX, tileY, cancellationToken);
 
         LinkedList<Tappable> tappables = new();
         Span<float> tileBounds = stackalloc float[4];
@@ -50,9 +76,42 @@ public class TappableGenerator
 
             TappablesConfig.TappableConfig tappableConfig = _staticData.TappablesConfig.Tappables[_random.Next(0, _staticData.TappablesConfig.Tappables.Length)];
 
-            GetTileBounds(tileX, tileY, tileBounds);
-            float lat = _random.NextSingle(tileBounds[1], tileBounds[0]);
-            float lon = _random.NextSingle(tileBounds[2], tileBounds[3]);
+            // the terrain requirement of the entry (water-bound classic
+            // icons resolve by icon when the entry predates the field)
+            TerrainKind terrainKind = TerrainRules.Resolve(tappableConfig.Terrain, tappableConfig.Icon);
+
+            // place the tappable on ground the map actually paints
+            (float Lat, float Lon, byte? AreaType)? placed = null;
+            for (int attempt = 0; attempt < TerrainPlacementTries; attempt++)
+            {
+                GetTileBounds(tileX, tileY, tileBounds);
+                float candLat = _random.NextSingle(tileBounds[1], tileBounds[0]);
+                float candLon = _random.NextSingle(tileBounds[2], tileBounds[3]);
+
+                if (terrain is null)
+                {
+                    // terrain unknown: free placement, like the feature is off
+                    placed = (candLat, candLon, null);
+                    break;
+                }
+
+                byte? areaType = TerrainClassifier.AreaAt(terrain, tileX, tileY, candLat, candLon);
+                if (areaType is null || TerrainRules.Accepts(terrainKind, areaType.Value))
+                {
+                    placed = (candLat, candLon, areaType);
+                    break;
+                }
+            }
+
+            if (placed is null)
+            {
+                Log.Debug(
+                    "Tile {TileX},{TileY} never satisfied the terrain of {Icon} in {Tries} samples - not spawning this cycle",
+                    tileX, tileY, tappableConfig.Icon, TerrainPlacementTries);
+                continue;
+            }
+
+            (float lat, float lon, byte? area) = placed.Value;
 
             int dropSetIndex = _random.Next(0, tappableConfig.DropSets.Select(dropSet => dropSet.Chance).Sum());
             TappablesConfig.TappableConfig.DropSetR? dropSet = null;
@@ -96,10 +155,12 @@ public class TappableGenerator
             // Every spawned tappable gets a line: when a mob "does not
             // appear", the icon list is the first thing to check (a genoa:
             // icon here means it DID spawn; absence means the pool lacks it
-            // - see the startup pool log).
+            // - see the startup pool log). The terrain verdict rides along:
+            // which area type the point landed on, or that the terrain was
+            // unknown and placement was free.
             Log.Information(
-                "Spawning tappable {Icon} (rarity {Rarity}, {StackCount} item stacks) at lat {Lat:F5}, lon {Lon:F5} (tile {TileX},{TileY}), lifetime {Duration}ms",
-                tappableConfig.Icon, rarity, items.Count, lat, lon, tileX, tileY, duration);
+                "Spawning tappable {Icon} (rarity {Rarity}, {StackCount} item stacks) at lat {Lat:F5}, lon {Lon:F5} (tile {TileX},{TileY}, terrain {Terrain}), lifetime {Duration}ms",
+                tappableConfig.Icon, rarity, items.Count, lat, lon, tileX, tileY, area is byte type ? $"area 0x{type:X2} fits {terrainKind}" : "unknown - placed freely", duration);
             tappables.AddLast(tappable);
         }
 

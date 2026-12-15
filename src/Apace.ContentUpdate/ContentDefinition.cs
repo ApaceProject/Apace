@@ -57,6 +57,11 @@ public sealed record ContentDefinition
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
+    private static readonly HashSet<string> TerrainValues = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "water", "lava", "any", "land",
+    };
+
     private void Validate(string source)
     {
         var errors = new List<string>();
@@ -73,6 +78,11 @@ public sealed record ContentDefinition
             if (!ids.Add("mob:" + mob.Id))
             {
                 errors.Add($"duplicate mob id '{mob.Id}'");
+            }
+
+            if (!TerrainValues.Contains(mob.Terrain))
+            {
+                errors.Add($"mob '{mob.Id}' has unknown terrain '{mob.Terrain}' (expected water, lava, any or land)");
             }
 
             if (mob.Tappable is { } tappable)
@@ -162,6 +172,15 @@ public sealed record MobDefinition
     /// null = grounded tappable.
     /// </summary>
     public float? Fly { get; init; }
+
+    /// <summary>
+    /// Where the tappable spawns on the map: <c>"water"</c> only on water
+    /// pixels (the tadpole, the axolotl), <c>"lava"</c> nowhere in the
+    /// overworld (the strider - reserved for the nether event's lava),
+    /// <c>"any"</c> everywhere, and the default <c>"land"</c> on anything
+    /// that is not water, a road or a restricted area.
+    /// </summary>
+    public string Terrain { get; init; } = "land";
 }
 
 /// <summary>Tappable spawn config - mirrors the tappables JSON pool format.</summary>

@@ -1046,6 +1046,7 @@ public sealed class ContentInjectorTests : IDisposable
     private const string OriginalSnifferTappableMap = """
         {
           "icon": "genoa:sniffer_tappable_map",
+          "terrain": "land",
           "dropSets": [
             {
               "items": [
@@ -1113,6 +1114,7 @@ public sealed class ContentInjectorTests : IDisposable
     private const string OriginalCamelTappableMap = """
         {
           "icon": "genoa:camel_tappable_map",
+          "terrain": "land",
           "dropSets": [
             {
               "items": [
@@ -1223,6 +1225,7 @@ public sealed class ContentInjectorTests : IDisposable
           "Mobs": [
             {
               "Id": "sniffer",
+              "Terrain": "land",
               "Tappable": {
                 "DropSets": [
                   { "Items": [ "e5a9653f-62bf-1782-cc4c-4deafd4ab098" ], "Chance": 140 },
@@ -1245,6 +1248,7 @@ public sealed class ContentInjectorTests : IDisposable
             },
             {
               "Id": "camel",
+              "Terrain": "land",
               "Tappable": {
                 "DropSets": [
                   { "Items": [ "5b81110c-1152-d4d4-a7c6-849fe93795d8" ], "Chance": 150 },
@@ -1266,6 +1270,7 @@ public sealed class ContentInjectorTests : IDisposable
             },
             {
               "Id": "goat",
+              "Terrain": "land",
               "Tappable": {
                 "DropSets": [
                   { "Items": [ "ab7b4993-c7f9-bfd9-9ada-7f60b1953466" ], "Chance": 140 },
@@ -1287,6 +1292,7 @@ public sealed class ContentInjectorTests : IDisposable
             },
             {
               "Id": "allay",
+              "Terrain": "land",
               "Tappable": {
                 "DropSets": [
                   { "Items": [ "a278b35c-297d-f144-8625-be5fe5d46143" ], "Chance": 140 },
@@ -1310,6 +1316,7 @@ public sealed class ContentInjectorTests : IDisposable
             },
             {
               "Id": "tadpole",
+              "Terrain": "water",
               "Tappable": {
                 "DropSets": [
                   { "Items": [ "0dcb11b1-f725-7a04-f77a-eb2fef0c7e12" ], "Chance": 140 },
@@ -1331,6 +1338,7 @@ public sealed class ContentInjectorTests : IDisposable
             },
             {
               "Id": "hoglin",
+              "Terrain": "land",
               "Tappable": {
                 "DropSets": [
                   { "Items": [ "4790d989-80ae-e654-e0b3-05081cf6e026" ], "Chance": 140 },
@@ -1352,6 +1360,7 @@ public sealed class ContentInjectorTests : IDisposable
             },
             {
               "Id": "zoglin",
+              "Terrain": "land",
               "Tappable": {
                 "DropSets": [
                   { "Items": [ "4cc1bab0-5584-7b47-a534-4422a5f571b3" ], "Chance": 140 },
@@ -1372,6 +1381,7 @@ public sealed class ContentInjectorTests : IDisposable
             },
             {
               "Id": "piglin",
+              "Terrain": "land",
               "Tappable": {
                 "DropSets": [
                   { "Items": [ "6194f06e-2462-25e0-0710-f1f39d7e1680" ], "Chance": 140 },
@@ -1394,6 +1404,7 @@ public sealed class ContentInjectorTests : IDisposable
             },
             {
               "Id": "piglin_brute",
+              "Terrain": "land",
               "Tappable": {
                 "DropSets": [
                   { "Items": [ "1c548de0-92d4-3ba2-84d1-fc2671d388cb" ], "Chance": 140 },
@@ -1416,6 +1427,7 @@ public sealed class ContentInjectorTests : IDisposable
             },
             {
               "Id": "frog",
+              "Terrain": "land",
               "Tappable": {
                 "DropSets": [
                   { "Items": [ "205398ce-3367-6d75-998e-182e95b137fe" ], "Chance": 140 },
@@ -1438,6 +1450,7 @@ public sealed class ContentInjectorTests : IDisposable
             },
             {
               "Id": "axolotl",
+              "Terrain": "water",
               "Tappable": {
                 "DropSets": [
                   { "Items": [ "d520eca3-a491-3cda-c51d-32e343371baf" ], "Chance": 140 },
@@ -1460,6 +1473,7 @@ public sealed class ContentInjectorTests : IDisposable
             },
             {
               "Id": "strider",
+              "Terrain": "lava",
               "Tappable": {
                 "DropSets": [
                   { "Items": [ "815afac8-1606-7013-a2aa-1ccb6cf74de3" ], "Chance": 140 },

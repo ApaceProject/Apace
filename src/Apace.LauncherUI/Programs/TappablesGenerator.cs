@@ -86,6 +86,11 @@ internal static class TappablesGenerator
             arguments.Add("--modern-mobs");
         }
 
+        if (settings.TerrainTappables is true)
+        {
+            arguments.Add("--terrain-tappables");
+        }
+
         return Process.Start(new ProcessStartInfo(Path.GetFullPath(Path.Combine(Program.ProgramsDir, ExeName)), arguments)
         {
             WorkingDirectory = Path.GetFullPath(Program.ProgramsDir),

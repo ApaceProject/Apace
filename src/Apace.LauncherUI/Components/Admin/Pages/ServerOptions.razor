@@ -192,6 +192,18 @@ else
                     </div>
                     <div class="col-12 mt-3">
                         <div class="form-check form-switch">
+                            <InputCheckbox @bind-Value="SettingsModel.TerrainTappables" class="form-check-input"
+                                           id="terrainTappables" aria-label="Terrain-based tappables" />
+                            <details class="setting-details">
+                                <summary class="form-check-label">Terrain-based tappables</summary>
+                                <div class="form-text text-white">
+                                    Tappables spawn on the terrain the map paints: water mobs (tadpoles, axolotls) on water, everything else off water and roads. When the tile renderer is unreachable, placement falls back to the current free behaviour. Needs a restart of the tappable generator.
+                                </div>
+                            </details>
+                        </div>
+                    </div>
+                    <div class="col-12 mt-3">
+                        <div class="form-check form-switch">
                             <InputCheckbox @bind-Value="SettingsModel.OnlyAllowLocalLogin" class="form-check-input"
                                            id="onlyAllowLocalLogin" aria-label="Only Allow Local Login" />
                             <details class="setting-details">
@@ -672,6 +684,7 @@ else
         SettingsModel.TutorialForEveryone = source.TutorialForEveryone ?? false;
         SettingsModel.WorkshopBoosts = source.WorkshopBoosts ?? false;
         SettingsModel.ModernMobs = source.ModernMobs ?? false;
+        SettingsModel.TerrainTappables = source.TerrainTappables ?? true;
     }
 
     private async Task HandleSave()
@@ -691,6 +704,10 @@ else
         // restarts below (after the pack build wrote the pool files) and
         // the change applies immediately instead of the next full restart.
         bool modernMobsChanged = SettingsModel.ModernMobs != Settings.Instance.ModernMobs;
+
+        // Same for the terrain flag: the generator reads it at process
+        // start, so capture whether this save moves it for the restart below.
+        bool terrainTappablesChanged = SettingsModel.TerrainTappables != Settings.Instance.TerrainTappables;
 
         // Mutate the singleton in place (like every other settings editor in
         // the panel) instead of constructing a fresh Settings object: a fresh
@@ -735,6 +752,7 @@ else
         settings.TutorialForEveryone = SettingsModel.TutorialForEveryone;
         settings.WorkshopBoosts = SettingsModel.WorkshopBoosts;
         settings.ModernMobs = SettingsModel.ModernMobs;
+        settings.TerrainTappables = SettingsModel.TerrainTappables;
 
         settings.Save(Settings.DefaultPath);
         Log.Information("Settings Saved Successfully!");
@@ -770,11 +788,12 @@ else
             }
         }
 
-        if (modernMobsChanged)
+        if (modernMobsChanged || terrainTappablesChanged)
         {
             // The modern tappables join the pool only when the generator
-            // starts with --modern-mobs; restart it now (the pack build above
-            // has already written the tappables/modern pool files).
+            // starts with --modern-mobs (and the terrain flag moves placement
+            // the same way); restart it now (the pack build above has already
+            // written the tappables/modern pool files).
             _ = ServerManager.RestartComponent(Programs.TappablesGenerator.ExeName);
         }
     }
@@ -872,6 +891,7 @@ else
 
         public bool WorkshopBoosts { get; set; }
         public bool ModernMobs { get; set; }
+        public bool TerrainTappables { get; set; }
 
 
 

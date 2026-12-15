@@ -35,31 +35,36 @@ public static class TappableWriter
         {
             if (mob.Tappable is { } tappable)
             {
-                Write(mob.Id, tappable, tappablesDir);
+                Write(mob.Id, tappable, tappablesDir, mob.Terrain);
             }
         }
     }
 
     /// <summary>
     /// Writes <paramref name="tappablesDir"/>/modern/&lt;mob&gt;_tappable_map.json
-    /// from the tappable config - overwrite, idempotent.
+    /// from the tappable config - overwrite, idempotent. The mob's terrain
+    /// requirement lands in the entry ("water", "lava", "any" or "land")
+    /// so the generator can place the tappable on matching ground.
     /// </summary>
-    public static void Write(string mob, TappableDefinition tappable, string tappablesDir)
+    public static void Write(string mob, TappableDefinition tappable, string tappablesDir, string terrain = "land")
     {
         string modernDir = Path.Combine(tappablesDir, "modern");
         Directory.CreateDirectory(modernDir);
         File.WriteAllText(
             Path.Combine(modernDir, $"{mob}_tappable_map.json"),
             JsonSerializer.Serialize(
-                new TappableConfig($"genoa:{mob}_tappable_map", tappable.DropSets, tappable.ItemCounts),
+                new TappableConfig($"genoa:{mob}_tappable_map", tappable.DropSets, tappable.ItemCounts, terrain),
                 Json));
     }
 
     // the wire record of a tappable pool entry - written camelCase exactly
-    // like the hand-maintained tappables JSONs the loader already reads
+    // like the hand-maintained tappables JSONs the loader already reads; the
+    // optional terrain tells the generator where the tappable may spawn
+    // (absent = the loader's own defaults, e.g. the squid on water)
     private sealed record TappableConfig(
         string Icon,
         IReadOnlyList<TappableDropSet> DropSets,
-        Dictionary<string, TappableItemCount> ItemCounts
+        Dictionary<string, TappableItemCount> ItemCounts,
+        string? Terrain
     );
 }

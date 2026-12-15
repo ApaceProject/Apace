@@ -78,7 +78,7 @@ public class Spawner
         List<Tappable> tappables = [];
 
         List<Encounter> encounters = [];
-        DoSpawnCyclesForTile(tileX, tileY, spawnCycleTime, spawnCycleIndex, tappables, encounters);
+        await DoSpawnCyclesForTile(tileX, tileY, spawnCycleTime, spawnCycleIndex, tappables, encounters);
 
         long tappableCutoffTime = spawnCycleTime - SPAWN_INTERVAL;
         tappables.RemoveAll(tappable => tappable.SpawnTime + tappable.ValidFor < tappableCutoffTime);
@@ -102,7 +102,7 @@ public class Spawner
         List<Encounter> encounters = [];
         foreach (ActiveTiles.ActiveTile activeTile in activeTiles)
         {
-            DoSpawnCyclesForTile(activeTile.TileX, activeTile.TileY, spawnCycleTime, spawnCycleIndex, tappables, encounters);
+            await DoSpawnCyclesForTile(activeTile.TileX, activeTile.TileY, spawnCycleTime, spawnCycleIndex, tappables, encounters);
         }
 
         long tappableCutoffTime = spawnCycleTime - SPAWN_INTERVAL;
@@ -126,7 +126,7 @@ public class Spawner
         List<Encounter> encounters = [];
         foreach (ActiveTiles.ActiveTile activeTile in activeTiles)
         {
-            DoSpawnCyclesForTile(activeTile.TileX, activeTile.TileY, _spawnCycleTime, _spawnCycleIndex, tappables, encounters);
+            await DoSpawnCyclesForTile(activeTile.TileX, activeTile.TileY, _spawnCycleTime, _spawnCycleIndex, tappables, encounters);
         }
 
         long tappableCutoffTime = _spawnCycleTime - SPAWN_INTERVAL;
@@ -137,21 +137,21 @@ public class Spawner
         await SendSpawnedTappables(tappables, encounters);
     }
 
-    private void DoSpawnCyclesForTile(int tileX, int tileY, long spawnCycleTime, int spawnCycleIndex, List<Tappable> tappables, List<Encounter> encounters)
+    private async Task DoSpawnCyclesForTile(int tileX, int tileY, long spawnCycleTime, int spawnCycleIndex, List<Tappable> tappables, List<Encounter> encounters)
     {
         int lastSpawnCycle = _lastSpawnCycleForTile.GetOrDefault((tileX << 16) + tileY, 0);
         int cyclesToSpawn = Math.Min(spawnCycleIndex - lastSpawnCycle, _maxTappableLifetimeIntervals);
         for (int index = 0; index < cyclesToSpawn; index++)
         {
-            SpawnTappablesForTile(tileX, tileY, spawnCycleTime - SPAWN_INTERVAL * (cyclesToSpawn - index - 1), tappables, encounters);
+            await SpawnTappablesForTile(tileX, tileY, spawnCycleTime - SPAWN_INTERVAL * (cyclesToSpawn - index - 1), tappables, encounters);
         }
 
         _lastSpawnCycleForTile[(tileX << 16) + tileY] = spawnCycleIndex;
     }
 
-    private void SpawnTappablesForTile(int tileX, int tileY, long currentTime, List<Tappable> tappables, List<Encounter> encounters)
+    private async Task SpawnTappablesForTile(int tileX, int tileY, long currentTime, List<Tappable> tappables, List<Encounter> encounters)
     {
-        tappables.AddRange(_tappableGenerator.GenerateTappables(tileX, tileY, currentTime));
+        tappables.AddRange(await _tappableGenerator.GenerateTappablesAsync(tileX, tileY, currentTime));
         encounters.AddRange(_encounterGenerator.GenerateEncounters(tileX, tileY, currentTime));
     }
 

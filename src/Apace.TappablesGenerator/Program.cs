@@ -1,6 +1,7 @@
-﻿using CommandLine;
+using CommandLine;
 using Serilog;
 using System.Diagnostics;
+using Apace.Common;
 using Apace.EventBus.Client;
 using Apace.StaticData;
 using System.Globalization;
@@ -26,6 +27,9 @@ internal static class Program
 
         [Option("modern-mobs", Default = false, Required = false, HelpText = "Let newer-than-client mobs spawn as tappables (tappables/modern/, e.g. the sniffer and the camel - needs the content pack in the client)")]
         public bool ModernMobs { get; set; }
+
+        [Option("terrain-tappables", Default = false, Required = false, HelpText = "Place tappables on the terrain the map tiles paint (water mobs on water, land mobs off water and roads; a renderer outage degrades to free placement). Off = free placement")]
+        public bool TerrainTappables { get; set; }
     }
 #pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider declaring as nullable.
 
@@ -135,7 +139,34 @@ internal static class Program
 
         Log.Information("Connected to event bus");
 
-        var tappableGenerator = new TappableGenerator(staticData);
+        // The terrain classifier asks the tile renderer for the same
+        // zoom-16 tiles the clients see, over the same renderTile request the
+        // ApiServer serves; a missing tile degrades to free placement, so a
+        // renderer outage never blocks spawning.
+        TerrainClassifier? terrainClassifier = null;
+        if (options.TerrainTappables)
+        {
+            terrainClassifier = new TerrainClassifier(async (tileX, tileY, cancellationToken) =>
+            {
+                var sender = await eventBusClient.AddRequestSenderAsync();
+                try
+                {
+                    string? response = await sender.RequestAsync("tile", "renderTile", Json.Serialize(new RenderTileRequest(tileX, tileY, 16)));
+                    return string.IsNullOrWhiteSpace(response) ? null : Convert.FromBase64String(response);
+                }
+                finally
+                {
+                    await sender.CloseAsync();
+                }
+            });
+            Log.Information("Terrain-aware tappables are on - water mobs spawn on water, land mobs avoid water and roads");
+        }
+        else
+        {
+            Log.Information("Terrain-aware tappables are off - tappables place freely");
+        }
+
+        var tappableGenerator = new TappableGenerator(staticData, terrainClassifier);
         var encounterGenerator = new EncounterGenerator(staticData);
         var spawner = new Spawner[1];
         ActiveTiles activeTiles = await ActiveTiles.CreateAsync(eventBusClient, new ActiveTiles.ActiveTileListener(
@@ -151,6 +182,9 @@ internal static class Program
         spawner[0] = await Spawner.CreateAsync(eventBusClient, activeTiles, tappableGenerator, encounterGenerator);
         await spawner[0].Run();
 
+        terrainClassifier?.Dispose();
         return 0;
     }
+
+    private sealed record RenderTileRequest(int TileX, int TileY, int Zoom);
 }

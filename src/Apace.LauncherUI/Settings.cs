@@ -61,6 +61,10 @@ public sealed class Settings
         TutorialForEveryone = false,
         WorkshopBoosts = true,
         ModernMobs = false,
+        // Terrain-based tappables on by default: water mobs belong on
+        // water, land mobs off roads; a renderer outage degrades to the
+        // free placement anyway, so the feature never blocks spawning.
+        TerrainTappables = true,
         BridgePort = 19132,
         LivePersonaCatalog = true,
         PersonaLegacyCosmetics = true,
@@ -115,6 +119,7 @@ public sealed class Settings
     public bool? TutorialForEveryone { get; set; }
     public bool? WorkshopBoosts { get; set; }
     public bool? ModernMobs { get; set; }
+    public bool? TerrainTappables { get; set; }
 
     public ushort? BridgePort { get; set; }
 
@@ -507,6 +512,7 @@ public sealed class Settings
         settings.TutorialForEveryone ??= Default.TutorialForEveryone;
         settings.WorkshopBoosts ??= Default.WorkshopBoosts;
         settings.ModernMobs ??= Default.ModernMobs;
+        settings.TerrainTappables ??= Default.TerrainTappables;
 
         if (settings.OnlyAllowLocalLogin is null)
         {
