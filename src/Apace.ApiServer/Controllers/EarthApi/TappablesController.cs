@@ -187,8 +187,15 @@ internal sealed class TappablesController : ApaceControllerBase
 
         await tappablesManager.NotifyTileActiveAsync(playerId, lat, lon);
 
-        TappablesManager.Tappable[] tappables = tappablesManager.GetTappablesAround(lat, lon, 1.5);
-        TappablesManager.Encounter[] encounters = tappablesManager.GetEncountersAround(lat, lon, 1.5);
+        // Solace serves a 5-tile radius and includes every tappable that is
+        // still alive or yet to spawn — the client shows them with their
+        // start time right away. Apace's 1.5 tiles + the 30s future cutoff
+        // starved the map: almost nothing was in range, and pending spawns
+        // stayed hidden, so the player waited minutes for the first
+        // tappable. Ported the radius and dropped the future cutoff (the
+        // redeem path keeps its own grace-period check).
+        TappablesManager.Tappable[] tappables = tappablesManager.GetTappablesAround(lat, lon, 5.0);
+        TappablesManager.Encounter[] encounters = tappablesManager.GetEncountersAround(lat, lon, 5.0);
 
         try
         {
@@ -198,7 +205,7 @@ internal sealed class TappablesController : ApaceControllerBase
             RedeemedTappables redeemedTappables = results.Get<RedeemedTappables>("redeemedTappables");
 
             IEnumerable<ActiveLocation> activeLocationTappables = tappables
-                .Where(tappable => tappable.SpawnTime <= requestStartedOn + 30000 && tappable.SpawnTime + tappable.ValidFor > requestStartedOn && !redeemedTappables.IsRedeemed(tappable.Id))
+                .Where(tappable => tappable.SpawnTime + tappable.ValidFor > requestStartedOn && !redeemedTappables.IsRedeemed(tappable.Id))
                 .OrderBy(tappable => DistanceSquared(tappable.Lat, tappable.Lon, lat, lon))
                 .Take(45)
                 .Select(tappable => new ActiveLocation(
@@ -215,7 +222,7 @@ internal sealed class TappablesController : ApaceControllerBase
                 ));
 
             IEnumerable<ActiveLocation> activeLocationEncounters = encounters
-                .Where(encounter => encounter.SpawnTime <= requestStartedOn + 30000 && encounter.SpawnTime + encounter.ValidFor > requestStartedOn)
+                .Where(encounter => encounter.SpawnTime + encounter.ValidFor > requestStartedOn)
                 .OrderBy(encounter => DistanceSquared(encounter.Lat, encounter.Lon, lat, lon))
                 .Take(8)
                 .Select(encounter => new ActiveLocation(
