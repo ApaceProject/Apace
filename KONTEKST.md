@@ -368,3 +368,55 @@ switch — case'y sniffer/camel wypchnięte do forka Fountain-bridge (fefed52), 
 wymaga rebuildu u operatora** (customowe zależności: connector-plugin-base +
 bedrock-connection Genoa). Testy: 1042 zielone, 25 czerwonych = baza sprzed zmian.
 Fix patchera (pełny pack zamiast mob-only — crash FiveCrystalSlots): dev `caf3adc`.
+
+### 12.1 Fale 1–NE (wdrożone 15–16.12, commits 7473691→b8c26b1)
+
+Fala 1–2: moby (sniffer, camel, goat, allay, tadpole, hoglin, zoglin, piglin,
+piglin_brute, frog, axolotl, strider) — tappable z własnych assetów moba; fala 2.5:
+terrain-aware spawny (Terrain.cs czyta wyrenderowany kafel mapy — grayscale AreaType
+z renderTile po event-busie; woda/ląd/jezdnie/piasek; brak danych = wolne miejsce);
+fala 3: ~50 itemów 1.20 + brush (TOOL, MaxWear=3, craft feather+stick+gold) +
+suspicious sand (klon sand_mound, 4 etapy teksturowe, bramka szczotki w TappablesController);
+fala 3.5: mob-itemy z jajkami spawnu (kolekcja, katalog MOB) + złote tappable
+(tint tekstury ikony, vinieta EPIC, ~1–2‰) + łańcuchy wyzwań (ChallengeChains.cs,
+dzienne ×3 / tygodniowe ×5); fala NE: kryształ netherowy (`adventure_crystal_nether`,
+LEGENDARY) → `adventures/nether` konsumuje item, okno 15 min na event-busie →
+generator otwiera bramkę lawy (pula: pigliny/hoglin/zoglin/strider + gold_block
++ purple chest tappable).
+
+### 12.2 Self-heal serwowanego packa (16.12 — root cause „allay NADAL stoi")
+
+Root cause: `ServedPackHasContent` sprawdzał TYLKO id-ki tappable w metadanych —
+fix hovera (d17012a) nie zmieniał żadnego id, więc po aktualizacji obrazu iniekcja
+była POMIJANA i mapIdle allaya w served packu nigdy się nie przebudował. Naprawa
+(3 warstwy): **stamp** (`tappables/apace_stamp.json`: wersja pipeline'u +
+SHA-256 definicji; `ContentInjector.PipelineVersion` bump przy zmianie logiki
+wyjścia — każda zmiana wymusza reinjekcję przy starcie generatora) + gruntowny
+check (block tappables + złote warianty w metadanych) + **merge-heal definicji**
+(`content-update.json` zamarznięty na starszej fali dostaje domyślne wpisy po
+id i brakujące pola na istniejących — pole w pliku zawsze wygrywa; panel flaguje
+heal). Dodatkowo: **mutacje packa seryjnie przez jeden mutex międzyprocesowy**
+(`ServedPackSurgery.Gated`) — panel (iniekcje, push) i generator (swap palety).
+
+### 12.3 Palety mapy GPS + event netherowy wizualnie (16.12)
+
+Kolory mapy GPS siedzą w `map/biome_palette.json` **w resource packu** —
+`"MapBiome"` w definicji: `winter` (grudzień default; śnieg, lód, białe plaże),
+`nether` (event), `plains` (oryginał, backup `biome_palette.plains.json`,
+restore bajt w bajt). Generator (właściciel okna) przy evencie: swap palety na
+nether + bump manifestu (klienci re-download), revert po oknie; okno w
+`nether-window.json` (end + steady) — restart w trakcie re-armuje revert,
+po cichu zakończone = restore przy starcie. Panel przy starcie komponentu leczy
+paletę do definicji (chyba że okno aktywne). Fallback: 24h cache kafli nie jest
+problemem (kafle = grayscale area types; kolor robi PALETA z packa).
+
+### 12.4 Reszta NE: sklep rotacyjny + kategoria nether (16.12)
+
+Sklep rotacyjny: `Services/DailyRotationShop` (ApiServer) — 6 ofert premium/dzień
+w rubinach, deterministycznie per data UTC (seed = DayNumber, Fisher-Yates),
+InventoryItemOffer (kształt workshop-boostów) + rebuild Home L1 manifestu (append
+id ofert do query z InventoryItemOffer — tab boosts); zakup przez fallback w
+`ProcessPurchase` → ten sam grant co boost. Item id = UUID v5 z contentu
+(pinned w kodzie). Kategoria „Adventures — Nether": folder `nether` w
+DefaultFolders + `NETHER` w RarityE + syntetyczny crystal type (PickWeight 0);
+pula pusta (treść = backlog po testach).

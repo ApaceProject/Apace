@@ -89,8 +89,18 @@ public class MaptilerCacheTests : IDisposable
         for (int i = 0; i < 10; i++)
         {
             await cache.GetOrFetchAsync(14, i, 0, () => Task.FromResult(new byte[40]), default);
+
+            // distinct write times, set explicitly: the trimmer orders by
+            // LastWriteTimeUtc and a filesystem with coarse timestamps (NTFS's
+            // 100 ms, overlayfs batching) would tie the files and make the
+            // eviction order - and the test - a coin flip
+            File.SetLastWriteTimeUtc(
+                Path.Combine(_dir, "14", i.ToString(), "0.pbf"),
+                new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(i));
         }
 
+        // the store trims back under 90% of the budget, evicting the
+        // least-recently-written tiles: only the two newest survive
         long total = Directory.EnumerateFiles(_dir, "*.pbf", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
         Assert.True(total <= 100);
         Assert.True(File.Exists(Path.Combine(_dir, "14", "9", "0.pbf")));

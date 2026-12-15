@@ -27,13 +27,24 @@
 ## Gameplay & world
 
 - Encounter generation and AR
-- Tappables: spawn on tiles — avoid water/forbidden areas, more trees in forests?
+- Tappables: more trees in forests? (terrain-aware spawns landed with the 1.20.4 content update — water mobs on water, land mobs off roads, sand on sand)
 - Allow setting the maximum cache size for tiles
 - Add the level reward buildplates and attach them to level ups
 - Export buildplates in both formats
 - Custom Java resource packs? (tool to convert them into Earth/Bedrock resource packs)
 - Option to only allow custom login — Microsoft accounts cannot be verified
 - Support importing Vienna data — warn and merge if some data already exists
+
+## Content update (1.20.4, branch `feat/mce-1.20.4`)
+
+Waves 1→NE are shipped (see the README's content update section). Post-test backlog, in order:
+
+- Wave 4 — the 1.16→1.20.4 blocks via substitutions (deepslate ×18, copper, amethyst, sculk ×17, cherry, bamboo, decorated pot, hanging signs…)
+- Wave 5 — true block textures (`terrain_texture.json` + copying into the pack)
+- Wave 6 — the warden boss (epic tier, 6 render layers with alpha, sonar)
+- Wave 7 — sounds (optional, risky on the 0.33 engine)
+- Nether adventure content — the "Adventures — Nether" category rides with an empty pool
+- Journal 2.0, seasonal events, buildplate biomes, multiplayer on buildplates
 
 ## Accounts & permissions
 

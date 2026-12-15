@@ -27,7 +27,7 @@ The easiest and fastest way to play Minecraft Earth™ again — a Minecraft Ear
 
 | Feature        | Status             | Notes                                                                                     |
 |----------------|--------------------|-------------------------------------------------------------------------------------------|
-| Map            | :white_check_mark: | Tiles render in parallel and are cached on disk; backs off when MapTiler rate-limits |
+| Map            | :white_check_mark: | Tiles render in parallel and are cached on disk; backs off when MapTiler rate-limits. Biome palette themes ship with the pack — winter covers the tiles in snow (the December default), the nether event turns them crimson |
 | Profile       | :white_check_mark: | Activity log, settings, player statistics — play time, crafted, smelted, blocks placed, tools broken, mobs killed, deaths, adventures |
 | Dressing Room  | :white_check_mark: | Pack-gated marketplace pieces, skin packs, custom cosmetics — [docs/marketplace-management.md](docs/marketplace-management.md) |
 | Journal       | :white_check_mark: | Challenge, adventure and death entries in the activity log |
@@ -37,12 +37,13 @@ The easiest and fastest way to play Minecraft Earth™ again — a Minecraft Ear
 | Smelting       | :white_check_mark: | Smelting heat per recipe |
 | Boosts         | :white_check_mark: |                                                                                           |
 | Boost Minis    | :white_check_mark: | NFC minifig activation with Mattel tag decoding                                           |
-| Tappables      | :white_check_mark: |                                                                                           |
-| Mobs           | :white_check_mark: | Earth mobs including the muddy pig and mud, moobloom, moolip, jolly llama and bone spider |
+| Tappables      | :white_check_mark: | Terrain-aware spawns — water mobs on water, land mobs off roads and water, the suspicious sand on sand; the golden variants (a rare gilded pin with jackpot loot) ride the pool |
+| Mobs           | :white_check_mark: | Earth mobs including the muddy pig and mud, moobloom, moolip, jolly llama and bone spider — plus the 1.20.4 waves below (sniffer, camel, goat, allay that flies, frog, axolotl, strider, piglins…) |
+| Content Update | :white_check_mark: | The 1.20.4 content channel — waves 1→NE shipped, see [the content update section](#the-1204-content-update-this-branch): modern mobs as tappables, ~50 items, archaeology, the golden variants, challenge chains, the nether event with its GPS visuals, the shop rotation |
 | Buildplates   | :white_check_mark: | Life-size by default; `.buildplate` import from the [Apace Creator Mod](https://github.com/ApaceProject/Apace-Creator-Mod) |
 | Multiplayer    | :white_check_mark: | Shared buildplates via QR join codes; remote players render as AR nametags; arm swings and critical hits are shown; quick rejoin after leaving |
 | Friends        | :white_check_mark: | Friend codes, requests and search; live shared buildplate sessions with friends |
-| Store         | :white_check_mark: | Tab titles do not load; panel-imported buildplates purchasable with a settable price |
+| Store         | :white_check_mark: | Panel-imported buildplates purchasable with a settable price; the daily rotation sells six premium 1.20.4 offers in rubies, changing at UTC midnight |
 | iOS Sign-in    | :white_check_mark: | XAL sisu flow served; confirmed working on patched installs                                |
 | Challenges     | :construction:     | Season 17 progress, challenge events and daily challenges with progress, claims and rewards; rare and epic mobs, bone spiders and flint and steel on creepers count; encounter-based objectives not yet |
 | Seasons        | :construction:     | Stub season endpoints (single tier, no rewards); active challenge selection persists      |
@@ -80,6 +81,31 @@ On `main` since the latest release:
 * **Adventure chests mod** — the server-side adventure chests Fabric mod is bundled at 0.9.2.
 
 See the [Apace site](https://apaceproject.github.io/) for the project's pages.
+
+## The 1.20.4 content update (this branch)
+
+This branch (`feat/mce-1.20.4`, the `apace:content` image) carries the custom 1.20.4 content update — every mob, item and tappable below rides the vanilla 0.33 client through the served resource pack and the server-side registries. Run it with the content channel:
+
+```
+docker compose -f docker-compose.content.yml up -d
+```
+
+That is the whole step: the rebuilt bridge jar ships in the image, the content self-heals (the pack stamps its pipeline version and definition hash — anything stale re-injects at the next generator start; a stored `content-update.json` heals against the built-in defaults), and the panel's **Content Update** page applies, edits and pushes the definition to every client. Mojang assets (bedrock-samples v1.20.40.1) are fetched at runtime, never committed.
+
+| Wave | Content |
+|------|---------|
+| 1 — foundation | The content pipeline itself: `content-update.json` → the served pack + the registries + the pool; the sniffer and the camel |
+| 2 — mobs | The frog, the axolotl and the strider join the tappable pool |
+| 2.5 — terrain | Terrain-aware spawns: water mobs on water, land mobs off roads and water, the suspicious sand on sand pixels (a renderer outage degrades to free placement) |
+| 3 — items + archaeology | ~50 items of 1.20 (pottery sherds, music discs, goat horn, echo shard, netherite…), the craftable brush, the suspicious sand tappable with the brush gate (three digs per brush, sherds only from archaeology) |
+| 3.5 — collection | Tapping a mob drops its mob-item with a spawn egg (place the camel, not a cactus); the golden tappables (a rare gilded pin with jackpot loot); the daily and weekly challenge chains with premium rewards |
+| NE — the nether event | The nether crystal item opens a 15-minute window: the nether pool spawns (piglins, hoglin, strider on lava, gold blocks, purpled nether chests), the GPS map palette turns nether for the window and back; the "Adventures — Nether" category (empty pool, waiting for content); the shop rotation — six premium offers per day in rubies, deterministic per UTC date |
+| 4 — blocks *(planned)* | The 1.16→1.20.4 blocks via substitutions (deepslate, copper, amethyst, sculk, cherry, bamboo…) |
+| 5–7 *(planned)* | True block textures, the warden boss, sounds |
+
+Map themes: `"MapBiome": "winter"` in `content-update.json` covers the map in snow (the December default), `"nether"` is the event's crimson look, `"plains"` restores the pack's own palette. The allay flies (`"Fly": 2`) — it hovers on the map instead of standing.
+
+All new code on this branch is under [LICENSE-CONTENT-UPDATE.md](LICENSE-CONTENT-UPDATE.md) (no copying, no derivative works, no AI training) — not the repo's MIT license.
 
 ## Apace v0.1 vs the previous architecture
 
