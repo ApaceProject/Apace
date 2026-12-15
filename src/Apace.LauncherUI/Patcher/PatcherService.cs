@@ -447,6 +447,7 @@ public sealed class PatcherService
             AndroidOSVersion = a.AndroidVersion,
             Patches = GetAndroidPatches(a),
             Variables = GetAndroidVariables(a),
+            FriendsScreens = a.FriendsScreens,
         };
 
         return await ApkProcessor.Run(options);
@@ -496,6 +497,8 @@ public sealed class PatcherService
             ChangeXboxLiveAddress = a.ChangeLoginServerAddress && a.ChangeXboxLiveAddress,
             DisableSunsetTimeCheck = a.DisableSunsetTimeCheck,
             DisableSpeedLimit = a.DisableSpeedLimit,
+            RemoveSunsetPopup = a.RemoveSunsetPopup,
+            FriendsScreens = a.FriendsScreens,
             BatterySaverFramerate = a.BatterySaverFramerate,
             ChangeAppName = a.ChangeAppName,
             ChangeBundleId = a.ChangeBundleId,
@@ -528,7 +531,7 @@ public sealed class PatcherService
         if (a.FixArSessionExit) yield return "fix-ar-session-exit";
         if (a.BatterySaverFramerate) yield return "battery-saver-framerate";
         if (a.DisableSunsetTimeCheck) yield return "disable-sunset-time-check";
-        yield return "remove-sunset-popup";
+        if (a.RemoveSunsetPopup) yield return "remove-sunset-popup";
         if (a.DisableLicenseCheck) yield return "disable-license-check";
         if (a.DisableTelemetry) yield return "disable-telemetry";
         if (a.DisableMsaLoginSignatureValidation) yield return "disable-msa-login-signature-validation";

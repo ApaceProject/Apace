@@ -244,6 +244,10 @@
                             <label class="form-check-label" for="advSunset">Disable sunset time check <span class="req-star">*</span></label>
                         </div>
                         <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="advSunsetPopup" @bind="removeSunsetPopup" />
+                            <label class="form-check-label" for="advSunsetPopup">Remove the sunset popup on the map</label>
+                        </div>
+                        <div class="form-check">
                             <input type="checkbox" class="form-check-input" id="advLicense" @bind="disableLicense" />
                             <label class="form-check-label" for="advLicense">Disable license check <span class="req-star">*</span></label>
                         </div>
@@ -281,6 +285,13 @@
                             <label class="form-check-label" for="advBatterySaverFramerate">60 FPS on the map when Battery Saver is off</label>
                             <p class="text-muted" style="font-size: 0.75rem;">
                                 The map runs at 60 FPS with Battery Saver off (30 FPS otherwise).
+                            </p>
+                        </div>
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="advFriendsScreens" @bind="friendsScreens" />
+                            <label class="form-check-label" for="advFriendsScreens">Friends screens</label>
+                            <p class="text-muted" style="font-size: 0.75rem;">
+                                A friends button under the map compass, Friends online in the adventure menu and player search. Needs "Friends: separate screens" in the server options.
                             </p>
                         </div>
                     </div>
@@ -482,12 +493,23 @@
                             <label class="form-check-label" for="iosSunset">Disable sunset time check <span class="req-star">*</span></label>
                         </div>
                         <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="iosSunsetPopup" @bind="iosRemoveSunsetPopup" />
+                            <label class="form-check-label" for="iosSunsetPopup">Remove the sunset popup on the map</label>
+                        </div>
+                        <div class="form-check">
                             <input type="checkbox" class="form-check-input" id="iosSpeed" @bind="iosDisableSpeedLimit" />
                             <label class="form-check-label" for="iosSpeed">Disable speed limit</label>
                         </div>
                         <div class="form-check">
                             <input type="checkbox" class="form-check-input" id="iosBatterySaverFramerate" @bind="iosBatterySaverFramerate" />
                             <label class="form-check-label" for="iosBatterySaverFramerate">60 FPS on the map when Battery Saver is off</label>
+                        </div>
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="iosFriendsScreens" @bind="iosFriendsScreens" />
+                            <label class="form-check-label" for="iosFriendsScreens">Friends screens</label>
+                            <p class="text-muted" style="font-size: 0.75rem;">
+                                A friends button under the map compass, Friends online in the adventure menu and player search. Needs "Friends: separate screens" in the server options.
+                            </p>
                         </div>
                         <div class="form-check">
                             <input type="checkbox" class="form-check-input" id="iosDrm" @bind="iosRemoveDrm" />
@@ -838,6 +860,8 @@
     private bool fixArcoreSessionRace = true;
     private bool fixArSessionExit = true;
     private bool batterySaverFramerate = true;
+    private bool removeSunsetPopup = true;
+    private bool friendsScreens = ServerHasFriendsScreens;
     private bool changeAppName = true;
     private string appName = "Apace";
     private string appNameShort = "Apace";
@@ -868,6 +892,8 @@
     private bool iosDisableSunset = true;
     private bool iosDisableSpeedLimit;
     private bool iosBatterySaverFramerate = true;
+    private bool iosRemoveSunsetPopup = true;
+    private bool iosFriendsScreens = ServerHasFriendsScreens;
     private bool iosChangeAppName = true;
     private string iosAppName = "Apace";
     private bool iosChangeBundleId = false;
@@ -912,6 +938,8 @@
     private PatchJob? ActiveJob => activeJobId is null ? null : PatcherService.GetJob(activeJobId);
 
     private string ApaceAddress => $"{Settings.Instance.IPv4}:{Settings.Instance.ApiPort}";
+
+    private static bool ServerHasFriendsScreens => Settings.Instance.FriendsEnabled is true && Settings.Instance.FriendsScreens is true;
 
     /// <summary>Patching is only allowed while the Earth server is fully offline.</summary>
     private bool CanPatch => ServerManager.Status == Apace.LauncherUI.ServerStatus.Offline;
@@ -1280,6 +1308,8 @@
             FixQrPermissionContext = true,
             FixArcoreSessionRace = true,
             FixArSessionExit = true,
+            RemoveSunsetPopup = true,
+            FriendsScreens = ServerHasFriendsScreens,
             ChangeAppName = true,
             AppName = appName,
             AppNameShort = appNameShort,
@@ -1321,6 +1351,8 @@
             FixArcoreSessionRace = fixArcoreSessionRace,
             FixArSessionExit = fixArSessionExit,
             BatterySaverFramerate = batterySaverFramerate,
+            RemoveSunsetPopup = removeSunsetPopup,
+            FriendsScreens = friendsScreens,
             ChangeAppName = changeAppName,
             AppName = appName,
             AppNameShort = appNameShort,
@@ -1354,6 +1386,8 @@
             LocatorHostname = ApaceAddress,
             DisableSunsetTimeCheck = true,
             DisableSpeedLimit = false,
+            RemoveSunsetPopup = true,
+            FriendsScreens = ServerHasFriendsScreens,
             ChangeAppName = true,
             AppName = iosAppName,
             ChangeBundleId = true,
@@ -1392,6 +1426,8 @@
             LocatorHostname = iosLocatorHostname,
             DisableSunsetTimeCheck = true,
             DisableSpeedLimit = false,
+            RemoveSunsetPopup = true,
+            FriendsScreens = ServerHasFriendsScreens,
             ChangeAppName = true,
             AppName = iosAppName,
             ChangeBundleId = true,
@@ -1429,6 +1465,8 @@
             DisableSunsetTimeCheck = iosDisableSunset,
             DisableSpeedLimit = iosDisableSpeedLimit,
             BatterySaverFramerate = iosBatterySaverFramerate,
+            RemoveSunsetPopup = iosRemoveSunsetPopup,
+            FriendsScreens = iosFriendsScreens,
             ChangeAppName = iosChangeAppName,
             AppName = iosAppName,
             ChangeBundleId = iosChangeBundleId,

@@ -160,7 +160,7 @@ public class ResourcePackCdnController : ControllerBase
     public async Task<Results<BadRequest, FileStreamHttpResult>> Get()
     {
         //resource packs are distributed as renamed zip files containing an MCpack
-        string resourcePackFilePath = Path.GetFullPath(Path.Combine(Program.staticData.Directory, @"resourcepacks/vanilla.zip"));
+        string resourcePackFilePath = Program.ResourcePackPath;
 
         if (!System.IO.File.Exists(resourcePackFilePath))
         {

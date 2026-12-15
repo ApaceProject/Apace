@@ -66,12 +66,19 @@ internal static class ApiServer
             }
         }
 
+        bool prefixedRoute = settings.ResourcePackPrefixedRoute is true;
+        if (Services.FriendsResourcePack.Ensure(settings.FriendsEnabled is true && settings.FriendsScreens is true, logger) is { } servedPack)
+        {
+            arguments.Add($"--resource-pack={servedPack}");
+            prefixedRoute = true;
+        }
+
         if (!string.IsNullOrWhiteSpace(settings.ResourcePackVersion))
         {
             arguments.Add($"--resource-pack-version={settings.ResourcePackVersion}");
         }
 
-        if (settings.ResourcePackPrefixedRoute is true)
+        if (prefixedRoute)
         {
             arguments.Add("--resource-pack-prefixed-route");
         }

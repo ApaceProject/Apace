@@ -73,6 +73,10 @@ public sealed record AndroidRequest
 
     public bool BatterySaverFramerate { get; init; } = true;
 
+    public bool RemoveSunsetPopup { get; init; } = true;
+
+    public bool FriendsScreens { get; init; }
+
     public required bool ChangeAppName { get; init; }
     public required string AppName { get; init; }
     public required string AppNameShort { get; init; }
@@ -113,6 +117,8 @@ public sealed record IosRequest
     public required bool DisableSunsetTimeCheck { get; init; }
     public required bool DisableSpeedLimit { get; init; }
     public bool BatterySaverFramerate { get; init; } = true;
+    public bool RemoveSunsetPopup { get; init; } = true;
+    public bool FriendsScreens { get; init; }
 
     public required bool ChangeAppName { get; init; }
     public required string AppName { get; init; }

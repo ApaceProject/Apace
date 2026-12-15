@@ -1,0 +1,1538 @@
+{
+  "gps_friends_page_screen@genoa_common.genoa_base_screen": {
+    "$screen_content": "genoa_gps_buildplates.friends_page_content",
+    "$screen_background_texture": "textures/ui/background_blurred",
+    "$background_scrim_visible": false,
+    "screen_visibility": "opaque"
+  },
+
+  "gps_friends_live_screen@genoa_common.genoa_base_screen": {
+    "$screen_content": "genoa_gps_buildplates.friends_live_content",
+    "$screen_background_texture": "textures/ui/background_blurred",
+    "$background_scrim_visible": false,
+    "screen_visibility": "opaque"
+  },
+
+  "friends_page_content@genoa_gps_buildplates.friends_screen_frame": {
+    "$friends_header_text": "apace.friends.header",
+    "$friends_header_image": "textures/ui/header_icons/friends",
+    "$friends_intro_text": "apace.friends.intro",
+    "$friends_list_control": "genoa_gps_buildplates.friends_page_list",
+    "$friends_empty_icon": "textures/ui/header_icons/friends",
+    "$friends_empty_title": "apace.friends.empty.title",
+    "$friends_empty_body": "apace.friends.empty.body"
+  },
+
+  "friends_live_content@genoa_gps_buildplates.friends_screen_frame": {
+    "$friends_header_text": "apace.friends.online.header",
+    "$friends_header_image": "textures/ui/header_icons/earth",
+    "$friends_intro_text": "apace.friends.online.intro",
+    "$friends_list_control": "genoa_gps_buildplates.friends_live_list",
+    "$friends_empty_icon": "textures/ui/header_icons/earth",
+    "$friends_empty_title": "apace.friends.online.empty.title",
+    "$friends_empty_body": "apace.friends.online.empty.body"
+  },
+
+  "friends_screen_frame": {
+    "type": "panel",
+    "allow_clipping": false,
+    "controls": [
+      {
+        "friends_stack": {
+          "type": "stack_panel",
+          "orientation": "vertical",
+          "use_new_layout": true,
+          "size": [ "100%", "100%" ],
+          "controls": [
+            {
+              "header_panel@genoa_common.header": {
+                "$header_text": "$friends_header_text",
+                "$header_image": "$friends_header_image"
+              }
+            },
+            {
+              "pad_header": {
+                "type": "panel",
+                "size": [ "100%", 16 ]
+              }
+            },
+            {
+              "intro_panel": {
+                "type": "panel",
+                "size": [ "100%", "100%c" ],
+                "controls": [
+                  {
+                    "intro": {
+                      "type": "label",
+                      "size": [ 330, "default" ],
+                      "anchor_from": "top_middle",
+                      "anchor_to": "top_middle",
+                      "text": "$friends_intro_text",
+                      "text_alignment": "center",
+                      "color": [ 0.82, 0.86, 0.94 ],
+                      "shadow": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "pad_intro": {
+                "type": "panel",
+                "size": [ "100%", 10 ]
+              }
+            },
+            {
+              "scroll_mask@genoa_common.fading_scroll_mask_bars": {}
+            },
+            {
+              "body_panel@genoa_gps_buildplates.friends_list_body": {
+                "size": [ "100%", "fill" ]
+              }
+            }
+          ]
+        }
+      },
+      { "fading_selection_info@genoa_common.fading_selection_info": {} }
+    ]
+  },
+
+  "friends_list_body": {
+    "type": "panel",
+    "controls": [
+      {
+        "empty_panel": {
+          "type": "panel",
+          "size": [ "100%", "100%" ],
+          "layer": 1,
+          "bindings": [
+            {
+              "binding_name": "(not #show_loading)",
+              "binding_name_override": "#visible",
+              "binding_condition": "always"
+            }
+          ],
+          "controls": [
+            {
+              "empty_state@genoa_gps_buildplates.friends_empty_state": {
+                "bindings": [
+                  {
+                    "binding_name": "(#buildplate_count = $friends_no_rows)",
+                    "binding_name_override": "#visible",
+                    "binding_condition": "always"
+                  }
+                ],
+                "$friends_no_rows": 0
+              }
+            }
+          ]
+        }
+      },
+      {
+        "scroll_wrapper": {
+          "type": "panel",
+          "size": [ "100%", "100%" ],
+          "layer": 2,
+          "bindings": [
+            {
+              "binding_name": "#show_buildplates",
+              "binding_name_override": "#visible",
+              "binding_condition": "always"
+            }
+          ],
+          "controls": [
+            {
+              "scrolling_panel@common.scrolling_panel": {
+                "clips_children": true,
+                "allow_clipping": true,
+                "$scrolling_pane_size": [ "100%", "100%" ],
+                "$scrolling_content": "$friends_list_control",
+                "$scroll_fade_distance": 4.0,
+                "$scroll_size": [ 0, "100%" ],
+                "$show_background": false
+              }
+            }
+          ]
+        }
+      },
+      {
+        "loading_content_stack_panel@genoa_common.loading_content_stack_panel": {
+          "type": "stack_panel",
+          "orientation": "vertical",
+          "layer": 3,
+          "$loading_text": "apace.friends.loading",
+          "$loading_content_bindings": [
+            {
+              "binding_name": "#show_loading",
+              "binding_name_override": "#visible",
+              "binding_condition": "always"
+            }
+          ]
+        }
+      }
+    ]
+  },
+
+  "friends_empty_state": {
+    "type": "stack_panel",
+    "orientation": "vertical",
+    "size": [ 320, "100%c" ],
+    "offset": [ 0, 30 ],
+    "anchor_from": "top_middle",
+    "anchor_to": "top_middle",
+    "controls": [
+      {
+        "icon_panel": {
+          "type": "panel",
+          "size": [ "100%", 112 ],
+          "controls": [
+            {
+              "icon": {
+                "type": "image",
+                "texture": "$friends_empty_icon",
+                "size": [ 104, 104 ],
+                "bilinear": true,
+                "alpha": 0.85
+              }
+            }
+          ]
+        }
+      },
+      {
+        "pad_0": {
+          "type": "panel",
+          "size": [ "100%", 12 ]
+        }
+      },
+      {
+        "title": {
+          "type": "label",
+          "size": [ "100%", "default" ],
+          "text": "$friends_empty_title",
+          "font_type": "MinecraftTen",
+          "font_size": "large",
+          "text_alignment": "center",
+          "color": "white",
+          "shadow": true
+        }
+      },
+      {
+        "pad_1": {
+          "type": "panel",
+          "size": [ "100%", 8 ]
+        }
+      },
+      {
+        "body": {
+          "type": "label",
+          "size": [ "100%", "default" ],
+          "text": "$friends_empty_body",
+          "text_alignment": "center",
+          "color": [ 0.82, 0.86, 0.94 ],
+          "shadow": true
+        }
+      }
+    ]
+  },
+
+  "friends_page_list": {
+    "type": "stack_panel",
+    "size": [ "100%", "100%c + 110px" ],
+    "collection_name": "buildplates",
+    "factory": {
+      "name": "buildplate_grid_factory",
+      "control_name": "genoa_gps_buildplates.friend_row"
+    },
+    "bindings": [
+      {
+        "binding_name": "#buildplate_count",
+        "binding_name_override": "#collection_length"
+      }
+    ]
+  },
+
+  "friends_live_list": {
+    "type": "stack_panel",
+    "size": [ "100%", "100%c + 110px" ],
+    "collection_name": "buildplates",
+    "factory": {
+      "name": "buildplate_grid_factory",
+      "control_name": "genoa_gps_buildplates.friend_live_row"
+    },
+    "bindings": [
+      {
+        "binding_name": "#buildplate_count",
+        "binding_name_override": "#collection_length"
+      }
+    ]
+  },
+
+  "friends_card_background": {
+    "type": "panel",
+    "size": [ "100%", "100%" ],
+    "controls": [
+      {
+        "shadow@genoa_common.white": {
+          "size": [ "100%", "100%" ],
+          "offset": [ 4, 4 ],
+          "color": "$genoa_button_shadow_color",
+          "alpha": 0.45,
+          "layer": 0
+        }
+      },
+      {
+        "fill@genoa_common.white": {
+          "size": [ "100%", "100%" ],
+          "color": "$genoa_activity_log_entry_background_color",
+          "alpha": 0.86,
+          "layer": 1
+        }
+      },
+      {
+        "bevel": {
+          "type": "image",
+          "size": [ "100%", "100%" ],
+          "texture": "textures/ui/9_slice/dark_bevel_simple",
+          "alpha": 0.6,
+          "layer": 2
+        }
+      }
+    ]
+  },
+
+  "friends_kind_accent@genoa_common.white": {
+    "size": [ "100%", "100%" ],
+    "layer": 4,
+    "visible": false,
+    "bindings": [
+      {
+        "binding_type": "collection_details",
+        "binding_collection_name": "buildplates"
+      },
+      {
+        "binding_name": "(#plate_size = $friends_kind)",
+        "binding_name_override": "#visible",
+        "binding_type": "collection",
+        "binding_condition": "always",
+        "binding_collection_name": "buildplates"
+      }
+    ]
+  },
+
+  "friends_kind_status": {
+    "type": "label",
+    "size": [ "100%", "default" ],
+    "anchor_from": "left_middle",
+    "anchor_to": "left_middle",
+    "text": "$friends_status_text",
+    "color": "$friends_status_color",
+    "visible": false,
+    "bindings": [
+      {
+        "binding_type": "collection_details",
+        "binding_collection_name": "buildplates"
+      },
+      {
+        "binding_name": "(#plate_size = $friends_kind)",
+        "binding_name_override": "#visible",
+        "binding_type": "collection",
+        "binding_condition": "always",
+        "binding_collection_name": "buildplates"
+      }
+    ]
+  },
+
+  "friends_face": {
+    "type": "custom",
+    "renderer": "buildplate_renderer",
+    "size": [ "100%", "100%" ],
+    "visible": false,
+    "bindings": [
+      {
+        "binding_name": "#buildplate_instance_id",
+        "binding_type": "collection",
+        "binding_collection_name": "buildplates",
+        "binding_condition": "always"
+      },
+      {
+        "binding_name": "#has_model",
+        "binding_name_override": "#visible",
+        "binding_type": "collection",
+        "binding_condition": "always",
+        "binding_collection_name": "buildplates"
+      }
+    ]
+  },
+
+  "friends_avatar": {
+    "type": "panel",
+    "size": [ 50, "100%" ],
+    "controls": [
+      {
+        "frame": {
+          "type": "image",
+          "texture": "textures/ui/avatar_frame",
+          "size": [ 46, 53 ],
+          "bilinear": true,
+          "controls": [
+            {
+              "persona": {
+                "type": "image",
+                "texture": "textures/ui/icons/pixel_icons/8x8/persona",
+                "size": [ 24, 24 ],
+                "color": [ 0.22, 0.27, 0.42 ],
+                "layer": 1,
+                "bindings": [
+                  {
+                    "binding_name": "(not #has_model)",
+                    "binding_name_override": "#visible",
+                    "binding_type": "collection",
+                    "binding_condition": "always",
+                    "binding_collection_name": "buildplates"
+                  }
+                ]
+              }
+            },
+            {
+              "face_panel": {
+                "type": "panel",
+                "size": [ 56, 56 ],
+                "offset": [ 0, -2 ],
+                "layer": 2,
+                "controls": [
+                  { "face@genoa_gps_buildplates.friends_face": {} }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+
+  "friends_live_avatar": {
+    "type": "panel",
+    "size": [ 50, "100%" ],
+    "controls": [
+      {
+        "frame": {
+          "type": "image",
+          "texture": "textures/ui/avatar_frame",
+          "size": [ 46, 53 ],
+          "bilinear": true,
+          "controls": [
+            {
+              "persona": {
+                "type": "image",
+                "texture": "textures/ui/icons/pixel_icons/8x8/persona",
+                "size": [ 24, 24 ],
+                "color": [ 0.22, 0.27, 0.42 ],
+                "layer": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+
+  "friends_name_label": {
+    "type": "label",
+    "size": [ "100%", "default" ],
+    "text": "#buildplate_template_id",
+    "font_type": "MinecraftTen",
+    "font_size": "large",
+    "color": "white",
+    "shadow": true,
+    "bindings": [
+      {
+        "binding_name": "#buildplate_template_id",
+        "binding_type": "collection",
+        "binding_condition": "visible",
+        "binding_collection_name": "buildplates"
+      }
+    ]
+  },
+
+  "friends_disabled_button@genoa_common.default_button_content": {
+    "$glow_enabled": false,
+    "$background_style": "color",
+    "$background_color": "$genoa_buildplates_locked_button_color"
+  },
+
+  "friends_kind_slot": {
+    "type": "panel",
+    "visible": false,
+    "bindings": [
+      {
+        "binding_type": "collection_details",
+        "binding_collection_name": "buildplates"
+      },
+      {
+        "binding_name": "(#plate_size = $friends_kind)",
+        "binding_name_override": "#visible",
+        "binding_type": "collection",
+        "binding_condition": "always",
+        "binding_collection_name": "buildplates"
+      }
+    ]
+  },
+
+  "friends_accept_button@genoa_common.button": {
+    "size": [ 50, 50 ],
+    "$pressed_button_name": "button.buildplate_play",
+    "$background_style": "image",
+    "$button_background_image_texture": "textures/ui/button_confirm",
+    "$button_content": "genoa_common.button_content_image",
+    "$button_image_texture": "textures/ui/check_white",
+    "$button_image_size": [ 28, 28 ],
+    "$button_image_bilinear": true,
+    "$button_content_shadow_enabled": true,
+    "$glow_style": "white",
+    "sound_name": "inmenu.general.button",
+    "bindings": [
+      {
+        "binding_collection_name": "buildplates",
+        "binding_type": "collection_details"
+      }
+    ]
+  },
+
+  "friends_remove_button@genoa_common.button": {
+    "size": [ 50, 50 ],
+    "$pressed_button_name": "button.buildplate_build",
+    "$background_style": "color",
+    "$background_color": [ 0.78, 0.2, 0.2 ],
+    "$button_content": "genoa_common.button_content_image",
+    "$button_image_texture": "textures/ui/icons/system_icons/close_secondary",
+    "$button_image_size": [ 22, 22 ],
+    "$button_image_bilinear": true,
+    "$button_content_shadow_enabled": true,
+    "$glow_style": "white",
+    "sound_name": "inmenu.general.button",
+    "bindings": [
+      {
+        "binding_collection_name": "buildplates",
+        "binding_type": "collection_details"
+      }
+    ]
+  },
+
+  "friends_button_label": {
+    "type": "label",
+    "size": [ "default", "default" ],
+    "text": "$friends_button_text",
+    "font_type": "MinecraftTen",
+    "font_size": "large",
+    "color": "white",
+    "shadow": true
+  },
+
+  "friends_wide_button_content": {
+    "type": "stack_panel",
+    "orientation": "horizontal",
+    "use_new_layout": true,
+    "size": [ "100%", "100%" ],
+    "controls": [
+      {
+        "pad_0": {
+          "type": "panel",
+          "size": [ "fill", "100%" ]
+        }
+      },
+      {
+        "icon_panel": {
+          "type": "panel",
+          "size": [ 22, "100%" ],
+          "controls": [
+            {
+              "icon": {
+                "type": "image",
+                "texture": "$friends_button_icon",
+                "size": [ 18, 18 ],
+                "bilinear": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "pad_1": {
+          "type": "panel",
+          "size": [ 8, "100%" ]
+        }
+      },
+      {
+        "text_panel": {
+          "type": "panel",
+          "size": [ "100%c", "100%" ],
+          "controls": [
+            { "text@genoa_gps_buildplates.friends_button_label": {} }
+          ]
+        }
+      },
+      {
+        "pad_2": {
+          "type": "panel",
+          "size": [ "fill", "100%" ]
+        }
+      }
+    ]
+  },
+
+  "friends_wide_button@genoa_common.button": {
+    "$background_style": "color",
+    "$button_content": "genoa_gps_buildplates.friends_wide_button_content",
+    "$glow_style": "white",
+    "sound_name": "inmenu.general.button",
+    "bindings": [
+      {
+        "binding_collection_name": "buildplates",
+        "binding_type": "collection_details"
+      }
+    ]
+  },
+
+  "friends_card_tap": {
+    "type": "button",
+    "size": [ "100%", "100%" ],
+    "default_control": "default",
+    "hover_control": "hover",
+    "pressed_control": "pressed",
+    "sound_name": "inmenu.general.button",
+    "controls": [
+      {
+        "default": {
+          "type": "panel"
+        }
+      },
+      {
+        "hover@genoa_common.white": {
+          "size": [ "100%", "100%" ],
+          "alpha": 0.05
+        }
+      },
+      {
+        "pressed@genoa_common.white": {
+          "size": [ "100%", "100%" ],
+          "alpha": 0.14
+        }
+      }
+    ],
+    "button_mappings": [
+      {
+        "from_button_id": "button.menu_select",
+        "to_button_id": "button.buildplate_play",
+        "mapping_type": "pressed"
+      }
+    ],
+    "bindings": [
+      {
+        "binding_collection_name": "buildplates",
+        "binding_type": "collection_details"
+      }
+    ]
+  },
+
+  "friend_info_row": {
+    "type": "stack_panel",
+    "orientation": "horizontal",
+    "use_new_layout": true,
+    "size": [ "100%", "100%" ],
+    "controls": [
+      {
+        "pad_left": {
+          "type": "panel",
+          "size": [ 16, "100%" ]
+        }
+      },
+      { "avatar@genoa_gps_buildplates.friends_avatar": {} },
+      {
+        "pad_avatar": {
+          "type": "panel",
+          "size": [ 12, "100%" ]
+        }
+      },
+      {
+        "text_panel": {
+          "type": "panel",
+          "size": [ "fill", "100%" ],
+          "controls": [
+            {
+              "text_stack": {
+                "type": "stack_panel",
+                "orientation": "vertical",
+                "size": [ "100%", "100%c" ],
+                "anchor_from": "left_middle",
+                "anchor_to": "left_middle",
+                "controls": [
+                  { "name@genoa_gps_buildplates.friends_name_label": {} },
+                  {
+                    "pad_name": {
+                      "type": "panel",
+                      "size": [ "100%", 4 ]
+                    }
+                  },
+                  {
+                    "status_panel": {
+                      "type": "panel",
+                      "size": [ "100%", 14 ],
+                      "bindings": [
+                        {
+                          "binding_type": "collection_details",
+                          "binding_collection_name": "buildplates"
+                        }
+                      ],
+                      "controls": [
+                        { "status_invite@genoa_gps_buildplates.friends_kind_status": { "$friends_kind": "8x1", "$friends_status_text": "apace.friends.status.invite", "$friends_status_color": [ 0.5, 0.92, 0.45 ] } },
+                        { "status_friend@genoa_gps_buildplates.friends_kind_status": { "$friends_kind": "8x2", "$friends_status_text": "apace.friends.status.friend", "$friends_status_color": [ 0.55, 0.86, 0.95 ] } },
+                        { "status_add@genoa_gps_buildplates.friends_kind_status": { "$friends_kind": "8x3", "$friends_status_text": "apace.friends.status.add", "$friends_status_color": [ 1.0, 0.82, 0.35 ] } },
+                        { "status_sent@genoa_gps_buildplates.friends_kind_status": { "$friends_kind": "8x4", "$friends_status_text": "apace.friends.status.sent", "$friends_status_color": [ 0.78, 0.66, 1.0 ] } },
+                        { "status_profile@genoa_gps_buildplates.friends_kind_status": { "$friends_kind": "8x5", "$friends_status_text": "apace.friends.status.friend", "$friends_status_color": [ 0.55, 0.86, 0.95 ] } },
+                        { "status_confirm@genoa_gps_buildplates.friends_kind_status": { "$friends_kind": "8x8", "$friends_status_text": "apace.friends.confirm.title", "$friends_status_color": [ 1.0, 0.6, 0.55 ] } },
+                        { "status_found@genoa_gps_buildplates.friends_kind_status": { "$friends_kind": "8x14", "$friends_status_text": "apace.friends.status.found", "$friends_status_color": [ 1.0, 0.82, 0.35 ] } }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "accept_invite@genoa_gps_buildplates.friends_kind_slot": {
+          "$friends_kind": "8x1",
+          "size": [ 56, "100%" ],
+          "controls": [ { "button@genoa_gps_buildplates.friends_accept_button": {} } ]
+        }
+      },
+      {
+        "pad_invite@genoa_gps_buildplates.friends_kind_slot": {
+          "$friends_kind": "8x1",
+          "size": [ 6, "100%" ]
+        }
+      },
+      {
+        "decline_invite@genoa_gps_buildplates.friends_kind_slot": {
+          "$friends_kind": "8x1",
+          "size": [ 56, "100%" ],
+          "controls": [ { "button@genoa_gps_buildplates.friends_remove_button": {} } ]
+        }
+      },
+      {
+        "add_player@genoa_gps_buildplates.friends_kind_slot": {
+          "$friends_kind": "8x3",
+          "size": [ 56, "100%" ],
+          "controls": [ { "button@genoa_gps_buildplates.friends_accept_button": {} } ]
+        }
+      },
+      {
+        "add_found@genoa_gps_buildplates.friends_kind_slot": {
+          "$friends_kind": "8x14",
+          "size": [ 56, "100%" ],
+          "controls": [ { "button@genoa_gps_buildplates.friends_accept_button": {} } ]
+        }
+      },
+      {
+        "cancel_sent@genoa_gps_buildplates.friends_kind_slot": {
+          "$friends_kind": "8x4",
+          "size": [ 56, "100%" ],
+          "controls": [ { "button@genoa_gps_buildplates.friends_remove_button": {} } ]
+        }
+      },
+      {
+        "open_friend@genoa_gps_buildplates.friends_kind_slot": {
+          "$friends_kind": "8x2",
+          "size": [ 30, "100%" ],
+          "controls": [
+            {
+              "chevron": {
+                "type": "image",
+                "texture": "textures/ui/chevron_right",
+                "size": [ 12, 20 ],
+                "color": [ 0.75, 0.8, 0.9 ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "confirm_no@genoa_gps_buildplates.friends_kind_slot": {
+          "$friends_kind": "8x8",
+          "size": [ 52, "100%" ],
+          "controls": [
+            {
+              "button@genoa_gps_buildplates.friends_wide_button": {
+                "size": [ 46, 46 ],
+                "$pressed_button_name": "button.buildplate_play",
+                "$background_color": [ 0.36, 0.4, 0.5 ],
+                "$button_content": "genoa_common.button_content_image",
+                "$button_image_texture": "textures/ui/arrow_left_white",
+                "$button_image_size": [ 18, 18 ],
+                "$button_image_bilinear": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "confirm_yes@genoa_gps_buildplates.friends_kind_slot": {
+          "$friends_kind": "8x8",
+          "size": [ 104, "100%" ],
+          "controls": [
+            {
+              "button@genoa_gps_buildplates.friends_wide_button": {
+                "size": [ 98, 46 ],
+                "$pressed_button_name": "button.buildplate_build",
+                "$background_color": [ 0.78, 0.2, 0.2 ],
+                "$button_content": "genoa_gps_buildplates.friends_button_label",
+                "$friends_button_text": "apace.friends.confirm.yes"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "pad_right": {
+          "type": "panel",
+          "size": [ 12, "100%" ]
+        }
+      }
+    ]
+  },
+
+  "friends_action_card": {
+    "type": "panel",
+    "size": [ "100%", "100%" ],
+    "controls": [
+      {
+        "button@genoa_gps_buildplates.friends_wide_button": {
+          "size": [ 330, 54 ],
+          "$pressed_button_name": "$friends_action_button",
+          "$background_color": "$friends_action_color",
+          "$friends_button_icon": "$friends_action_icon",
+          "$friends_button_text": "$friends_action_text"
+        }
+      }
+    ]
+  },
+
+  "friends_search_tap": {
+    "type": "button",
+    "size": [ "100%", "100%" ],
+    "default_control": "default",
+    "hover_control": "hover",
+    "pressed_control": "pressed",
+    "sound_name": "inmenu.general.button",
+    "controls": [
+      {
+        "default": {
+          "type": "panel"
+        }
+      },
+      {
+        "hover@genoa_common.white": {
+          "size": [ "100%", "100%" ],
+          "alpha": 0.05
+        }
+      },
+      {
+        "pressed@genoa_common.white": {
+          "size": [ "100%", "100%" ],
+          "alpha": 0.14
+        }
+      }
+    ],
+    "button_mappings": [
+      {
+        "from_button_id": "button.menu_select",
+        "to_button_id": "button.buildplate_edit_name",
+        "mapping_type": "pressed"
+      }
+    ],
+    "bindings": [
+      {
+        "binding_collection_name": "buildplates",
+        "binding_type": "collection_details"
+      }
+    ]
+  },
+
+  "friend_search_card": {
+    "type": "panel",
+    "size": [ "100%", "100%" ],
+    "controls": [
+      { "background@genoa_gps_buildplates.friends_card_background": {} },
+      {
+        "accent@genoa_common.white": {
+          "size": [ 6, "100%" ],
+          "anchor_from": "left_middle",
+          "anchor_to": "left_middle",
+          "color": [ 1.0, 0.78, 0.2 ],
+          "layer": 3
+        }
+      },
+      {
+        "content": {
+          "type": "stack_panel",
+          "orientation": "horizontal",
+          "use_new_layout": true,
+          "size": [ "100%", "100%" ],
+          "layer": 5,
+          "controls": [
+            {
+              "pad_left": {
+                "type": "panel",
+                "size": [ 16, "100%" ]
+              }
+            },
+            {
+              "icon_panel": {
+                "type": "panel",
+                "size": [ 50, "100%" ],
+                "controls": [
+                  {
+                    "icon": {
+                      "type": "image",
+                      "texture": "textures/ui/icons/system_icons/search_small",
+                      "size": [ 26, 26 ],
+                      "color": [ 1.0, 0.82, 0.35 ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "pad_icon": {
+                "type": "panel",
+                "size": [ 12, "100%" ]
+              }
+            },
+            {
+              "text_panel": {
+                "type": "panel",
+                "size": [ "fill", "100%" ],
+                "controls": [
+                  {
+                    "text_stack": {
+                      "type": "stack_panel",
+                      "orientation": "vertical",
+                      "size": [ "100%", "100%c" ],
+                      "anchor_from": "left_middle",
+                      "anchor_to": "left_middle",
+                      "controls": [
+                        {
+                          "title": {
+                            "type": "label",
+                            "size": [ "100%", "default" ],
+                            "text": "apace.friends.search.title",
+                            "font_type": "MinecraftTen",
+                            "font_size": "large",
+                            "color": "white",
+                            "shadow": true
+                          }
+                        },
+                        {
+                          "pad_title": {
+                            "type": "panel",
+                            "size": [ "100%", 4 ]
+                          }
+                        },
+                        {
+                          "hint": {
+                            "type": "label",
+                            "size": [ "100%", "default" ],
+                            "text": "apace.friends.search.hint",
+                            "color": [ 1.0, 0.82, 0.35 ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "chevron_panel": {
+                "type": "panel",
+                "size": [ 30, "100%" ],
+                "controls": [
+                  {
+                    "chevron": {
+                      "type": "image",
+                      "texture": "textures/ui/chevron_right",
+                      "size": [ 12, 20 ],
+                      "color": [ 0.75, 0.8, 0.9 ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "tap@genoa_gps_buildplates.friends_search_tap": {
+          "layer": 20
+        }
+      }
+    ]
+  },
+
+  "friend_message_card": {
+    "type": "panel",
+    "size": [ "100%", "100%" ],
+    "controls": [
+      { "background@genoa_gps_buildplates.friends_card_background": {} },
+      {
+        "text_stack": {
+          "type": "stack_panel",
+          "orientation": "vertical",
+          "size": [ 318, "100%c" ],
+          "layer": 5,
+          "controls": [
+            {
+              "title": {
+                "type": "label",
+                "size": [ "100%", "default" ],
+                "text": "$friends_message_title",
+                "font_type": "MinecraftTen",
+                "font_size": "large",
+                "text_alignment": "center",
+                "color": "white",
+                "shadow": true
+              }
+            },
+            {
+              "pad_title": {
+                "type": "panel",
+                "size": [ "100%", 4 ]
+              }
+            },
+            {
+              "body": {
+                "type": "label",
+                "size": [ "100%", "default" ],
+                "text": "$friends_message_body",
+                "text_alignment": "center",
+                "color": [ 0.82, 0.86, 0.94 ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+
+  "friend_session_card": {
+    "type": "panel",
+    "size": [ "100%", "100%" ],
+    "controls": [
+      { "background@genoa_gps_buildplates.friends_card_background": {} },
+      {
+        "accent@genoa_common.white": {
+          "size": [ 6, "100%" ],
+          "anchor_from": "left_middle",
+          "anchor_to": "left_middle",
+          "color": [ 0.36, 0.86, 0.33 ],
+          "layer": 3
+        }
+      },
+      {
+        "content": {
+          "type": "stack_panel",
+          "orientation": "horizontal",
+          "use_new_layout": true,
+          "size": [ "100%", "100%" ],
+          "layer": 5,
+          "controls": [
+            {
+              "pad_left": {
+                "type": "panel",
+                "size": [ 16, "100%" ]
+              }
+            },
+            {
+              "icon_panel": {
+                "type": "panel",
+                "size": [ 50, "100%" ],
+                "controls": [
+                  {
+                    "icon": {
+                      "type": "image",
+                      "texture": "textures/ui/icons/system_icons/play_mode",
+                      "size": [ 15, 27 ],
+                      "color": [ 0.5, 0.92, 0.45 ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "pad_icon": {
+                "type": "panel",
+                "size": [ 12, "100%" ]
+              }
+            },
+            {
+              "text_panel": {
+                "type": "panel",
+                "size": [ "fill", "100%" ],
+                "controls": [
+                  {
+                    "text_stack": {
+                      "type": "stack_panel",
+                      "orientation": "vertical",
+                      "size": [ "100%", "100%c" ],
+                      "anchor_from": "left_middle",
+                      "anchor_to": "left_middle",
+                      "controls": [
+                        {
+                          "status": {
+                            "type": "label",
+                            "size": [ "100%", "default" ],
+                            "text": "$friends_session_status",
+                            "font_type": "MinecraftTen",
+                            "font_size": "large",
+                            "color": [ 0.5, 0.92, 0.45 ],
+                            "shadow": true
+                          }
+                        },
+                        {
+                          "pad_status": {
+                            "type": "panel",
+                            "size": [ "100%", 4 ]
+                          }
+                        },
+                        {
+                          "hint": {
+                            "type": "label",
+                            "size": [ "100%", "default" ],
+                            "text": "apace.friends.session.hint",
+                            "color": [ 0.82, 0.86, 0.94 ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "join_panel": {
+                "type": "panel",
+                "size": [ 116, "100%" ],
+                "controls": [
+                  {
+                    "join_button@genoa_gps_buildplates.friends_join_button": {
+                      "size": [ 108, 50 ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "pad_right": {
+                "type": "panel",
+                "size": [ 10, "100%" ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+
+  "friend_card": {
+    "type": "panel",
+    "size": [ "100%", "100%" ],
+    "controls": [
+      { "background@genoa_gps_buildplates.friends_card_background": {} },
+      {
+        "accent_panel": {
+          "type": "panel",
+          "size": [ 6, "100%" ],
+          "anchor_from": "left_middle",
+          "anchor_to": "left_middle",
+          "layer": 3,
+          "controls": [
+            {
+              "accent_base@genoa_common.white": {
+                "size": [ "100%", "100%" ],
+                "color": [ 0.45, 0.5, 0.62 ],
+                "layer": 3
+              }
+            },
+            { "accent_invite@genoa_gps_buildplates.friends_kind_accent": { "$friends_kind": "8x1", "color": [ 0.36, 0.86, 0.33 ] } },
+            { "accent_friend@genoa_gps_buildplates.friends_kind_accent": { "$friends_kind": "8x2", "color": [ 0.36, 0.8, 0.9 ] } },
+            { "accent_add@genoa_gps_buildplates.friends_kind_accent": { "$friends_kind": "8x3", "color": [ 1.0, 0.78, 0.2 ] } },
+            { "accent_sent@genoa_gps_buildplates.friends_kind_accent": { "$friends_kind": "8x4", "color": [ 0.69, 0.5, 1.0 ] } },
+            { "accent_profile@genoa_gps_buildplates.friends_kind_accent": { "$friends_kind": "8x5", "color": [ 0.36, 0.8, 0.9 ] } },
+            { "accent_confirm@genoa_gps_buildplates.friends_kind_accent": { "$friends_kind": "8x8", "color": [ 0.9, 0.3, 0.28 ] } },
+            { "accent_found@genoa_gps_buildplates.friends_kind_accent": { "$friends_kind": "8x14", "color": [ 1.0, 0.78, 0.2 ] } }
+          ]
+        }
+      },
+      {
+        "info@genoa_gps_buildplates.friend_info_row": {
+          "layer": 5
+        }
+      },
+      {
+        "open_tap@genoa_gps_buildplates.friends_kind_slot": {
+          "$friends_kind": "8x2",
+          "size": [ "100%", "100%" ],
+          "layer": 20,
+          "controls": [ { "tap@genoa_gps_buildplates.friends_card_tap": {} } ]
+        }
+      }
+    ]
+  },
+
+  "friend_row": {
+    "type": "panel",
+    "size": [ "100%", 92 ],
+    "controls": [
+      {
+        "card": {
+          "type": "panel",
+          "size": [ 350, 80 ],
+          "offset": [ 0, 6 ],
+          "anchor_from": "top_middle",
+          "anchor_to": "top_middle",
+          "controls": [
+            { "card_1@genoa_gps_buildplates.friends_kind_slot": { "$friends_kind": "8x1", "size": [ "100%", "100%" ], "controls": [ { "c@genoa_gps_buildplates.friend_card": {} } ] } },
+            { "card_2@genoa_gps_buildplates.friends_kind_slot": { "$friends_kind": "8x2", "size": [ "100%", "100%" ], "controls": [ { "c@genoa_gps_buildplates.friend_card": {} } ] } },
+            { "card_3@genoa_gps_buildplates.friends_kind_slot": { "$friends_kind": "8x3", "size": [ "100%", "100%" ], "controls": [ { "c@genoa_gps_buildplates.friend_card": {} } ] } },
+            { "card_4@genoa_gps_buildplates.friends_kind_slot": { "$friends_kind": "8x4", "size": [ "100%", "100%" ], "controls": [ { "c@genoa_gps_buildplates.friend_card": {} } ] } },
+            { "card_5@genoa_gps_buildplates.friends_kind_slot": { "$friends_kind": "8x5", "size": [ "100%", "100%" ], "controls": [ { "c@genoa_gps_buildplates.friend_card": {} } ] } },
+            { "card_8@genoa_gps_buildplates.friends_kind_slot": { "$friends_kind": "8x8", "size": [ "100%", "100%" ], "controls": [ { "c@genoa_gps_buildplates.friend_card": {} } ] } },
+            { "card_14@genoa_gps_buildplates.friends_kind_slot": { "$friends_kind": "8x14", "size": [ "100%", "100%" ], "controls": [ { "c@genoa_gps_buildplates.friend_card": {} } ] } },
+            { "session_9@genoa_gps_buildplates.friends_kind_slot": { "$friends_kind": "8x9", "size": [ "100%", "100%" ], "controls": [ { "c@genoa_gps_buildplates.friend_session_card": { "$friends_session_status": "apace.friends.status.playing" } } ] } },
+            { "session_10@genoa_gps_buildplates.friends_kind_slot": { "$friends_kind": "8x10", "size": [ "100%", "100%" ], "controls": [ { "c@genoa_gps_buildplates.friend_session_card": { "$friends_session_status": "apace.friends.status.adventure" } } ] } },
+            { "search_11@genoa_gps_buildplates.friends_kind_slot": { "$friends_kind": "8x11", "size": [ "100%", "100%" ], "controls": [ { "c@genoa_gps_buildplates.friend_search_card": {} } ] } },
+            { "message_12@genoa_gps_buildplates.friends_kind_slot": { "$friends_kind": "8x12", "size": [ "100%", "100%" ], "controls": [ { "c@genoa_gps_buildplates.friend_message_card": { "$friends_message_title": "apace.friends.search.none.title", "$friends_message_body": "apace.friends.search.none.body" } } ] } },
+            { "message_13@genoa_gps_buildplates.friends_kind_slot": { "$friends_kind": "8x13", "size": [ "100%", "100%" ], "controls": [ { "c@genoa_gps_buildplates.friend_message_card": { "$friends_message_title": "apace.friends.search.limited.title", "$friends_message_body": "apace.friends.search.limited.body" } } ] } },
+            {
+              "remove_action@genoa_gps_buildplates.friends_kind_slot": {
+                "$friends_kind": "8x6",
+                "size": [ "100%", "100%" ],
+                "controls": [
+                  {
+                    "action@genoa_gps_buildplates.friends_action_card": {
+                      "$friends_action_button": "button.buildplate_build",
+                      "$friends_action_color": [ 0.78, 0.2, 0.2 ],
+                      "$friends_action_icon": "textures/ui/icons/system_icons/close_secondary",
+                      "$friends_action_text": "apace.friends.action.remove"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "back_action@genoa_gps_buildplates.friends_kind_slot": {
+                "$friends_kind": "8x7",
+                "size": [ "100%", "100%" ],
+                "controls": [
+                  {
+                    "action@genoa_gps_buildplates.friends_action_card": {
+                      "$friends_action_button": "button.buildplate_play",
+                      "$friends_action_color": [ 0.36, 0.4, 0.5 ],
+                      "$friends_action_icon": "textures/ui/arrow_left_white",
+                      "$friends_action_text": "apace.friends.action.back"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+
+  "friends_live_preview": {
+    "type": "panel",
+    "size": [ "100%", "100%" ],
+    "controls": [
+      {
+        "glow": {
+          "type": "image",
+          "texture": "textures/ui/profile/spotlight",
+          "size": [ "100%", "100%" ]
+        }
+      },
+      {
+        "progress_loading_bars@genoa_common.progress_loading": {
+          "visible": false,
+          "anchor_from": "center",
+          "anchor_to": "center",
+          "bindings": [
+            {
+              "binding_name": "(not #has_model)",
+              "binding_name_override": "#visible",
+              "binding_type": "collection",
+              "binding_condition": "always",
+              "binding_collection_name": "buildplates"
+            }
+          ]
+        }
+      },
+      {
+        "buildplate_renderer_panel@genoa_gps_buildplates.buildplate_renderer": {
+          "visible": false,
+          "bindings": [
+            {
+              "binding_name": "#has_model",
+              "binding_name_override": "#visible",
+              "binding_type": "collection",
+              "binding_condition": "always",
+              "binding_collection_name": "buildplates"
+            }
+          ]
+        }
+      }
+    ]
+  },
+
+  "friends_join_button_content": {
+    "type": "stack_panel",
+    "orientation": "horizontal",
+    "use_new_layout": true,
+    "size": [ "100%", "100%" ],
+    "controls": [
+      {
+        "pad_0": {
+          "type": "panel",
+          "size": [ "fill", "100%" ]
+        }
+      },
+      {
+        "icon_panel": {
+          "type": "panel",
+          "size": [ 16, "100%" ],
+          "controls": [
+            {
+              "icon": {
+                "type": "image",
+                "texture": "textures/ui/icons/system_icons/play_mode",
+                "size": [ 15, 27 ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "pad_1": {
+          "type": "panel",
+          "size": [ 14, "100%" ]
+        }
+      },
+      {
+        "text_panel": {
+          "type": "panel",
+          "size": [ "100%c", "100%" ],
+          "controls": [
+            {
+              "text": {
+                "type": "label",
+                "size": [ "default", "default" ],
+                "text": "apace.friends.action.join",
+                "font_type": "MinecraftTen",
+                "override_height": 30,
+                "color": "white",
+                "controls": [
+                  {
+                    "text_shadow": {
+                      "type": "label",
+                      "size": [ "100%", "100%" ],
+                      "offset": [ 0, 2 ],
+                      "layer": -1,
+                      "text": "apace.friends.action.join",
+                      "font_type": "MinecraftTen",
+                      "override_height": 30,
+                      "color": "$genoa_button_shadow_color",
+                      "alpha": 0.15
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "pad_2": {
+          "type": "panel",
+          "size": [ "fill", "100%" ]
+        }
+      }
+    ]
+  },
+
+  "friends_join_button@genoa_common.button": {
+    "$pressed_button_name": "button.buildplate_build",
+    "$locked_control": "genoa_gps_buildplates.friends_disabled_button",
+    "$background_style": "image",
+    "$button_background_image_texture": "textures/ui/button_confirm",
+    "$button_content": "genoa_gps_buildplates.friends_join_button_content",
+    "$shadow_style": "soft_large",
+    "sound_name": "inmenu.general.button",
+    "enabled": "#enabled",
+    "bindings": [
+      {
+        "binding_collection_name": "buildplates",
+        "binding_type": "collection_details"
+      },
+      {
+        "binding_name": "(not #currently_busy)",
+        "binding_name_override": "#enabled",
+        "binding_type": "collection",
+        "binding_condition": "always",
+        "binding_collection_name": "buildplates"
+      }
+    ]
+  },
+
+  "friend_live_row": {
+    "type": "panel",
+    "size": [ "100%", 318 ],
+    "controls": [
+      {
+        "card": {
+          "type": "panel",
+          "size": [ 350, 300 ],
+          "offset": [ 0, 8 ],
+          "anchor_from": "top_middle",
+          "anchor_to": "top_middle",
+          "controls": [
+            { "background@genoa_gps_buildplates.friends_card_background": {} },
+            {
+              "accent_bar@genoa_common.white": {
+                "size": [ "100%", 6 ],
+                "anchor_from": "top_middle",
+                "anchor_to": "top_middle",
+                "color": [ 0.36, 0.86, 0.33 ],
+                "layer": 3
+              }
+            },
+            {
+              "content": {
+                "type": "stack_panel",
+                "orientation": "vertical",
+                "size": [ "100%", "100%" ],
+                "layer": 5,
+                "controls": [
+                  {
+                    "preview_panel": {
+                      "type": "panel",
+                      "size": [ "100%", 176 ],
+                      "controls": [
+                        { "preview@genoa_gps_buildplates.friends_live_preview": {} }
+                      ]
+                    }
+                  },
+                  {
+                    "info_row": {
+                      "type": "stack_panel",
+                      "orientation": "horizontal",
+                      "size": [ "100%", 56 ],
+                      "controls": [
+                        {
+                          "pad_left": {
+                            "type": "panel",
+                            "size": [ 14, "100%" ]
+                          }
+                        },
+                        { "avatar@genoa_gps_buildplates.friends_live_avatar": {} },
+                        {
+                          "pad_avatar": {
+                            "type": "panel",
+                            "size": [ 12, "100%" ]
+                          }
+                        },
+                        {
+                          "text_panel": {
+                            "type": "panel",
+                            "size": [ 250, "100%" ],
+                            "controls": [
+                              {
+                                "text_stack": {
+                                  "type": "stack_panel",
+                                  "orientation": "vertical",
+                                  "size": [ "100%", "100%c" ],
+                                  "anchor_from": "left_middle",
+                                  "anchor_to": "left_middle",
+                                  "controls": [
+                                    { "name@genoa_gps_buildplates.friends_name_label": {} },
+                                    {
+                                      "pad_name": {
+                                        "type": "panel",
+                                        "size": [ "100%", 4 ]
+                                      }
+                                    },
+                                    {
+                                      "status_row": {
+                                        "type": "stack_panel",
+                                        "orientation": "horizontal",
+                                        "size": [ "100%", 14 ],
+                                        "controls": [
+                                          {
+                                            "dot_panel": {
+                                              "type": "panel",
+                                              "size": [ 14, "100%" ],
+                                              "controls": [
+                                                {
+                                                  "dot@genoa_common.white": {
+                                                    "size": [ 8, 8 ],
+                                                    "color": [ 0.36, 0.92, 0.33 ]
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          {
+                                            "status": {
+                                              "type": "label",
+                                              "size": [ "fill", "default" ],
+                                              "text": "apace.friends.status.playing",
+                                              "color": [ 0.5, 0.92, 0.45 ]
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "join_panel": {
+                      "type": "panel",
+                      "size": [ "100%", 60 ],
+                      "controls": [
+                        {
+                          "join_button@genoa_gps_buildplates.friends_join_button": {
+                            "size": [ 322, 52 ],
+                            "anchor_from": "top_middle",
+                            "anchor_to": "top_middle"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -128,6 +128,13 @@ public static class ApkProcessor
             Log.Debug("Done");
         }
 
+        if (options.FriendsScreens)
+        {
+            Log.Information("Adding the friends screens");
+            FriendsScreens.PatchLibgenoa(Path.Combine(decodedDir.FullName, "lib", "arm64-v8a", "libgenoa.so"));
+            Log.Debug("Done");
+        }
+
         if (!string.IsNullOrEmpty(options.ResourcePack))
         {
             if (!await ResourcePackPatcher.Patch(options))
@@ -233,6 +240,8 @@ public static class ApkProcessor
         public bool CraftingSmeltingBoosts { get; init; } = true;
 
         public bool FiveCrystalSlots { get; init; } = true;
+
+        public bool FriendsScreens { get; init; }
 
         public bool NonInteractive { get; init; }
 
