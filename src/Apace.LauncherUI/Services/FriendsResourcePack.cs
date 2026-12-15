@@ -36,7 +36,7 @@ public static class FriendsResourcePack
 
             string kind = friendsScreens ? "friends" : "stock";
             string source = friendsScreens
-                ? $"{stock.Length}|{stock.LastWriteTimeUtc.Ticks}|{typeof(FriendsScreensUi).Assembly.ManifestModule.ModuleVersionId}"
+                ? $"{stock.Length}|{stock.LastWriteTimeUtc.Ticks}|{FriendsScreensUi.Revision()}"
                 : $"{stock.Length}|{stock.LastWriteTimeUtc.Ticks}";
             if (lastPatch >= 0 && state[0] == kind && state[2] == source && File.Exists(servedPath))
             {

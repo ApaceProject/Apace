@@ -178,6 +178,21 @@ public sealed class FriendsScreensPatchTests : IDisposable
         Apace.LauncherUI.Services.FriendsResourcePack.Ensure(_dir, true, logger);
         Assert.Equal([2020, 1214, 304], ServedResourcePack.ReadHeaderVersion(served));
         Assert.Contains("friends_compass_button", ReadPack(served)["ui/gps_overlay.json"]);
+
+        File.Delete(Path.Combine(_dir, "vanilla.zip"));
+        WritePack(Path.Combine(_dir, "vanilla.zip"), new()
+        {
+            ["manifest.json"] = "{\"header\":{\"version\":[2020,1214,5]}}",
+            ["contents.json"] = Contents,
+            ["ui/gps_overlay.json"] = MapUi,
+            ["ui/gps_buildplates.json"] = BuildplatesUi,
+            ["ui/genoa_adventure_crystals.json"] = CrystalsUi,
+            ["entity/sniffer.entity.json"] = "{}",
+        });
+        Apace.LauncherUI.Services.FriendsResourcePack.Ensure(_dir, true, logger);
+        Assert.Equal([2020, 1214, 404], ServedResourcePack.ReadHeaderVersion(served));
+        Assert.Equal("{}", ReadPack(served)["entity/sniffer.entity.json"]);
+        Assert.Contains("friends_compass_button", ReadPack(served)["ui/gps_overlay.json"]);
     }
 
     [Fact]
