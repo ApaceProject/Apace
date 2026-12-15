@@ -55,6 +55,17 @@ namespace Apace.ContentUpdate;
 /// </summary>
 public static class ContentInjector
 {
+    /// <summary>
+    /// The content pipeline version. Bumped whenever the injector's OUTPUT
+    /// logic changes (a new kind of file, a changed animation, a palette
+    /// rewrite) - the stamp every injected pack carries records it, so a
+    /// pack injected by an older pipeline re-injects on the next self-heal
+    /// instead of silently keeping its old bytes. The allay hover that
+    /// never reached the served pack (the shallow completeness check
+    /// passed, the map idle was never regenerated) is why this exists.
+    /// </summary>
+    public const int PipelineVersion = 3;
+
     // relaxed escaping for everything the injector serializes: the adapted
     // entity definitions, the rewritten tappable animations and the mob's own
     // map idle all carry Molang, whose > and + the default JSON encoder would
@@ -65,6 +76,20 @@ public static class ContentInjector
         WriteIndented = true,
         Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
+
+    /// <summary>
+    /// The identity of the content an injected pack carries: SHA-256 over
+    /// the pipeline version and the canonical serialization of the
+    /// definition. Two packs carry the same bytes only when their stamp
+    /// matches - a fly height, a new block tappable, a golden chance or a
+    /// map theme all move it.
+    /// </summary>
+    public static string ComputeStamp(ContentDefinition definition)
+    {
+        using var sha = SHA256.Create();
+        byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes($"pipeline:{PipelineVersion}:" + JsonSerializer.Serialize(definition)));
+        return Convert.ToHexString(hash).ToLowerInvariant();
+    }
 
     /// <summary>
     /// The testable core of the served-pack injection: mutates an extracted
@@ -103,9 +128,60 @@ public static class ContentInjector
         }
 
         PatchTappableMetadata(definition.Mobs, definition.Tappables, packDir);
+        ApplyBiomePalette(definition.MapBiome, packDir);
+        WriteStamp(definition, packDir);
         BumpManifestVersion(packDir);
         RegeneratePackIndexes(packDir);
     }
+
+    /// <summary>The stamp file entry, inside the pack's tappables folder.</summary>
+    public const string StampEntry = "tappables/apace_stamp.json";
+
+    /// <summary>
+    /// Writes the pack's content stamp: the pipeline version, the definition
+    /// hash and the map theme the pack's biome palette currently carries
+    /// (the steady-state theme on a full injection). The served-pack
+    /// completeness check compares the stamp to catch everything the
+    /// shallow per-entry checks cannot - an allay that should hover, a
+    /// changed golden chance, a themed palette.
+    /// </summary>
+    public static void WriteStamp(ContentDefinition definition, string packDir)
+    {
+        string path = Path.Combine(packDir, "tappables", "apace_stamp.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, new JsonObject
+        {
+            ["pipeline"] = PipelineVersion,
+            ["stamp"] = ComputeStamp(definition),
+            ["map"] = ThemeName(definition.MapBiome),
+        }.ToJsonString(IndentJson));
+    }
+
+    /// <summary>
+    /// Rewrites only the stamp's map-theme field - used by the nether event
+    /// swap, which changes the palette without a full injection.
+    /// </summary>
+    public static void UpdateStampMap(string packDir, string? theme)
+    {
+        string path = Path.Combine(packDir, "tappables", "apace_stamp.json");
+        if (!File.Exists(path))
+        {
+            return;
+        }
+
+        JsonNode? root = JsonNode.Parse(File.ReadAllText(path));
+        if (root is null)
+        {
+            return;
+        }
+
+        root["map"] = ThemeName(theme);
+        File.WriteAllText(path, root.ToJsonString(IndentJson));
+    }
+
+    /// <summary>The normalized theme name: null and "plains" both mean the pack's own map.</summary>
+    public static string ThemeName(string? theme)
+        => string.IsNullOrWhiteSpace(theme) || theme.Equals("plains", StringComparison.OrdinalIgnoreCase) ? "plains" : theme.ToLowerInvariant();
 
     /// <summary>
     /// Clones the pack's own cow tappable for a definition mob: the entity
@@ -1046,6 +1122,156 @@ public static class ContentInjector
         JsonArray version = root["header"]!["version"]!.AsArray();
         version[^1] = version[^1]!.GetValue<int>() + 1;
         File.WriteAllText(path, root.ToJsonString(IndentJson));
+    }
+
+    // ------------------------------------------------------------------
+    // the GPS map's biome palette - the per-area colors the client paints
+    // every map tile with, read from map/biome_palette.json in the resource
+    // pack. A map theme is a palette rewrite: the pack's own palette is
+    // preserved beside the themed one the first time a theme is applied,
+    // so switching back restores the original exactly.
+
+    /// <summary>The pack's own palette, preserved beside the live one the first time a theme is applied.</summary>
+    private const string PristinePaletteEntry = "map/biome_palette.plains.json";
+
+    /// <summary>
+    /// Rewrites the pack's GPS map palette for a map biome theme:
+    /// <c>"winter"</c> washes the greens into snow, freezes the water pale
+    /// and whitens the beaches (the snow-covered tiles), <c>"nether"</c>
+    /// turns the greens crimson and the water to lava. The original palette
+    /// is kept beside the themed one and restored when the theme is
+    /// <c>"plains"</c>/null again. A pack without map/biome_palette.json
+    /// (the unit fixtures) skips the theme silently; unknown biome keys
+    /// wash toward the theme's ground color so nothing stays green by
+    /// accident.
+    /// </summary>
+    public static void ApplyBiomePalette(string? theme, string packDir)
+    {
+        string normalized = ThemeName(theme);
+        string palettePath = Path.Combine(packDir, "map", "biome_palette.json");
+        if (!File.Exists(palettePath))
+        {
+            return;
+        }
+
+        string pristinePath = Path.Combine(packDir, PristinePaletteEntry);
+        if (normalized == "plains")
+        {
+            if (File.Exists(pristinePath))
+            {
+                File.Copy(pristinePath, palettePath, overwrite: true);
+            }
+
+            return;
+        }
+
+        if (!File.Exists(pristinePath))
+        {
+            File.Copy(palettePath, pristinePath);
+        }
+
+        JsonNode? root = JsonNode.Parse(File.ReadAllText(pristinePath));
+        if (root?["biomes"]?[0] is not JsonObject biome)
+        {
+            return;
+        }
+
+        Dictionary<string, (float[] Base, float[]? Wall)>? palette = ThemePalette(normalized);
+        if (palette is null)
+        {
+            return;
+        }
+
+        float[] ground = normalized == "winter" ? [0.85f, 0.88f, 0.94f] : [0.5f, 0.12f, 0.1f];
+        foreach (KeyValuePair<string, JsonNode> area in biome)
+        {
+            if (area.Value is not JsonObject colors)
+            {
+                continue;
+            }
+
+            if (palette.TryGetValue(area.Key, out (float[] Base, float[]? Wall) themed))
+            {
+                colors["base_color"] = ColorJson(themed.Base);
+                if (themed.Wall is { } wall && colors.ContainsKey("wall_color"))
+                {
+                    colors["wall_color"] = ColorJson(wall);
+                }
+            }
+            else if (colors["base_color"] is JsonArray baseColor)
+            {
+                colors["base_color"] = ColorJson(Wash(baseColor, ground, 0.8f));
+            }
+        }
+
+        File.WriteAllText(palettePath, root.ToJsonString(IndentJson));
+    }
+
+    /// <summary>The per-area colors of a theme, keyed by the palette's own biome keys.</summary>
+    private static Dictionary<string, (float[] Base, float[]? Wall)>? ThemePalette(string theme) => theme switch
+    {
+        // snow-covered tiles: the greens go snow, the water freezes pale,
+        // the beaches whiten, the mountains cap, the roads stay plowed dark
+        // and the forests keep their pines for contrast against the snow
+        "winter" => new Dictionary<string, (float[], float[]?)>
+        {
+            ["athletic_fields"] = ([0.82f, 0.86f, 0.90f], [0.35f, 0.40f, 0.50f]),
+            ["base_background"] = ([0.85f, 0.88f, 0.94f], [0.40f, 0.45f, 0.55f]),
+            ["buildings"] = ([0.88f, 0.90f, 0.93f], [0.42f, 0.28f, 0.18f]),
+            ["footpaths"] = ([0.50f, 0.48f, 0.46f], null),
+            ["forests"] = ([0.16f, 0.30f, 0.20f], [0.10f, 0.20f, 0.14f]),
+            ["highway_major"] = ([0.133f, 0.125f, 0.125f], null),
+            ["highway_minor"] = ([0.133f, 0.125f, 0.125f], null),
+            ["highway_service"] = ([0.20f, 0.184f, 0.188f], null),
+            ["mountains"] = ([0.78f, 0.81f, 0.86f], null),
+            ["beaches"] = ([0.96f, 0.96f, 0.98f], null),
+            ["open_private_areas"] = ([0.83f, 0.86f, 0.92f], [0.38f, 0.42f, 0.52f]),
+            ["open_public_areas"] = ([0.84f, 0.87f, 0.93f], [0.38f, 0.42f, 0.52f]),
+            ["pedestrian_walkways"] = ([0.62f, 0.60f, 0.55f], null),
+            ["pier"] = ([0.55f, 0.40f, 0.30f], null),
+            ["restricted_areas"] = ([0.82f, 0.85f, 0.90f], [0.35f, 0.40f, 0.50f]),
+            ["water"] = ([0.62f, 0.76f, 0.88f], null),
+        },
+
+        // the nether event's look: the greens turn crimson, the water is
+        // lava, the mountains go basalt, the beaches soul sand and the
+        // buildings nether brick
+        "nether" => new Dictionary<string, (float[], float[]?)>
+        {
+            ["athletic_fields"] = ([0.45f, 0.10f, 0.08f], [0.30f, 0.06f, 0.05f]),
+            ["base_background"] = ([0.50f, 0.12f, 0.10f], [0.30f, 0.06f, 0.05f]),
+            ["buildings"] = ([0.32f, 0.10f, 0.12f], [0.42f, 0.16f, 0.12f]),
+            ["footpaths"] = ([0.22f, 0.12f, 0.10f], null),
+            ["forests"] = ([0.28f, 0.06f, 0.12f], [0.18f, 0.04f, 0.08f]),
+            ["highway_major"] = ([0.09f, 0.05f, 0.06f], null),
+            ["highway_minor"] = ([0.09f, 0.05f, 0.06f], null),
+            ["highway_service"] = ([0.14f, 0.08f, 0.08f], null),
+            ["mountains"] = ([0.16f, 0.14f, 0.16f], null),
+            ["beaches"] = ([0.78f, 0.68f, 0.42f], null),
+            ["open_private_areas"] = ([0.45f, 0.10f, 0.09f], [0.30f, 0.06f, 0.05f]),
+            ["open_public_areas"] = ([0.46f, 0.11f, 0.09f], [0.30f, 0.06f, 0.05f]),
+            ["pedestrian_walkways"] = ([0.40f, 0.20f, 0.10f], null),
+            ["pier"] = ([0.40f, 0.20f, 0.14f], null),
+            ["restricted_areas"] = ([0.44f, 0.10f, 0.09f], [0.30f, 0.06f, 0.05f]),
+            ["water"] = ([0.85f, 0.25f, 0.05f], null),
+        },
+
+        _ => null,
+    };
+
+    private static JsonArray ColorJson(float[] rgb)
+        => [.. rgb.Select(channel => (JsonNode?)Math.Round(channel, 4))];
+
+    /// <summary>Blends a palette color toward a theme color.</summary>
+    private static float[] Wash(JsonArray color, float[] toward, float amount)
+    {
+        float[] washed = new float[3];
+        for (int i = 0; i < 3; i++)
+        {
+            washed[i] = color[i]!.GetValue<float>() * (1 - amount) + toward[i] * amount;
+        }
+
+        return washed;
     }
 
     /// <summary>

@@ -2,6 +2,7 @@ using CommandLine;
 using Serilog;
 using System.Diagnostics;
 using Apace.Common;
+using Apace.ContentUpdate;
 using Apace.EventBus.Client;
 using Apace.StaticData;
 using System.Globalization;
@@ -169,9 +170,15 @@ internal static class Program
         var tappableGenerator = new TappableGenerator(staticData, terrainClassifier);
         var encounterGenerator = new EncounterGenerator(staticData);
 
+        // a window that ended while the generator was down still needs its
+        // map palette reverted; a window still running re-arms its revert
+        NetherMapTheme.RestoreAtStartup(options.StaticDataPath);
+
         // The nether event window: the ApiServer publishes the window on the
         // event bus when a player uses the nether crystal; while it runs the
-        // lava terrain gate opens and the nether pool spawns.
+        // lava terrain gate opens, the nether pool spawns and the GPS map
+        // palette turns nether (the greens crimson, the water lava) until
+        // the window ends.
         _ = await eventBusClient.AddSubscriberAsync("nether-event", new SubscriberListener(
             async netherEvent =>
             {
@@ -181,6 +188,7 @@ internal static class Program
                     if (window?.End is { } end)
                     {
                         NetherEvent.OpenUntil(end);
+                        NetherMapTheme.OpenWindow(end, options.StaticDataPath);
                     }
                 }
                 catch (Exception ex)

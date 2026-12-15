@@ -45,6 +45,16 @@ public sealed record ContentDefinition
 
     public IReadOnlyList<BlockMappingDefinition> BlockMappings { get; init; } = [];
 
+    /// <summary>
+    /// The GPS map's biome palette theme: <c>"plains"</c> (the pack's own
+    /// green map), <c>"winter"</c> (snow-covered tiles - the greens wash
+    /// into snow, the water freezes pale, the beaches go white) or
+    /// <c>"nether"</c> (the crimson nether look). The steady-state theme
+    /// of the served pack; the nether event swaps to <c>"nether"</c> for
+    /// its window and back on end. Default null = the pack's own palette.
+    /// </summary>
+    public string? MapBiome { get; init; }
+
     public static ContentDefinition? TryLoad(string path)
     {
         if (!File.Exists(path))
@@ -77,6 +87,11 @@ public sealed record ContentDefinition
     private static readonly HashSet<string> ItemTypes = new(StringComparer.OrdinalIgnoreCase)
     {
         "ITEM", "TOOL",
+    };
+
+    private static readonly HashSet<string> MapBiomeValues = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "plains", "winter", "nether",
     };
 
     private static readonly HashSet<string> CatalogCategories = new(StringComparer.OrdinalIgnoreCase)
@@ -254,6 +269,11 @@ public sealed record ContentDefinition
             {
                 errors.Add($"block mapping {mapping.Java} -> {mapping.Bedrock} is incomplete");
             }
+        }
+
+        if (MapBiome is not null && !MapBiomeValues.Contains(MapBiome))
+        {
+            errors.Add($"the map biome '{MapBiome}' is unknown (expected plains, winter or nether)");
         }
 
         if (errors.Count > 0)

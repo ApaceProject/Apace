@@ -1,6 +1,9 @@
 ﻿using Serilog;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Apace.Common.Utils;
+using Apace.ContentUpdate;
+using Apace.LauncherUI.Services;
 using ILogger = Serilog.ILogger;
 
 namespace Apace.LauncherUI.Programs;
@@ -59,12 +62,20 @@ internal static class TappablesGenerator
                     try
                     {
                         await Services.ClientContentPackBuilder.InjectIntoServedPackAsync(_ => { });
+                        await HealMapThemeAsync(logger);
                     }
                     catch (Exception ex)
                     {
                         logger.Error($"Background pack re-injection failed: {ex.Message} - run Apply content on the Content page");
                     }
                 });
+            }
+            else
+            {
+                // the pack carries the content already - still make sure its
+                // GPS map palette carries the definition's map biome (an
+                // injection predating the palettes leaves it plains)
+                _ = Task.Run(() => HealMapTheme(logger));
             }
         }
 
@@ -97,5 +108,52 @@ internal static class TappablesGenerator
             CreateNoWindow = false,
             UseShellExecute = true,
         });
+    }
+
+    /// <summary>
+    /// Makes the served pack's GPS map palette carry the theme it should:
+    /// the effective definition's map biome - unless a nether event window
+    /// is running, in which case the generator owns the palette and it
+    /// stays nether until the window ends. A pack injected before the map
+    /// themes existed carries no themed palette, so the first component
+    /// start after the update paints the map (the definition's winter, by
+    /// default).
+    /// </summary>
+    private static async Task HealMapThemeAsync(ILogger logger)
+        => await HealMapThemeAsyncCore(logger);
+
+    private static void HealMapTheme(ILogger logger)
+        => _ = HealMapThemeAsyncCore(logger);
+
+    private static async Task HealMapThemeAsyncCore(ILogger logger)
+    {
+        try
+        {
+            string desired = ContentInjector.ThemeName(Services.ClientContentPackBuilder.LoadContentDefinition().MapBiome);
+            if (NetherWindowState.TryRead(Program.StaticDataDir) is { } window
+                && NetherWindowState.IsActive(window, U.CurrentTimeMillis()))
+            {
+                // the nether event is running - the generator swaps the
+                // palette and reverts it when the window ends
+                desired = "nether";
+            }
+
+            string? current = ServedPackSurgery.TryReadStampMap(Services.ClientContentPackBuilder.ServedPackPath);
+            if (current == desired)
+            {
+                return;
+            }
+
+            logger.Information($"The served pack's GPS map palette is '{current ?? "uninjected"}' but should be '{desired}' - swapping it in the background");
+            await Services.ClientContentPackBuilder.ApplyMapThemeAsync(desired switch
+            {
+                "plains" => null,
+                _ => desired,
+            }, message => logger.Information(message));
+        }
+        catch (Exception ex)
+        {
+            logger.Error($"Could not heal the GPS map palette: {ex.Message}");
+        }
     }
 }

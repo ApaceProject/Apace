@@ -6,6 +6,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.IO.Compression;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Apace.Common.Utils;
 using Apace.ContentUpdate;
@@ -80,11 +81,184 @@ public static class ClientContentPackBuilder
 
     /// <summary>
     /// The effective content definition: content-update.json from the panel
-    /// data volume when the operator wrote one, otherwise the built-in
-    /// fallback (the sniffer and the camel plus the wave-one set).
+    /// data volume when the operator wrote one - healed against the
+    /// built-in defaults, so a file frozen at an earlier wave gains the
+    /// later default entries and the newer fields on unchanged entries -
+    /// otherwise the built-in fallback. A customized field in the file
+    /// always wins; the heal only fills what the file does not say.
     /// </summary>
     internal static ContentDefinition LoadContentDefinition(string? path = null)
-        => ContentDefinition.TryLoad(path ?? ContentDefinitionPath) ?? DefaultContentDefinition();
+    {
+        string file = path ?? ContentDefinitionPath;
+        ContentDefinition? stored = ContentDefinition.TryLoad(file);
+        if (stored is null)
+        {
+            return DefaultContentDefinition();
+        }
+
+        return HealDefinitionWithDefaults(stored, file);
+    }
+
+    /// <summary>
+    /// Merges the built-in defaults under a stored definition on the raw
+    /// JSON level: a default entry the file lacks is appended (by id -
+    /// mobs, items, block tappables, recipes, block mappings), a stored
+    /// entry is merged field-by-field against the default entry with the
+    /// same id - every field the file does not carry comes from the
+    /// default (the allay's Fly, a new terrain gate), every field it
+    /// carries is kept as written. A customized entry therefore stays
+    /// customized; an un-customized one silently gains whatever the newer
+    /// defaults added. Top-level scalars behave the same: a file without
+    /// the map biome takes the default's.
+    /// </summary>
+    private static ContentDefinition HealDefinitionWithDefaults(ContentDefinition stored, string file)
+    {
+        try
+        {
+            JsonObject defaults = JsonSerializer.SerializeToNode(DefaultContentDefinition(), JsonOpts) as JsonObject
+                ?? throw new InvalidOperationException("the default content definition did not serialize to an object");
+            JsonNode? parsed = JsonNode.Parse(File.ReadAllText(file));
+            if (parsed is not JsonObject fileObject)
+            {
+                return stored;
+            }
+
+            JsonObject merged = MergeDefaultsUnder(fileObject, defaults);
+            string mergedText = merged.ToJsonString(JsonOpts);
+            if (mergedText.Equals(File.ReadAllText(file), StringComparison.Ordinal))
+            {
+                return stored;
+            }
+
+            string temp = Path.Combine(Path.GetTempPath(), $"apace-definition-{Guid.NewGuid():N}.json");
+            try
+            {
+                File.WriteAllText(temp, mergedText);
+                ContentDefinition? healed = ContentDefinition.TryLoad(temp);
+                if (healed is null)
+                {
+                    return stored;
+                }
+
+                LogHeal(file, healed, stored, mergedText);
+                return healed;
+            }
+            finally
+            {
+                File.Delete(temp);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Could not heal content-update.json against the defaults - using it as written");
+            return stored;
+        }
+    }
+
+    private static void LogHeal(string file, ContentDefinition healed, ContentDefinition stored, string mergedText)
+    {
+        // the heal is deterministic - log it once per distinct outcome, not on
+        // every definition load
+        lock (LoggedHeals)
+        {
+            if (!LoggedHeals.Add(mergedText.GetHashCode()))
+            {
+                return;
+            }
+        }
+
+        int addedMobs = healed.Mobs.Count - stored.Mobs.Count;
+        int addedItems = healed.Items.Count - stored.Items.Count;
+        int addedTappables = healed.Tappables.Count - stored.Tappables.Count;
+        Log.Information(
+            "content-update.json predates parts of the current defaults - healed from them: {Mobs} mob(s), {Items} item(s), {Tappables} block tappable(s) in effect",
+            healed.Mobs.Count, healed.Items.Count, healed.Tappables.Count);
+        if (addedMobs > 0 || addedItems > 0 || addedTappables > 0)
+        {
+            Log.Information("healed entries appended: +{Mobs} mob(s), +{Items} item(s), +{Tappables} block tappable(s)", addedMobs, addedItems, addedTappables);
+        }
+    }
+
+    private static readonly HashSet<int> LoggedHeals = [];
+
+    private static readonly JsonSerializerOptions JsonOpts = new()
+    {
+        WriteIndented = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    /// <summary>Every default field the file does not carry, filled in; every field it carries, kept.</summary>
+    private static JsonObject MergeDefaultsUnder(JsonObject file, JsonObject defaults)
+    {
+        JsonObject merged = [];
+        foreach (KeyValuePair<string, JsonNode?> def in defaults)
+        {
+            merged[def.Key] = file.TryGetPropertyValue(def.Key, out JsonNode? fileValue) && fileValue is not null
+                ? MergeValue(fileValue, def.Value)
+                : def.Value?.DeepClone();
+        }
+
+        foreach (KeyValuePair<string, JsonNode?> extra in file)
+        {
+            if (!merged.ContainsKey(extra.Key))
+            {
+                merged[extra.Key] = extra.Value?.DeepClone();
+            }
+        }
+
+        return merged;
+    }
+
+    private static JsonNode MergeValue(JsonNode fileValue, JsonNode? defaultValue)
+    {
+        if (fileValue is JsonObject fileObject && defaultValue is JsonObject defaultObject)
+        {
+            return MergeDefaultsUnder(fileObject, defaultObject);
+        }
+
+        if (fileValue is JsonArray fileArray && defaultValue is JsonArray defaultArray
+            && defaultArray.Count > 0 && defaultArray[0] is JsonObject first
+            && first.ContainsKey("Id"))
+        {
+            // entry lists merge by id: a default entry the file lacks is
+            // appended; an entry with the same id merges field-by-field
+            var fileById = new Dictionary<string, JsonNode>();
+            foreach (JsonNode? entry in fileArray)
+            {
+                if (entry is JsonObject obj && obj["Id"] is JsonValue idValue
+                    && idValue.TryGetValue<string>(out string? id) && !string.IsNullOrEmpty(id))
+                {
+                    fileById[id] = obj;
+                }
+            }
+
+            JsonArray merged = [];
+            foreach (JsonNode? def in defaultArray)
+            {
+                if (def is JsonObject defObj && defObj["Id"] is JsonValue defIdValue
+                    && defIdValue.TryGetValue<string>(out string? defId)
+                    && fileById.TryGetValue(defId, out JsonNode? fileEntry))
+                {
+                    merged.Add(MergeDefaultsUnder((fileEntry as JsonObject)!, defObj));
+                    fileById.Remove(defId);
+                }
+                else
+                {
+                    merged.Add(def?.DeepClone());
+                }
+            }
+
+            foreach (JsonNode? leftover in fileById.Values)
+            {
+                merged.Add(leftover.DeepClone());
+            }
+
+            return merged;
+        }
+
+        // scalars and id-less arrays (drop sets) are the operator's as written
+        return fileValue.DeepClone();
+    }
 
     // catalog item UUIDs (src/Apace.Buildplate/registry/items_catalog.json)
     // the fallback drop tables hand out - every id verified against the
@@ -148,6 +322,12 @@ public static class ClientContentPackBuilder
     /// </summary>
     internal static ContentDefinition DefaultContentDefinition() => new()
     {
+        // it is mid-December: the default map is winter - snow-covered
+        // tiles everywhere until the operator's content-update.json says
+        // otherwise (the heal fills this into a stored file that predates
+        // the field)
+        MapBiome = "winter",
+
         Mobs =
         [
             WithCollection(SnifferMob(), eggTint: "#a5895e", health: 14, biome: "PLAINS", order: 1),
@@ -1084,23 +1264,30 @@ public static class ClientContentPackBuilder
 
     /// <summary>True when the served pack already carries the modern mobs.</summary>
     public static bool ServedPackHasModernMobs()
-        => ServedPackHasContent(LoadContentDefinition());
+        => ServedPackHasContent(LoadContentDefinition(), ServedPackPath);
 
     /// <summary>
-    /// True when the served pack already carries everything the definition
-    /// injects: every mob's tappable map entry in the metadata and every
-    /// custom item in items_client.json.
+    /// True when the pack at the given path already carries everything the
+    /// definition injects. Two layers of checks: the per-entry layer (every
+    /// mob AND block tappable in the tappable metadata, the golden variants
+    /// when the definition rolls them, every custom item in items_client.json)
+    /// and the stamp layer - the pack's recorded pipeline version and
+    /// definition hash must match the current pipeline and definition, so a
+    /// pack injected by an older pipeline or an older definition (the allay
+    /// before its fly fix; anything about an entry that changed without its
+    /// id moving) re-injects on the next self-heal instead of passing the
+    /// shallow check with stale bytes.
     /// </summary>
-    internal static bool ServedPackHasContent(ContentDefinition definition)
+    internal static bool ServedPackHasContent(ContentDefinition definition, string packPath)
     {
-        if (!File.Exists(ServedPackPath))
+        if (!File.Exists(packPath))
         {
             return false;
         }
 
         try
         {
-            using var outer = ZipFile.OpenRead(ServedPackPath);
+            using var outer = ZipFile.OpenRead(packPath);
             var genoa = outer.GetEntry("genoa.mcpack");
             if (genoa is null)
             {
@@ -1110,7 +1297,14 @@ public static class ClientContentPackBuilder
             using var inner = new ZipArchive(genoa.Open(), ZipArchiveMode.Read);
 
             string? metadata = ReadGenoaEntry(inner, "tappables/tappable_metadata.json");
-            if (metadata is null || !definition.Mobs.All(mob => metadata.Contains($"genoa:{mob.Id}_tappable_map")))
+            if (metadata is null
+                || !definition.Mobs.All(mob => metadata.Contains($"genoa:{mob.Id}_tappable_map"))
+                || !definition.Tappables.All(tappable => metadata.Contains($"genoa:{tappable.Id}_tappable_map")))
+            {
+                return false;
+            }
+
+            if (definition.Golden is not null && !metadata.Contains("_golden_tappable_map"))
             {
                 return false;
             }
@@ -1124,13 +1318,32 @@ public static class ClientContentPackBuilder
                 }
             }
 
+            // the stamp: the pack must have been injected by the current
+            // pipeline with exactly this definition - anything else carries
+            // bytes the definition no longer describes
+            string? stampText = ReadGenoaEntry(inner, ContentInjector.StampEntry);
+            JsonNode? stamp = stampText is null ? null : JsonNode.Parse(stampText);
+            if (stamp is null
+                || stamp["pipeline"]?.GetValue<int>() != ContentInjector.PipelineVersion
+                || stamp["stamp"]?.GetValue<string>() != ContentInjector.ComputeStamp(definition))
+            {
+                return false;
+            }
+
             return true;
         }
         catch (InvalidDataException)
         {
             return false;
         }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
+
+    internal static bool ServedPackHasContent(ContentDefinition definition)
+        => ServedPackHasContent(definition, ServedPackPath);
 
     private static string? ReadGenoaEntry(ZipArchive genoa, string entryName)
     {
@@ -1221,29 +1434,41 @@ public static class ClientContentPackBuilder
 
             ContentInjector.Inject(definition, workDir, SamplesResourcePackDir, message => log?.Invoke(message), ExtrasIconsDir());
 
-            // swap the served pack in, keeping the previous one as a backup
-            string backup = ServedPackPath + ".bak-" + DateTimeOffset.UtcNow.ToString("yyyyMMdd-HHmmss");
-            if (File.Exists(ServedPackPath))
+            // swap the served pack in, keeping the previous one as a backup.
+            // The cross-process gate covers the swap itself - the tappables
+            // generator may be swapping the map palette for a nether window
+            // at the same moment
+            ServedPackSurgery.Gated<object?>(() =>
             {
-                File.Move(ServedPackPath, backup);
-            }
-
-            string mcpackPath = Path.Combine(Path.GetTempPath(), $"genoa-{Guid.NewGuid():N}.mcpack");
-            try
-            {
-                ZipFile.CreateFromDirectory(workDir, mcpackPath);
-                using (var output = new FileStream(ServedPackPath, FileMode.Create, FileAccess.Write))
-                using (var zip = new ZipArchive(output, ZipArchiveMode.Create))
+                string backup = ServedPackPath + ".bak-" + DateTimeOffset.UtcNow.ToString("yyyyMMdd-HHmmss");
+                if (File.Exists(backup))
                 {
-                    zip.CreateEntryFromFile(mcpackPath, "genoa.mcpack");
+                    File.Delete(backup);
                 }
-            }
-            finally
-            {
-                File.Delete(mcpackPath);
-            }
 
-            log?.Invoke($"Served resource pack updated (previous one kept as {Path.GetFileName(backup)}). Clients pick it up on their next pack sync.");
+                if (File.Exists(ServedPackPath))
+                {
+                    File.Move(ServedPackPath, backup);
+                }
+
+                string swapped = Path.Combine(Path.GetTempPath(), $"genoa-{Guid.NewGuid():N}.mcpack");
+                try
+                {
+                    ZipFile.CreateFromDirectory(workDir, swapped);
+                    using (var output = new FileStream(ServedPackPath, FileMode.Create, FileAccess.Write))
+                    using (var zip = new ZipArchive(output, ZipArchiveMode.Create))
+                    {
+                        zip.CreateEntryFromFile(swapped, "genoa.mcpack");
+                    }
+                }
+                finally
+                {
+                    File.Delete(swapped);
+                }
+
+                log?.Invoke($"Served resource pack updated (previous one kept as {Path.GetFileName(backup)}). Clients pick it up on their next pack sync.");
+                return null;
+            });
         }
         finally
         {
@@ -1375,52 +1600,45 @@ public static class ClientContentPackBuilder
         await InjectionGate.WaitAsync(cancellationToken);
         try
         {
-            string workDir = Path.Combine(Path.GetTempPath(), $"apace-push-{Guid.NewGuid():N}");
-            try
-            {
-                // extract the inner genoa.mcpack out of the served zip
-                using (var outer = ZipFile.OpenRead(ServedPackPath))
+            // extract - bump - swap through the shared surgery: the
+            // cross-process gate inside serializes against the tappables
+            // generator's palette swaps
+            ServedPackSurgery.Mutate(
+                ServedPackPath,
+                packDir =>
                 {
-                    var genoa = outer.GetEntry("genoa.mcpack")
-                        ?? throw new InvalidOperationException("The served resource pack has no genoa.mcpack inside - it is not a Minecraft Earth resource pack.");
-                    using var inner = new ZipArchive(genoa.Open(), ZipArchiveMode.Read);
-                    inner.ExtractToDirectory(workDir, overwriteFiles: true);
-                }
+                    ContentInjector.BumpManifestVersion(packDir);
+                    log?.Invoke("Bumped the pack's manifest version - clients will see the pack as updated.");
+                },
+                message => log?.Invoke(message.Replace("Served resource pack updated", "Served resource pack re-announced") + " Every client picks the new pack up on its next pack sync or login - no cache clearing, no reinstall."));
+        }
+        finally
+        {
+            InjectionGate.Release();
+        }
+    }
 
-                ContentInjector.BumpManifestVersion(workDir);
-                log?.Invoke("Bumped the pack's manifest version - clients will see the pack as updated.");
+    /// <summary>
+    /// Swaps the served pack's GPS map palette to a theme and bumps the
+    /// manifest version so every client redownloads the pack: the nether
+    /// event opens with <c>"nether"</c> and closes with the definition's
+    /// steady-state theme. Serialized with the injections through the same
+    /// in-process gate; the shared surgery adds the cross-process gate.
+    /// </summary>
+    internal static async Task ApplyMapThemeAsync(string? theme, Action<string>? log = null, CancellationToken cancellationToken = default)
+    {
+        if (!File.Exists(ServedPackPath))
+        {
+            log?.Invoke("No served resource pack yet - the map theme applies on the next content injection.");
+            return;
+        }
 
-                // swap the served pack in, keeping the previous one as a backup
-                string backup = ServedPackPath + ".bak-" + DateTimeOffset.UtcNow.ToString("yyyyMMdd-HHmmss");
-                File.Move(ServedPackPath, backup);
-
-                string mcpackPath = Path.Combine(Path.GetTempPath(), $"genoa-{Guid.NewGuid():N}.mcpack");
-                try
-                {
-                    ZipFile.CreateFromDirectory(workDir, mcpackPath);
-                    using (var output = new FileStream(ServedPackPath, FileMode.Create, FileAccess.Write))
-                    using (var zip = new ZipArchive(output, ZipArchiveMode.Create))
-                    {
-                        zip.CreateEntryFromFile(mcpackPath, "genoa.mcpack");
-                    }
-                }
-                finally
-                {
-                    File.Delete(mcpackPath);
-                }
-
-                log?.Invoke($"Served resource pack re-announced (previous one kept as {Path.GetFileName(backup)}). Every client picks the new pack up on its next pack sync or login - no cache clearing, no reinstall.");
-            }
-            finally
-            {
-                try
-                {
-                    Directory.Delete(workDir, recursive: true);
-                }
-                catch
-                {
-                }
-            }
+        await InjectionGate.WaitAsync(cancellationToken);
+        try
+        {
+            string normalized = ContentInjector.ThemeName(theme);
+            ServedPackSurgery.ApplyMapTheme(ServedPackPath, theme, message => log?.Invoke(message));
+            log?.Invoke($"The GPS map palette is now '{normalized}' - clients pick it up on their next pack sync or login.");
         }
         finally
         {

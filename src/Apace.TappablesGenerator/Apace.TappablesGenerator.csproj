@@ -25,8 +25,9 @@
     <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="3.119.2" />
   </ItemGroup>
 
-  <ItemGroup>
+    <ItemGroup>
     <ProjectReference Include="..\Apace.Common\Apace.Common.csproj" />
+    <ProjectReference Include="..\Apace.ContentUpdate\Apace.ContentUpdate.csproj" />
     <ProjectReference Include="..\Apace.EventBus.Client\Apace.EventBus.Client.csproj" />
     <ProjectReference Include="..\Apace.StaticData\Apace.StaticData.csproj" />
   </ItemGroup>

@@ -44,6 +44,43 @@ internal static class ContentPackFixtures
             }
             """);
 
+        // the GPS map's biome palette the map themes rewrite (the same
+        // shape the community genoa pack carries)
+        Directory.CreateDirectory(Path.Combine(pack, "map"));
+        File.WriteAllText(Path.Combine(pack, "map", "biome_palette.json"), """
+            {
+              "biomes": [
+                {
+                  "athletic_fields": { "base_color": [0.325, 0.6, 0.1, 1.0], "wall_color": [0.137, 0.418, 0.097, 1.0], "variance": 0.1 },
+                  "base_background": { "base_color": [0.25, 0.5, 0.1, 1.0], "wall_color": [0.137, 0.418, 0.097, 1.0], "variance": 0.1 },
+                  "buildings": { "base_color": [0.325, 0.5, 0.1, 1.0], "wall_color": [0.477, 0.316, 0.164, 1.0], "variance": 0.1 },
+                  "footpaths": { "base_color": [0.313, 0.3, 0.309, 1.0], "variance": 0.1 },
+                  "forests": { "base_color": [0.2, 0.4, 0.1, 1.0], "wall_color": [0.137, 0.418, 0.097, 1.0], "variance": 0.1 },
+                  "highway_major": { "base_color": [0.133, 0.125, 0.125, 1.0], "variance": 0.0 },
+                  "highway_minor": { "base_color": [0.133, 0.125, 0.125, 1.0], "variance": 0.0 },
+                  "highway_service": { "base_color": [0.2, 0.184, 0.188, 1.0], "variance": 0.0 },
+                  "mountains": { "base_color": [0.4, 0.4, 0.4, 1.0], "variance": 0.1 },
+                  "name": "plains",
+                  "beaches": { "base_color": [0.949, 0.8, 0.568, 1.0], "variance": 0.1 },
+                  "open_private_areas": { "base_color": [0.3, 0.5, 0.1, 1.0], "wall_color": [0.137, 0.418, 0.097, 1.0], "variance": 0.1 },
+                  "open_public_areas": { "base_color": [0.2, 0.5, 0.1, 1.0], "wall_color": [0.137, 0.418, 0.097, 1.0], "variance": 0.1 },
+                  "pedestrian_walkways": { "base_color": [0.7, 0.6, 0.2, 1.0], "variance": 0.1 },
+                  "pier": { "base_color": [0.6, 0.4, 0.25, 1.0], "variance": 0.1 },
+                  "restricted_areas": { "base_color": [0.3, 0.5, 0.1, 1.0], "wall_color": [0.137, 0.418, 0.097, 1.0], "variance": 0.1 },
+                  "water": { "base_color": [0.1, 0.4, 0.6, 1.0], "variance": 0.1 }
+                }
+              ],
+              "structures": [
+                { "height": 0.2, "name": "restricted_areas" },
+                { "height": 0.2, "name": "highway_major" },
+                { "height": 1.3, "name": "buildings" },
+                { "height": 0.0, "name": "water" },
+                { "height": 0.4, "name": "base_background" }
+              ],
+              "version": "0.0.0"
+            }
+            """);
+
         // the chest template the NE nether chest clones from (the injector
         // renames every "chest" token to the new id)
         Directory.CreateDirectory(Path.Combine(pack, "tappables", "chest", "map"));

@@ -34,11 +34,11 @@ else
         Definition file: <code>@ClientContentPackBuilder.ContentDefinitionPath</code>
         @if (_definitionExists)
         {
-            <text>- loaded from the data volume.</text>
+            <text>- loaded from the data volume, healed against the built-in defaults (a stored file gains the later default entries and the newer fields on unchanged entries; a customized field always wins).</text>
         }
         else
         {
-            <text>- no file yet, the built-in defaults (the sniffer and the camel) are in effect.</text>
+            <text>- no file yet, the built-in defaults (every wave mob, item and block tappable) are in effect.</text>
         }
     </div>
     @if (_definition is { } definition)
@@ -47,6 +47,12 @@ else
             <span class="badge bg-secondary">@definition.Mobs.Count mob(s)</span>
             <span class="badge bg-secondary">@definition.Items.Count item(s)</span>
             <span class="badge bg-secondary">@definition.BlockMappings.Count block mapping(s)</span>
+            <span class="badge bg-secondary">@definition.Tappables.Count block tappable(s)</span>
+            <span class="badge bg-info">map: @(ContentInjector.ThemeName(definition.MapBiome))</span>
+            @if (_healed)
+            {
+                <span class="badge bg-primary">file predates parts of the defaults - healed</span>
+            }
             @if (_servedPackHasModernMobs)
             {
                 <span class="badge bg-success">served pack carries the content</span>
@@ -197,6 +203,7 @@ else
     private bool _canEdit;
     private bool _definitionExists;
     private bool _servedPackHasModernMobs;
+    private bool _healed;
     private ContentDefinition? _definition;
     private string? _loadError;
     private string _definitionJson = string.Empty;
@@ -226,9 +233,12 @@ else
 
     /// <summary>
     /// Refreshes the status card from the data volume: whether
-    /// content-update.json exists, its parsed counts (the built-in defaults
-    /// when it does not) and whether the served pack already carries the
-    /// content. An invalid file shows the load error instead of stale badges.
+    /// content-update.json exists, the EFFECTIVE definition's counts (the
+    /// stored file healed against the built-in defaults - the heal appends
+    /// default entries the file predates and fills newer fields on
+    /// unchanged entries - the defaults when no file exists) and whether
+    /// the served pack already carries the content. An invalid file shows
+    /// the load error instead of stale badges.
     /// </summary>
     private void RefreshStatus()
     {
@@ -236,6 +246,7 @@ else
         _definition = null;
         _loadError = null;
         _servedPackHasModernMobs = false;
+        _healed = false;
 
         if (!_definitionExists)
         {
@@ -247,7 +258,11 @@ else
                      out ContentDefinition? parsed,
                      out string? error))
         {
-            _definition = parsed;
+            // the card shows what actually runs: the stored file healed
+            // against the built-in defaults (the editor below still shows
+            // and edits the raw file)
+            _definition = ClientContentPackBuilder.LoadContentDefinition();
+            _healed = _definition != parsed;
         }
         else
         {
