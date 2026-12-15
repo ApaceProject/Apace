@@ -177,8 +177,16 @@ else
                             <details class="setting-details">
                                 <summary class="form-check-label">1.20.4 mobs on the map</summary>
                                 <div class="form-text text-white">
-                                    Sniffers and camels spawn as tappables. Only turn this on once every player runs a client patched with the 1.20.4 content pack - older clients cannot render the new mobs. Needs a restart of the tappable generator.
+                                    Sniffers and camels spawn as tappables. Enabling this also injects their models into the resource pack the server hands to every client, so players see them after the client's next pack sync - no repatching. Needs a restart of the tappable generator.
                                 </div>
+                                @if (_buildingModernMobPack)
+                                {
+                                    <span class="file-status">Building the 1.20.4 resource pack (first use downloads it)...</span>
+                                }
+                                @if (_modernMobPackError is not null)
+                                {
+                                    <span class="file-status text-danger">@_modernMobPackError</span>
+                                }
                             </details>
                         </div>
                     </div>
@@ -626,6 +634,9 @@ else
         }
     }
 
+    private bool _buildingModernMobPack;
+    private string? _modernMobPackError;
+
     private void LoadFromSettings(Settings source)
     {
         SettingsModel.ApiPort = source.ApiPort;
@@ -669,6 +680,11 @@ else
         // whether this save moves it, so the component restarts below and
         // the change applies immediately.
         bool tutorialChanged = SettingsModel.TutorialEnabled != Settings.Instance.TutorialEnabled;
+
+        // Enabling modern mobs only works once every client can render them -
+        // capture whether this save needs the content injected into the
+        // served resource pack (the toggle state is overwritten below).
+        bool needModernMobPack = SettingsModel.ModernMobs && !ClientContentPackBuilder.ServedPackHasModernMobs();
 
         // Mutate the singleton in place (like every other settings editor in
         // the panel) instead of constructing a fresh Settings object: a fresh
@@ -723,6 +739,29 @@ else
             // restart the running component so the toggle applies NOW
             // (an offline one starts with the new value on its own).
             _ = ServerManager.RestartComponent(Programs.ApiServer.ExeName);
+        }
+
+        if (needModernMobPack)
+        {
+            // Sniffers and camels render only after the client redownloads
+            // the served pack with the new tappable sets. This is a one-time
+            // step (first use downloads bedrock-samples from Mojang's
+            // GitHub and the community genoa pack).
+            _buildingModernMobPack = true;
+            _modernMobPackError = null;
+            try
+            {
+                await ClientContentPackBuilder.InjectIntoServedPackAsync(_ => { });
+            }
+            catch (Exception ex)
+            {
+                _modernMobPackError = ex.Message;
+            }
+            finally
+            {
+                _buildingModernMobPack = false;
+                await InvokeAsync(StateHasChanged);
+            }
         }
     }
 

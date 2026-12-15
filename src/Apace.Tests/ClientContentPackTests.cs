@@ -160,6 +160,280 @@ public sealed class ClientContentPackTests : IDisposable
         Assert.Equal("minecraft:sniffer", description["identifier"]!.GetValue<string>());
     }
 
+    /// <summary>
+    /// The injection core against a minimal extracted genoa pack: the cow
+    /// tappable templates get cloned per mob, the real geometry from the
+    /// samples lands under the three tappable geometry identifiers, the
+    /// metadata gains the entries, the manifest version moves and the pack
+    /// indexes are regenerated with the new files.
+    /// </summary>
+    [Fact]
+    public void InjectingTappablesExtendsTheServedGenoaPack()
+    {
+        string samples = WriteSamplesFixture();
+        string pack = WriteGenoaPackFixture();
+        int originalVersion = ReadManifestPatch(pack);
+
+        ClientContentPackBuilder.InjectTappables(pack, samples);
+
+        // the map actor: cloned from the cow, fully renamed, real geometry
+        string mapEntity = File.ReadAllText(Path.Combine(pack, "tappables", "sniffer", "map", "sniffer_tap_map.ent.json"));
+        Assert.Contains("genoa:sniffer_tappable_map", mapEntity);
+        Assert.Contains("geometry.sniffer_tappable_map", mapEntity);
+        Assert.Contains("tappables/sniffer/sniffer_tappable", mapEntity);
+        Assert.DoesNotContain("cow", mapEntity);
+
+        string mapGeo = File.ReadAllText(Path.Combine(pack, "tappables", "sniffer", "map", "sniffer_tap_map.geo.json"));
+        Assert.Contains("geometry.sniffer_tappable_map", mapGeo);
+        Assert.Contains("minecraft:geometry", mapGeo);
+
+        // the tap sequence and the AR entity
+        Assert.True(File.Exists(Path.Combine(pack, "tappables", "sniffer", "sequence", "sniffer_tap_seq.ent.json")));
+        Assert.True(File.Exists(Path.Combine(pack, "tappables", "sniffer", "sequence", "sniffer_tap_seq_tap_1.anim.json")));
+        Assert.True(File.Exists(Path.Combine(pack, "tappables", "sniffer", "sequence", "sniffer_tap_seq_rare.vig.json")));
+        Assert.True(File.Exists(Path.Combine(pack, "entity", "tappable_sniffer.ent.json")));
+        Assert.True(File.Exists(Path.Combine(pack, "tappables", "camel", "camel_tappable.png")));
+        Assert.True(File.Exists(Path.Combine(pack, "textures", "entity", "camel_tappable.png")));
+
+        // the metadata: tags + vignettes for both mobs, comments stripped
+        string metadata = File.ReadAllText(Path.Combine(pack, "tappables", "tappable_metadata.json"));
+        Assert.DoesNotContain("//", metadata);
+        Assert.Contains("\"genoa:sniffer_tappable_map\"", metadata);
+        Assert.Contains("\"genoa:camel_tappable_map\"", metadata);
+        Assert.Contains("\"Sniffer\"", metadata);
+        Assert.Contains("genoa:sniffer_tappable_sequence_vignette", metadata);
+
+        // the manifest version moved so clients redownload
+        Assert.Equal(originalVersion + 1, ReadManifestPatch(pack));
+
+        // the indexes cover the new files
+        string contents = File.ReadAllText(Path.Combine(pack, "contents.json"));
+        Assert.Contains("tappables/sniffer/map/sniffer_tap_map.ent.json", contents);
+        Assert.Contains("textures/entity/sniffer_tappable.png", contents);
+        // the textures list covers the textures/ tree only - the tappables/
+        // textures are referenced straight from the entity definitions, and
+        // the original pack's list has no tappables/ entries either
+        string textures = File.ReadAllText(Path.Combine(pack, "textures", "textures_list.json"));
+        Assert.Contains("textures/entity/sniffer_tappable", textures);
+        Assert.DoesNotContain("tappables/", textures);
+    }
+
+    /// <summary>
+    /// Local smoke test against the real community genoa pack and the real
+    /// bedrock-samples (set APACE_GENOA_PACK to the extracted pack folder and
+    /// APACE_BEDROCK_SAMPLES to the extracted resource_pack folder); a no-op
+    /// when the variables are absent.
+    /// </summary>
+    [Fact]
+    public void RealCommunityPackGainsTheTappables()
+    {
+        string? pack = Environment.GetEnvironmentVariable("APACE_GENOA_PACK");
+        string? samples = Environment.GetEnvironmentVariable("APACE_BEDROCK_SAMPLES");
+        if (pack is null || samples is null)
+        {
+            return;
+        }
+
+        // work on a copy - the source folder must stay pristine
+        string copy = Path.Combine(_dir, "real-pack");
+        CopyDirectory(new DirectoryInfo(pack), new DirectoryInfo(copy));
+
+        int originalVersion = ReadManifestPatch(copy);
+        ClientContentPackBuilder.InjectTappables(copy, samples);
+
+        Assert.True(File.Exists(Path.Combine(copy, "tappables", "sniffer", "map", "sniffer_tap_map.ent.json")));
+        Assert.True(File.Exists(Path.Combine(copy, "tappables", "sniffer", "sequence", "sniffer_tap_seq_tap_7.anim.json")));
+        Assert.True(File.Exists(Path.Combine(copy, "tappables", "camel", "camel_tappable.png")));
+        Assert.True(File.Exists(Path.Combine(copy, "models", "entity", "sniffer_tappable.geo.json")));
+        Assert.Equal(originalVersion + 1, ReadManifestPatch(copy));
+
+        string metadata = File.ReadAllText(Path.Combine(copy, "tappables", "tappable_metadata.json"));
+        Assert.Contains("genoa:sniffer_tappable_map", metadata);
+        Assert.Contains("genoa:camel_tappable_map", metadata);
+
+        // every JSON we produced or rewrote parses (the pack's own untouched
+        // files may carry the Bedrock-typical // comments, which are fine for
+        // the game but not for a strict parser - so validate only ours)
+        string[] ours =
+        [
+            "tappables/tappable_metadata.json",
+            "manifest.json",
+            "contents.json",
+            "textures/textures_list.json",
+            "entity/tappable_sniffer.ent.json",
+            "entity/tappable_camel.ent.json",
+            "models/entity/sniffer_tappable.geo.json",
+            "models/entity/camel_tappable.geo.json",
+            "tappables/sniffer/map/sniffer_tap_map.ent.json",
+            "tappables/camel/map/camel_tap_map.ent.json",
+            "tappables/sniffer/sequence/sniffer_tap_seq.ent.json",
+            "tappables/sniffer/sequence/sniffer_tap_seq_tap_7.anim.json",
+            "tappables/camel/sequence/camel_tap_seq_idle.anim.json",
+        ];
+        foreach (string file in ours)
+        {
+            try
+            {
+                JsonNode.Parse(File.ReadAllText(Path.Combine(copy, file)));
+            }
+            catch (Exception ex)
+            {
+                throw new InvalidOperationException($"Invalid JSON produced at {file}: {ex.Message}", ex);
+            }
+        }
+    }
+
+    private static void CopyDirectory(DirectoryInfo source, DirectoryInfo target)
+    {
+        Directory.CreateDirectory(target.FullName);
+        foreach (FileInfo file in source.GetFiles())
+        {
+            file.CopyTo(Path.Combine(target.FullName, file.Name));
+        }
+        foreach (DirectoryInfo sub in source.GetDirectories())
+        {
+            if (sub.Name.StartsWith('.'))
+            {
+                continue;
+            }
+            CopyDirectory(sub, new DirectoryInfo(Path.Combine(target.FullName, sub.Name)));
+        }
+    }
+
+    private static int ReadManifestPatch(string pack)
+    {
+        JsonNode manifest = JsonNode.Parse(File.ReadAllText(Path.Combine(pack, "manifest.json")))!;
+        return manifest["header"]!["version"]![2]!.GetValue<int>();
+    }
+
+    /// <summary>A minimal extracted genoa pack with the cow tappable to clone from.</summary>
+    private string WriteGenoaPackFixture()
+    {
+        string pack = Path.Combine(_dir, "genoa-pack");
+        Directory.CreateDirectory(Path.Combine(pack, "tappables", "cow", "map"));
+        Directory.CreateDirectory(Path.Combine(pack, "tappables", "cow", "sequence"));
+        Directory.CreateDirectory(Path.Combine(pack, "entity"));
+        Directory.CreateDirectory(Path.Combine(pack, "textures", "entity"));
+
+        File.WriteAllText(Path.Combine(pack, "manifest.json"), """
+            {
+              "format_version": 2,
+              "header": { "name": "genoa", "uuid": "6b5e8d8e-3f6e-4f7f-b5aa-7cd7d7a6f2f5", "version": [2020, 12, 14] }
+            }
+            """);
+
+        File.WriteAllText(Path.Combine(pack, "tappables", "cow", "map", "cow_tap_map.ent.json"), """
+            {
+              "format_version": "1.8.0",
+              "minecraft:client_entity": {
+                "description": {
+                  "identifier": "genoa:cow_tappable_map",
+                  "materials": { "default": "genoa_map_actor_alphatest", "outline": "genoa_map_actor_outline" },
+                  "textures": { "default": "tappables/cow/cow_tappable" },
+                  "geometry": { "default": "geometry.cow_tappable_map" },
+                  "animations": { "idle": "animation.cow.tappable.mapIdle" },
+                  "animation_controllers": [ { "idle_controller": "controller.animation.tappable.map.idle" } ],
+                  "render_controllers": [ "controller.render.tappable" ]
+                }
+              }
+            }
+            """);
+
+        foreach (string anim in new[] { "cow_tappable_mapIdle", "cow_tappable_mapSpawn", "cow_tappable_mapDespawn", "cow_tappable_tapped", "cow_tappable_awardTransition" })
+        {
+            File.WriteAllText(Path.Combine(pack, "tappables", "cow", "map", $"{anim}.anim.json"), $$"""
+                {
+                  "format_version": "1.8.0",
+                  "animations": { "animation.cow.tappable.{{anim}}": { "loop": true, "bones": { "head": { "rotation": { "0": [0, 0, 0] } } } } }
+                }
+                """);
+        }
+
+        File.WriteAllText(Path.Combine(pack, "tappables", "cow", "sequence", "cow_tap_seq.ent.json"), """
+            {
+              "format_version": "1.8.0",
+              "minecraft:client_entity": {
+                "description": {
+                  "identifier": "genoa:cow_tappable_sequence",
+                  "materials": { "default": "entity" },
+                  "textures": { "default": "tappables/cow/cow_tappable" },
+                  "geometry": { "default": "geometry.cow_tappable_sequence" },
+                  "animations": { "tap_1": "animation.cow_tappable_tap_1" },
+                  "animation_controllers": [ { "tappable": "controller.animation.genoa_tappable_sequence_setup" } ],
+                  "render_controllers": [ "controller.render.genoa_tappable_sequence" ]
+                }
+              }
+            }
+            """);
+
+        foreach (string anim in new[] { "cow_tap_seq_award", "cow_tap_seq_award_loop", "cow_tap_seq_award_transition", "cow_tap_seq_enter", "cow_tap_seq_idle",
+                                           "cow_tap_seq_tap_1", "cow_tap_seq_tap_2", "cow_tap_seq_tap_3", "cow_tap_seq_tap_4", "cow_tap_seq_tap_5",
+                                           "cow_tap_seq_tap_6", "cow_tap_seq_tap_7" })
+        {
+            File.WriteAllText(Path.Combine(pack, "tappables", "cow", "sequence", $"{anim}.anim.json"), $$"""
+                {
+                  "format_version": "1.8.0",
+                  "animations": { "animation.{{anim}}": { "loop": false, "bones": { "head": { "rotation": { "0": [21, 0, 0] } } } } }
+                }
+                """);
+        }
+
+        foreach (string vig in new[] { "cow_tap_seq", "cow_tap_seq_rare", "cow_tap_seq_epic" })
+        {
+            string suffix = vig == "cow_tap_seq" ? "" : "_" + vig["cow_tap_seq".Length..];
+            File.WriteAllText(Path.Combine(pack, "tappables", "cow", "sequence", $"{vig}.vig.json"), $$"""
+                {
+                  "format_version": "1.8.0",
+                  "vignette": {
+                    "name": "genoa:cow_tappable_sequence{{suffix}}_vignette",
+                    "loop": false,
+                    "entities": [ { "name": "cow", "entity_definition": "genoa:cow_tappable_sequence" } ]
+                  }
+                }
+                """);
+        }
+
+        File.WriteAllText(Path.Combine(pack, "entity", "tappable_cow.ent.json"), """
+            {
+              "format_version": "1.8.0",
+              "minecraft:client_entity": {
+                "description": {
+                  "identifier": "genoa:tappable_cow",
+                  "materials": { "default": "genoa_map_actor_alphatest", "outline": "genoa_map_actor_outline" },
+                  "textures": { "default": "textures/entity/cow_tappable" },
+                  "geometry": { "default": "geometry.cow_tappable" },
+                  "render_controllers": [ "controller.render.tappable" ]
+                }
+              }
+            }
+            """);
+
+        File.WriteAllText(Path.Combine(pack, "tappables", "cow", "cow_tappable.png"), "cow-png");
+        File.WriteAllText(Path.Combine(pack, "textures", "entity", "cow_tappable.png"), "cow-png");
+
+        File.WriteAllText(Path.Combine(pack, "tappables", "tappable_metadata.json"), """
+            {
+              "tags": {
+                // Default tappable - used if a tag cannot be found below
+                "Default": [ "genoa:dummy_tappable_map" ],
+                "Cow": [ "genoa:cow_tappable_map" ]
+              },
+              "vignettes": {
+                // Default vignette - used if a vignette cannot be found below
+                "genoa:cow_tappable_map": [
+                  "genoa:cow_tappable_sequence_vignette",
+                  "genoa:cow_tappable_sequence_rare_vignette",
+                  "genoa:cow_tappable_sequence_epic_vignette"
+                ]
+              }
+            }
+            """);
+
+        File.WriteAllText(Path.Combine(pack, "contents.json"), "{ \"content\": [] }");
+        File.WriteAllText(Path.Combine(pack, "textures", "textures_list.json"), "[]");
+        return pack;
+    }
+
     private const string CowItemId = "214103ec-f98b-4d7a-3dea-a69b696cefc2";
     private const string WheatSeedsItemId = "e5a9653f-62bf-1782-cc4c-4deafd4ab098";
 
