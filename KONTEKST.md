@@ -283,6 +283,15 @@ worktree), `update.sh/ps1`, `tailscale-setup.sh`, `entrypoint.sh` (Docker).
     **Jedyne ważne binarki: te z Apace-Rework / z `main`.** Instrumentacja
     mostku i PR #1 z forka NIE są shipped. Przed zmianą czegokolwiek w
     `server_jars/`: porównać listę klas z wersją z `main`.
+    **Wyjątek: kanał content (15.12).** Obraz `apace:content` dostaje
+    jara `fountain-0.0.2` automatycznie (Dockerfile `BRIDGE_JAR_URL`),
+    ALE to nie jest build z forka: CI forka buduje STOCK jar z `main`
+    (RemotePlayer!) i nakłada na niego tylko `EntityTranslator` (case'y
+    sniffer/camel, skompilowane pod classpathem stock jara — `overlay/`
+    w forku + merge w `build-jar.yml`). Raw build z forka NIGDY nie
+    wychodzi poza CI. Runtime rozwiązuje jara po wzorcu wersji
+    (`TryFindCompatibleFile`, najwyższa ≥ 0.0.1) — 0.0.2 wygrywa z 0.0.1
+    bez zmian w panelu; testy: `ServerJarResolutionTests`.
 
 ## 14. Znane problemy / otwarte wątki
 

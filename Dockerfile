@@ -53,6 +53,19 @@ WORKDIR /src
 
 COPY . .
 
+# The content channel ships the rebuilt bridge jar (the 1.20.4 mob cases)
+# baked into the image: pass BRIDGE_JAR_URL pointing at the Fountain-bridge
+# release asset and it replaces the stock 0.0.1 jar in server_jars/. The
+# publish pipeline copies it into staticdata/server_jars and the
+# version-tolerant resolver (TryFindCompatibleFile, minimum 0.0.1) launches
+# it. No URL -> dev/stable behaviour is untouched.
+ARG BRIDGE_JAR_URL=""
+RUN if [ -n "$BRIDGE_JAR_URL" ]; then \
+        set -eux; \
+        curl -fsSL --retry 5 --retry-delay 5 "$BRIDGE_JAR_URL" -o "server_jars/$(basename "$BRIDGE_JAR_URL")"; \
+        find server_jars -maxdepth 1 -name 'fountain-*-jar-with-dependencies.jar' ! -name "$(basename "$BRIDGE_JAR_URL")" -delete; \
+    fi
+
 # Do NOT run git submodule update here.
 # Coolify / GitHub Actions should clone repo with submodules before Docker build.
 RUN set -eux; \

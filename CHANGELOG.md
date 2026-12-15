@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased (content channel) — the 1.20.4 bridge jar ships in the image automatically
+
+> Scope: **the content channel turns key**. `docker compose -f docker-compose.content.yml up -d` is now the only step — the rebuilt bridge jar (sniffer/camel + multiplayer) is baked into the image, no manual jar swaps. dev/main untouched.
+
+- **The content image bakes the rebuilt bridge jar** (`Dockerfile`, `BRIDGE_JAR_URL`): the image build downloads the newest `fountain-<version>-SNAPSHOT-jar-with-dependencies.jar` from the Fountain-bridge `bridge-1.20.4-mobs` rolling release and replaces the stock jar in `server_jars/` before publish. The content workflow resolves the newest asset dynamically (multi-arch build args), so a newer bridge republish is picked up by the next image build without touching this repo.
+- **The jar is stock + overlay, never a raw fork build** (fork, `overlay/` + CI): the stock jar from `main` keeps the RemotePlayer classes (multiplayer — the 27.11 kick incident); only `EntityTranslator` (the sniffer/camel cases) is recompiled against the stock jar and overlaid on top. The raw fork build never leaves CI.
+- **Version-tolerant jar plumbing** (`Apace.LauncherUI.csproj`): the build/publish copy takes every `fountain-*-SNAPSHOT-jar-with-dependencies.jar` from `server_jars/` (was: the hardcoded 0.0.1 name), and the runtime resolver keeps picking the highest version ≥ 0.0.1 — pinned by the new `ServerJarResolutionTests` (0.0.2 wins over 0.0.1, alone and together; wrong major rejected; numeric sort).
+
 ## v0.2.6 — 2026-11-29
 
 > Scope: **the panel Files tab** — edit text files in place, drag & drop upload. No other functional changes since v0.2.5.
