@@ -23,7 +23,8 @@ namespace Apace.LauncherUI.Services;
 /// volume; when the operator has not written one, the built-in fallback
 /// (<see cref="DefaultContentDefinition"/> - the sniffer and the camel plus
 /// the wave-one goat, allay, tadpole, hoglin, zoglin, piglin and
-/// piglin_brute) keeps the panel working.
+/// piglin_brute, plus the wave-two frog, axolotl and strider) keeps the
+/// panel working.
 ///
 /// Two delivery paths:
 /// - <see cref="Build"/> assembles a resourcepack.zip (genoa.mcpack inside)
@@ -117,6 +118,17 @@ public static class ClientContentPackBuilder
     private const string GoldenCarrotItemId = "9daf4912-7cd2-172d-6d1b-aa4bd3fc8319";    // minecraft:golden_carrot
     private const string GoldenAppleItemId = "5383ea79-1e8e-7809-a612-67157b86830c";     // minecraft:golden_apple
     private const string GoldBlockItemId = "198e4b14-f7e1-1f8a-2a8d-9055d5a7697d";       // minecraft:gold_block
+    private const string WaterlilyItemId = "205398ce-3367-6d75-998e-182e95b137fe";        // minecraft:waterlily
+    private const string ClayItemId = "538fb01a-61f7-9513-d991-a416641ae037";            // minecraft:clay
+    private const string EggItemId = "01eb6e48-c264-8670-e4fe-eb3d84b38083";             // minecraft:egg
+    private const string SnowballItemId = "4aacd62f-ebb0-adb9-82ef-a9606efd1b6e";        // minecraft:snowball
+    private const string ClownfishItemId = "d520eca3-a491-3cda-c51d-32e343371baf";      // minecraft:clownfish
+    private const string FishItemId = "c14fc209-f280-bccc-bb4a-6c2a3fc71abc";            // minecraft:fish
+    private const string SalmonItemId = "9b925673-d56d-435f-4728-0790727b33d3";          // minecraft:salmon
+    private const string StringItemId = "815afac8-1606-7013-a2aa-1ccb6cf74de3";         // minecraft:string
+    private const string NetherbrickItemId = "7ff04f07-1b58-1e3c-5f78-5b8e251e4293";   // minecraft:netherbrick
+    private const string MagmaCreamItemId = "0014bea1-1588-fed5-16e1-9ae3a6983e5c";      // minecraft:magma_cream
+    private const string QuartzItemId = "bc7973d3-488f-54a0-3f59-93285b2fda7f";          // minecraft:quartz
 
     /// <summary>
     /// The built-in fallback definition, used when no content-update.json
@@ -125,10 +137,14 @@ public static class ClientContentPackBuilder
     /// tappables/modern JSONs) and their original verbatim samples
     /// animations - byte-identical behavior to the pre-definition code - plus
     /// the wave-one mobs (goat, allay, tadpole, hoglin, zoglin, piglin,
-    /// piglin_brute) as tappables that only ever drop catalog items. The
-    /// animal mobs run the rewritten client-side pseudo-brain ("auto"); the
-    /// humanoid piglins keep the samples' controllers verbatim, which lean on
-    /// the humanoid machinery the old client already carries.
+    /// piglin_brute) and the wave-two mobs (frog, axolotl, strider) as
+    /// tappables that only ever drop catalog items. The animal mobs run the
+    /// rewritten client-side pseudo-brain ("auto"); the humanoid piglins
+    /// keep the samples' controllers verbatim, which lean on the humanoid
+    /// machinery the old client already carries, and so does the axolotl -
+    /// its water-gated blends degrade gracefully when the server flags
+    /// stay false, so verbatim gives it a real idle and a real walk where
+    /// the pseudo-brain would park it on its looping play_dead.
     /// </summary>
     internal static ContentDefinition DefaultContentDefinition() => new()
     {
@@ -143,6 +159,9 @@ public static class ClientContentPackBuilder
             ZoglinMob(),
             PiglinMob(),
             PiglinBruteMob(),
+            FrogMob(),
+            AxolotlMob(),
+            StriderMob(),
         ],
     };
 
@@ -400,6 +419,118 @@ public static class ClientContentPackBuilder
         },
     };
 
+    /// <summary>
+    /// The frog: pond drops around the lily pad it sits on - waterlily,
+    /// pond clay, the slimeball it eats, the egg (its frogspawn), and the
+    /// cold variant's snowball as the rare treat. The tadpole already
+    /// leans on seagrass and the slime, so the frog keeps its own pond
+    /// set. "auto" animations: its controllers gate every state on
+    /// server-side queries (is_in_water, is_croaking, is_eating_mob), so
+    /// the pseudo-brain turns the croaking machine into a timed croak
+    /// cycle - the dictionary's croak fragment - while the render
+    /// controller pins the temperate skin.
+    /// </summary>
+    private static MobDefinition FrogMob() => new()
+    {
+        Id = "frog",
+        Animations = "auto",
+        Tappable = new TappableDefinition
+        {
+            DropSets =
+            [
+                new TappableDropSet { Items = [WaterlilyItemId], Chance = 140 },
+                new TappableDropSet { Items = [ClayItemId], Chance = 120 },
+                new TappableDropSet { Items = [SlimeBallItemId], Chance = 90 },
+                new TappableDropSet { Items = [EggItemId], Chance = 80 },
+                new TappableDropSet { Items = [WaterlilyItemId, ClayItemId], Chance = 60 },
+                new TappableDropSet { Items = [SnowballItemId], Chance = 30 },
+            ],
+            ItemCounts = new Dictionary<string, TappableItemCount>
+            {
+                { WaterlilyItemId, new TappableItemCount(1, 3) },
+                { ClayItemId, new TappableItemCount(1, 3) },
+                { SlimeBallItemId, new TappableItemCount(1, 2) },
+                { EggItemId, new TappableItemCount(1, 2) },
+                { SnowballItemId, new TappableItemCount(1, 2) },
+            },
+        },
+    };
+
+    /// <summary>
+    /// The axolotl: the fish it eats - clownfish, fish, salmon - plus the
+    /// pond seagrass and clay as the rare treat. "verbatim" animations:
+    /// its controllers are water-gated blend toggles, not timer machines,
+    /// and they degrade gracefully when the server flags stay false on
+    /// the old client - idle_floor and walk_floor play at full weight,
+    /// the water variants simply never do. (The pseudo-brain would park
+    /// the general machine on the looping play_dead animation forever -
+    /// its completion query never fires on a looping animation - so
+    /// verbatim is the safe choice; play_dead therefore never made it
+    /// into the behavior dictionary.)
+    /// </summary>
+    private static MobDefinition AxolotlMob() => new()
+    {
+        Id = "axolotl",
+        Animations = "verbatim",
+        Tappable = new TappableDefinition
+        {
+            DropSets =
+            [
+                new TappableDropSet { Items = [ClownfishItemId], Chance = 140 },
+                new TappableDropSet { Items = [FishItemId], Chance = 120 },
+                new TappableDropSet { Items = [SalmonItemId], Chance = 90 },
+                new TappableDropSet { Items = [SeagrassItemId], Chance = 80 },
+                new TappableDropSet { Items = [ClownfishItemId, SalmonItemId], Chance = 60 },
+                new TappableDropSet { Items = [ClayBallItemId], Chance = 30 },
+            ],
+            ItemCounts = new Dictionary<string, TappableItemCount>
+            {
+                { ClownfishItemId, new TappableItemCount(1, 3) },
+                { FishItemId, new TappableItemCount(1, 3) },
+                { SalmonItemId, new TappableItemCount(1, 2) },
+                { SeagrassItemId, new TappableItemCount(1, 2) },
+                { ClayBallItemId, new TappableItemCount(1, 2) },
+            },
+        },
+    };
+
+    /// <summary>
+    /// The strider: nether drops led by the string it drops in vanilla,
+    /// with netherbrick, the magma cream of the lava it walks on and the
+    /// saddle's leather, topped with the epic quartz jackpot. "auto"
+    /// animations degenerate to keeping its own scripts: the strider
+    /// ships no animation_controllers file at all, so its animations
+    /// play through the entity definition's scripts.animate the
+    /// adaptation preserves (its pre_animation drives the bristle and
+    /// walk variables). The render controller's shaking/saddled
+    /// conditional pins to the base strider skin.
+    /// </summary>
+    private static MobDefinition StriderMob() => new()
+    {
+        Id = "strider",
+        Animations = "auto",
+        Tappable = new TappableDefinition
+        {
+            DropSets =
+            [
+                new TappableDropSet { Items = [StringItemId], Chance = 140 },
+                new TappableDropSet { Items = [NetherbrickItemId], Chance = 120 },
+                new TappableDropSet { Items = [MagmaCreamItemId], Chance = 90 },
+                new TappableDropSet { Items = [LeatherItemId], Chance = 80 },
+                new TappableDropSet { Items = [StringItemId, NetherbrickItemId], Chance = 60 },
+                new TappableDropSet { Items = [QuartzItemId], Chance = 30 },
+            ],
+            ItemCounts = new Dictionary<string, TappableItemCount>
+            {
+                { StringItemId, new TappableItemCount(1, 3) },
+                { NetherbrickItemId, new TappableItemCount(1, 2) },
+                { MagmaCreamItemId, new TappableItemCount(1, 2) },
+                { LeatherItemId, new TappableItemCount(1, 2) },
+                { QuartzItemId, new TappableItemCount(1, 1) },
+            },
+        },
+    };
+
     // the same options ContentDefinition.Save writes with, so the editor's
     // pre-filled default is byte-compatible with what a save produces
     private static readonly JsonSerializerOptions DefinitionJson = new()
@@ -595,34 +726,75 @@ public static class ClientContentPackBuilder
         // own, the piglin brute only its texture and render controller)
         ContentInjector.EntityAssets assets = ContentInjector.ResolveEntityAssets(samplesDir, mob);
 
-        AddAdaptedEntity(mcpack, Path.Combine(samplesDir, "entity", $"{mob}.entity.json"), mob);
+        AddAdaptedEntity(mcpack, Path.Combine(samplesDir, "entity", $"{mob}.entity.json"), mob, assets);
 
-        foreach ((string sourcePath, string entryPath) in new[]
-                 {
-                     (assets.GeometryFile, $"models/entity/{Path.GetFileName(assets.GeometryFile)}"),
-                     (assets.TextureFile, assets.TextureReference + ".png"),
-                     (Path.Combine(samplesDir, assets.AnimationsRelative), assets.AnimationsRelative),
-                     (Path.Combine(samplesDir, assets.ControllersSourceRelative), assets.ControllersSourceRelative),
-                     (Path.Combine(samplesDir, assets.RenderControllersRelative), assets.RenderControllersRelative),
-                 })
+        // the strider ships no animation controllers at all - its entity
+        // definition plays its animations through scripts.animate, and the
+        // adapted entity keeps that list - so it contributes no
+        // animation_controllers entry here either. Reuse mobs add their
+        // controllers at the SIBLING's path (the path the entity
+        // definition's controller names live under) so the entry dedupes
+        // with the sibling's own, exactly like the wave-one mcpack did
+        if (assets.ControllersSourceRelative is not null)
         {
-            // reuse mobs share the sibling's rig files - the sibling's own
-            // entry already carries the identical content
-            if (!addedEntries.Add(entryPath))
-            {
-                continue;
-            }
+            AddVerbatimEntry(mcpack, Path.Combine(samplesDir, assets.ControllersSourceRelative), assets.ControllersSourceRelative, addedEntries);
+        }
 
-            mcpack.CreateEntryFromFile(sourcePath, entryPath);
+        AddVerbatimEntry(mcpack, assets.GeometryFile, $"models/entity/{Path.GetFileName(assets.GeometryFile)}", addedEntries);
+        AddVerbatimEntry(mcpack, assets.TextureFile, assets.TextureReference + ".png", addedEntries);
+        AddVerbatimEntry(mcpack, Path.Combine(samplesDir, assets.AnimationsRelative), assets.AnimationsRelative, addedEntries);
+
+        // a variant mob's render controller selects its skin through
+        // queries the old client never receives - pin it to the fixed skin
+        // the resolver picked; statically-selecting controllers (every
+        // wave-one mob's) copy verbatim, byte-identical
+        string renderControllersPath = Path.Combine(samplesDir, assets.RenderControllersRelative);
+        if (!addedEntries.Add(assets.RenderControllersRelative))
+        {
+            return; // a reuse mob sharing the sibling's render controller
+        }
+
+        string original = File.ReadAllText(renderControllersPath);
+        string pinned = ContentInjector.FixVariantRenderControllerSkins(original);
+        if (ReferenceEquals(pinned, original))
+        {
+            mcpack.CreateEntryFromFile(renderControllersPath, assets.RenderControllersRelative);
+        }
+        else
+        {
+            var entry = mcpack.CreateEntry(assets.RenderControllersRelative);
+            using Stream entryStream = entry.Open();
+            using var writer = new StreamWriter(entryStream, leaveOpen: true);
+            writer.Write(pinned);
         }
     }
 
-    private static void AddAdaptedEntity(ZipArchive mcpack, string entityPath, string mob)
+    private static void AddVerbatimEntry(ZipArchive mcpack, string sourcePath, string entryPath, HashSet<string> addedEntries)
+    {
+        // reuse mobs share the sibling's rig files - the sibling's own
+        // entry already carries the identical content
+        if (!addedEntries.Add(entryPath))
+        {
+            return;
+        }
+
+        mcpack.CreateEntryFromFile(sourcePath, entryPath);
+    }
+
+    private static void AddAdaptedEntity(
+        ZipArchive mcpack,
+        string entityPath,
+        string mob,
+        ContentInjector.EntityAssets assets)
     {
         var entry = mcpack.CreateEntry($"entity/{mob}.entity.json");
         using Stream entryStream = entry.Open();
         using var writer = new StreamWriter(entryStream, leaveOpen: true);
-        writer.Write(ContentInjector.AdaptEntityDefinition(File.ReadAllText(entityPath), mob));
+        writer.Write(ContentInjector.AdaptEntityDefinition(
+            File.ReadAllText(entityPath),
+            mob,
+            fixedTexture: assets.TextureReference,
+            keepOwnScripts: assets.ControllersRelative is null));
     }
 
     // ---------------------------------------------------------------------

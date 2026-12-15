@@ -87,6 +87,54 @@ public sealed class ContentInjectorTests : IDisposable
             },
             // no tappable: still a plain entity, never in the spawn pool
             new MobDefinition { Id = "goat" },
+            // the wave-two shapes: the variant frog ("auto" - its render
+            // controller pins the temperate skin), the variant axolotl
+            // ("verbatim"), and the controller-less strider ("auto", its
+            // scripts.animate kept)
+            new MobDefinition
+            {
+                Id = "frog",
+                Animations = "auto",
+                Tappable = new TappableDefinition
+                {
+                    DropSets =
+                    [
+                        new TappableDropSet { Items = [WheatSeedsItemId], Chance = 140 },
+                        new TappableDropSet { Items = [WheatSeedsItemId, BoneMealItemId], Chance = 60 },
+                    ],
+                    ItemCounts = new Dictionary<string, TappableItemCount>
+                    {
+                        { WheatSeedsItemId, new TappableItemCount(1, 3) },
+                        { BoneMealItemId, new TappableItemCount(1, 2) },
+                    },
+                },
+            },
+            new MobDefinition
+            {
+                Id = "axolotl",
+                Animations = "verbatim",
+                Tappable = new TappableDefinition
+                {
+                    DropSets = [new TappableDropSet { Items = [CactusItemId], Chance = 150 }],
+                    ItemCounts = new Dictionary<string, TappableItemCount>
+                    {
+                        { CactusItemId, new TappableItemCount(1, 3) },
+                    },
+                },
+            },
+            new MobDefinition
+            {
+                Id = "strider",
+                Animations = "auto",
+                Tappable = new TappableDefinition
+                {
+                    DropSets = [new TappableDropSet { Items = [CactusItemId], Chance = 90 }],
+                    ItemCounts = new Dictionary<string, TappableItemCount>
+                    {
+                        { CactusItemId, new TappableItemCount(1, 2) },
+                    },
+                },
+            },
         ],
         Items =
         [
@@ -248,6 +296,240 @@ public sealed class ContentInjectorTests : IDisposable
     }
 
     /// <summary>
+    /// The wave-two mob shapes: the variant mobs (the frog's three skins,
+    /// the axolotl's five, the strider's four) render one fixed skin - the
+    /// render controller's dynamic expressions pin to Texture.default, its
+    /// texture arrays drop away, the entity definition's texture map
+    /// collapses to the single skin the pack carries (the frog's temperate,
+    /// the axolotl's lucy - the render controller array's first entry, not
+    /// the first declared texture - and the strider's own default key) -
+    /// and the controller-less strider keeps its entity definition's own
+    /// scripts: the pre_animation lines the old client can compute in front
+    /// of the pseudo-brain lines, and the animate list filtered to the
+    /// strider's own animation file. The tappable clones keep the plain
+    /// genoa tappable render controller, so they need no variant handling
+    /// at all.
+    /// </summary>
+    [Fact]
+    public void VariantMobsRenderOneFixedSkinAndControllerlessMobsKeepTheirScripts()
+    {
+        string samples = ContentPackFixtures.WriteSamplesFixture(_dir);
+        string pack = ContentPackFixtures.WriteGenoaPackFixture(_dir);
+
+        ContentInjector.Inject(TestDefinition(), pack, samples);
+
+        // the frog: the render controller no longer selects through
+        // query.variant, the arrays are gone, and the part_visibility
+        // block survives untouched
+        string frogRc = File.ReadAllText(Path.Combine(pack, "render_controllers", "frog.render_controllers.json"));
+        JsonNode frogController = JsonNode.Parse(frogRc)!["render_controllers"]!["controller.render.frog"]!;
+        Assert.Equal("Texture.default", frogController["textures"]![0]!.GetValue<string>());
+        Assert.Null(frogController["arrays"]);
+        Assert.NotNull(frogController["part_visibility"]);
+        Assert.DoesNotContain("query.variant", frogRc);
+        Assert.DoesNotContain("Array.", frogRc);
+
+        // the entity's texture map collapsed to the temperate skin, and the
+        // pack carries exactly that texture (plus the tappable copies)
+        JsonNode frogDescription = JsonNode.Parse(File.ReadAllText(Path.Combine(pack, "entity", "frog.entity.json")))!["minecraft:client_entity"]!["description"]!;
+        JsonObject frogTextures = frogDescription["textures"]!.AsObject();
+        Assert.Equal(["default"], frogTextures.Select(pair => pair.Key));
+        Assert.Equal("textures/entity/frog/temperate_frog", frogTextures["default"]!.GetValue<string>());
+        Assert.True(File.Exists(Path.Combine(pack, "textures", "entity", "frog", "temperate_frog.png")));
+        Assert.True(File.Exists(Path.Combine(pack, "tappables", "frog", "frog_tappable.png")));
+
+        // the axolotl: same pinning, and the fixed skin is lucy - the
+        // render controller array's first entry, not the first declared
+        // texture of the definition
+        string axolotlRc = File.ReadAllText(Path.Combine(pack, "render_controllers", "axolotl.render_controllers.json"));
+        JsonNode axolotlController = JsonNode.Parse(axolotlRc)!["render_controllers"]!["controller.render.axolotl"]!;
+        Assert.Equal("Texture.default", axolotlController["textures"]![0]!.GetValue<string>());
+        Assert.Null(axolotlController["arrays"]);
+        Assert.NotNull(axolotlController["materials"]); // the limbs material survives
+
+        JsonNode axolotlDescription = JsonNode.Parse(File.ReadAllText(Path.Combine(pack, "entity", "axolotl.entity.json")))!["minecraft:client_entity"]!["description"]!;
+        JsonObject axolotlTextures = axolotlDescription["textures"]!.AsObject();
+        Assert.Equal(["default"], axolotlTextures.Select(pair => pair.Key));
+        Assert.Equal("textures/entity/axolotl/axolotl_lucy", axolotlTextures["default"]!.GetValue<string>());
+        Assert.True(File.Exists(Path.Combine(pack, "textures", "entity", "axolotl", "axolotl_lucy.png")));
+
+        // the strider: its four-skin map collapses to the default key, and
+        // the shaking/saddled conditional pins the same way
+        string striderRc = File.ReadAllText(Path.Combine(pack, "render_controllers", "strider.render_controllers.json"));
+        JsonNode striderController = JsonNode.Parse(striderRc)!["render_controllers"]!["controller.render.strider"]!;
+        Assert.Equal("Texture.default", striderController["textures"]![0]!.GetValue<string>());
+        Assert.Null(striderController["arrays"]);
+        Assert.DoesNotContain("query.is_shaking", striderRc);
+
+        JsonNode striderDescription = JsonNode.Parse(File.ReadAllText(Path.Combine(pack, "entity", "strider.entity.json")))!["minecraft:client_entity"]!["description"]!;
+        JsonObject striderTextures = striderDescription["textures"]!.AsObject();
+        Assert.Equal(["default"], striderTextures.Select(pair => pair.Key));
+        Assert.Equal("textures/entity/strider/strider", striderTextures["default"]!.GetValue<string>());
+
+        // the controller-less strider keeps its own scripts: the bristle
+        // and walk pre_animation lines the old client can compute survive
+        // in front of the pseudo-brain lines, and the animate list survives
+        // filtered to the strider's own animation file
+        JsonObject striderScripts = striderDescription["scripts"]!.AsObject();
+        string[] preAnimation = striderScripts["pre_animation"]!.AsArray()
+            .Select(line => line!.GetValue<string>()).ToArray();
+        Assert.Equal("variable.animation_speed = Math.min(query.modified_move_speed, 0.25);", preAnimation[0]);
+        Assert.Contains("variable.bristle_flow=Math.cos(query.modified_distance_moved * variable.speed + 180) * variable.animation_speed;", preAnimation);
+        Assert.Contains("variable.strider_idle_at", string.Join('\n', preAnimation));
+        Assert.Equal(
+            ["look_at_target", "walk", "bristle_flow"],
+            striderScripts["animate"]!.AsArray().Select(entry => entry!.GetValue<string>()).ToArray());
+
+        // no animation controllers file at all - the pack carries none for
+        // the strider, and its tappable skeleton gains the synthetic root
+        // (its body and legs are all parentless in the samples geometry)
+        Assert.False(File.Exists(Path.Combine(pack, "animation_controllers", "strider.animation_controllers.json")));
+        string striderMapGeo = File.ReadAllText(Path.Combine(pack, "tappables", "strider", "map", "strider_tap_map.geo.json"));
+        Assert.Contains("\"tappable_root\"", striderMapGeo);
+
+        // the frog's tappable set still lands: its map idle is the frog's
+        // own first animation - the croak, its signature - and the tappable
+        // renders through the plain genoa tappable controller, no variant
+        // handling involved
+        string frogMapIdle = File.ReadAllText(Path.Combine(pack, "tappables", "frog", "map", "frog_tappable_mapIdle.anim.json"));
+        Assert.Contains("animation.frog.tappable.mapIdle", frogMapIdle);
+        Assert.Contains("croaking_body", frogMapIdle);
+        string frogMapEntity = File.ReadAllText(Path.Combine(pack, "tappables", "frog", "map", "frog_tap_map.ent.json"));
+        Assert.Contains("controller.render.tappable", frogMapEntity);
+        Assert.Contains("tappables/frog/frog_tappable", frogMapEntity);
+    }
+
+    /// <summary>
+    /// The variant render controller rewrite on its own: the two dynamic
+    /// selection shapes the wave-two mobs ship - the frog/axolotl
+    /// <c>Array.skins[query.variant]</c> indexing and the strider's
+    /// <c>query.is_shaking ? Array.suffocated[query.is_saddled] :
+    /// Array.base[query.is_saddled]</c> conditional - pin to
+    /// <c>Texture.default</c> with the drained texture arrays dropped, while
+    /// everything that is not a texture expression (part_visibility, the
+    /// limbs materials) survives. A statically-selecting controller (every
+    /// wave-one mob's) comes back as the same string instance, so the caller
+    /// keeps the plain file copy for it.
+    /// </summary>
+    [Fact]
+    public void FixVariantRenderControllerSkinsPinsDynamicTextureExpressionsOnly()
+    {
+        const string variant = """
+            {
+              "format_version": "1.8.0",
+              "render_controllers": {
+                "controller.render.frog": {
+                  "arrays": { "textures": { "Array.skins": [ "Texture.temperate", "Texture.cold" ] } },
+                  "geometry": "Geometry.default",
+                  "part_visibility": [ { "croaking_body": "!query.is_eating_mob" } ],
+                  "materials": [ { "*": "Material.default" } ],
+                  "textures": [ "Array.skins[query.variant]" ]
+                }
+              }
+            }
+            """;
+        string pinned = ContentInjector.FixVariantRenderControllerSkins(variant);
+        JsonNode controller = JsonNode.Parse(pinned)!["render_controllers"]!["controller.render.frog"]!;
+        Assert.Equal("Texture.default", controller["textures"]![0]!.GetValue<string>());
+        Assert.Null(controller["arrays"]);
+        Assert.NotNull(controller["part_visibility"]);
+        Assert.DoesNotContain("query.variant", pinned);
+        Assert.DoesNotContain("Array.", pinned);
+
+        const string strider = """
+            {
+              "format_version": "1.8.0",
+              "render_controllers": {
+                "controller.render.strider": {
+                  "arrays": {
+                    "textures": {
+                      "Array.base": [ "Texture.default", "Texture.saddled" ],
+                      "Array.suffocated": [ "Texture.suffocated", "Texture.suffocated_saddled" ]
+                    }
+                  },
+                  "geometry": "Geometry.default",
+                  "materials": [ { "*": "Material.default" } ],
+                  "textures": [ "query.is_shaking ? Array.suffocated[query.is_saddled] : Array.base[query.is_saddled]" ]
+                }
+              }
+            }
+            """;
+        pinned = ContentInjector.FixVariantRenderControllerSkins(strider);
+        JsonNode striderController = JsonNode.Parse(pinned)!["render_controllers"]!["controller.render.strider"]!;
+        Assert.Equal("Texture.default", striderController["textures"]![0]!.GetValue<string>());
+        Assert.Null(striderController["arrays"]);
+        Assert.DoesNotContain("query.is_shaking", pinned);
+
+        // a static selector is untouched - the same string instance, so the
+        // injection takes the plain file-copy branch for it
+        const string @static = """
+            {
+              "format_version": "1.8.0",
+              "render_controllers": {
+                "controller.render.goat": {
+                  "geometry": "Geometry.default",
+                  "materials": [ { "*": "Material.default" } ],
+                  "textures": [ "Texture.default" ]
+                }
+              }
+            }
+            """;
+        Assert.True(ReferenceEquals(@static, ContentInjector.FixVariantRenderControllerSkins(@static)));
+    }
+
+    /// <summary>
+    /// A variant mob on "verbatim" animations keeps its samples'
+    /// animation controllers byte-identical - the variant pinning only
+    /// touches the render controller, never the animation machinery - while
+    /// the variant mob on "auto" (the frog) gets the rewritten pseudo-brain
+    /// at its own path, with the entity pre_animation carrying the wave-two
+    /// croak timer line the behavior vocabulary prescribes.
+    /// </summary>
+    [Fact]
+    public void VerbatimVariantMobsKeepTheirSamplesAnimationControllers()
+    {
+        string samples = ContentPackFixtures.WriteSamplesFixture(_dir);
+        string pack = ContentPackFixtures.WriteGenoaPackFixture(_dir);
+
+        ContentInjector.Inject(TestDefinition(), pack, samples);
+
+        // the axolotl: "verbatim" - the samples' controllers file, byte for
+        // byte, even though the mob is a five-skin variant
+        string axolotlSamples = File.ReadAllText(Path.Combine(samples, "animation_controllers", "axolotl.animation_controllers.json"));
+        string axolotlPack = File.ReadAllText(Path.Combine(pack, "animation_controllers", "axolotl.animation_controllers.json"));
+        Assert.Equal(axolotlSamples, axolotlPack);
+
+        // and its entity definition takes the plain walk-blending line, not
+        // the pseudo-brain timer vocabulary - verbatim mobs get no croak
+        // timers, no idle cycles
+        JsonNode axolotlDescription = JsonNode.Parse(File.ReadAllText(Path.Combine(pack, "entity", "axolotl.entity.json")))!["minecraft:client_entity"]!["description"]!;
+        Assert.Equal(
+            ["variable.moving = query.modified_move_speed > 0.0;"],
+            axolotlDescription["scripts"]!["pre_animation"]!.AsArray().Select(line => line!.GetValue<string>()));
+        Assert.DoesNotContain(
+            "variable.axolotl_",
+            axolotlDescription["scripts"]!.ToJsonString());
+
+        // the frog: "auto" - its controllers land rewritten (re-serialized
+        // at least) at the frog's own path, with every controller id kept
+        string frogSamples = File.ReadAllText(Path.Combine(samples, "animation_controllers", "frog.animation_controllers.json"));
+        string frogPack = File.ReadAllText(Path.Combine(pack, "animation_controllers", "frog.animation_controllers.json"));
+        Assert.NotEqual(frogSamples, frogPack);
+        Assert.True(JsonNode.Parse(frogPack)!["animation_controllers"]!.AsObject().ContainsKey("controller.animation.frog.general"));
+
+        // and the entity pre_animation carries the full pseudo-brain
+        // vocabulary, the wave-two croak timer included
+        JsonNode frogDescription = JsonNode.Parse(File.ReadAllText(Path.Combine(pack, "entity", "frog.entity.json")))!["minecraft:client_entity"]!["description"]!;
+        string frogPreAnimation = string.Join(
+            '\n',
+            frogDescription["scripts"]!["pre_animation"]!.AsArray().Select(line => line!.GetValue<string>()));
+        Assert.Contains("variable.frog_croak_at", frogPreAnimation);
+        Assert.Contains(
+            "controller.animation.frog.general",
+            frogDescription["animation_controllers"]!.AsArray().ToString());
+    }
+
+    /// <summary>
     /// The definition's items land in the pack (icon, atlas entry, client
     /// journal entry) and in catalog/items_content.json with deterministic
     /// UUID v5 ids that stay identical across runs.
@@ -402,9 +684,13 @@ public sealed class ContentInjectorTests : IDisposable
         Assert.Single(withoutModern.Tappables);
 
         var withModern = new TappablesConfig(tappablesDir, workshopBoosts: false, modernMobs: true);
-        Assert.Equal(3, withModern.Tappables.Length);
+        // the cow plus every definition mob with a tappable: the sniffer,
+        // the camel and the three wave-two mobs (the goat has none)
+        Assert.Equal(6, withModern.Tappables.Length);
         Assert.Contains(withModern.Tappables, tappable => tappable.Icon == "genoa:sniffer_tappable_map");
         Assert.Contains(withModern.Tappables, tappable => tappable.Icon == "genoa:camel_tappable_map");
+        Assert.Contains(withModern.Tappables, tappable => tappable.Icon == "genoa:frog_tappable_map");
+        Assert.Contains(withModern.Tappables, tappable => tappable.Icon == "genoa:strider_tappable_map");
     }
 
     /// <summary>
@@ -412,17 +698,18 @@ public sealed class ContentInjectorTests : IDisposable
     /// definition: the sniffer and the camel with the exact tappable configs
     /// the generated staticdata-extras files used to carry and their original
     /// verbatim samples animations, plus the seven wave-one mobs (goat, allay,
-    /// tadpole, hoglin, zoglin, piglin, piglin_brute) as tappables whose
-    /// drop tables only use catalog item UUIDs. The whole fallback is pinned
-    /// by a deep-equal against the expected serialization, and the injection
-    /// still works for all nine mobs.
+    /// tadpole, hoglin, zoglin, piglin, piglin_brute) and the three wave-two
+    /// mobs (frog, axolotl, strider) as tappables whose drop tables only use
+    /// catalog item UUIDs. The whole fallback is pinned by a deep-equal
+    /// against the expected serialization, and the injection still works
+    /// for all twelve mobs.
     /// </summary>
     [Fact]
-    public void TheDefaultDefinitionFallbackCoversTheSnifferCamelAndTheWaveOneMobs()
+    public void TheDefaultDefinitionFallbackCoversTheSnifferCamelAndTheWaveOneAndTwoMobs()
     {
         ContentDefinition fallback = ClientContentPackBuilder.LoadContentDefinition(Path.Combine(_dir, "no-such-content-update.json"));
         Assert.Equal(
-            ["sniffer", "camel", .. WaveOneMobIds],
+            ["sniffer", "camel", .. WaveOneMobIds, .. WaveTwoMobIds],
             fallback.Mobs.Select(mob => mob.Id));
 
         // the first wave stays verbatim; the wave-one animal mobs run the
@@ -441,15 +728,18 @@ public sealed class ContentInjectorTests : IDisposable
                 ["zoglin"] = "auto",
                 ["piglin"] = "verbatim",
                 ["piglin_brute"] = "verbatim",
+                ["frog"] = "auto",
+                ["axolotl"] = "verbatim",
+                ["strider"] = "auto",
             },
             fallback.Mobs.ToDictionary(mob => mob.Id, mob => mob.Animations));
 
         // like the first wave, the fallback never spawns the mobs on buildplates
         Assert.All(fallback.Mobs, mob => Assert.False(mob.Buildplate));
 
-        // every wave-one mob is a tappable with a complete drop table:
-        // non-empty sets, and every dropped item carries a count
-        foreach (string id in WaveOneMobIds)
+        // every wave-one and wave-two mob is a tappable with a complete
+        // drop table: non-empty sets, and every dropped item carries a count
+        foreach (string id in WaveOneMobIds.Concat(WaveTwoMobIds))
         {
             MobDefinition mob = fallback.Mobs.Single(definition => definition.Id == id);
             Assert.NotNull(mob.Tappable);
@@ -491,8 +781,8 @@ public sealed class ContentInjectorTests : IDisposable
             JsonNode.Parse(OriginalCamelTappableMap),
             JsonNode.Parse(File.ReadAllText(Path.Combine(tappablesDir, "modern", "camel_tappable_map.json")))));
 
-        // every wave-one mob's pool entry carries its drop table
-        foreach (string id in WaveOneMobIds)
+        // every wave-one and wave-two mob's pool entry carries its drop table
+        foreach (string id in WaveOneMobIds.Concat(WaveTwoMobIds))
         {
             JsonNode poolEntry = JsonNode.Parse(File.ReadAllText(Path.Combine(tappablesDir, "modern", $"{id}_tappable_map.json")))!;
             Assert.Equal($"genoa:{id}_tappable_map", poolEntry["icon"]!.GetValue<string>());
@@ -510,15 +800,18 @@ public sealed class ContentInjectorTests : IDisposable
         Assert.True(File.Exists(Path.Combine(pack, "tappables", "camel", "sequence", "camel_tap_seq_idle.anim.json")));
         Assert.True(File.Exists(Path.Combine(pack, "entity", "sniffer.entity.json")));
 
-        // every wave-one mob's tappable set lands in the pack
-        foreach (string id in WaveOneMobIds)
+        // every wave-one and wave-two mob's tappable set lands in the pack,
+        // with its texture at the fixed-skin path (the frog's temperate, the
+        // axolotl's lucy - the render controller array's first entry - and
+        // the strider's own default key)
+        foreach (string id in WaveOneMobIds.Concat(WaveTwoMobIds))
         {
             Assert.True(File.Exists(Path.Combine(pack, "tappables", id, "map", $"{id}_tap_map.ent.json")));
             Assert.True(File.Exists(Path.Combine(pack, "entity", $"{id}.entity.json")));
-            Assert.True(File.Exists(Path.Combine(pack, "textures", "entity", id, $"{id}.png")));
+            Assert.True(File.Exists(Path.Combine(pack, "textures", "entity", id, $"{FixedSkinTexture(id)}.png")));
         }
 
-        // the tappable metadata covers all nine mobs
+        // the tappable metadata covers all twelve mobs
         string metadata = File.ReadAllText(Path.Combine(pack, "tappables", "tappable_metadata.json"));
         Assert.All(fallback.Mobs, mob => Assert.Contains($"genoa:{mob.Id}_tappable_map", metadata));
 
@@ -583,6 +876,24 @@ public sealed class ContentInjectorTests : IDisposable
         Assert.True(File.Exists(Path.Combine(copy, "entity", "sniffer.entity.json")));
         Assert.True(File.Exists(Path.Combine(copy, "textures", "entity", "camel", "camel.png")));
         Assert.True(File.Exists(Path.Combine(copy, "textures", "items", "torchflower_seeds.png")));
+
+        // the wave-two shapes on the real assets: the variant mobs land
+        // their fixed skins (the frog's temperate, the axolotl's lucy, the
+        // strider's base), and the controller-less strider keeps its
+        // scripts.animate and gains no animation_controllers file
+        Assert.True(File.Exists(Path.Combine(copy, "textures", "entity", "frog", "temperate_frog.png")));
+        Assert.True(File.Exists(Path.Combine(copy, "textures", "entity", "axolotl", "axolotl_lucy.png")));
+        Assert.True(File.Exists(Path.Combine(copy, "textures", "entity", "strider", "strider.png")));
+        Assert.False(File.Exists(Path.Combine(copy, "animation_controllers", "strider.animation_controllers.json")));
+        JsonNode striderDescription = JsonNode.Parse(File.ReadAllText(Path.Combine(copy, "entity", "strider.entity.json")))!["minecraft:client_entity"]!["description"]!;
+        Assert.Equal(
+            ["look_at_target", "walk", "bristle_flow"],
+            striderDescription["scripts"]!["animate"]!.AsArray().Select(entry => entry!.GetValue<string>()).ToArray());
+        string striderRc = File.ReadAllText(Path.Combine(copy, "render_controllers", "strider.render_controllers.json"));
+        Assert.DoesNotContain("query.is_shaking", striderRc);
+        string frogRc = File.ReadAllText(Path.Combine(copy, "render_controllers", "frog.render_controllers.json"));
+        Assert.DoesNotContain("query.variant", frogRc);
+
         Assert.Equal(originalVersion + 1, ContentPackFixtures.ReadManifestPatch(copy));
 
         string metadata = File.ReadAllText(Path.Combine(copy, "tappables", "tappable_metadata.json"));
@@ -611,9 +922,17 @@ public sealed class ContentInjectorTests : IDisposable
             "entity/sniffer.entity.json",
             "entity/camel.entity.json",
             "entity/goat.entity.json",
+            "entity/frog.entity.json",
+            "entity/axolotl.entity.json",
+            "entity/strider.entity.json",
             "animation_controllers/sniffer.animation_controllers.json",
             "animation_controllers/camel.animation_controllers.json",
             "animation_controllers/goat.animation_controllers.json",
+            "animation_controllers/frog.animation_controllers.json",
+            "animation_controllers/axolotl.animation_controllers.json",
+            "render_controllers/frog.render_controllers.json",
+            "render_controllers/axolotl.render_controllers.json",
+            "render_controllers/strider.render_controllers.json",
             "models/entity/sniffer_tappable.geo.json",
             "tappables/sniffer/map/sniffer_tap_map.ent.json",
             "tappables/camel/map/camel_tap_map.ent.json",
@@ -621,6 +940,11 @@ public sealed class ContentInjectorTests : IDisposable
             "tappables/sniffer/sequence/sniffer_tap_seq.ent.json",
             "tappables/sniffer/sequence/sniffer_tap_seq_tap_7.anim.json",
             "tappables/camel/sequence/camel_tap_seq_idle.anim.json",
+            "tappables/frog/map/frog_tap_map.ent.json",
+            "tappables/axolotl/map/axolotl_tap_map.ent.json",
+            "tappables/strider/map/strider_tap_map.ent.json",
+            "tappables/strider/sequence/strider_tap_seq.ent.json",
+            "models/entity/strider_tappable.geo.json",
             "items_client.json",
             "textures/item_texture.json",
         ];
@@ -774,6 +1098,21 @@ public sealed class ContentInjectorTests : IDisposable
     // the wave-one tappable mobs of the built-in fallback definition
     private static readonly string[] WaveOneMobIds =
         ["goat", "allay", "tadpole", "hoglin", "zoglin", "piglin", "piglin_brute"];
+
+    // the wave-two tappable mobs of the built-in fallback definition
+    private static readonly string[] WaveTwoMobIds = ["frog", "axolotl", "strider"];
+
+    /// <summary>
+    /// The texture file name the fixed skin of a default-definition mob
+    /// lands at - every wave-one mob's own id, the frog's temperate, the
+    /// axolotl's lucy, the strider's base.
+    /// </summary>
+    private static string FixedSkinTexture(string mob) => mob switch
+    {
+        "frog" => "temperate_frog",
+        "axolotl" => "axolotl_lucy",
+        _ => mob,
+    };
 
     /// <summary>
     /// The shipped MCE catalog every fallback drop UUID must resolve in: the
@@ -994,6 +1333,72 @@ public sealed class ContentInjectorTests : IDisposable
               },
               "Buildplate": false,
               "Animations": "verbatim"
+            },
+            {
+              "Id": "frog",
+              "Tappable": {
+                "DropSets": [
+                  { "Items": [ "205398ce-3367-6d75-998e-182e95b137fe" ], "Chance": 140 },
+                  { "Items": [ "538fb01a-61f7-9513-d991-a416641ae037" ], "Chance": 120 },
+                  { "Items": [ "c3a5c83b-9c0f-275a-b101-bc0ae6d32e1e" ], "Chance": 90 },
+                  { "Items": [ "01eb6e48-c264-8670-e4fe-eb3d84b38083" ], "Chance": 80 },
+                  { "Items": [ "205398ce-3367-6d75-998e-182e95b137fe", "538fb01a-61f7-9513-d991-a416641ae037" ], "Chance": 60 },
+                  { "Items": [ "4aacd62f-ebb0-adb9-82ef-a9606efd1b6e" ], "Chance": 30 }
+                ],
+                "ItemCounts": {
+                  "205398ce-3367-6d75-998e-182e95b137fe": { "Min": 1, "Max": 3 },
+                  "538fb01a-61f7-9513-d991-a416641ae037": { "Min": 1, "Max": 3 },
+                  "c3a5c83b-9c0f-275a-b101-bc0ae6d32e1e": { "Min": 1, "Max": 2 },
+                  "01eb6e48-c264-8670-e4fe-eb3d84b38083": { "Min": 1, "Max": 2 },
+                  "4aacd62f-ebb0-adb9-82ef-a9606efd1b6e": { "Min": 1, "Max": 2 }
+                }
+              },
+              "Buildplate": false,
+              "Animations": "auto"
+            },
+            {
+              "Id": "axolotl",
+              "Tappable": {
+                "DropSets": [
+                  { "Items": [ "d520eca3-a491-3cda-c51d-32e343371baf" ], "Chance": 140 },
+                  { "Items": [ "c14fc209-f280-bccc-bb4a-6c2a3fc71abc" ], "Chance": 120 },
+                  { "Items": [ "9b925673-d56d-435f-4728-0790727b33d3" ], "Chance": 90 },
+                  { "Items": [ "0dcb11b1-f725-7a04-f77a-eb2fef0c7e12" ], "Chance": 80 },
+                  { "Items": [ "d520eca3-a491-3cda-c51d-32e343371baf", "9b925673-d56d-435f-4728-0790727b33d3" ], "Chance": 60 },
+                  { "Items": [ "4165940c-458f-e81c-b694-9446460ef9f5" ], "Chance": 30 }
+                ],
+                "ItemCounts": {
+                  "d520eca3-a491-3cda-c51d-32e343371baf": { "Min": 1, "Max": 3 },
+                  "c14fc209-f280-bccc-bb4a-6c2a3fc71abc": { "Min": 1, "Max": 3 },
+                  "9b925673-d56d-435f-4728-0790727b33d3": { "Min": 1, "Max": 2 },
+                  "0dcb11b1-f725-7a04-f77a-eb2fef0c7e12": { "Min": 1, "Max": 2 },
+                  "4165940c-458f-e81c-b694-9446460ef9f5": { "Min": 1, "Max": 2 }
+                }
+              },
+              "Buildplate": false,
+              "Animations": "verbatim"
+            },
+            {
+              "Id": "strider",
+              "Tappable": {
+                "DropSets": [
+                  { "Items": [ "815afac8-1606-7013-a2aa-1ccb6cf74de3" ], "Chance": 140 },
+                  { "Items": [ "7ff04f07-1b58-1e3c-5f78-5b8e251e4293" ], "Chance": 120 },
+                  { "Items": [ "0014bea1-1588-fed5-16e1-9ae3a6983e5c" ], "Chance": 90 },
+                  { "Items": [ "c1b685da-0e59-9877-0834-dddf39c46a26" ], "Chance": 80 },
+                  { "Items": [ "815afac8-1606-7013-a2aa-1ccb6cf74de3", "7ff04f07-1b58-1e3c-5f78-5b8e251e4293" ], "Chance": 60 },
+                  { "Items": [ "bc7973d3-488f-54a0-3f59-93285b2fda7f" ], "Chance": 30 }
+                ],
+                "ItemCounts": {
+                  "815afac8-1606-7013-a2aa-1ccb6cf74de3": { "Min": 1, "Max": 3 },
+                  "7ff04f07-1b58-1e3c-5f78-5b8e251e4293": { "Min": 1, "Max": 2 },
+                  "0014bea1-1588-fed5-16e1-9ae3a6983e5c": { "Min": 1, "Max": 2 },
+                  "c1b685da-0e59-9877-0834-dddf39c46a26": { "Min": 1, "Max": 2 },
+                  "bc7973d3-488f-54a0-3f59-93285b2fda7f": { "Min": 1, "Max": 1 }
+                }
+              },
+              "Buildplate": false,
+              "Animations": "auto"
             }
           ],
           "Items": [],

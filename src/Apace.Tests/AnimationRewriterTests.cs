@@ -341,6 +341,7 @@ public sealed class AnimationRewriterTests
         string preAnimation = AnimationControllerRewriter.PreAnimationFor("sniffer");
 
         // the full first-run initialization set, one line per variable
+        // (the wave-two croak behavior joins the vocabulary)
         Assert.Equal(
             string.Join("\n", new[]
             {
@@ -350,6 +351,7 @@ public sealed class AnimationRewriterTests
                 "variable.sniffer_dig_at = variable.sniffer_dig_at ?? (query.life_time + math.random(45, 120));",
                 "variable.sniffer_stand_up_at = variable.sniffer_stand_up_at ?? (query.life_time + math.random(60, 150));",
                 "variable.sniffer_feeling_happy_at = variable.sniffer_feeling_happy_at ?? (query.life_time + math.random(90, 180));",
+                "variable.sniffer_croak_at = variable.sniffer_croak_at ?? (query.life_time + math.random(10, 30));",
                 "variable.sniffer_idle_at = variable.sniffer_idle_at ?? (query.life_time + math.random(20, 60));",
             }),
             preAnimation);
@@ -411,6 +413,176 @@ public sealed class AnimationRewriterTests
         {
             Assert.Contains($"{match.Value} =", preAnimation);
         }
+    }
+
+    // the real bedrock-samples frog controllers, verbatim: a multi-state
+    // general machine gated on the water/jump server flags, the eat_mob
+    // tongue machine and the croaking machine the wave-two dictionary
+    // fragment paces at its own croak tempo
+    private const string FrogControllers =
+"""
+{
+  "format_version" : "1.10.0",
+  "animation_controllers": {
+    "controller.animation.frog.general": {
+      "initial_state": "on_land",
+      "states": {
+        "on_land": {
+          "animations": [
+            { "walk": "math.min(1.0, query.modified_move_speed * 10)" }
+          ],
+          "transitions": [
+            { "idling_water": "query.is_in_water && query.modified_move_speed < 0.15" },
+            { "swimming": "query.is_in_water && query.modified_move_speed > 0.15" },
+            { "jumping": "query.is_jump_goal_jumping"}
+          ]
+        },
+        "jumping": {
+          "animations": [
+            { "jump": "query.is_jump_goal_jumping" }
+          ],
+          "transitions": [
+            { "on_land": "!query.is_in_water && !query.is_jump_goal_jumping" },
+            { "idling_water": "query.is_in_water && query.modified_move_speed < 0.15" },
+            { "swimming": "query.is_in_water && query.modified_move_speed > 0.15" }
+          ]
+
+        },
+        "idling_water": {
+          "animations": [
+            "idle_water"
+          ],
+          "transitions": [
+            { "on_land": "!query.is_in_water" },
+            { "swimming": "query.is_in_water && query.modified_move_speed > 0.15" }
+          ]
+        },
+        "swimming": {
+          "animations": [
+            { "swim": "math.min(1.0, query.modified_move_speed * 10)" }
+          ],
+          "transitions": [
+            { "on_land": "!query.is_in_water" },
+            { "idling_water": "query.is_in_water && query.modified_move_speed < 0.15" }
+          ]
+        }
+      }
+    },
+    "controller.animation.frog.eat_mob": {
+      "initial_state": "default",
+      "states": {
+        "default": {
+          "transitions": [
+            { "eating": "query.is_eating_mob" }
+          ]
+        },
+        "eating": {
+          "animations": [ "tongue" ],
+          "transitions": [
+            { "default": "!query.is_eating_mob" }
+          ]
+        }
+      }
+    },
+    "controller.animation.frog.croaking": {
+      "initial_state": "default",
+      "states": {
+        "default": {
+          "transitions": [
+            { "croaking": "query.is_croaking" }
+          ]
+        },
+        "croaking": {
+          "animations": [ "croak" ],
+          "transitions": [
+            { "default": "!query.is_croaking || query.is_eating_mob" }
+          ]
+        }
+      }
+    }
+  }
+}
+""";
+
+    /// <summary>
+    /// The frog's three server-gated machines become timed cycles: the
+    /// croaking machine paces the dictionary's croak fragment (10-30s), the
+    /// eat_mob tongue machine falls back to the generic idle cycle, and the
+    /// general machine - whose every state's animations all loop, so the
+    /// cycle parks on whatever behavior state it plays - parks on its
+    /// idling_water state (matched by the idle name) instead of the
+    /// walk-in-place its first animations-declaring state would contribute.
+    /// </summary>
+    [Fact]
+    public void RewritesTheFrogShapedControllersWithACroakCycle()
+    {
+        string rewritten = AnimationControllerRewriter.Rewrite(FrogControllers, "frog");
+
+        Assert.Equal("1.10.0", JsonNode.Parse(rewritten)!["format_version"]!.GetValue<string>());
+        Assert.Equal(
+            ControllersOf(FrogControllers).Select(pair => pair.Key),
+            ControllersOf(rewritten).Select(pair => pair.Key));
+
+        // the croaking machine: the dictionary's croak fragment at 10-30s
+        // (the behavior state is named after the fragment, not the original
+        // croaking state)
+        JsonObject croaking = ControllersOf(rewritten)["controller.animation.frog.croaking"]!["states"]!.AsObject();
+        Assert.Equal(
+            "query.life_time > variable.frog_croak_at",
+            croaking["default"]!["transitions"]![0]!["croak"]!.GetValue<string>());
+        Assert.Equal(
+            new[] { "variable.frog_croak_at = query.life_time + math.random(10, 30);" },
+            croaking["croak"]!["on_entry"]!.AsArray().Select(line => line!.GetValue<string>()));
+        Assert.Equal(
+            new[] { "croak" },
+            croaking["croak"]!["animations"]!.AsArray().Select(entry => entry!.GetValue<string>()));
+        Assert.Equal(
+            "query.all_animations_finished",
+            croaking["croak"]!["transitions"]![0]!["default"]!.GetValue<string>());
+
+        // the eat_mob machine: no fragment matches, so the generic idle
+        // cycle plays the tongue animation the eating state carries
+        JsonObject eatMob = ControllersOf(rewritten)["controller.animation.frog.eat_mob"]!["states"]!.AsObject();
+        Assert.Equal(
+            "query.life_time > variable.frog_idle_at",
+            eatMob["default"]!["transitions"]![0]!["idle"]!.GetValue<string>());
+        Assert.Equal(
+            new[] { "tongue" },
+            eatMob["idle"]!["animations"]!.AsArray().Select(entry => entry!.GetValue<string>()));
+
+        // the general machine: the idle-named state beats the first
+        // animations-declaring one - idling_water's idle_water plays, not
+        // on_land's walk-in-place - and it shares the generic idle variable
+        // with the eat_mob machine, so the two alternate instead of stacking
+        JsonObject general = ControllersOf(rewritten)["controller.animation.frog.general"]!["states"]!.AsObject();
+        Assert.Equal(
+            "query.life_time > variable.frog_idle_at",
+            general["on_land"]!["transitions"]![0]!["idle"]!.GetValue<string>());
+        Assert.Equal(
+            new[] { "idle_water" },
+            general["idle"]!["animations"]!.AsArray().Select(entry => entry!.GetValue<string>()));
+
+        // no server-driven query survives
+        foreach (string forbidden in new[]
+                 {
+                     "is_in_water", "is_jump_goal_jumping", "is_eating_mob", "is_croaking",
+                 })
+        {
+            Assert.DoesNotContain(forbidden, rewritten, StringComparison.Ordinal);
+        }
+
+        foreach (Match match in Regex.Matches(rewritten, @"query\.([A-Za-z0-9_]+)"))
+        {
+            Assert.Contains(match.Groups[1].Value, ClientComputableQueries);
+        }
+
+        // every variable the rewritten controllers use is pre-initialized
+        string preAnimation = AnimationControllerRewriter.PreAnimationFor("frog");
+        foreach (Match match in Regex.Matches(rewritten, @"variable\.frog_[A-Za-z0-9_]+"))
+        {
+            Assert.Contains($"{match.Value} =", preAnimation);
+        }
+        Assert.Contains("variable.frog_croak_at = variable.frog_croak_at ?? (query.life_time + math.random(10, 30));", preAnimation);
     }
 
     [Fact]
@@ -491,5 +663,41 @@ public sealed class AnimationRewriterTests
         {
             Assert.Contains($"{match.Value} =", preAnimation);
         }
+    }
+
+    /// <summary>
+    /// <see cref="AnimationControllerRewriter.IsClientComputable"/> - the
+    /// query allow-list the controller-less mob scripts survive adaptation
+    /// through: the strider's own pre_animation lines (the walk variables
+    /// from modified_move_speed, the bristle variables from
+    /// modified_distance_moved and life_time) are client-computable and keep,
+    /// while the wave-two server-gated flags (is_in_water, is_croaking,
+    /// is_eating_mob, variant, is_shaking) are not. A line without any query
+    /// at all (the strider's constant variable.speed) trivially computes.
+    /// </summary>
+    [Fact]
+    public void IsClientComputableSeparatesClientSideQueriesFromServerQueries()
+    {
+        // the strider's own scripts - every line the adaptation keeps
+        Assert.True(AnimationControllerRewriter.IsClientComputable(
+            "variable.animation_speed = Math.min(query.modified_move_speed, 0.25);"));
+        Assert.True(AnimationControllerRewriter.IsClientComputable(
+            "variable.bristle_flow=Math.cos(query.modified_distance_moved * variable.speed + 180) * variable.animation_speed;"));
+        Assert.True(AnimationControllerRewriter.IsClientComputable("variable.speed = 85.9437;"));
+
+        // the samples' walk-blending line, the one every wave-one mob keeps
+        Assert.True(AnimationControllerRewriter.IsClientComputable(
+            "variable.moving = query.modified_move_speed > 0.0;"));
+
+        // the wave-two server-gated queries - none of them computes on the
+        // frozen client, so the lines referencing them drop in adaptation
+        Assert.False(AnimationControllerRewriter.IsClientComputable(
+            "variable.moving = query.is_in_water && query.modified_move_speed < 0.15;"));
+        Assert.False(AnimationControllerRewriter.IsClientComputable(
+            "query.is_croaking || query.is_eating_mob"));
+        Assert.False(AnimationControllerRewriter.IsClientComputable(
+            "Array.skins[query.variant]"));
+        Assert.False(AnimationControllerRewriter.IsClientComputable(
+            "query.is_shaking ? Array.suffocated[query.is_saddled] : Array.base[query.is_saddled]"));
     }
 }

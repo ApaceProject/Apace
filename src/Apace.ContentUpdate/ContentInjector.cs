@@ -8,6 +8,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace Apace.ContentUpdate;
 
@@ -35,6 +36,14 @@ namespace Apace.ContentUpdate;
 /// <see cref="AnimationControllerRewriter.PreAnimationFor"/> instead of the
 /// single variable.moving line; <c>"verbatim"</c> keeps the samples' files
 /// unchanged, exactly like the first wave.
+///
+/// Two mob shapes need one extra step each: variant mobs (the frog's three
+/// skins, the axolotl's five, the strider's saddled/suffocated set) have
+/// their render controllers pinned to the fixed skin the resolver picked
+/// (see <see cref="FixVariantRenderControllerSkins"/>), and a mob that
+/// ships no animation controllers at all (the strider) keeps its entity
+/// definition's own <c>scripts</c> - the animate list that plays its
+/// animations and the pre_animation lines that drive them.
 ///
 /// Per item the injector copies the samples' icon into the pack, registers
 /// it in textures/item_texture.json and items_client.json (the client
@@ -197,22 +206,26 @@ public static class ContentInjector
             AdaptEntityDefinition(
                 File.ReadAllText(entityPath),
                 id,
-                usesAuto ? PreAnimationLines(id) : null));
+                usesAuto ? PreAnimationLines(id) : null,
+                assets.TextureReference,
+                assets.ControllersRelative is null));
 
         // animations and render controllers verbatim from the official
-        // samples; the animation controllers verbatim too, unless the
-        // definition asked for the rewritten client-side pseudo-brain.
-        // Reuse mobs copy the sibling's files: the animations land at the
-        // path the entity definition references (animation.hoglin.* for
-        // the zoglin), the controllers at the mob's own path (never
-        // colliding with the sibling's own rewritten copy), the render
-        // controller at the name the definition gives. Shared namespaces
-        // (humanoid, the generic look_at_target) are left alone - the
-        // served genoa pack already carries versions the old engine knows
+        // samples; the animation controllers verbatim too - unless the
+        // definition asked for the rewritten client-side pseudo-brain, or
+        // the mob ships no controllers file at all (the strider plays its
+        // animations through scripts.animate instead; its adapted entity
+        // definition carries that list). Reuse mobs copy the sibling's
+        // files: the animations land at the path the entity definition
+        // references (animation.hoglin.* for the zoglin), the controllers
+        // at the mob's own path (never colliding with the sibling's own
+        // rewritten copy), the render controller at the name the
+        // definition gives. Shared namespaces (humanoid, the generic
+        // look_at_target) are left alone - the served genoa pack already
+        // carries versions the old engine knows
         foreach ((string sourceRelative, string targetRelative) in new[]
                  {
                      (assets.AnimationsRelative, assets.AnimationsRelative),
-                     (assets.ControllersSourceRelative, assets.ControllersRelative),
                      (assets.RenderControllersRelative, assets.RenderControllersRelative),
                  })
         {
@@ -224,7 +237,29 @@ public static class ContentInjector
 
             string targetPath = Path.Combine(packDir, targetRelative);
             Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
-            if (usesAuto && targetRelative == assets.ControllersRelative)
+
+            // a variant mob's render controller selects its skin through
+            // queries the old client never receives (Array.skins[
+            // query.variant], the strider's shaking conditional) - pin every
+            // dynamic texture expression to the fixed skin
+            string original = File.ReadAllText(source);
+            string pinned = FixVariantRenderControllerSkins(original);
+            if (ReferenceEquals(pinned, original))
+            {
+                File.Copy(source, targetPath, overwrite: true);
+            }
+            else
+            {
+                File.WriteAllText(targetPath, pinned);
+            }
+        }
+
+        if (assets.ControllersSourceRelative is not null)
+        {
+            string source = Path.Combine(samplesDir, assets.ControllersSourceRelative);
+            string targetPath = Path.Combine(packDir, assets.ControllersRelative!);
+            Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
+            if (usesAuto)
             {
                 File.WriteAllText(targetPath, AnimationControllerRewriter.Rewrite(File.ReadAllText(source), id));
             }
@@ -437,8 +472,32 @@ public static class ContentInjector
     /// Adapts a bedrock-samples entity definition for the 1.16-era engine and
     /// returns the serialized JSON. Used by both delivery paths (the patcher
     /// overlay zip and the served genoa pack).
+    /// <para>
+    /// Variant mobs (the frog's temperate/cold/warm, the axolotl's five
+    /// skins, the strider's saddled/suffocated set) reference more skins
+    /// than the pack carries: pass the fixed texture the injection ships
+    /// and their texture map collapses to the single <c>default</c> entry
+    /// matching it (a no-op for the single-default mobs every earlier wave
+    /// shipped), paired with <see cref="FixVariantRenderControllerSkins"/>
+    /// pinning the render controller to <c>Texture.default</c>.
+    /// </para>
+    /// <para>
+    /// Controller-less mobs (the strider ships no animation_controllers
+    /// file - its entity definition plays its animations through
+    /// <c>scripts.animate</c> instead) keep their own scripts: the
+    /// pre_animation lines the old client can compute survive in front of
+    /// the standard or pseudo-brain lines (the strider's walk and bristle
+    /// variables drive the animations animate plays), and the animate list
+    /// survives filtered to the entries that resolve into the mob's own
+    /// animation file.
+    /// </para>
     /// </summary>
-    public static string AdaptEntityDefinition(string json, string mob, string[]? preAnimation = null)
+    public static string AdaptEntityDefinition(
+        string json,
+        string mob,
+        string[]? preAnimation = null,
+        string? fixedTexture = null,
+        bool keepOwnScripts = false)
     {
         JsonNode? root = JsonNode.Parse(json);
         JsonNode description = root?["minecraft:client_entity"]?["description"]
@@ -464,18 +523,86 @@ public static class ContentInjector
             descriptionObject.Remove("particle_effects");
         }
 
+        // variant mobs reference skins the pack does not carry (the frog
+        // maps temperate/cold/warm, the pack ships the temperate one): every
+        // texture key the definition keeps but the pack lacks is a dangling
+        // reference, so the map collapses to the one fixed skin the
+        // resolver picked - the render controller rewrite pins its
+        // expressions to Texture.default to match
+        if (fixedTexture is not null && description["textures"] is JsonObject textures)
+        {
+            bool alreadyFixed = textures.Count == 1
+                && textures.TryGetPropertyValue("default", out JsonNode? only)
+                && only?.GetValue<string>() == fixedTexture;
+            if (!alreadyFixed)
+            {
+                description["textures"] = new JsonObject { ["default"] = fixedTexture };
+            }
+        }
+
         // keep only Molang the 1.16 engine knows: the camel's dash-cooldown
         // lines call query.has_dash_cooldown (added in 1.20). Every mob we
         // ship only needs variable.moving for its walk animation blending,
         // unless the definition asked for the rewritten controllers' idle
-        // cycles instead (preAnimation).
+        // cycles instead (preAnimation). A controller-less mob (the strider)
+        // additionally keeps its own pre_animation lines the old client can
+        // compute - its bristle and walk variables - and its animate list,
+        // because nothing else wires its animations up.
         if (description["scripts"] is JsonObject || preAnimation is not null)
         {
             string[] lines = preAnimation ?? ["variable.moving = query.modified_move_speed > 0.0;"];
-            description["scripts"] = new JsonObject
+            if (keepOwnScripts && description["scripts"]?["pre_animation"] is JsonArray ownLines)
+            {
+                string[] computable = ownLines
+                    .OfType<JsonValue>()
+                    .Select(value => value.GetValue<string>())
+                    .Where(line => AnimationControllerRewriter.IsClientComputable(line))
+                    .ToArray();
+                if (computable.Length > 0)
+                {
+                    lines = [.. computable, .. lines];
+                }
+            }
+
+            JsonObject scripts = new JsonObject
             {
                 ["pre_animation"] = new JsonArray(lines.Select(line => (JsonNode?)line).ToArray()),
             };
+
+            // the animate entries are short names (or Molang-gated short
+            // names) resolved through the definition's own animations map;
+            // keep the ones that land in the mob's own animation file (the
+            // strider's look_at_target/walk/bristle_flow) and drop the
+            // shared-namespace ones the pack does not carry
+            if (keepOwnScripts && description["scripts"]?["animate"] is JsonArray animate)
+            {
+                JsonObject? animations = description["animations"] as JsonObject;
+                JsonArray filtered = new JsonArray();
+                foreach (JsonNode? entry in animate)
+                {
+                    string? shortName = entry switch
+                    {
+                        JsonValue value when value.TryGetValue<string>(out string? bare) => bare,
+                        JsonObject gated => gated.Select(pair => pair.Key).FirstOrDefault(),
+                        _ => null,
+                    };
+
+                    string? mapped = shortName is not null
+                        ? (animations?[shortName] as JsonValue)?.GetValue<string>()
+                        : null;
+                    if (mapped?.StartsWith($"animation.{mob}.", StringComparison.Ordinal) == true)
+                    {
+                        filtered.Add(entry!.DeepClone());
+                    }
+                }
+
+                if (filtered.Count > 0)
+                {
+                    scripts["animate"] = filtered;
+                }
+            }
+
+            description["scripts"] = scripts;
         }
 
         return root!.ToJsonString(IndentJson);
@@ -626,13 +753,17 @@ public static class ContentInjector
     /// texture, the piglin brute is the piglin's rig with its own texture
     /// and render controller. The entity definition is the source of
     /// truth: its geometry, textures and render controller names say which
-    /// samples files to copy, and to which pack paths.
+    /// samples files to copy, and to which pack paths. The animation
+    /// controllers are null for a mob that ships no controllers file at
+    /// all (the strider - its entity definition plays its animations
+    /// through <c>scripts.animate</c> instead, so the pack carries no
+    /// animation_controllers entry for it).
     /// </summary>
     public sealed record EntityAssets(
         string GeometryFile,
         string AnimationsRelative,
-        string ControllersRelative,
-        string ControllersSourceRelative,
+        string? ControllersRelative,
+        string? ControllersSourceRelative,
         string RenderControllersRelative,
         string TextureFile,
         string TextureReference);
@@ -679,13 +810,15 @@ public static class ContentInjector
         }
 
         // animation controllers: the sibling's file, written at the mob's
-        // OWN path (never colliding with the sibling's own rewritten copy)
+        // OWN path (never colliding with the sibling's own rewritten copy).
+        // A mob that ships none (the strider - its entity definition has no
+        // animation_controllers list either, its animations play through
+        // scripts.animate) leaves both null and the pack simply carries no
+        // controllers entry for it
         string controllersSourceRelative = $"animation_controllers/{geometryShort}.animation_controllers.json";
-        string controllersRelative = $"animation_controllers/{mob}.animation_controllers.json";
-        if (!File.Exists(Path.Combine(samplesDir, controllersSourceRelative)))
-        {
-            throw new InvalidOperationException($"bedrock-samples has no {controllersSourceRelative} for '{mob}'");
-        }
+        string? controllersRelative = File.Exists(Path.Combine(samplesDir, controllersSourceRelative))
+            ? $"animation_controllers/{mob}.animation_controllers.json"
+            : null;
 
         // render controllers: the name the definition gives (reuse mobs
         // have their own - same rig, different texture)
@@ -703,16 +836,26 @@ public static class ContentInjector
 
         // texture: the path the definition references (reuse mobs point
         // into the sibling's directory - the piglin brute's texture is
-        // textures/entity/piglin/piglin_brute)
+        // textures/entity/piglin/piglin_brute). A variant mob has no
+        // "default" key at all - its skins sit behind a render controller
+        // array - so the fixed skin the variant rewrite pins (the array's
+        // first entry: the temperate frog, the lucy axolotl) decides which
+        // one texture the pack carries
         string textureReference = $"textures/entity/{mob}/{mob}";
         if (description["textures"] is JsonObject textures)
         {
-            foreach (KeyValuePair<string, JsonNode?> texture in textures)
+            string? skinKey = textures.ContainsKey("default") ? "default"
+                : FirstRenderControllerSkin(Path.Combine(samplesDir, renderControllersRelative));
+            if (skinKey is null)
             {
-                if (texture.Value?.GetValue<string>() is { } referenced)
-                {
-                    textureReference = referenced;
-                }
+                // no default key and the render controller pins none: the
+                // first declared texture (JSON order) is the stable fallback
+                skinKey = textures.Select(pair => pair.Key).FirstOrDefault();
+            }
+
+            if (textures[skinKey]?.GetValue<string>() is { } referenced)
+            {
+                textureReference = referenced;
             }
         }
 
@@ -726,10 +869,133 @@ public static class ContentInjector
             geometryFile,
             animationsRelative,
             controllersRelative,
-            controllersSourceRelative,
+            controllersRelative is null ? null : controllersSourceRelative,
             renderControllersRelative,
             textureFile,
             textureReference);
+    }
+
+    /// <summary>
+    /// Pins a variant-selecting render controller to the single texture the
+    /// pack carries: every dynamically indexed texture expression -
+    /// <c>Array.skins[query.variant]</c> on the frog and the axolotl, the
+    /// strider's <c>query.is_shaking ? ... : ...</c> conditional - becomes
+    /// <c>Texture.default</c>, matching the entity definition the same
+    /// injection rewrites to the fixed skin, and the texture arrays the
+    /// pinned expressions drained become dead weight and drop away.
+    /// Render controllers that select statically (every wave-one mob's)
+    /// come back unchanged - the same string instance - so the callers
+    /// keep the plain file copy for them.
+    /// </summary>
+    public static string FixVariantRenderControllerSkins(string renderControllersJson)
+    {
+        JsonNode? root = JsonNode.Parse(renderControllersJson);
+        if (root?["render_controllers"] is not JsonObject controllers)
+        {
+            return renderControllersJson;
+        }
+
+        bool pinnedAny = false;
+        foreach (KeyValuePair<string, JsonNode?> pair in controllers)
+        {
+            if (pair.Value is not JsonObject machine || machine["textures"] is not JsonArray textureExpressions)
+            {
+                continue;
+            }
+
+            bool pinned = false;
+            for (int i = 0; i < textureExpressions.Count; i++)
+            {
+                if (textureExpressions[i] is JsonValue value
+                    && value.TryGetValue<string>(out string? expression)
+                    && expression.Contains("Array.", StringComparison.Ordinal)
+                    && expression.Contains("query.", StringComparison.Ordinal))
+                {
+                    textureExpressions[i] = "Texture.default";
+                    pinned = true;
+                }
+            }
+
+            if (!pinned)
+            {
+                continue;
+            }
+
+            pinnedAny = true;
+
+            // no expression indexes the texture arrays anymore - the
+            // entries reference Texture keys the pinned entity definition
+            // no longer carries
+            if (machine["arrays"] is JsonObject arrays)
+            {
+                arrays.Remove("textures");
+                if (arrays.Count == 0)
+                {
+                    machine.Remove("arrays");
+                }
+            }
+        }
+
+        return pinnedAny ? root!.ToJsonString(IndentJson) : renderControllersJson;
+    }
+
+    /// <summary>
+    /// The texture key a variant render controller pins its fixed skin to:
+    /// every dynamic texture expression selects from a declared texture
+    /// array, whose first entry is the mob's base skin - the temperate
+    /// frog, the lucy axolotl, the strider's unsaddled base. Null when the
+    /// render controller selects its texture statically (every wave-one
+    /// mob) or the file is malformed.
+    /// </summary>
+    private static string? FirstRenderControllerSkin(string renderControllersFile)
+    {
+        if (!File.Exists(renderControllersFile))
+        {
+            return null;
+        }
+
+        JsonNode? root = JsonNode.Parse(File.ReadAllText(renderControllersFile));
+        if (root?["render_controllers"] is not JsonObject controllers)
+        {
+            return null;
+        }
+
+        foreach (KeyValuePair<string, JsonNode?> pair in controllers)
+        {
+            if (pair.Value?["arrays"]?["textures"] is not JsonObject textureArrays)
+            {
+                continue;
+            }
+
+            if (pair.Value["textures"] is not JsonArray textureExpressions)
+            {
+                continue;
+            }
+
+            foreach (JsonNode? expression in textureExpressions)
+            {
+                if (expression is JsonValue value
+                    && value.TryGetValue<string>(out string? molang)
+                    && molang.Contains("Array.", StringComparison.Ordinal)
+                    && molang.Contains("query.", StringComparison.Ordinal)
+                    && SkinArrayReference(molang) is { } arrayName
+                    && textureArrays[arrayName]?[0] is JsonValue first
+                    && first.TryGetValue<string>(out string? texture)
+                    && texture.StartsWith("Texture.", StringComparison.Ordinal))
+                {
+                    return texture["Texture.".Length..];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The <c>Array.&lt;name&gt;</c> a texture expression indexes first.</summary>
+    private static string? SkinArrayReference(string molang)
+    {
+        Match match = Regex.Match(molang, @"Array\.([A-Za-z0-9_]+)");
+        return match.Success ? "Array." + match.Groups[1].Value : null;
     }
 
     private static string ShortIdentifier(string identifier)

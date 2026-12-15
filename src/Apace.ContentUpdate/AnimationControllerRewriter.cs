@@ -90,7 +90,9 @@ public static class AnimationControllerRewriter
     /// long_sniff machine would be paced like a short sniff. Paces are
     /// seconds between idle behaviors; search has no pace prescribed by the
     /// design, so it sits between long_sniff and dig (in the real sniffer
-    /// AI, searching precedes digging).
+    /// AI, searching precedes digging). The wave-two additions: croak - the
+    /// frog's croaking machine, its throat-pump animation a one-shot the
+    /// cycle can complete on.
     /// </summary>
     private static readonly Behavior[] Behaviors =
     [
@@ -100,6 +102,7 @@ public static class AnimationControllerRewriter
         new("dig", 45, 120, "dig"),
         new("stand_up", 60, 150, "stand"),
         new("feeling_happy", 90, 180, "happy"),
+        new("croak", 10, 30, "croak"),
     ];
 
     /// <summary>
@@ -254,8 +257,12 @@ public static class AnimationControllerRewriter
     /// samples' pattern - controller.animation.sniffer.dig has a "dig"
     /// state), then a state named after a known behavior fragment (keeps
     /// multi-state machines like the camel's general controller on a real
-    /// idle behavior instead of its walk animation), then the first state
-    /// that declares animations, then the first state at all.
+    /// idle behavior instead of its walk animation), then a state named
+    /// like an idle (the frog's general machine - a machine whose
+    /// animations all loop never reports finished, so the cycle parks on
+    /// whatever the behavior state plays, and parking on the frog's
+    /// idling_water beats parking on its walk-in-place), then the first
+    /// state that declares animations, then the first state at all.
     /// </summary>
     private static (string Name, JsonObject State) FindBehaviorState(JsonObject states, string idleName, string controllerId)
     {
@@ -272,6 +279,13 @@ public static class AnimationControllerRewriter
         }
 
         match = candidates.FirstOrDefault(entry => BehaviorFrom(entry.Name) is not null);
+        if (match.Name is not null)
+        {
+            return match;
+        }
+
+        match = candidates.FirstOrDefault(entry => entry.Name.Contains("idle", StringComparison.Ordinal)
+            || entry.Name.Contains("idling", StringComparison.Ordinal));
         if (match.Name is not null)
         {
             return match;
@@ -417,15 +431,26 @@ public static class AnimationControllerRewriter
             return false;
         }
 
+        return !IsClientComputable(molang);
+    }
+
+    /// <summary>
+    /// True when a Molang line only calls queries the 1.16-era client can
+    /// compute on its own - the pre_animation lines the entity definitions
+    /// keep when a controller-less mob's own scripts survive adaptation
+    /// (the strider's bristle and walk variables).
+    /// </summary>
+    public static bool IsClientComputable(string molang)
+    {
         foreach (Match match in QueryRegex.Matches(molang))
         {
             if (!ClientComputableQueries.Contains(match.Groups[1].Value))
             {
-                return true;
+                return false;
             }
         }
 
-        return false;
+        return true;
     }
 
     /// <summary>

@@ -44,15 +44,27 @@ public sealed class ClientContentPackTests : IDisposable
         using var mcpack = new ZipArchive(mcpackStream, ZipArchiveMode.Read);
         HashSet<string> entries = [.. mcpack.Entries.Select(entry => entry.FullName)];
 
-        // the default definition's mobs: the first wave plus the wave-one set
-        foreach (string mob in new[] { "sniffer", "camel", "goat", "allay", "tadpole", "hoglin", "zoglin", "piglin", "piglin_brute" })
+        // the default definition's mobs: the first two waves, with the
+        // texture at the fixed-skin path (the frog's temperate, the
+        // axolotl's lucy) and no animation_controllers entry for the
+        // controller-less strider
+        foreach ((string mob, string texture) in new[]
+                 {
+                     ("sniffer", "sniffer"), ("camel", "camel"), ("goat", "goat"),
+                     ("allay", "allay"), ("tadpole", "tadpole"), ("hoglin", "hoglin"),
+                     ("zoglin", "zoglin"), ("piglin", "piglin"), ("piglin_brute", "piglin_brute"),
+                     ("frog", "temperate_frog"), ("axolotl", "axolotl_lucy"), ("strider", "strider"),
+                 })
         {
             Assert.Contains($"entity/{mob}.entity.json", entries);
             Assert.Contains($"models/entity/{mob}.geo.json", entries);
-            Assert.Contains($"textures/entity/{mob}/{mob}.png", entries);
+            Assert.Contains($"textures/entity/{mob}/{texture}.png", entries);
             Assert.Contains($"animations/{mob}.animation.json", entries);
-            Assert.Contains($"animation_controllers/{mob}.animation_controllers.json", entries);
             Assert.Contains($"render_controllers/{mob}.render_controllers.json", entries);
+            if (mob != "strider")
+            {
+                Assert.Contains($"animation_controllers/{mob}.animation_controllers.json", entries);
+            }
         }
 
         string snifferJson = ReadEntry(mcpack, "entity/sniffer.entity.json");
@@ -154,11 +166,13 @@ public sealed class ClientContentPackTests : IDisposable
         using var mcpack = new ZipArchive(mcpackStream, ZipArchiveMode.Read);
 
         // 6 entries per mob (the adapted entity plus the five verbatim
-        // files), for the nine mobs of the default definition, minus the
+        // files), for the twelve mobs of the default definition, minus the
         // rig files the two reuse mobs share with their siblings (the
         // zoglin and the piglin brute render with the hoglin's and the
-        // piglin's geometry, animations and controllers)
-        Assert.Equal(48, mcpack.Entries.Count);
+        // piglin's geometry, animations and controllers) and minus the
+        // strider's animation_controllers entry (it ships none - its
+        // animations play through scripts.animate): 72 - 3 - 3 - 1
+        Assert.Equal(65, mcpack.Entries.Count);
 
         string snifferJson = ReadEntry(mcpack, "entity/sniffer.entity.json");
         JsonNode sniffer = JsonNode.Parse(snifferJson)!;
@@ -268,6 +282,15 @@ public sealed class ClientContentPackTests : IDisposable
         Assert.True(File.Exists(Path.Combine(copy, "entity", "sniffer.entity.json")));
         Assert.True(File.Exists(Path.Combine(copy, "animations", "sniffer.animation.json")));
         Assert.True(File.Exists(Path.Combine(copy, "textures", "entity", "sniffer", "sniffer.png")));
+
+        // the wave-two variants land their fixed skins only - one texture
+        // each, nothing dangling - and the strider keeps its scripts
+        Assert.True(File.Exists(Path.Combine(copy, "textures", "entity", "frog", "temperate_frog.png")));
+        Assert.False(File.Exists(Path.Combine(copy, "textures", "entity", "frog", "warm_frog.png")));
+        Assert.True(File.Exists(Path.Combine(copy, "textures", "entity", "axolotl", "axolotl_lucy.png")));
+        Assert.False(File.Exists(Path.Combine(copy, "textures", "entity", "axolotl", "axolotl_blue.png")));
+        Assert.False(File.Exists(Path.Combine(copy, "animation_controllers", "strider.animation_controllers.json")));
+
         Assert.Equal(originalVersion + 1, ReadManifestPatch(copy));
 
         string metadata = File.ReadAllText(Path.Combine(copy, "tappables", "tappable_metadata.json"));
@@ -294,6 +317,14 @@ public sealed class ClientContentPackTests : IDisposable
             "tappables/sniffer/sequence/sniffer_tap_seq.ent.json",
             "tappables/sniffer/sequence/sniffer_tap_seq_tap_7.anim.json",
             "tappables/camel/sequence/camel_tap_seq_idle.anim.json",
+            "entity/frog.entity.json",
+            "entity/axolotl.entity.json",
+            "entity/strider.entity.json",
+            "render_controllers/frog.render_controllers.json",
+            "render_controllers/axolotl.render_controllers.json",
+            "render_controllers/strider.render_controllers.json",
+            "tappables/frog/map/frog_tap_map.ent.json",
+            "tappables/strider/map/strider_tap_map.ent.json",
         ];
         foreach (string file in ours)
         {

@@ -233,10 +233,16 @@ internal static class ContentPackFixtures
 
         // the sniffer + camel (the first wave) plus the wave-one tappable mobs
         // of the default definition (goat, allay, tadpole, hoglin, zoglin,
-        // piglin, piglin_brute) - goat also doubles as a no-tappable mob in
-        // the ContentInjectorTests definition
+        // piglin, piglin_brute) and the wave-two set (frog, axolotl,
+        // strider) - goat also doubles as a no-tappable mob in the
+        // ContentInjectorTests definition, the frog/axolotl pair carries the
+        // variant render controllers (Array.skins[query.variant], the
+        // fixed skins temperate and lucy), and the strider ships no
+        // animation_controllers file at all - its entity definition plays
+        // its animations through scripts.animate
         foreach (string mob in new[]
-                 { "sniffer", "camel", "goat", "allay", "tadpole", "hoglin", "zoglin", "piglin", "piglin_brute" })
+                 { "sniffer", "camel", "goat", "allay", "tadpole", "hoglin", "zoglin", "piglin", "piglin_brute",
+                   "frog", "axolotl", "strider" })
         {
             Directory.CreateDirectory(Path.Combine(root, "entity"));
             Directory.CreateDirectory(Path.Combine(root, "models", "entity"));
@@ -245,29 +251,91 @@ internal static class ContentPackFixtures
             Directory.CreateDirectory(Path.Combine(root, "animation_controllers"));
             Directory.CreateDirectory(Path.Combine(root, "render_controllers"));
 
-            string scripts = mob == "camel"
-                ? """
+            string scripts = mob switch
+            {
+                "camel" => """
                     "scripts": {
                       "pre_animation": [
                         "variable.dash_cooldown = (!(variable.last_dash_cooldown ?? true) && query.has_dash_cooldown) ? 2.75 : (variable.dash_cooldown ?? 0);",
                         "variable.moving = query.modified_move_speed > 0.05;"
                       ]
                     }
-                  """
-                : """
+                  """,
+                // the strider plays its animations through scripts.animate
+                // instead of animation controllers - and its own pre_animation
+                // drives them (the walk legs and the bristles lean on the
+                // variables it computes, all from client-computable queries)
+                "strider" => """
+                    "scripts": {
+                      "pre_animation": [
+                        "variable.animation_speed = Math.min(query.modified_move_speed, 0.25);",
+                        "variable.speed = 85.9437;",
+                        "variable.bristle_flow=Math.cos(query.modified_distance_moved * variable.speed + 180) * variable.animation_speed;"
+                      ],
+                      "animate": [ "look_at_target", "walk", "bristle_flow" ]
+                    }
+                  """,
+                _ => """
                     "scripts": {
                       "pre_animation": [
                         "variable.moving = math.min(1.0, query.modified_move_speed * 10);"
                       ]
                     }
-                  """;
+                  """,
+            };
 
             // the camel maps an "idle" short name like the real samples (the
             // sniffer does not - its signature idle is the sniffing - and the
-            // rest only map their walk)
-            string entityAnimations = mob == "camel"
-                ? """{ "walk": "animation.camel.walk", "idle": "animation.camel.idle" }"""
-                : $$"""{ "walk": "animation.{{mob}}.walk" }""";
+            // rest only map their walk); the wave-two mobs map like their real
+            // samples too - no "idle" on the frog or the strider, the
+            // axolotl's idle_float
+            string entityAnimations = mob switch
+            {
+                "camel" => """{ "walk": "animation.camel.walk", "idle": "animation.camel.idle" }""",
+                "frog" => """{ "croak": "animation.frog.croak", "walk": "animation.frog.walk", "idle_water": "animation.frog.idle.water" }""",
+                "axolotl" => """{ "idle_float": "animation.axolotl.idle_underwater", "walk": "animation.axolotl.walk" }""",
+                "strider" => """{ "look_at_target": "animation.strider.look_at_target.default", "walk": "animation.strider.walk", "bristle_flow": "animation.strider.bristle_flow" }""",
+                _ => $$"""{ "walk": "animation.{{mob}}.walk" }""",
+            };
+
+            // the variant mobs select their skins through the render
+            // controller's array (no "default" texture key at all - the
+            // resolver pins the array's first entry), the strider maps all
+            // four of its skins with a "default" key present
+            string textures = mob switch
+            {
+                "frog" => """
+                    "textures": {
+                      "temperate": "textures/entity/frog/temperate_frog",
+                      "cold": "textures/entity/frog/cold_frog",
+                      "warm": "textures/entity/frog/warm_frog"
+                    }
+                  """,
+                "axolotl" => """
+                    "textures": {
+                      "blue": "textures/entity/axolotl/axolotl_blue",
+                      "cyan": "textures/entity/axolotl/axolotl_cyan",
+                      "gold": "textures/entity/axolotl/axolotl_gold",
+                      "lucy": "textures/entity/axolotl/axolotl_lucy",
+                      "wild": "textures/entity/axolotl/axolotl_wild"
+                    }
+                  """,
+                "strider" => """
+                    "textures": {
+                      "default": "textures/entity/strider/strider",
+                      "saddled": "textures/entity/strider/strider_saddled",
+                      "suffocated": "textures/entity/strider/strider_suffocated",
+                      "suffocated_saddled": "textures/entity/strider/strider_suffocated_saddled"
+                    }
+                  """,
+                _ => $"\"textures\": {{ \"default\": \"textures/entity/{mob}/{mob}\" }}",
+            };
+
+            // the controller-less strider has no animation_controllers list
+            // (and no controllers file below), exactly like the real samples
+            string controllers = mob == "strider"
+                ? ""
+                : $"\"animation_controllers\": [ {{ \"general\": \"controller.animation.{mob}.general\" }} ],";
 
             File.WriteAllText(Path.Combine(root, "entity", $"{mob}.entity.json"), $$"""
                 {
@@ -276,11 +344,11 @@ internal static class ContentPackFixtures
                     "description": {
                       "identifier": "minecraft:{{mob}}",
                       "materials": { "default": "{{mob}}" },
-                      "textures": { "default": "textures/entity/{{mob}}/{{mob}}" },
+                      {{textures}},
                       {{scripts}},
                       "geometry": { "default": "geometry.{{mob}}" },
                       "animations": {{entityAnimations}},
-                      "animation_controllers": [ { "general": "controller.animation.{{mob}}.general" } ],
+                      {{controllers}}
                       "render_controllers": [ "controller.render.{{mob}}" ],
                       "sound_effects": { "dig": "mob.{{mob}}.dig" },
                       "particle_effects": { "digging": "mob.{{mob}}.digging" },
@@ -332,6 +400,39 @@ internal static class ContentPackFixtures
                       { "name": "left_horn", "parent": "head", "pivot": [3, 18, -6] }
                     ]
                     """,
+                "frog" => """
+                    [
+                      { "name": "root", "pivot": [0, 0, 0] },
+                      { "name": "body", "parent": "root", "pivot": [0, 6, 0] },
+                      { "name": "head", "parent": "body", "pivot": [0, 9, -3] },
+                      { "name": "croaking_body", "parent": "body", "pivot": [0, 5, 0] },
+                      { "name": "left_leg", "parent": "root", "pivot": [3, 6, 7] },
+                      { "name": "right_leg", "parent": "root", "pivot": [-3, 6, 7] }
+                    ]
+                    """,
+                "axolotl" => """
+                    [
+                      { "name": "root", "pivot": [0, 0, 0] },
+                      { "name": "body", "parent": "root", "pivot": [0, 8, 0] },
+                      { "name": "head", "parent": "body", "pivot": [0, 9, -14] },
+                      { "name": "left_gills", "parent": "head", "pivot": [3, 9, -14] },
+                      { "name": "right_gills", "parent": "head", "pivot": [-3, 9, -14] },
+                      { "name": "left_leg", "parent": "body", "pivot": [4, 6, 8] },
+                      { "name": "right_leg", "parent": "body", "pivot": [-4, 6, 8] }
+                    ]
+                    """,
+                // like the real strider: the body and both legs are all
+                // parentless - no single root, so its tappable copies gain the
+                // synthetic one, and the bristles hang under body
+                "strider" => """
+                    [
+                      { "name": "right_leg", "pivot": [-3, 0, 0] },
+                      { "name": "left_leg", "pivot": [3, 0, 0] },
+                      { "name": "body", "pivot": [0, 9, 0] },
+                      { "name": "bristle1", "parent": "body", "pivot": [0, 18, -2] },
+                      { "name": "bristle2", "parent": "body", "pivot": [2, 17, 2] }
+                    ]
+                    """,
                 _ => """[ { "name": "body", "pivot": [0, 12, 0] }, { "name": "head", "parent": "body", "pivot": [0, 16, -6] } ]""",
             };
 
@@ -347,7 +448,22 @@ internal static class ContentPackFixtures
                 }
                 """);
 
+            // the wave-two variant textures: the fixed skins the resolver
+            // pins must exist - the frog's temperate, the axolotl's lucy
+            // (first entry of the render controller array, not the first
+            // declared texture), the strider's base
             File.WriteAllText(Path.Combine(root, "textures", "entity", mob, $"{mob}.png"), "png-bytes");
+            string[] variantSkins = mob switch
+            {
+                "frog" => ["temperate_frog", "cold_frog", "warm_frog"],
+                "axolotl" => ["axolotl_lucy", "axolotl_blue", "axolotl_cyan", "axolotl_gold", "axolotl_wild"],
+                "strider" => ["strider_saddled", "strider_suffocated", "strider_suffocated_saddled"],
+                _ => [],
+            };
+            foreach (string skin in variantSkins)
+            {
+                File.WriteAllText(Path.Combine(root, "textures", "entity", mob, $"{skin}.png"), $"{skin}-png-bytes");
+            }
 
             // the sniffer has no "idle" of its own - its samples entity maps
             // the sniffing instead - so the map idle selection falls through
@@ -385,10 +501,48 @@ internal static class ContentPackFixtures
                       }
                     }
                     """,
+                // the frog's croak is a one-shot its map idle loops - its
+                // signature - and the idle.water name never matches the
+                // idle selection (the fragment after the last dot is
+                // "water"), exactly like the real samples
+                "frog" => """
+                    {
+                      "format_version": "1.8.0",
+                      "animations": {
+                        "animation.frog.croak": { "animation_length": 3, "bones": { "croaking_body": { "scale": { "0.5417": [1.3, 2.1, 1.6], "2.875": [1.3, 2.1, 1.8] } } } },
+                        "animation.frog.walk": { "loop": true, "bones": { "left_leg": { "rotation": [0, 0, 0] } } },
+                        "animation.frog.idle.water": { "loop": true, "bones": { "body": { "rotation": { "1.625": [-10, 0, 0] } } } }
+                      }
+                    }
+                    """,
+                "axolotl" => """
+                    {
+                      "format_version": "1.8.0",
+                      "animations": {
+                        "animation.axolotl.idle_underwater": { "loop": true, "bones": { "left_gills": { "rotation": { "0": [0, 0, 12] } } } },
+                        "animation.axolotl.walk": { "loop": true, "bones": { "left_leg": { "rotation": [0, 0, 0] } } }
+                      }
+                    }
+                    """,
+                "strider" => """
+                    {
+                      "format_version": "1.8.0",
+                      "animations": {
+                        "animation.strider.look_at_target.default": { "loop": true, "bones": { "body": { "rotation": ["query.target_x_rotation", "query.target_y_rotation", 0.0] } } },
+                        "animation.strider.walk": { "loop": true, "bones": { "left_leg": { "rotation": ["Math.sin(query.modified_distance_moved * variable.speed * 0.5) * 114.592 * variable.animation_speed", 0, 0] } } },
+                        "animation.strider.bristle_flow": { "loop": true, "bones": { "bristle1": { "rotation": [0, 0, "2.864789 * variable.bristle_range_mod * Math.sin(query.life_time * 20 * variable.bristle_speed_mod * -22.9183)"] } } }
+                      }
+                    }
+                    """,
                 _ => $$"""{ "format_version": "1.8.0", "animations": { "animation.{{mob}}.walk": { "loop": true, "bones": { "head": { "rotation": [0, 0, 0] } } } } }""",
             };
 
             File.WriteAllText(Path.Combine(root, "animations", $"{mob}.animation.json"), animations);
+
+            // the strider ships no animation_controllers file at all - the
+            // resolver must treat that as legal, not as a missing asset
+            if (mob != "strider")
+            {
             File.WriteAllText(Path.Combine(root, "animation_controllers", $"{mob}.animation_controllers.json"), $$"""
                 {
                   "format_version": "1.10.0",
@@ -409,7 +563,75 @@ internal static class ContentPackFixtures
                   }
                 }
                 """);
-            File.WriteAllText(Path.Combine(root, "render_controllers", $"{mob}.render_controllers.json"), "{}");
+            }
+
+            // the wave-two render controllers select their skins through
+            // queries the old client never receives - the variant arrays the
+            // injector pins to the fixed skin, the strider's shaking
+            // conditional; every wave-one mob's controller selects statically
+            string renderControllers = mob switch
+            {
+                "frog" => """
+                    {
+                      "format_version": "1.8.0",
+                      "render_controllers": {
+                        "controller.render.frog": {
+                          "arrays": {
+                            "textures": {
+                              "Array.skins": [ "Texture.temperate", "Texture.cold", "Texture.warm" ]
+                            }
+                          },
+                          "geometry": "Geometry.default",
+                          "part_visibility": [ { "croaking_body": "!query.is_eating_mob" } ],
+                          "materials": [ { "*": "Material.default" } ],
+                          "textures": [ "Array.skins[query.variant]" ]
+                        }
+                      }
+                    }
+                    """,
+                "axolotl" => """
+                    {
+                      "format_version": "1.8.0",
+                      "render_controllers": {
+                        "controller.render.axolotl": {
+                          "arrays": {
+                            "textures": {
+                              "Array.skins": [ "Texture.lucy", "Texture.cyan", "Texture.gold", "Texture.wild", "Texture.blue" ]
+                            }
+                          },
+                          "geometry": "Geometry.default",
+                          "materials": [
+                            { "*": "Material.default" },
+                            { "*arm": "Material.limbs" },
+                            { "*leg": "Material.limbs" }
+                          ],
+                          "textures": [ "Array.skins[query.variant]" ]
+                        }
+                      }
+                    }
+                    """,
+                "strider" => """
+                    {
+                      "format_version": "1.8.0",
+                      "render_controllers": {
+                        "controller.render.strider": {
+                          "arrays": {
+                            "textures": {
+                              "Array.base": [ "Texture.default", "Texture.saddled" ],
+                              "Array.suffocated": [ "Texture.suffocated", "Texture.suffocated_saddled" ]
+                            }
+                          },
+                          "geometry": "Geometry.default",
+                          "materials": [ { "*": "Material.default" } ],
+                          "textures": [ "query.is_shaking ? Array.suffocated[query.is_saddled] : Array.base[query.is_saddled]" ]
+                        }
+                      }
+                    }
+                    """,
+                _ => "{}",
+            };
+
+            File.WriteAllText(Path.Combine(root, "render_controllers", $"{mob}.render_controllers.json"), renderControllers);
         }
 
         // the item icon sources the definition-driven items are copied from
