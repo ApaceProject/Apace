@@ -209,6 +209,19 @@ internal sealed class ChallengesController : ControllerBase
     internal static long EndOfUtcDay(DateTimeOffset now)
         => new DateTimeOffset(now.UtcDateTime.Date.AddDays(1), TimeSpan.Zero).ToUnixTimeMilliseconds();
 
+    /// <summary>The end of the ISO week a timestamp sits in (next Monday, UTC midnight).</summary>
+    internal static long EndOfIsoWeek(long timestamp)
+    {
+        DateTime date = DateTimeOffset.FromUnixTimeMilliseconds(timestamp).UtcDateTime.Date;
+        int daysUntilMonday = ((int)DayOfWeek.Monday - (int)date.DayOfWeek + 7) % 7;
+        if (daysUntilMonday == 0)
+        {
+            daysUntilMonday = 7;
+        }
+
+        return new DateTimeOffset(date.AddDays(daysUntilMonday), TimeSpan.Zero).ToUnixTimeMilliseconds();
+    }
+
     internal static ChallengeListing BuildChallengeListing(string playerId, ChallengeProgressVersion progress, TokenClaims tokenClaims, long now, string dailyEndTime, string seasonEndTime, OobeTokens.TutorialChallengeEntry? tutorialChallenge = null)
     {
         DailyChallengeDefinition[] dailyChallenges = SelectDailyChallenges(playerId, progress.DailyDateUtc!);
@@ -218,6 +231,42 @@ internal sealed class ChallengesController : ControllerBase
         Dictionary<string, object> challenges = BuildSeasonChallenges(seasonEndTime, dailyEndTime, progress, activeSeasonChallengeId);
         AddDailyLoginChallenges(challenges, dailyEndTime, tokenClaims, now);
         AddTutorialChallenge(challenges, dailyEndTime, tokenClaims, tutorialChallenge);
+
+        // the wave-3.5 challenge chains: the three-step daily and the
+        // five-step weekly with the golden step and the crystal finale
+        string weeklyEndTime = TimeFormatter.FormatTime(EndOfIsoWeek(now));
+        ChallengeChains.AddChainRecords(
+            challenges,
+            progress.GetObjectiveProgress,
+            progress.GetSeasonObjectiveProgress,
+            key => progress.ClaimedChallengeIds?.Contains(key) == true,
+            now,
+            dailyEndTime,
+            weeklyEndTime,
+            (step, order, done, currentCount, threshold, prerequisites) => new ChallengeRecord(
+                step.Key,
+                null,
+                step.Key.StartsWith("chain-daily", StringComparison.Ordinal) ? ChallengeChains.DailyChainGroupId : ChallengeChains.WeeklyChainGroupId,
+                "PersonalTimed",
+                "Regular",
+                "retention",
+                step.Key.StartsWith("chain-daily", StringComparison.Ordinal) ? "Common" : "Epic",
+                order,
+                step.Key.StartsWith("chain-daily", StringComparison.Ordinal) ? dailyEndTime : weeklyEndTime,
+                done ? "Completed" : "Active",
+                done,
+                currentCount * 100 / threshold,
+                currentCount,
+                threshold,
+                prerequisites,
+                "And",
+                new Types.Common.Rewards(
+                    step.Rubies,
+                    step.ExperiencePoints,
+                    null,
+                    step.ItemId is null ? [] : [new Types.Common.Rewards.Item(step.ItemId, step.ItemCount)],
+                    [], [], [], []),
+                new object()));
         for (int index = 0; index < dailyChallenges.Length; index++)
         {
             DailyChallengeDefinition challenge = dailyChallenges[index];

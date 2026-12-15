@@ -70,6 +70,8 @@ public sealed class ChallengeProgressVersion
         RemovedContinuousChallengeIds = [];
         ClaimedChallengeIds.ExceptWith(ChallengesController.DailyChallengeKeys);
         ClaimedChallengeIds.ExceptWith(ChallengesController.ContinuousChallengeKeys);
+        ClaimedChallengeIds.ExceptWith(ChallengeChains.DailyChainKeys);
+        ClaimedChallengeIds.ExceptWith(ChallengeChains.WeeklyChainKeys);
         ClaimedChallengeIds.ExceptWith(ChallengesController.TimedSeasonListChallengeIds());
     }
 
@@ -98,6 +100,22 @@ public sealed class ChallengeProgressVersion
 
     public int GetSeasonChallengeProgress(string challengeId)
         => SeasonChallengeCounts?.GetValueOrDefault(challengeId) ?? 0;
+
+    /// <summary>
+    /// Advances a season-bucket objective (the weekly challenge chain's
+    /// per-ISO-week objectives ride it - they persist across days and reset
+    /// with the season).
+    /// </summary>
+    public void AddSeasonObjectiveProgress(long timestamp, string objectiveId, int amount = 1)
+    {
+        EnsureDate(timestamp);
+        UpdatedAt = timestamp;
+        SeasonObjectiveCounts ??= [];
+        SeasonObjectiveCounts[objectiveId] = SeasonObjectiveCounts.GetValueOrDefault(objectiveId) + amount;
+    }
+
+    public int GetSeasonObjectiveProgress(string objectiveId)
+        => SeasonObjectiveCounts?.GetValueOrDefault(objectiveId) ?? 0;
 
     public int GetObjectiveProgress(string objectiveId)
         => ObjectiveCounts?.GetValueOrDefault(objectiveId) ?? 0;

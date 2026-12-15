@@ -425,6 +425,7 @@ internal sealed class TappablesController : ApaceControllerBase
                     AddChallengeNotificationTokens(tokens, ContinuousChallengePool, progressBefore, challengeProgress);
                     AddChallengeNotificationTokens(tokens, Season17TimedChallengePool, progressBefore, challengeProgress);
                     AddCompletedDailyChallengeRewards(query, playerId, tokenClaims, challengeProgress, rewards, requestStartedOn);
+                    ChallengeChains.AddCompletedChainRewards(query, playerId, tokenClaims, challengeProgress, rewards, requestStartedOn);
 
                     redeemedTappables.Add(tappable.Id, tappable.SpawnTime + tappable.ValidFor);
                     redeemedTappables.Prune(requestStartedOn);
@@ -518,7 +519,9 @@ internal sealed class TappablesController : ApaceControllerBase
         bool isSheep = icon.Contains("sheep", StringComparison.OrdinalIgnoreCase);
         bool isChicken = icon.Contains("chicken", StringComparison.OrdinalIgnoreCase);
         bool isPig = icon.Contains("pig", StringComparison.OrdinalIgnoreCase);
-        bool isMob = isCow || isSheep || isChicken || isPig;
+        bool isMob = isCow || isSheep || isChicken || isPig || ModernMobIcons.Contains(icon);
+        bool isGolden = icon.Contains("_golden_", StringComparison.Ordinal);
+        int itemCount = tappable.Items.Sum(item => item.Count);
         bool hasOakLog = collectedItemIds.Any(IsOakLog);
 
         challengeProgress.AddObjectiveProgress(requestStartedOn, TappablesReferenceId);
@@ -595,7 +598,20 @@ internal sealed class TappablesController : ApaceControllerBase
         {
             challengeProgress.AddObjectiveProgress(requestStartedOn, ChopChopReferenceId);
         }
+
+        // the wave-3.5 challenge chains: the tap advances the daily and the
+        // weekly chain (the golden tappables count their own weekly step)
+        ChallengeChains.RecordTap(challengeProgress, requestStartedOn, isMob, isChest, isGolden, itemCount);
     }
+
+    /// <summary>The wave-one and wave-two mob tappables the chains count as mobs.</summary>
+    private static readonly HashSet<string> ModernMobIcons =
+    [
+        "genoa:sniffer_tappable_map", "genoa:camel_tappable_map", "genoa:goat_tappable_map",
+        "genoa:allay_tappable_map", "genoa:tadpole_tappable_map", "genoa:hoglin_tappable_map",
+        "genoa:zoglin_tappable_map", "genoa:piglin_tappable_map", "genoa:piglin_brute_tappable_map",
+        "genoa:frog_tappable_map", "genoa:axolotl_tappable_map", "genoa:strider_tappable_map",
+    ];
 
     private static bool IsOakLog(string itemId)
         => itemId == "a1bf49f9-1f1f-2a4d-5f7b-c0c5ba833068";
