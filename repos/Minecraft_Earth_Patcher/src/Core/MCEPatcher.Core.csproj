@@ -16,6 +16,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="FriendsScreens/**" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Update="Patches\add-arcore-apikey.patch">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

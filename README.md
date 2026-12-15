@@ -41,7 +41,7 @@ The easiest and fastest way to play Minecraft Earth™ again — a Minecraft Ear
 | Mobs           | :white_check_mark: | Earth mobs including the muddy pig and mud, moobloom, moolip, jolly llama and bone spider |
 | Buildplates   | :white_check_mark: | Life-size by default; `.buildplate` import from the [Apace Creator Mod](https://github.com/ApaceProject/Apace-Creator-Mod) |
 | Multiplayer    | :white_check_mark: | Shared buildplates via QR join codes; remote players render as AR nametags; arm swings and critical hits are shown; quick rejoin after leaving |
-| Friends        | :white_check_mark: | Friend codes, requests and search; live shared buildplate sessions with friends |
+| Friends        | :white_check_mark: | Friend codes, requests and search; live shared buildplate sessions with friends; a friends page in patched clients |
 | Store         | :white_check_mark: | Tab titles do not load; panel-imported buildplates purchasable with a settable price |
 | iOS Sign-in    | :white_check_mark: | XAL sisu flow served; confirmed working on patched installs                                |
 | Challenges     | :construction:     | Season 17 progress, challenge events and daily challenges with progress, claims and rewards; rare and epic mobs, bone spiders and flint and steel on creepers count; encounter-based objectives not yet |
@@ -63,11 +63,12 @@ Remaining work lives in [TODO.md](TODO.md).
 On `main` since the latest release:
 
 * **Friends** — friend codes, requests and search; friends online with live buildplate sessions (play or build together), block-head avatars built from persona colors, deliverable invites and admin-set display names.
+* **Friends screens** — with **Friends: separate screens** on, clients patched with **Friends screens** get a friends button under the map compass, a friends page with invites, players you have met and player search, and **Friends online** in the adventure menu. The patcher turns it on in Auto and Simple when the server has the setting on; Android players get the screens as a content update at their next start, and switch back the same way when the setting is turned off.
 * **Adventure experience** — mob-kill experience and encounter experience for items collected in adventures, with adventure experience totals; adventure crystals capped at three per type: rewards past three are dropped, and stacks players already hold are kept.
 * **Buildplate import** — `.buildplate` files from the [Apace Creator Mod](https://github.com/ApaceProject/Apace-Creator-Mod) import via **Admin → Import Buildplate**: fully passive (starts nothing, applies on server start), stores only the clean plate, and imported buildplates are visible in the panel and can be sold at a settable price.
 * **Creator Mod adventures run** — a `.buildplate`'s embedded `adventure.json` reaches the game: the launcher publishes each adventure plate's rules to the adventure-chests config when its instance starts, so plates authored in the Creator Mod play with their triggers and chest.
 * **Life-size buildplates** — buildplates play at life size by default; a player's login routes to the new instance they were given.
-* **Patcher fixes** — AR session exit on Android, 60&nbsp;FPS on the map with Battery Saver off, sunset popup skipped, five crystal slots, crafting and smelting boosts in the boost menu.
+* **Patcher fixes** — AR session exit on Android, 60&nbsp;FPS on the map with Battery Saver off, sunset popup removed (a checkbox in Advanced, on by default), five crystal slots, crafting and smelting boosts in the boost menu.
 * **Tutorial** — new accounts get the client's tutorial with the tutorial adventure, starter kit, crystal and challenges steps; the panel can give it again from a chosen step.
 * **Adventures together** — tapping a map adventure another player is in joins the running instance; chest loot is shared, visited adventures show as explored, and players lose their items when they die. Adventures appear less often on the map.
 * **Earth mobs** — the remaining Earth mobs are shown, the muddy pig looks for mud and rolls in it, the jolly llama eats ferns and prances, the bone spider spits bone shards, and glow squids drop ink sacs.

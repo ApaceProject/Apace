@@ -134,6 +134,16 @@ public static class IpaProcessor
             Log.Debug("Done");
         }
 
+        IReadOnlyList<string> friendsLangFiles = [];
+        if (options.FriendsScreens)
+        {
+            Log.Information("Adding the friends screens");
+            FriendsScreens.PatchExecutable(exePath);
+            FriendsScreensUi.ApplyUi(Path.Combine(appDir, "data", "resource_packs", "genoa", "ui"));
+            friendsLangFiles = FriendsScreensUi.ApplyLang(Path.Combine(appDir, "data", "resource_packs", "genoa_base", "texts"));
+            Log.Debug("Done");
+        }
+
         Log.Information("Aligning symbol string table");
         AlignSymbolStringTable(exePath);
         Log.Debug("Done");
@@ -300,6 +310,14 @@ public static class IpaProcessor
             [$"{appEntryPrefix}data/resource_packs/genoa/ui/{CrystalSlots.UiFileName}"] = Path.Combine(appDir, "data", "resource_packs", "genoa", "ui", CrystalSlots.UiFileName),
             [$"{appEntryPrefix}Entitlements.plist"] = Path.Combine(appDir, "Entitlements.plist"),
         };
+
+        if (options.FriendsScreens)
+        {
+            foreach (var fileName in FriendsScreensUi.UiFileNames)
+                patchedFiles[$"{appEntryPrefix}data/resource_packs/genoa/ui/{fileName}"] = Path.Combine(appDir, "data", "resource_packs", "genoa", "ui", fileName);
+            foreach (var fileName in friendsLangFiles)
+                patchedFiles[$"{appEntryPrefix}data/resource_packs/genoa_base/texts/{fileName}"] = Path.Combine(appDir, "data", "resource_packs", "genoa_base", "texts", fileName);
+        }
 
         // Write a new archive instead of updating a copy of the original in place. The original IPA's entries use
         // data descriptors and have "version made by" 0, so ZipArchiveMode.Update treats every entry as changed and
@@ -1180,6 +1198,7 @@ public static class IpaProcessor
         public bool RemoveSunsetPopup { get; set; } = true;
         public bool CraftingSmeltingBoosts { get; set; } = true;
         public bool FiveCrystalSlots { get; set; } = true;
+        public bool FriendsScreens { get; set; } = false;
         public bool BatterySaverFramerate { get; set; } = true;
         public bool ChangeAppName { get; set; } = true;
         public bool ChangeBundleId { get; set; } = false;

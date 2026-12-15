@@ -46,6 +46,7 @@ public static class Program
     internal static bool FriendsScreens { get; set; }
     internal static bool ResourcePackPrefixedRoute { get; set; }
     internal static string ResourcePackVersion { get; set; } = Controllers.EarthApi.ResourcePackController.DefaultVersion;
+    internal static string ResourcePackPath { get; set; } = "";
     internal static bool LivePersonaCatalogEnabled { get; private set; }
     internal static bool TutorialEnabled { get; private set; }
     internal static bool TutorialForEveryone { get; private set; }
@@ -99,6 +100,9 @@ public static class Program
 
         [Option("resource-pack-version", Default = null, Required = false, HelpText = "Version the resource pack endpoint announces, as year.monthday.build (default 2020.1214.04)")]
         public string? ResourcePackVersion { get; set; }
+
+        [Option("resource-pack", Default = null, Required = false, HelpText = "Resource pack file to serve (default resourcepacks/vanilla.zip in the static data directory)")]
+        public string? ResourcePackPath { get; set; }
 
         [Option("resource-pack-prefixed-route", Default = false, Required = false, HelpText = "Also answer the resource pack request under the 1/ prefix the client uses; enable together with a pack version bump")]
         public bool ResourcePackPrefixedRoute { get; set; }
@@ -448,7 +452,8 @@ public static class Program
             return 1;
         }
 
-        string packPath = Path.GetFullPath(Path.Combine(staticData.Directory, "resourcepacks/vanilla.zip"));
+        ResourcePackPath = Path.GetFullPath(options.ResourcePackPath ?? Path.Combine(staticData.Directory, "resourcepacks/vanilla.zip"));
+        string packPath = ResourcePackPath;
         if (!Controllers.EarthApi.ResourcePackController.TryReadManifestVersion(packPath, out string manifestVersion))
         {
             Log.Warning($"Could not read the resource pack manifest at {packPath}, announcing version {ResourcePackVersion}");
