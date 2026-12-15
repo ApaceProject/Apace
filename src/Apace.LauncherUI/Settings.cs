@@ -60,6 +60,7 @@ public sealed class Settings
         TutorialEnabled = true,
         TutorialForEveryone = false,
         WorkshopBoosts = true,
+        ModernMobs = false,
         BridgePort = 19132,
         LivePersonaCatalog = true,
         PersonaLegacyCosmetics = true,
@@ -113,6 +114,7 @@ public sealed class Settings
     public bool? TutorialEnabled { get; set; }
     public bool? TutorialForEveryone { get; set; }
     public bool? WorkshopBoosts { get; set; }
+    public bool? ModernMobs { get; set; }
 
     public ushort? BridgePort { get; set; }
 
@@ -504,6 +506,7 @@ public sealed class Settings
         settings.TutorialEnabled ??= Default.TutorialEnabled;
         settings.TutorialForEveryone ??= Default.TutorialForEveryone;
         settings.WorkshopBoosts ??= Default.WorkshopBoosts;
+        settings.ModernMobs ??= Default.ModernMobs;
 
         if (settings.OnlyAllowLocalLogin is null)
         {

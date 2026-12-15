@@ -438,6 +438,13 @@
                                 {
                                     <span class="file-status text-success">@resourcePackName</span>
                                 }
+                                <div class="form-check mt-2">
+                                    <input type="checkbox" class="form-check-input" id="content1204" @bind="includeClientContent1204" />
+                                    <label class="form-check-label" for="content1204">Include the 1.20.4 content pack (sniffer, camel)</label>
+                                </div>
+                                <div class="form-text">
+                                    Adds the mobs from Minecraft 1.20.4 so they render on the map and in buildplates. A custom resource pack above overrides it; the pack is downloaded and built once on first use.
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -816,6 +823,7 @@
     // resource pack (Android, advanced)
     private string? resourcePackPath;
     private string resourcePackName = string.Empty;
+    private bool includeClientContent1204;
 
     // android fields
     private int androidVersion = 14;
@@ -1235,6 +1243,7 @@
             InputFileName = uploadedName,
             OutputBaseName = "Apace",
             ResourcePackPath = platform == PatchPlatform.Android && mode == PatchMode.Advanced ? resourcePackPath : null,
+            IncludeClientContent1204 = platform == PatchPlatform.Android && mode == PatchMode.Advanced && includeClientContent1204,
         };
 
         if (platform == PatchPlatform.Android)

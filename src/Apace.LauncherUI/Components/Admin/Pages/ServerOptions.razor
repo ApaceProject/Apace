@@ -172,6 +172,18 @@ else
                     </div>
                     <div class="col-12 mt-3">
                         <div class="form-check form-switch">
+                            <InputCheckbox @bind-Value="SettingsModel.ModernMobs" class="form-check-input"
+                                           id="modernMobs" aria-label="Newer-than-client mobs on the map" />
+                            <details class="setting-details">
+                                <summary class="form-check-label">1.20.4 mobs on the map</summary>
+                                <div class="form-text text-white">
+                                    Sniffers and camels spawn as tappables. Only turn this on once every player runs a client patched with the 1.20.4 content pack - older clients cannot render the new mobs. Needs a restart of the tappable generator.
+                                </div>
+                            </details>
+                        </div>
+                    </div>
+                    <div class="col-12 mt-3">
+                        <div class="form-check form-switch">
                             <InputCheckbox @bind-Value="SettingsModel.OnlyAllowLocalLogin" class="form-check-input"
                                            id="onlyAllowLocalLogin" aria-label="Only Allow Local Login" />
                             <details class="setting-details">
@@ -648,6 +660,7 @@ else
         SettingsModel.TutorialEnabled = source.TutorialEnabled is not false;
         SettingsModel.TutorialForEveryone = source.TutorialForEveryone ?? false;
         SettingsModel.WorkshopBoosts = source.WorkshopBoosts ?? false;
+        SettingsModel.ModernMobs = source.ModernMobs ?? false;
     }
 
     private async Task HandleSave()
@@ -699,6 +712,7 @@ else
         settings.TutorialEnabled = SettingsModel.TutorialEnabled;
         settings.TutorialForEveryone = SettingsModel.TutorialForEveryone;
         settings.WorkshopBoosts = SettingsModel.WorkshopBoosts;
+        settings.ModernMobs = SettingsModel.ModernMobs;
 
         settings.Save(Settings.DefaultPath);
         Log.Information("Settings Saved Successfully!");
@@ -804,6 +818,7 @@ else
 
 
         public bool WorkshopBoosts { get; set; }
+        public bool ModernMobs { get; set; }
 
 
 

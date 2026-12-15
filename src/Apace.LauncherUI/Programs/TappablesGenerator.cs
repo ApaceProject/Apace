@@ -39,6 +39,11 @@ internal static class TappablesGenerator
             arguments.Add("--workshop-boosts");
         }
 
+        if (settings.ModernMobs is true)
+        {
+            arguments.Add("--modern-mobs");
+        }
+
         return Process.Start(new ProcessStartInfo(Path.GetFullPath(Path.Combine(Program.ProgramsDir, ExeName)), arguments)
         {
             WorkingDirectory = Path.GetFullPath(Program.ProgramsDir),

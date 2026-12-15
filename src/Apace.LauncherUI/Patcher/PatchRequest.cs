@@ -22,6 +22,13 @@ public sealed record PatchRequest
     /// <summary>Optional resource pack for Android patching (absolute path).</summary>
     public string? ResourcePackPath { get; init; }
 
+    /// <summary>
+    /// Overlay the panel-built 1.20.4 client content pack (sniffer, camel).
+    /// Only applies to Android and only when no custom resource pack is
+    /// uploaded - a custom pack wins.
+    /// </summary>
+    public bool IncludeClientContent1204 { get; init; }
+
     public AndroidRequest? Android { get; init; }
 
     public IosRequest? Ios { get; init; }

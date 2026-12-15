@@ -7,6 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Apace.Tests" />
     <PackageReference Include="Serilog" Version="4.3.1" />
   </ItemGroup>
 

@@ -362,6 +362,19 @@ public sealed class PatcherService
     {
         var a = request.Android ?? throw new ArgumentException("Android options are required for an Android patch.");
 
+        // the panel-built 1.20.4 content pack is only used when the operator
+        // did not upload their own resource pack - a custom pack wins
+        string? resourcePackPath = request.ResourcePackPath;
+        if (resourcePackPath is null && request.IncludeClientContent1204)
+        {
+            resourcePackPath = await Services.ClientContentPackBuilder.EnsureBuiltAsync(
+                message => job.AddLog($"{DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss} [INF] {message}"));
+        }
+        else if (resourcePackPath is not null && request.IncludeClientContent1204)
+        {
+            job.AddLog($"{DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss} [INF] The uploaded resource pack overrides the 1.20.4 content pack.");
+        }
+
         if (!IsJavaAvailable())
         {
             throw new InvalidOperationException(
@@ -409,6 +422,9 @@ public sealed class PatcherService
             }
         }
 
+        // the known-good hash belongs to the community resource pack - the
+        // panel-built 1.20.4 pack is our own build, so only uploaded packs
+        // are compared against it
         if (request.ResourcePackPath is not null)
         {
             using (var fs = File.OpenRead(request.ResourcePackPath))
@@ -425,7 +441,7 @@ public sealed class PatcherService
             NonInteractive = true,
             InApk = job.InputPath,
             OutApk = Path.Combine(job.WorkDir, BuildOutputFileName(request)),
-            ResourcePack = request.ResourcePackPath,
+            ResourcePack = resourcePackPath,
             IconPath = a.ChangeIcon ? ResolveIconPath(job) : null,
             DecodedDir = Path.Combine(job.WorkDir, "decoded"),
             AndroidOSVersion = a.AndroidVersion,

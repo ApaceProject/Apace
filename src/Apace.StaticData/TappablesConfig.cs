@@ -4,41 +4,69 @@ using Apace.Common;
 
 namespace Apace.StaticData;
 
-public sealed class TappablesConfig
-{
-    public readonly ImmutableArray<TappableConfig> Tappables;
-
-    internal TappablesConfig(string dir, bool workshopBoosts)
+    public sealed class TappablesConfig
     {
-        try
+        public readonly ImmutableArray<TappableConfig> Tappables;
+
+        internal TappablesConfig(string dir, bool workshopBoosts, bool modernMobs)
         {
-            Dictionary<string, Additions> additions = workshopBoosts ? LoadAdditions(Path.Combine(dir, "workshop_boosts")) : [];
-            LinkedList<TappableConfig> tappables = [];
-            foreach (string file in Directory.EnumerateFiles(dir))
+            try
             {
-                if (Path.GetExtension(file) != ".json")
+                Dictionary<string, Additions> additions = workshopBoosts ? LoadAdditions(Path.Combine(dir, "workshop_boosts")) : [];
+                LinkedList<TappableConfig> tappables = [];
+                foreach (string file in Directory.EnumerateFiles(dir))
                 {
-                    continue;
-                }
-
-                using (var stream = File.OpenRead(file))
-                {
-                    var tappable = Json.Deserialize<TappableConfig>(stream);
-
-                    Debug.Assert(tappable is not null);
-
-                    if (additions.Remove(Path.GetFileName(file), out Additions? addition))
+                    if (Path.GetExtension(file) != ".json")
                     {
-                        tappable = tappable with
-                        {
-                            DropSets = [.. tappable.DropSets, .. addition.DropSets],
-                            ItemCounts = new(tappable.ItemCounts.Concat(addition.ItemCounts)),
-                        };
+                        continue;
                     }
 
-                    tappables.AddLast(tappable);
+                    using (var stream = File.OpenRead(file))
+                    {
+                        var tappable = Json.Deserialize<TappableConfig>(stream);
+
+                        Debug.Assert(tappable is not null);
+
+                        if (additions.Remove(Path.GetFileName(file), out Additions? addition))
+                        {
+                            tappable = tappable with
+                            {
+                                DropSets = [.. tappable.DropSets, .. addition.DropSets],
+                                ItemCounts = new(tappable.ItemCounts.Concat(addition.ItemCounts)),
+                            };
+                        }
+
+                        tappables.AddLast(tappable);
+                    }
                 }
-            }
+
+                // Modern mobs (sniffer, camel - content newer than the frozen
+                // client) ship in tappables/modern/ and only join the pool when
+                // the operator opts in: clients without the content pack
+                // injected by the patcher cannot render them.
+                if (modernMobs)
+                {
+                    string modernDir = Path.Combine(dir, "modern");
+                    if (Directory.Exists(modernDir))
+                    {
+                        foreach (string file in Directory.EnumerateFiles(modernDir))
+                        {
+                            if (Path.GetExtension(file) != ".json")
+                            {
+                                continue;
+                            }
+
+                            using (var stream = File.OpenRead(file))
+                            {
+                                var tappable = Json.Deserialize<TappableConfig>(stream);
+
+                                Debug.Assert(tappable is not null);
+
+                                tappables.AddLast(tappable);
+                            }
+                        }
+                    }
+                }
 
             if (additions.Count > 0)
             {

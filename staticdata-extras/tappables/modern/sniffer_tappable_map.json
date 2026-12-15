@@ -1,0 +1,64 @@
+{
+  "icon": "genoa:sniffer_tappable_map",
+  "dropSets": [
+    {
+      "items": [
+        "e5a9653f-62bf-1782-cc4c-4deafd4ab098"
+      ],
+      "chance": 140
+    },
+    {
+      "items": [
+        "f67bacad-40aa-b7bc-0a53-629aed2b3ae0"
+      ],
+      "chance": 120
+    },
+    {
+      "items": [
+        "b99f2db1-bb67-0fca-6f3b-85cccda6bfe9"
+      ],
+      "chance": 90
+    },
+    {
+      "items": [
+        "21959c50-9406-299c-f8ad-5300052eb31b"
+      ],
+      "chance": 80
+    },
+    {
+      "items": [
+        "e5a9653f-62bf-1782-cc4c-4deafd4ab098",
+        "f67bacad-40aa-b7bc-0a53-629aed2b3ae0"
+      ],
+      "chance": 60
+    },
+    {
+      "items": [
+        "16efd285-2ece-c1cf-9b31-632c8958e482"
+      ],
+      "chance": 30
+    }
+  ],
+  "itemCounts": {
+    "e5a9653f-62bf-1782-cc4c-4deafd4ab098": {
+      "min": 1,
+      "max": 3
+    },
+    "f67bacad-40aa-b7bc-0a53-629aed2b3ae0": {
+      "min": 1,
+      "max": 3
+    },
+    "b99f2db1-bb67-0fca-6f3b-85cccda6bfe9": {
+      "min": 1,
+      "max": 2
+    },
+    "21959c50-9406-299c-f8ad-5300052eb31b": {
+      "min": 1,
+      "max": 2
+    },
+    "16efd285-2ece-c1cf-9b31-632c8958e482": {
+      "min": 1,
+      "max": 2
+    }
+  }
+}

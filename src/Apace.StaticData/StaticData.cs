@@ -20,18 +20,20 @@ public sealed class StaticData
     private Playfab? _playfab;
 
     private readonly bool _workshopBoosts;
+    private readonly bool _modernMobs;
 
-    public StaticData(string dir, bool workshopBoosts = false)
+    public StaticData(string dir, bool workshopBoosts = false, bool modernMobs = false)
     {
         Directory = Path.GetFullPath(dir);
         _workshopBoosts = workshopBoosts;
+        _modernMobs = modernMobs;
     }
 
     public Catalog Catalog => _catalog ??= new Catalog(Path.Combine(Directory, "catalog"));
 
     public PlayerLevels Levels => _levels ??= new PlayerLevels(Path.Combine(Directory, "levels"));
 
-    public TappablesConfig TappablesConfig => _tappablesConfig ??= new TappablesConfig(Path.Combine(Directory, "tappables"), _workshopBoosts);
+    public TappablesConfig TappablesConfig => _tappablesConfig ??= new TappablesConfig(Path.Combine(Directory, "tappables"), _workshopBoosts, _modernMobs);
 
     public EncountersConfig EncountersConfig => _encountersConfig ??= new EncountersConfig(Path.Combine(Directory, "encounters"));
 
