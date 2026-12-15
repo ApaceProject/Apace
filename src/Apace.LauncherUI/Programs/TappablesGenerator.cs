@@ -26,6 +26,26 @@ internal static class TappablesGenerator
 
     public static Process? Run(Settings settings, ILogger logger)
     {
+        if (settings.ModernMobs is true)
+        {
+            // The modern tappables pool lives in the container layer: an
+            // image update (pull + up -d) wipes it while the served pack
+            // survives on the persistent volume - and the save-settings
+            // injection path only runs while the pack lacks the content,
+            // so nothing would ever restore the pool. Rebuild it from the
+            // effective definition so the generator always starts with a
+            // complete modern pool.
+            logger.Information("Modern mobs are on - refreshing the modern tappable pool from the content definition");
+            try
+            {
+                Services.ClientContentPackBuilder.RefreshDefinitionData();
+            }
+            catch (Exception ex)
+            {
+                logger.Error($"Could not refresh the modern tappable pool: {ex.Message} - the generator starts with whatever pool is on disk");
+            }
+        }
+
         logger.Debug($"Running {DispName}");
         List<string> arguments =
         [

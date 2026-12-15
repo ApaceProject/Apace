@@ -598,6 +598,23 @@ public static class ClientContentPackBuilder
     // api/content/apply both land here)
 
     /// <summary>
+    /// Rewrites the definition-derived server data - the tappables/modern
+    /// pool files and the catalog items - without touching the served pack
+    /// or the bridge registries. This data lives in the container layer: an
+    /// image update wipes it while the served pack survives on the
+    /// persistent volume, so the save-settings injection path (which only
+    /// runs while the pack lacks the content) never restores it. The
+    /// tappable-generator start calls this, so the pool self-heals from
+    /// the effective definition instead of silently emptying out.
+    /// </summary>
+    public static void RefreshDefinitionData()
+    {
+        ContentDefinition definition = LoadContentDefinition();
+        TappableWriter.WriteAll(definition, Path.Combine(Program.StaticDataDir, "tappables"));
+        ContentInjector.WriteCatalogItems(definition.Items, Path.Combine(Program.StaticDataDir, "catalog"));
+    }
+
+    /// <summary>
     /// Runs the whole content pipeline for the effective definition: rewrites
     /// the tappable spawn pool on the staticdata volume, injects the
     /// definition into the served client pack
