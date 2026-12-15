@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -223,6 +224,22 @@ public static class FriendsScreensUi
 
         files.Add(($"texts/{LanguagesFileName}", encoding.GetBytes("[\n  " + string.Join(",\n  ", ClientLanguages.Select(language => $"\"{language}\"")) + "\n]\n")));
         return files;
+    }
+
+    public static string Revision()
+    {
+        var content = new StringBuilder();
+        foreach (var (expected, replacement) in MapReplacements.Concat(CrystalsReplacements).Append((BuildplatesAnchor, LoadScreens())))
+        {
+            content.Append(expected).Append('\0').Append(replacement).Append('\0');
+        }
+
+        foreach (var (path, data) in ServedFiles())
+        {
+            content.Append(path).Append('\0').Append(Encoding.UTF8.GetString(data)).Append('\0');
+        }
+
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(content.ToString())));
     }
 
     public static string AddToContents(string contents, IEnumerable<string> paths)
