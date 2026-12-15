@@ -92,6 +92,14 @@ public class TappableGenerator
                 rarity,
                 [.. items]
             );
+
+            // Every spawned tappable gets a line: when a mob "does not
+            // appear", the icon list is the first thing to check (a genoa:
+            // icon here means it DID spawn; absence means the pool lacks it
+            // - see the startup pool log).
+            Log.Information(
+                "Spawning tappable {Icon} (rarity {Rarity}, {StackCount} item stacks) at lat {Lat:F5}, lon {Lon:F5} (tile {TileX},{TileY}), lifetime {Duration}ms",
+                tappableConfig.Icon, rarity, items.Count, lat, lon, tileX, tileY, duration);
             tappables.AddLast(tappable);
         }
 

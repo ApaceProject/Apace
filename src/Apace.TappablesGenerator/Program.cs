@@ -96,7 +96,29 @@ internal static class Program
             return 1;
         }
 
-        Log.Information("Loaded static data");
+        // The pool composition is the single most asked question when a
+        // tappable "does not appear": say up front how large the pool is,
+        // whether the modern (sniffer/camel) entries joined it, and how many
+        // modern pool files exist on disk (0 with --modern-mobs on means the
+        // content pack was never built/injected - the tappables cannot
+        // spawn no matter what).
+        string modernDir = Path.Combine(options.StaticDataPath, "tappables", "modern");
+        int modernFiles = Directory.Exists(modernDir) ? Directory.EnumerateFiles(modernDir, "*.json").Count() : 0;
+        Log.Information("Loaded static data: {TappableCount} tappable configs (modern mobs: {ModernMobs}, modern pool files on disk: {ModernFiles})",
+            staticData.TappablesConfig.Tappables.Length, options.ModernMobs, modernFiles);
+        if (options.ModernMobs)
+        {
+            if (modernFiles == 0)
+            {
+                Log.Information("Modern mobs are ON but no modern pool files exist in {ModernDir} - build/inject the content pack first", modernDir);
+            }
+            else
+            {
+                string modernPool = string.Join(", ", staticData.TappablesConfig.Tappables.Select(t => t.Icon).Where(icon => icon.StartsWith("genoa:", StringComparison.Ordinal)));
+                Log.Information("Modern mobs in the pool: {ModernPool}", modernPool);
+            }
+        }
+        Log.Debug("Tappable pool icons: {Icons}", string.Join(", ", staticData.TappablesConfig.Tappables.Select(t => t.Icon)));
 
         Log.Information("Connecting to event bus");
         EventBusClient eventBusClient;

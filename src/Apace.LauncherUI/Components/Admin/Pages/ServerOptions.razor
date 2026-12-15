@@ -686,6 +686,12 @@ else
         // served resource pack (the toggle state is overwritten below).
         bool needModernMobPack = SettingsModel.ModernMobs && !ClientContentPackBuilder.ServedPackHasModernMobs();
 
+        // The tappable generator reads --modern-mobs only at ITS process
+        // start — capture whether this save moves the flag, so the component
+        // restarts below (after the pack build wrote the pool files) and
+        // the change applies immediately instead of the next full restart.
+        bool modernMobsChanged = SettingsModel.ModernMobs != Settings.Instance.ModernMobs;
+
         // Mutate the singleton in place (like every other settings editor in
         // the panel) instead of constructing a fresh Settings object: a fresh
         // object silently wiped every field this page does not show — the
@@ -762,6 +768,14 @@ else
                 _buildingModernMobPack = false;
                 await InvokeAsync(StateHasChanged);
             }
+        }
+
+        if (modernMobsChanged)
+        {
+            // The modern tappables join the pool only when the generator
+            // starts with --modern-mobs; restart it now (the pack build above
+            // has already written the tappables/modern pool files).
+            _ = ServerManager.RestartComponent(Programs.TappablesGenerator.ExeName);
         }
     }
 
