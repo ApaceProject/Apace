@@ -459,6 +459,36 @@ public sealed class Catalog
 
             Debug.Assert(recipesCatalogFile is not null);
 
+            // custom operator recipes (the content injector writes this file
+            // from the panel's content definition) merge over the game's own
+            // recipes - a custom entry wins over a base recipe with the same
+            // id (the durations file below may then retune it)
+            string customFile = Path.Combine(Path.GetDirectoryName(file)!, "recipes_content.json");
+            if (File.Exists(customFile))
+            {
+                List<CraftingRecipe> crafting = [.. recipesCatalogFile.Crafting];
+                Dictionary<string, int> indexById = [];
+                for (int index = 0; index < crafting.Count; index++)
+                {
+                    indexById[crafting[index].Id] = index;
+                }
+
+                foreach (CraftingRecipe recipe in LoadCustomCrafting(customFile))
+                {
+                    if (indexById.TryGetValue(recipe.Id, out int index))
+                    {
+                        crafting[index] = recipe;
+                    }
+                    else
+                    {
+                        indexById[recipe.Id] = crafting.Count;
+                        crafting.Add(recipe);
+                    }
+                }
+
+                recipesCatalogFile = recipesCatalogFile with { Crafting = [.. crafting] };
+            }
+
             ApplyDurations(recipesCatalogFile, durationsFile);
 
             Crafting = ImmutableCollectionsMarshal.AsImmutableArray(recipesCatalogFile.Crafting);
@@ -491,6 +521,14 @@ public sealed class Catalog
             {
                 smeltingRecipesById[smeltingRecipe.Id] = smeltingRecipe;
             }
+        }
+
+        private static CraftingRecipe[] LoadCustomCrafting(string file)
+        {
+            using var stream = File.OpenRead(file);
+            CraftingRecipe[]? recipes = Json.Deserialize<CraftingRecipe[]>(stream);
+            Debug.Assert(recipes is not null);
+            return recipes;
         }
 
         private static void ApplyDurations(RecipesCatalogFile recipes, string file)

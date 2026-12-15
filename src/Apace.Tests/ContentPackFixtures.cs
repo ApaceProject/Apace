@@ -17,13 +17,24 @@ namespace Apace.Tests;
 /// </summary>
 internal static class ContentPackFixtures
 {
+    /// <summary>
+    /// A real 16x16 PNG (plain sand) the fixture block textures use: the
+    /// block-tappable injection decodes and tiles it with Skia, so a text
+    /// placeholder would not survive - unlike the item icons, which are
+    /// copied verbatim and may stay text placeholders.
+    /// </summary>
+    private const string SandPngBase64 = "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAHUlEQVR4nGM8saXiPwMFgIkSzaMGjBowasBgMgAAOWADE3s7TzIAAAAASUVORK5CYII=";
+
     /// <summary>A minimal extracted genoa pack with the cow tappable to clone from.</summary>
     public static string WriteGenoaPackFixture(string dir)
     {
         string pack = Path.Combine(dir, "genoa-pack");
         Directory.CreateDirectory(Path.Combine(pack, "tappables", "cow", "map"));
         Directory.CreateDirectory(Path.Combine(pack, "tappables", "cow", "sequence"));
+        Directory.CreateDirectory(Path.Combine(pack, "tappables", "sand_mound", "map"));
+        Directory.CreateDirectory(Path.Combine(pack, "tappables", "sand_mound", "sequence"));
         Directory.CreateDirectory(Path.Combine(pack, "entity"));
+        Directory.CreateDirectory(Path.Combine(pack, "models", "entity"));
         Directory.CreateDirectory(Path.Combine(pack, "textures", "entity"));
 
         File.WriteAllText(Path.Combine(pack, "manifest.json"), """
@@ -32,6 +43,71 @@ internal static class ContentPackFixtures
               "header": { "name": "genoa", "uuid": "6b5e8d8e-3f6e-4f7f-b5aa-7cd7d7a6f2f5", "version": [2020, 12, 14] }
             }
             """);
+
+        // the sand_mound block tappable the wave-three block tappables clone
+        // from: the injector renames tokens, so each placeholder carries the
+        // tokens the clone must rewrite (identifiers, geometry keys, texture
+        // paths, animation names)
+        foreach ((string relative, string content) in new (string, string)[]
+                 {
+                     ("tappables/sand_mound/map/sand_mound_a_tap_map.ent.json",
+                      """{ "identifier": "genoa:sand_mound_a_tappable_map", "textures": { "default": "tappables/sand_mound/sand_mound_a" }, "geometry": "geometry.sand_mound_a_tappable_map", "animations": { "tapped": "animation.sand.tappable.tapped" } }"""),
+                     ("tappables/sand_mound/map/sand_mound_a_tap_map.geo.json",
+                      """{ "geometry.sand_mound_a_tappable_map": { "bones": [ { "name": "world" }, { "name": "root" } ] } }"""),
+                     ("tappables/sand_mound/map/sand_tappable_tapped.anim.json",
+                      """{ "animation.sand.tappable.tapped": { "bones": { "root": { "scale": { "0": [1, 1, 1] } } } } }"""),
+                     ("tappables/sand_mound/map/sand_tappable_mapSpawn.anim.json",
+                      """{ "animation.sand.tappable.mapSpawn": {} }"""),
+                     ("tappables/sand_mound/map/sand_tappable_mapDespawn.anim.json",
+                      """{ "animation.sand.tappable.mapDespawn": {} }"""),
+                     ("tappables/sand_mound/map/sand_tappable_awardTransition.anim.json",
+                      """{ "animation.sand.tappable.awardTransition": {} }"""),
+                     ("tappables/sand_mound/sequence/sand_mound_a_tap_seq.ent.json",
+                      """{ "identifier": "genoa:sand_mound_a_tappable_sequence", "textures": { "default": "tappables/sand_mound/sand_mound_a", "tap_1": "tappables/sand_mound/sequence/sand_mound_a_02" }, "geometry": "geometry.sand_mound_a_tappable_sequence", "animations": { "tap_1": "animation.sand_mound_tappable_tap_1" } }"""),
+                     ("tappables/sand_mound/sequence/sand_mound_a_tap_seq.geo.json",
+                      """{ "geometry.sand_mound_a_tappable_sequence": { "bones": [ { "name": "world" }, { "name": "root" } ] } }"""),
+                     ("tappables/sand_mound/sequence/sand_mound_a_tap_seq.vig.json",
+                      """{ "vignette": { "name": "genoa:sand_mound_a_tappable_sequence_vignette", "entities": [ { "name": "sand_mound", "entity_definition": "genoa:sand_mound_a_tappable_sequence" } ] } }"""),
+                     ("tappables/sand_mound/sequence/sand_mound_a_tap_seq_rare.ent.json",
+                      """{ "identifier": "genoa:sand_mound_a_tappable_sequence_rare" }"""),
+                     ("tappables/sand_mound/sequence/sand_mound_a_tap_seq_rare.vig.json",
+                      """{ "vignette": { "name": "genoa:sand_mound_a_tappable_sequence_rare_vignette" } }"""),
+                     ("tappables/sand_mound/sequence/sand_mound_a_tap_seq_epic.ent.json",
+                      """{ "identifier": "genoa:sand_mound_a_tappable_sequence_epic" }"""),
+                     ("tappables/sand_mound/sequence/sand_mound_a_tap_seq_epic.vig.json",
+                      """{ "vignette": { "name": "genoa:sand_mound_a_tappable_sequence_epic_vignette" } }"""),
+                     ("tappables/sand_mound/sequence/sand_mound_tap_seq_award.anim.json",
+                      """{ "animation.sand_mound_tappable_award": {} }"""),
+                     ("tappables/sand_mound/sequence/sand_mound_tap_seq_award_loop.anim.json",
+                      """{ "animation.sand_mound_tappable_award_loop": {} }"""),
+                     ("tappables/sand_mound/sequence/sand_mound_tap_seq_award_transition.anim.json",
+                      """{ "animation.sand_mound_tappable_award_transition": {} }"""),
+                     ("tappables/sand_mound/sequence/sand_mound_tap_seq_tap_1.anim.json",
+                      """{ "animation.sand_mound_tappable_tap_1": {} }"""),
+                     ("tappables/sand_mound/sequence/sand_mound_tap_seq_tap_2.anim.json",
+                      """{ "animation.sand_mound_tappable_tap_2": {} }"""),
+                     ("tappables/sand_mound/sequence/sand_mound_tap_seq_tap_3.anim.json",
+                      """{ "animation.sand_mound_tappable_tap_3": {} }"""),
+                     ("tappables/sand_mound/sequence/sand_mound_tap_seq_tap_4.anim.json",
+                      """{ "animation.sand_mound_tappable_tap_4": {} }"""),
+                     ("tappables/sand_mound/sequence/sand_mound_tap_seq_tap_5.anim.json",
+                      """{ "animation.sand_mound_tappable_tap_5": {} }"""),
+                     ("tappables/sand_mound/sequence/sand_mound_tap_seq_tap_6.anim.json",
+                      """{ "animation.sand_mound_tappable_tap_6": {} }"""),
+                     ("tappables/sand_mound/sequence/sand_mound_tap_seq_tap_7.anim.json",
+                      """{ "animation.sand_mound_tappable_tap_7": {} }"""),
+                     ("tappables/sand_mound/sequence/sand_mound_tappable_enter.anim.json",
+                      """{ "animation.sand_mound_tappable_enter": {} }"""),
+                     ("tappables/sand_mound/sequence/sand_mound_tappable_idle.anim.json",
+                      """{ "animation.sand_mound_tappable_idle": {} }"""),
+                     ("entity/tappable_sand_mound_a.ent.json",
+                      """{ "identifier": "genoa:tappable_sand_mound_a", "textures": { "default": "textures/entity/tappable_sand_mound" }, "geometry": "geometry.sand_mound", "animations": { "tapped": "animation.sand.tappable.tapped" } }"""),
+                     ("models/entity/sand_mound_a.geo.json",
+                      """{ "geometry.sand_mound": { "texturewidth": 64, "textureheight": 64, "bones": [ { "name": "world" }, { "name": "root" } ] } }"""),
+                 })
+        {
+            File.WriteAllText(Path.Combine(pack, Path.Combine(relative.Split('/'))), content);
+        }
 
         File.WriteAllText(Path.Combine(pack, "tappables", "cow", "map", "cow_tap_map.ent.json"), """
             {
@@ -667,9 +743,34 @@ internal static class ContentPackFixtures
         }
 
         // the item icon sources the definition-driven items are copied from
+        // (the music-licensed discs, the glow ink sac and the nether crystal
+        // have no samples icon - the injector falls back to the repository's
+        // staticdata-extras/item_icons for those)
         Directory.CreateDirectory(Path.Combine(root, "textures", "items"));
-        File.WriteAllText(Path.Combine(root, "textures", "items", "torchflower_seeds.png"), "torchflower-seeds-png");
-        File.WriteAllText(Path.Combine(root, "textures", "items", "sniffer_egg.png"), "sniffer-egg-png");
+        foreach (string icon in new[]
+                 {
+                     "music_disc_relic", "goat_horn", "echo_shard", "recovery_compass_item", "amethyst_shard",
+                     "glow_berries", "torchflower_seeds", "pitcher_pod", "netherite_scrap", "netherite_ingot",
+                     "brush", "sniffer_egg",
+                     "angler_pottery_sherd", "archer_pottery_sherd", "arms_up_pottery_sherd", "blade_pottery_sherd",
+                     "brewer_pottery_sherd", "burn_pottery_sherd", "danger_pottery_sherd", "explorer_pottery_sherd",
+                     "friend_pottery_sherd", "heart_pottery_sherd", "heartbreak_pottery_sherd", "howl_pottery_sherd",
+                     "miner_pottery_sherd", "mourner_pottery_sherd", "plenty_pottery_sherd", "prize_pottery_sherd",
+                     "sheaf_pottery_sherd", "shelter_pottery_sherd", "skull_pottery_sherd", "snort_pottery_sherd",
+                 })
+        {
+            File.WriteAllText(Path.Combine(root, "textures", "items", $"{icon}.png"), $"{icon.Replace('_', '-')}-png");
+        }
+
+        // the suspicious sand block-texture stages (real PNGs - the injector
+        // decodes and tiles them)
+        string blocks = Path.Combine(root, "textures", "blocks");
+        Directory.CreateDirectory(blocks);
+        byte[] sandPng = Convert.FromBase64String(SandPngBase64);
+        for (int stage = 0; stage < 4; stage++)
+        {
+            File.WriteAllBytes(Path.Combine(blocks, $"suspicious_sand_{stage}.png"), sandPng);
+        }
 
         return root;
     }

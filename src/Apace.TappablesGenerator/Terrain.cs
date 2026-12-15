@@ -30,6 +30,9 @@ public enum TerrainKind
     /// <summary>Nowhere in the overworld - reserved for the nether event's lava.</summary>
     LAVA,
 
+    /// <summary>Sand pixels only (the suspicious sand).</summary>
+    SAND,
+
     /// <summary>No terrain requirement.</summary>
     ANY,
 }
@@ -70,6 +73,7 @@ public static class TerrainRules
         {
             "water" => TerrainKind.WATER,
             "lava" => TerrainKind.LAVA,
+            "sand" => TerrainKind.SAND,
             "any" => TerrainKind.ANY,
             "land" => TerrainKind.LAND,
             null => ClassicWaterIcons.Contains(icon) ? TerrainKind.WATER : TerrainKind.LAND,
@@ -79,14 +83,16 @@ public static class TerrainRules
     /// <summary>
     /// Whether a spawn point painted with this area type satisfies the kind:
     /// water mobs stand on water, land mobs avoid water, roads and
-    /// restricted areas, lava mobs spawn nowhere in the overworld (the
-    /// nether event owns them), and "any" mobs do not care.
+    /// restricted areas, sand tappables sit on sand pixels, lava mobs spawn
+    /// nowhere in the overworld (the nether event owns them), and "any"
+    /// mobs do not care.
     /// </summary>
     public static bool Accepts(TerrainKind kind, byte areaType)
         => kind switch
         {
             TerrainKind.WATER => areaType == AreaTypes.Water,
             TerrainKind.LAVA => false,
+            TerrainKind.SAND => areaType == AreaTypes.Sand,
             TerrainKind.ANY => true,
             TerrainKind.LAND => areaType is not (AreaTypes.Water or AreaTypes.HighwayMajor
                 or AreaTypes.HighwayMinor or AreaTypes.HighwayService or AreaTypes.RestrictedArea),

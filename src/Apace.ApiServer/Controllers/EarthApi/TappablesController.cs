@@ -14,6 +14,7 @@ using Apace.ApiServer.Types.Tappables;
 using Apace.ApiServer.Utils;
 using Apace.Common.Utils;
 using Apace.DB;
+using Apace.DB.Models.Common;
 using Apace.DB.Models.Player;
 using Apace.StaticData;
 
@@ -28,6 +29,15 @@ internal sealed class TappablesController : ApaceControllerBase
     private static EarthDB earthDB => Program.DB;
     private static StaticData.StaticData staticData => Program.staticData;
     private const int DailyChallengeCount = 3;
+
+    // the wave-3 archaeology gate: the suspicious sand tappable only gives
+    // its real loot to a player carrying a brush (three digs per brush, the
+    // catalog tool's maxWear); without one it still drops a clay ball so the
+    // tap never feels dead
+    private const string SuspiciousSandIcon = "genoa:suspicious_sand_tappable_map";
+    private const string BrushItemId = "67ad33ed-970e-57c8-bff0-174c03346700";
+    private const int BrushMaxWear = 3;
+    private const string ClayBallItemId = "4165940c-458f-e81c-b694-9446460ef9f5";
     private const string TreasureHuntId = "2b64c950-9b12-4ef3-99a0-cd59c9e1c8d4";
     private const string TreasureHuntReferenceId = "2b64c950-f80b-4491-b81d-bf90cee88db1";
     private const string BestDefenseReferenceId = "06eb0e50-b18d-43e8-9aad-422203ffdf28";
@@ -303,6 +313,7 @@ internal sealed class TappablesController : ApaceControllerBase
                 .Get("tokenClaims", playerId, typeof(TokenClaims))
                 .Get("challenges", playerId, typeof(ChallengeProgressVersion))
                 .Get("tokens", playerId, typeof(Tokens))
+                .Get("inventory", playerId, typeof(Inventory))
                 .Then(results1 =>
                 {
                     var query = new EarthDB.Query(true);
@@ -310,6 +321,7 @@ internal sealed class TappablesController : ApaceControllerBase
                     TokenClaims tokenClaims = results1.Get<TokenClaims>("tokenClaims");
                     ChallengeProgressVersion challengeProgress = results1.Get<ChallengeProgressVersion>("challenges");
                     Tokens tokens = results1.Get<Tokens>("tokens");
+                    Inventory inventory = results1.Get<Inventory>("inventory");
 
                     RedeemedTappables redeemedTappables = results1.Get<RedeemedTappables>("redeemedTappables");
 
@@ -343,7 +355,40 @@ internal sealed class TappablesController : ApaceControllerBase
                     var rewards = new Utils.Rewards();
                     HashSet<string> collectedItemIds = [];
 
-                    foreach (TappablesManager.Tappable.Item item in tappable.Items)
+                    // the loot the tap hands out: normally the pre-rolled
+                    // items, but the suspicious sand re-rolls against the
+                    // player's brush at redemption time (a brush-less dig
+                    // yields a single clay ball; a brushed dig eats one of
+                    // the brush's three uses)
+                    List<TappablesManager.Tappable.Item> loot = [.. tappable.Items];
+                    bool inventoryChanged = false;
+                    if (tappable.Icon == SuspiciousSandIcon)
+                    {
+                        NonStackableItemInstance? brush = inventory.GetItemInstances(BrushItemId)
+                            .OrderBy(instance => instance.Wear)
+                            .FirstOrDefault();
+                        if (brush is null)
+                        {
+                            loot = [new TappablesManager.Tappable.Item(ClayBallItemId, 1)];
+                            Log.Information("A brushless suspicious sand dig for {PlayerId} - a clay ball instead of the real loot", playerId);
+                        }
+                        else
+                        {
+                            inventory.TakeItems(BrushItemId, [brush.InstanceId]);
+                            if (brush.Wear + 1 < BrushMaxWear)
+                            {
+                                inventory.AddItems(BrushItemId, [new NonStackableItemInstance(brush.InstanceId, brush.Wear + 1)]);
+                            }
+                            else
+                            {
+                                Log.Information("The brush of {PlayerId} wore out on a suspicious sand dig", playerId);
+                            }
+
+                            inventoryChanged = true;
+                        }
+                    }
+
+                    foreach (TappablesManager.Tappable.Item item in loot)
                     {
                         collectedItemIds.Add(item.Id);
                         rewards.AddItem(item.Id, item.Count);
@@ -386,6 +431,10 @@ internal sealed class TappablesController : ApaceControllerBase
                     query.Update("redeemedTappables", playerId, redeemedTappables);
                     query.Update("challenges", playerId, challengeProgress);
                     query.Update("tokens", playerId, tokens);
+                    if (inventoryChanged)
+                    {
+                        query.Update("inventory", playerId, inventory);
+                    }
                     query.Then(rewards.ToRedeemQuery(playerId, requestStartedOn, staticData));
                     query.Then(_ => ActivityLogUtils.AddEntry(playerId, new ActivityLog.TappableEntry(requestStartedOn, rewards.ToDBRewardsModel())), false);
                     query.Then(results2 => new EarthDB.Query(false).Extra("success", true).Extra("rewards", rewards));

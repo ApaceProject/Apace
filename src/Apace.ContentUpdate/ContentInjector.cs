@@ -10,6 +10,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using SkiaSharp;
 
 namespace Apace.ContentUpdate;
 
@@ -71,7 +72,7 @@ public static class ContentInjector
     /// icons and client item entries, the tappable metadata, the bumped
     /// manifest version and the regenerated indexes.
     /// </summary>
-    public static void Inject(ContentDefinition definition, string packDir, string samplesDir, Action<string>? log = null)
+    public static void Inject(ContentDefinition definition, string packDir, string samplesDir, Action<string>? log = null, string? extrasIconsDir = null)
     {
         foreach (MobDefinition mob in definition.Mobs)
         {
@@ -82,10 +83,16 @@ public static class ContentInjector
         if (definition.Items.Count > 0)
         {
             log?.Invoke($"Adding {definition.Items.Count} custom item(s)...");
-            AddItems(definition.Items, packDir, samplesDir);
+            AddItems(definition.Items, packDir, samplesDir, extrasIconsDir);
         }
 
-        PatchTappableMetadata(definition.Mobs, packDir);
+        foreach (BlockTappableDefinition tappable in definition.Tappables)
+        {
+            log?.Invoke($"Adding the {tappable.Id} block tappable...");
+            AddBlockTappable(tappable, packDir, samplesDir);
+        }
+
+        PatchTappableMetadata(definition.Mobs, definition.Tappables, packDir);
         BumpManifestVersion(packDir);
         RegeneratePackIndexes(packDir);
     }
@@ -297,14 +304,26 @@ public static class ContentInjector
     /// items_client.json. Both pack files may carry the Bedrock-typical
     /// // comments - they are stripped and re-serialized without them.
     /// </summary>
-    public static void AddItems(IReadOnlyList<ItemDefinition> items, string packDir, string samplesDir)
+    public static void AddItems(IReadOnlyList<ItemDefinition> items, string packDir, string samplesDir, string? extrasIconsDir = null)
     {
         foreach (ItemDefinition item in items)
         {
-            string source = Path.Combine(samplesDir, "textures", "items", $"{item.Id}.png");
+            string iconId = item.IconId ?? item.Id;
+            string source = Path.Combine(samplesDir, "textures", "items", $"{iconId}.png");
             if (!File.Exists(source))
             {
-                throw new InvalidOperationException($"bedrock-samples has no item icon for '{item.Id}' at textures/items/{item.Id}.png");
+                // items bedrock-samples ships no icon for (the licensed music
+                // discs, the glow ink sac, the nether crystal) fall back to
+                // the operator-shipped icons in staticdata-extras/item_icons
+                string? custom = extrasIconsDir is null ? null : Path.Combine(extrasIconsDir, $"{item.Id}.png");
+                if (custom is null || !File.Exists(custom))
+                {
+                    throw new InvalidOperationException(
+                        $"bedrock-samples has no item icon for '{item.Id}' at textures/items/{iconId}.png" +
+                        (extrasIconsDir is null ? " and no custom icon directory was given" : $" and {extrasIconsDir} has no {item.Id}.png"));
+                }
+
+                source = custom;
             }
 
             string targetPath = Path.Combine(packDir, "textures", "items", $"{item.Id}.png");
@@ -372,14 +391,15 @@ public static class ContentInjector
         var records = new JsonArray();
         foreach (ItemDefinition item in items)
         {
-            records.Add(new JsonObject
+            bool isTool = item.Type.Equals("TOOL", StringComparison.OrdinalIgnoreCase);
+            JsonObject record = new()
             {
                 ["id"] = ItemUuid(item.Id),
                 ["name"] = $"minecraft:{item.Id}",
                 ["aux"] = 0,
-                ["stackable"] = true,
-                ["type"] = "ITEM",
-                ["category"] = "ITEMS",
+                ["stackable"] = !isTool,
+                ["type"] = isTool ? "TOOL" : "ITEM",
+                ["category"] = item.CatalogCategory,
                 ["rarity"] = item.Rarity,
                 ["useType"] = "NONE",
                 ["alternativeUseType"] = "NONE",
@@ -390,7 +410,25 @@ public static class ContentInjector
                     ["crafting"] = 0,
                     ["journal"] = 0,
                 },
-            });
+            };
+
+            if (item.Tool is { } tool)
+            {
+                JsonObject toolInfo = new()
+                {
+                    ["blockDamage"] = tool.BlockDamage,
+                    ["mobDamage"] = tool.MobDamage,
+                    ["maxWear"] = tool.MaxWear,
+                };
+                if (tool.EfficiencyCategory is not null)
+                {
+                    toolInfo["efficiencyCategory"] = tool.EfficiencyCategory;
+                }
+
+                record["toolInfo"] = toolInfo;
+            }
+
+            records.Add(record);
         }
 
         Directory.CreateDirectory(catalogDir);
@@ -398,11 +436,53 @@ public static class ContentInjector
     }
 
     /// <summary>
+    /// Writes the definition's crafting recipes to
+    /// <c>catalog/recipes_content.json</c> in the recipes.json format; the
+    /// runtime catalog merges them over the game's own recipes by recipe id.
+    /// </summary>
+    public static void WriteCatalogRecipes(IReadOnlyList<CraftingRecipeDefinition> recipes, string catalogDir)
+    {
+        if (recipes.Count == 0)
+        {
+            return;
+        }
+
+        var records = new JsonArray();
+        foreach (CraftingRecipeDefinition recipe in recipes)
+        {
+            records.Add(new JsonObject
+            {
+                ["id"] = recipe.Id,
+                ["duration"] = recipe.Duration,
+                ["category"] = recipe.Category,
+                ["ingredients"] = new JsonArray([.. recipe.Ingredients.Select(ingredient => new JsonObject
+                {
+                    ["count"] = ingredient.Count,
+                    ["possibleItemIds"] = new JsonArray([.. ingredient.PossibleItemIds.Select(id => JsonValue.Create(id))]),
+                })]),
+                ["output"] = new JsonObject
+                {
+                    ["itemId"] = recipe.Output.ItemId,
+                    ["count"] = recipe.Output.Count,
+                },
+                ["returnItems"] = new JsonArray([.. recipe.ReturnItems.Select(output => new JsonObject
+                {
+                    ["itemId"] = output.ItemId,
+                    ["count"] = output.Count,
+                })]),
+            });
+        }
+
+        Directory.CreateDirectory(catalogDir);
+        File.WriteAllText(Path.Combine(catalogDir, "recipes_content.json"), records.ToJsonString(IndentJson));
+    }
+
+    /// <summary>
     /// Appends the definition's mobs to tappables/tappable_metadata.json.
     /// The original file carries // comments; it is re-serialized without
     /// them.
     /// </summary>
-    public static void PatchTappableMetadata(IReadOnlyList<MobDefinition> mobs, string packDir)
+    public static void PatchTappableMetadata(IReadOnlyList<MobDefinition> mobs, IReadOnlyList<BlockTappableDefinition> tappables, string packDir)
     {
         string path = Path.Combine(packDir, "tappables", "tappable_metadata.json");
         if (!File.Exists(path))
@@ -425,7 +505,153 @@ public static class ContentInjector
                 $"genoa:{id}_tappable_sequence_epic_vignette");
         }
 
+        foreach (BlockTappableDefinition tappable in tappables)
+        {
+            string id = tappable.Id;
+            // the block tags join capitalized segments like the pack's own
+            // "Sand_Mine" / "Chest_Gift" do
+            string tag = string.Join("_", id.Split('_').Select(segment => char.ToUpperInvariant(segment[0]) + segment[1..]));
+            tags[tag] = new JsonArray($"genoa:{id}_tappable_map");
+            vignettes[$"genoa:{id}_tappable_map"] = new JsonArray(
+                $"genoa:{id}_tappable_sequence_vignette",
+                $"genoa:{id}_tappable_sequence_rare_vignette",
+                $"genoa:{id}_tappable_sequence_epic_vignette");
+        }
+
         File.WriteAllText(path, root.ToJsonString(IndentJson));
+    }
+
+    /// <summary>
+    /// Clones the pack's own sand_mound block tappable for a definition's
+    /// block tappable: the map actor, the tap sequence entities with their
+    /// vignette trio and the world entity definition are copied with every
+    /// sand_mound reference renamed to the new id, while the textures come
+    /// from the bedrock-samples block textures tiled up to the mound
+    /// texture sizes (stage 0 paints the untouched look, the sequence frames
+    /// dig through the later stages).
+    /// </summary>
+    public static void AddBlockTappable(BlockTappableDefinition tappable, string packDir, string samplesDir)
+    {
+        string id = tappable.Id;
+
+        // the map actor + its four shared sand animations
+        string[][] clonedFiles =
+        [
+            ["tappables", "sand_mound", "map", "sand_mound_a_tap_map.ent.json"],
+            ["tappables", "sand_mound", "map", "sand_mound_a_tap_map.geo.json"],
+            ["tappables", "sand_mound", "map", "sand_tappable_awardTransition.anim.json"],
+            ["tappables", "sand_mound", "map", "sand_tappable_mapDespawn.anim.json"],
+            ["tappables", "sand_mound", "map", "sand_tappable_mapSpawn.anim.json"],
+            ["tappables", "sand_mound", "map", "sand_tappable_tapped.anim.json"],
+            ["tappables", "sand_mound", "sequence", "sand_mound_a_tap_seq.ent.json"],
+            ["tappables", "sand_mound", "sequence", "sand_mound_a_tap_seq.geo.json"],
+            ["tappables", "sand_mound", "sequence", "sand_mound_a_tap_seq.vig.json"],
+            ["tappables", "sand_mound", "sequence", "sand_mound_a_tap_seq_rare.ent.json"],
+            ["tappables", "sand_mound", "sequence", "sand_mound_a_tap_seq_rare.vig.json"],
+            ["tappables", "sand_mound", "sequence", "sand_mound_a_tap_seq_epic.ent.json"],
+            ["tappables", "sand_mound", "sequence", "sand_mound_a_tap_seq_epic.vig.json"],
+            ["tappables", "sand_mound", "sequence", "sand_mound_tap_seq_award.anim.json"],
+            ["tappables", "sand_mound", "sequence", "sand_mound_tap_seq_award_loop.anim.json"],
+            ["tappables", "sand_mound", "sequence", "sand_mound_tap_seq_award_transition.anim.json"],
+            ["tappables", "sand_mound", "sequence", "sand_mound_tap_seq_tap_1.anim.json"],
+            ["tappables", "sand_mound", "sequence", "sand_mound_tap_seq_tap_2.anim.json"],
+            ["tappables", "sand_mound", "sequence", "sand_mound_tap_seq_tap_3.anim.json"],
+            ["tappables", "sand_mound", "sequence", "sand_mound_tap_seq_tap_4.anim.json"],
+            ["tappables", "sand_mound", "sequence", "sand_mound_tap_seq_tap_5.anim.json"],
+            ["tappables", "sand_mound", "sequence", "sand_mound_tap_seq_tap_6.anim.json"],
+            ["tappables", "sand_mound", "sequence", "sand_mound_tap_seq_tap_7.anim.json"],
+            ["tappables", "sand_mound", "sequence", "sand_mound_tappable_enter.anim.json"],
+            ["tappables", "sand_mound", "sequence", "sand_mound_tappable_idle.anim.json"],
+            ["entity", "tappable_sand_mound_a.ent.json"],
+            ["models", "entity", "sand_mound_a.geo.json"],
+        ];
+
+        foreach (string[] relative in clonedFiles)
+        {
+            string source = Path.Combine(packDir, Path.Combine(relative));
+            if (!File.Exists(source))
+            {
+                throw new InvalidOperationException(
+                    "The served resource pack has no sand_mound tappable to clone from " +
+                    $"({string.Join('/', relative)}) - it must be the standard Minecraft Earth genoa pack.");
+            }
+
+            // the content renames only whole sand_mound tokens and the
+            // sand-namespace animation names; the sand_tappable file-name
+            // prefix must NOT be replaced in the content - "sand_tappable"
+            // is a substring of the renamed "suspicious_sand_tappable" and
+            // would double-replace
+            string text = File.ReadAllText(source)
+                .Replace("sand_mound_a", id)
+                .Replace("sand_mound", id)
+                .Replace("animation.sand.tappable", $"animation.{id}.tappable")
+                .Replace("textures/entity/tappable_sand_mound", $"textures/entity/tappable_{id}");
+            string target = string.Join('/', relative)
+                .Replace("sand_mound_a", id)
+                .Replace("sand_mound", id)
+                .Replace("sand_tappable", $"{id}_tappable");
+            string targetPath = Path.Combine(packDir, Path.Combine(target.Split('/')));
+            Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
+            File.WriteAllText(targetPath, text);
+        }
+
+        // the cloned entities reference these texture stages (the vig files
+        // reference their own cloned entities by identifier; all names were
+        // renamed consistently above)
+        string stagesDir = Path.Combine(samplesDir, "textures", "blocks");
+        string StagePath(int index)
+            => Path.Combine(stagesDir, $"{tappable.TextureStages[Math.Clamp(index, 0, tappable.TextureStages.Count - 1)]}.png");
+
+        // the untouched look: the map actor and world entity texture
+        WriteTiledTexture(StagePath(0), Path.Combine(packDir, "tappables", id, $"{id}.png"), 128);
+        WriteTiledTexture(StagePath(0), Path.Combine(packDir, "textures", "entity", $"tappable_{id}.png"), 64);
+
+        // the tap-sequence frames dig deeper with every tap: frame 02 opens
+        // the block, 03 digs on, 04 and later are the dug-out bottom
+        for (int frame = 2; frame <= 8; frame++)
+        {
+            int stage = frame switch
+            {
+                2 => 1,
+                3 => 2,
+                _ => tappable.TextureStages.Count - 1,
+            };
+            WriteTiledTexture(StagePath(stage), Path.Combine(packDir, "tappables", id, "sequence", $"{id}_{frame:D2}.png"), 128);
+        }
+    }
+
+    /// <summary>
+    /// Tiles a square bedrock block texture up to the mound texture size
+    /// (16x16 tiles up to 128x128 for the map actor, 64x64 for the world
+    /// entity) - every cube face samples a region of tiled block pixels, so
+    /// the cloned mound renders as solid suspicious sand.
+    /// </summary>
+    private static void WriteTiledTexture(string sourcePath, string targetPath, int size)
+    {
+        if (!File.Exists(sourcePath))
+        {
+            throw new InvalidOperationException($"bedrock-samples has no block texture '{sourcePath}' for the tappable");
+        }
+
+        using SKBitmap source = SKBitmap.Decode(sourcePath)
+            ?? throw new InvalidOperationException($"Could not decode the block texture '{sourcePath}'.");
+        using SKBitmap target = new(size, size);
+        using (SKCanvas canvas = new(target))
+        {
+            for (int x = 0; x < size; x += source.Width)
+            {
+                for (int y = 0; y < size; y += source.Height)
+                {
+                    canvas.DrawBitmap(source, x, y);
+                }
+            }
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
+        using SKImage image = SKImage.FromBitmap(target);
+        using SKData data = image.Encode(SKEncodedImageFormat.Png, 100);
+        using FileStream stream = File.Create(targetPath);
+        data.SaveTo(stream);
     }
 
     /// <summary>Bumps the pack's manifest patch version so clients redownload it.</summary>

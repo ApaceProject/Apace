@@ -894,6 +894,55 @@ public sealed class ContentInjectorTests : IDisposable
         string metadata = File.ReadAllText(Path.Combine(pack, "tappables", "tappable_metadata.json"));
         Assert.All(fallback.Mobs, mob => Assert.Contains($"genoa:{mob.Id}_tappable_map", metadata));
 
+        // the wave-three block tappable: the suspicious sand clones the
+        // pack's own sand_mound set under its own name, with the world
+        // entity, the tiled textures (the 128x128 map actor, the 64x64 world
+        // texture and the dug-out sequence frames) and the metadata tag +
+        // vignette trio of its own
+        Assert.True(File.Exists(Path.Combine(pack, "tappables", "suspicious_sand", "map", "suspicious_sand_tap_map.ent.json")));
+        Assert.True(File.Exists(Path.Combine(pack, "tappables", "suspicious_sand", "map", "suspicious_sand_tappable_tapped.anim.json")));
+        Assert.True(File.Exists(Path.Combine(pack, "tappables", "suspicious_sand", "sequence", "suspicious_sand_tap_seq.ent.json")));
+        Assert.True(File.Exists(Path.Combine(pack, "tappables", "suspicious_sand", "sequence", "suspicious_sand_tap_seq_epic.vig.json")));
+        Assert.True(File.Exists(Path.Combine(pack, "entity", "tappable_suspicious_sand.ent.json")));
+        Assert.True(File.Exists(Path.Combine(pack, "models", "entity", "suspicious_sand.geo.json")));
+        Assert.True(File.Exists(Path.Combine(pack, "tappables", "suspicious_sand", "suspicious_sand.png")));
+        Assert.True(File.Exists(Path.Combine(pack, "textures", "entity", "tappable_suspicious_sand.png")));
+        Assert.True(File.Exists(Path.Combine(pack, "tappables", "suspicious_sand", "sequence", "suspicious_sand_02.png")));
+        Assert.True(File.Exists(Path.Combine(pack, "tappables", "suspicious_sand", "sequence", "suspicious_sand_08.png")));
+
+        string sandMapEnt = File.ReadAllText(Path.Combine(pack, "tappables", "suspicious_sand", "map", "suspicious_sand_tap_map.ent.json"));
+        Assert.Contains("genoa:suspicious_sand_tappable_map", sandMapEnt);
+        Assert.Contains("tappables/suspicious_sand/suspicious_sand", sandMapEnt);
+        Assert.DoesNotContain("sand_mound", sandMapEnt);
+
+        string sandEntity = File.ReadAllText(Path.Combine(pack, "entity", "tappable_suspicious_sand.ent.json"));
+        Assert.Contains("genoa:tappable_suspicious_sand", sandEntity);
+        Assert.DoesNotContain("sand_mound", sandEntity);
+
+        Assert.Contains("\"Suspicious_Sand\"", metadata);
+        Assert.Contains("genoa:suspicious_sand_tappable_sequence_vignette", metadata);
+
+        // its pool entry: the icon, the sand-only terrain and the drop table
+        JsonNode sandPool = JsonNode.Parse(File.ReadAllText(Path.Combine(tappablesDir, "modern", "suspicious_sand_tappable_map.json")))!;
+        Assert.Equal("genoa:suspicious_sand_tappable_map", sandPool["icon"]!.GetValue<string>());
+        Assert.Equal("sand", sandPool["terrain"]!.GetValue<string>());
+        Assert.NotEmpty(sandPool["dropSets"]!.AsArray());
+
+        // every wave-three item lands in the pack: the icon PNG, the atlas
+        // entry and the client journal entry (the brush included)
+        foreach (ItemDefinition item in fallback.Items)
+        {
+            Assert.True(File.Exists(Path.Combine(pack, "textures", "items", $"{item.Id}.png")), $"icon for {item.Id}");
+        }
+
+        string atlas = File.ReadAllText(Path.Combine(pack, "textures", "item_texture.json"));
+        string clientItems = File.ReadAllText(Path.Combine(pack, "items_client.json"));
+        Assert.Contains("\"brush\"", atlas);
+        Assert.Contains("\"netherite_ingot\"", atlas);
+        Assert.Contains("\"snort_pottery_sherd\"", atlas);
+        Assert.Contains("\"brush\"", clientItems);
+        Assert.Contains("\"music_disc_pigstep\"", clientItems);
+
         // the default is verbatim: the controllers stay byte-identical to
         // the samples and the pre_animation is the single variable.moving line
         Assert.Equal(
@@ -1225,278 +1274,1397 @@ public sealed class ContentInjectorTests : IDisposable
           "Mobs": [
             {
               "Id": "sniffer",
-              "Terrain": "land",
               "Tappable": {
                 "DropSets": [
-                  { "Items": [ "e5a9653f-62bf-1782-cc4c-4deafd4ab098" ], "Chance": 140 },
-                  { "Items": [ "f67bacad-40aa-b7bc-0a53-629aed2b3ae0" ], "Chance": 120 },
-                  { "Items": [ "b99f2db1-bb67-0fca-6f3b-85cccda6bfe9" ], "Chance": 90 },
-                  { "Items": [ "21959c50-9406-299c-f8ad-5300052eb31b" ], "Chance": 80 },
-                  { "Items": [ "e5a9653f-62bf-1782-cc4c-4deafd4ab098", "f67bacad-40aa-b7bc-0a53-629aed2b3ae0" ], "Chance": 60 },
-                  { "Items": [ "16efd285-2ece-c1cf-9b31-632c8958e482" ], "Chance": 30 }
+                  {
+                    "Items": [
+                      "e5a9653f-62bf-1782-cc4c-4deafd4ab098"
+                    ],
+                    "Chance": 140
+                  },
+                  {
+                    "Items": [
+                      "f67bacad-40aa-b7bc-0a53-629aed2b3ae0"
+                    ],
+                    "Chance": 120
+                  },
+                  {
+                    "Items": [
+                      "b99f2db1-bb67-0fca-6f3b-85cccda6bfe9"
+                    ],
+                    "Chance": 90
+                  },
+                  {
+                    "Items": [
+                      "21959c50-9406-299c-f8ad-5300052eb31b"
+                    ],
+                    "Chance": 80
+                  },
+                  {
+                    "Items": [
+                      "e5a9653f-62bf-1782-cc4c-4deafd4ab098",
+                      "f67bacad-40aa-b7bc-0a53-629aed2b3ae0"
+                    ],
+                    "Chance": 60
+                  },
+                  {
+                    "Items": [
+                      "16efd285-2ece-c1cf-9b31-632c8958e482"
+                    ],
+                    "Chance": 30
+                  }
                 ],
                 "ItemCounts": {
-                  "e5a9653f-62bf-1782-cc4c-4deafd4ab098": { "Min": 1, "Max": 3 },
-                  "f67bacad-40aa-b7bc-0a53-629aed2b3ae0": { "Min": 1, "Max": 3 },
-                  "b99f2db1-bb67-0fca-6f3b-85cccda6bfe9": { "Min": 1, "Max": 2 },
-                  "21959c50-9406-299c-f8ad-5300052eb31b": { "Min": 1, "Max": 2 },
-                  "16efd285-2ece-c1cf-9b31-632c8958e482": { "Min": 1, "Max": 2 }
+                  "e5a9653f-62bf-1782-cc4c-4deafd4ab098": {
+                    "Min": 1,
+                    "Max": 3
+                  },
+                  "f67bacad-40aa-b7bc-0a53-629aed2b3ae0": {
+                    "Min": 1,
+                    "Max": 3
+                  },
+                  "b99f2db1-bb67-0fca-6f3b-85cccda6bfe9": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "21959c50-9406-299c-f8ad-5300052eb31b": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "16efd285-2ece-c1cf-9b31-632c8958e482": {
+                    "Min": 1,
+                    "Max": 2
+                  }
                 }
               },
               "Buildplate": false,
-              "Animations": "verbatim"
+              "Animations": "verbatim",
+              "Terrain": "land"
             },
             {
               "Id": "camel",
-              "Terrain": "land",
               "Tappable": {
                 "DropSets": [
-                  { "Items": [ "5b81110c-1152-d4d4-a7c6-849fe93795d8" ], "Chance": 150 },
-                  { "Items": [ "16efd285-2ece-c1cf-9b31-632c8958e482" ], "Chance": 120 },
-                  { "Items": [ "c1b685da-0e59-9877-0834-dddf39c46a26" ], "Chance": 90 },
-                  { "Items": [ "051081b4-0e56-33c6-23db-1fab31aa7143" ], "Chance": 70 },
-                  { "Items": [ "5b81110c-1152-d4d4-a7c6-849fe93795d8", "16efd285-2ece-c1cf-9b31-632c8958e482" ], "Chance": 50 },
-                  { "Items": [ "c1b685da-0e59-9877-0834-dddf39c46a26", "051081b4-0e56-33c6-23db-1fab31aa7143" ], "Chance": 20 }
+                  {
+                    "Items": [
+                      "5b81110c-1152-d4d4-a7c6-849fe93795d8"
+                    ],
+                    "Chance": 150
+                  },
+                  {
+                    "Items": [
+                      "16efd285-2ece-c1cf-9b31-632c8958e482"
+                    ],
+                    "Chance": 120
+                  },
+                  {
+                    "Items": [
+                      "c1b685da-0e59-9877-0834-dddf39c46a26"
+                    ],
+                    "Chance": 90
+                  },
+                  {
+                    "Items": [
+                      "051081b4-0e56-33c6-23db-1fab31aa7143"
+                    ],
+                    "Chance": 70
+                  },
+                  {
+                    "Items": [
+                      "5b81110c-1152-d4d4-a7c6-849fe93795d8",
+                      "16efd285-2ece-c1cf-9b31-632c8958e482"
+                    ],
+                    "Chance": 50
+                  },
+                  {
+                    "Items": [
+                      "c1b685da-0e59-9877-0834-dddf39c46a26",
+                      "051081b4-0e56-33c6-23db-1fab31aa7143"
+                    ],
+                    "Chance": 20
+                  }
                 ],
                 "ItemCounts": {
-                  "5b81110c-1152-d4d4-a7c6-849fe93795d8": { "Min": 1, "Max": 3 },
-                  "16efd285-2ece-c1cf-9b31-632c8958e482": { "Min": 1, "Max": 2 },
-                  "c1b685da-0e59-9877-0834-dddf39c46a26": { "Min": 1, "Max": 2 },
-                  "051081b4-0e56-33c6-23db-1fab31aa7143": { "Min": 1, "Max": 2 }
+                  "5b81110c-1152-d4d4-a7c6-849fe93795d8": {
+                    "Min": 1,
+                    "Max": 3
+                  },
+                  "16efd285-2ece-c1cf-9b31-632c8958e482": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "c1b685da-0e59-9877-0834-dddf39c46a26": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "051081b4-0e56-33c6-23db-1fab31aa7143": {
+                    "Min": 1,
+                    "Max": 2
+                  }
                 }
               },
               "Buildplate": false,
-              "Animations": "verbatim"
+              "Animations": "verbatim",
+              "Terrain": "land"
             },
             {
               "Id": "goat",
-              "Terrain": "land",
               "Tappable": {
                 "DropSets": [
-                  { "Items": [ "ab7b4993-c7f9-bfd9-9ada-7f60b1953466" ], "Chance": 140 },
-                  { "Items": [ "f1d30067-013c-0e1a-d648-59a016413ae1" ], "Chance": 120 },
-                  { "Items": [ "e5a9653f-62bf-1782-cc4c-4deafd4ab098" ], "Chance": 90 },
-                  { "Items": [ "127aa17d-3087-564d-718f-568b4a695e30" ], "Chance": 80 },
-                  { "Items": [ "ab7b4993-c7f9-bfd9-9ada-7f60b1953466", "f1d30067-013c-0e1a-d648-59a016413ae1" ], "Chance": 60 },
-                  { "Items": [ "127aa17d-3087-564d-718f-568b4a695e30", "e5a9653f-62bf-1782-cc4c-4deafd4ab098" ], "Chance": 30 }
+                  {
+                    "Items": [
+                      "ab7b4993-c7f9-bfd9-9ada-7f60b1953466"
+                    ],
+                    "Chance": 140
+                  },
+                  {
+                    "Items": [
+                      "f1d30067-013c-0e1a-d648-59a016413ae1"
+                    ],
+                    "Chance": 120
+                  },
+                  {
+                    "Items": [
+                      "e5a9653f-62bf-1782-cc4c-4deafd4ab098"
+                    ],
+                    "Chance": 90
+                  },
+                  {
+                    "Items": [
+                      "127aa17d-3087-564d-718f-568b4a695e30"
+                    ],
+                    "Chance": 80
+                  },
+                  {
+                    "Items": [
+                      "ab7b4993-c7f9-bfd9-9ada-7f60b1953466",
+                      "f1d30067-013c-0e1a-d648-59a016413ae1"
+                    ],
+                    "Chance": 60
+                  },
+                  {
+                    "Items": [
+                      "127aa17d-3087-564d-718f-568b4a695e30",
+                      "e5a9653f-62bf-1782-cc4c-4deafd4ab098"
+                    ],
+                    "Chance": 30
+                  }
                 ],
                 "ItemCounts": {
-                  "ab7b4993-c7f9-bfd9-9ada-7f60b1953466": { "Min": 1, "Max": 3 },
-                  "f1d30067-013c-0e1a-d648-59a016413ae1": { "Min": 1, "Max": 3 },
-                  "e5a9653f-62bf-1782-cc4c-4deafd4ab098": { "Min": 1, "Max": 2 },
-                  "127aa17d-3087-564d-718f-568b4a695e30": { "Min": 1, "Max": 2 }
-                }
-              },
-              "Buildplate": false,
-              "Animations": "auto"
-            },
-            {
-              "Id": "allay",
-              "Terrain": "land",
-              "Tappable": {
-                "DropSets": [
-                  { "Items": [ "a278b35c-297d-f144-8625-be5fe5d46143" ], "Chance": 140 },
-                  { "Items": [ "98d448b8-4f4c-7470-db01-e5f8b1e065e5" ], "Chance": 120 },
-                  { "Items": [ "e5a9653f-62bf-1782-cc4c-4deafd4ab098" ], "Chance": 90 },
-                  { "Items": [ "d78d2bdc-766f-e977-f0fb-15edc49d01e9" ], "Chance": 80 },
-                  { "Items": [ "a278b35c-297d-f144-8625-be5fe5d46143", "98d448b8-4f4c-7470-db01-e5f8b1e065e5" ], "Chance": 60 },
-                  { "Items": [ "bfa1ceb6-2ec2-24b0-f664-2b34bdf923bb" ], "Chance": 30 }
-                ],
-                "ItemCounts": {
-                  "a278b35c-297d-f144-8625-be5fe5d46143": { "Min": 1, "Max": 3 },
-                  "98d448b8-4f4c-7470-db01-e5f8b1e065e5": { "Min": 1, "Max": 2 },
-                  "e5a9653f-62bf-1782-cc4c-4deafd4ab098": { "Min": 1, "Max": 2 },
-                  "d78d2bdc-766f-e977-f0fb-15edc49d01e9": { "Min": 1, "Max": 2 },
-                  "bfa1ceb6-2ec2-24b0-f664-2b34bdf923bb": { "Min": 1, "Max": 2 }
+                  "ab7b4993-c7f9-bfd9-9ada-7f60b1953466": {
+                    "Min": 1,
+                    "Max": 3
+                  },
+                  "f1d30067-013c-0e1a-d648-59a016413ae1": {
+                    "Min": 1,
+                    "Max": 3
+                  },
+                  "e5a9653f-62bf-1782-cc4c-4deafd4ab098": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "127aa17d-3087-564d-718f-568b4a695e30": {
+                    "Min": 1,
+                    "Max": 2
+                  }
                 }
               },
               "Buildplate": false,
               "Animations": "auto",
-              "Fly": 2
+              "Terrain": "land"
+            },
+            {
+              "Id": "allay",
+              "Tappable": {
+                "DropSets": [
+                  {
+                    "Items": [
+                      "a278b35c-297d-f144-8625-be5fe5d46143"
+                    ],
+                    "Chance": 140
+                  },
+                  {
+                    "Items": [
+                      "98d448b8-4f4c-7470-db01-e5f8b1e065e5"
+                    ],
+                    "Chance": 120
+                  },
+                  {
+                    "Items": [
+                      "e5a9653f-62bf-1782-cc4c-4deafd4ab098"
+                    ],
+                    "Chance": 90
+                  },
+                  {
+                    "Items": [
+                      "d78d2bdc-766f-e977-f0fb-15edc49d01e9"
+                    ],
+                    "Chance": 80
+                  },
+                  {
+                    "Items": [
+                      "a278b35c-297d-f144-8625-be5fe5d46143",
+                      "98d448b8-4f4c-7470-db01-e5f8b1e065e5"
+                    ],
+                    "Chance": 60
+                  },
+                  {
+                    "Items": [
+                      "bfa1ceb6-2ec2-24b0-f664-2b34bdf923bb"
+                    ],
+                    "Chance": 30
+                  }
+                ],
+                "ItemCounts": {
+                  "a278b35c-297d-f144-8625-be5fe5d46143": {
+                    "Min": 1,
+                    "Max": 3
+                  },
+                  "98d448b8-4f4c-7470-db01-e5f8b1e065e5": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "e5a9653f-62bf-1782-cc4c-4deafd4ab098": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "d78d2bdc-766f-e977-f0fb-15edc49d01e9": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "bfa1ceb6-2ec2-24b0-f664-2b34bdf923bb": {
+                    "Min": 1,
+                    "Max": 2
+                  }
+                }
+              },
+              "Buildplate": false,
+              "Animations": "auto",
+              "Fly": 2,
+              "Terrain": "land"
             },
             {
               "Id": "tadpole",
-              "Terrain": "water",
               "Tappable": {
                 "DropSets": [
-                  { "Items": [ "0dcb11b1-f725-7a04-f77a-eb2fef0c7e12" ], "Chance": 140 },
-                  { "Items": [ "c3a5c83b-9c0f-275a-b101-bc0ae6d32e1e" ], "Chance": 120 },
-                  { "Items": [ "e5a9653f-62bf-1782-cc4c-4deafd4ab098" ], "Chance": 90 },
-                  { "Items": [ "4165940c-458f-e81c-b694-9446460ef9f5" ], "Chance": 80 },
-                  { "Items": [ "0dcb11b1-f725-7a04-f77a-eb2fef0c7e12", "c3a5c83b-9c0f-275a-b101-bc0ae6d32e1e" ], "Chance": 60 },
-                  { "Items": [ "0dcb11b1-f725-7a04-f77a-eb2fef0c7e12", "4165940c-458f-e81c-b694-9446460ef9f5" ], "Chance": 30 }
+                  {
+                    "Items": [
+                      "0dcb11b1-f725-7a04-f77a-eb2fef0c7e12"
+                    ],
+                    "Chance": 140
+                  },
+                  {
+                    "Items": [
+                      "c3a5c83b-9c0f-275a-b101-bc0ae6d32e1e"
+                    ],
+                    "Chance": 120
+                  },
+                  {
+                    "Items": [
+                      "e5a9653f-62bf-1782-cc4c-4deafd4ab098"
+                    ],
+                    "Chance": 90
+                  },
+                  {
+                    "Items": [
+                      "4165940c-458f-e81c-b694-9446460ef9f5"
+                    ],
+                    "Chance": 80
+                  },
+                  {
+                    "Items": [
+                      "0dcb11b1-f725-7a04-f77a-eb2fef0c7e12",
+                      "c3a5c83b-9c0f-275a-b101-bc0ae6d32e1e"
+                    ],
+                    "Chance": 60
+                  },
+                  {
+                    "Items": [
+                      "0dcb11b1-f725-7a04-f77a-eb2fef0c7e12",
+                      "4165940c-458f-e81c-b694-9446460ef9f5"
+                    ],
+                    "Chance": 30
+                  }
                 ],
                 "ItemCounts": {
-                  "0dcb11b1-f725-7a04-f77a-eb2fef0c7e12": { "Min": 1, "Max": 3 },
-                  "c3a5c83b-9c0f-275a-b101-bc0ae6d32e1e": { "Min": 1, "Max": 2 },
-                  "e5a9653f-62bf-1782-cc4c-4deafd4ab098": { "Min": 1, "Max": 2 },
-                  "4165940c-458f-e81c-b694-9446460ef9f5": { "Min": 1, "Max": 2 }
+                  "0dcb11b1-f725-7a04-f77a-eb2fef0c7e12": {
+                    "Min": 1,
+                    "Max": 3
+                  },
+                  "c3a5c83b-9c0f-275a-b101-bc0ae6d32e1e": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "e5a9653f-62bf-1782-cc4c-4deafd4ab098": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "4165940c-458f-e81c-b694-9446460ef9f5": {
+                    "Min": 1,
+                    "Max": 2
+                  }
                 }
               },
               "Buildplate": false,
-              "Animations": "auto"
+              "Animations": "auto",
+              "Terrain": "water"
             },
             {
               "Id": "hoglin",
-              "Terrain": "land",
               "Tappable": {
                 "DropSets": [
-                  { "Items": [ "4790d989-80ae-e654-e0b3-05081cf6e026" ], "Chance": 140 },
-                  { "Items": [ "c1b685da-0e59-9877-0834-dddf39c46a26" ], "Chance": 120 },
-                  { "Items": [ "c6692b8d-e595-591a-bd8a-0f468df3af07" ], "Chance": 90 },
-                  { "Items": [ "16efd285-2ece-c1cf-9b31-632c8958e482" ], "Chance": 80 },
-                  { "Items": [ "4790d989-80ae-e654-e0b3-05081cf6e026", "c1b685da-0e59-9877-0834-dddf39c46a26" ], "Chance": 60 },
-                  { "Items": [ "c6692b8d-e595-591a-bd8a-0f468df3af07", "16efd285-2ece-c1cf-9b31-632c8958e482" ], "Chance": 30 }
+                  {
+                    "Items": [
+                      "4790d989-80ae-e654-e0b3-05081cf6e026"
+                    ],
+                    "Chance": 140
+                  },
+                  {
+                    "Items": [
+                      "c1b685da-0e59-9877-0834-dddf39c46a26"
+                    ],
+                    "Chance": 120
+                  },
+                  {
+                    "Items": [
+                      "c6692b8d-e595-591a-bd8a-0f468df3af07"
+                    ],
+                    "Chance": 90
+                  },
+                  {
+                    "Items": [
+                      "16efd285-2ece-c1cf-9b31-632c8958e482"
+                    ],
+                    "Chance": 80
+                  },
+                  {
+                    "Items": [
+                      "4790d989-80ae-e654-e0b3-05081cf6e026",
+                      "c1b685da-0e59-9877-0834-dddf39c46a26"
+                    ],
+                    "Chance": 60
+                  },
+                  {
+                    "Items": [
+                      "c6692b8d-e595-591a-bd8a-0f468df3af07",
+                      "16efd285-2ece-c1cf-9b31-632c8958e482"
+                    ],
+                    "Chance": 30
+                  }
                 ],
                 "ItemCounts": {
-                  "4790d989-80ae-e654-e0b3-05081cf6e026": { "Min": 1, "Max": 3 },
-                  "c1b685da-0e59-9877-0834-dddf39c46a26": { "Min": 1, "Max": 3 },
-                  "c6692b8d-e595-591a-bd8a-0f468df3af07": { "Min": 1, "Max": 2 },
-                  "16efd285-2ece-c1cf-9b31-632c8958e482": { "Min": 1, "Max": 2 }
+                  "4790d989-80ae-e654-e0b3-05081cf6e026": {
+                    "Min": 1,
+                    "Max": 3
+                  },
+                  "c1b685da-0e59-9877-0834-dddf39c46a26": {
+                    "Min": 1,
+                    "Max": 3
+                  },
+                  "c6692b8d-e595-591a-bd8a-0f468df3af07": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "16efd285-2ece-c1cf-9b31-632c8958e482": {
+                    "Min": 1,
+                    "Max": 2
+                  }
                 }
               },
               "Buildplate": false,
-              "Animations": "auto"
+              "Animations": "auto",
+              "Terrain": "land"
             },
             {
               "Id": "zoglin",
-              "Terrain": "land",
               "Tappable": {
                 "DropSets": [
-                  { "Items": [ "4cc1bab0-5584-7b47-a534-4422a5f571b3" ], "Chance": 140 },
-                  { "Items": [ "4790d989-80ae-e654-e0b3-05081cf6e026" ], "Chance": 120 },
-                  { "Items": [ "16efd285-2ece-c1cf-9b31-632c8958e482" ], "Chance": 90 },
-                  { "Items": [ "4cc1bab0-5584-7b47-a534-4422a5f571b3", "4790d989-80ae-e654-e0b3-05081cf6e026" ], "Chance": 80 },
-                  { "Items": [ "4cc1bab0-5584-7b47-a534-4422a5f571b3", "16efd285-2ece-c1cf-9b31-632c8958e482" ], "Chance": 60 },
-                  { "Items": [ "4790d989-80ae-e654-e0b3-05081cf6e026", "16efd285-2ece-c1cf-9b31-632c8958e482" ], "Chance": 30 }
+                  {
+                    "Items": [
+                      "4cc1bab0-5584-7b47-a534-4422a5f571b3"
+                    ],
+                    "Chance": 140
+                  },
+                  {
+                    "Items": [
+                      "4790d989-80ae-e654-e0b3-05081cf6e026"
+                    ],
+                    "Chance": 120
+                  },
+                  {
+                    "Items": [
+                      "16efd285-2ece-c1cf-9b31-632c8958e482"
+                    ],
+                    "Chance": 90
+                  },
+                  {
+                    "Items": [
+                      "4cc1bab0-5584-7b47-a534-4422a5f571b3",
+                      "4790d989-80ae-e654-e0b3-05081cf6e026"
+                    ],
+                    "Chance": 80
+                  },
+                  {
+                    "Items": [
+                      "4cc1bab0-5584-7b47-a534-4422a5f571b3",
+                      "16efd285-2ece-c1cf-9b31-632c8958e482"
+                    ],
+                    "Chance": 60
+                  },
+                  {
+                    "Items": [
+                      "4790d989-80ae-e654-e0b3-05081cf6e026",
+                      "16efd285-2ece-c1cf-9b31-632c8958e482"
+                    ],
+                    "Chance": 30
+                  }
                 ],
                 "ItemCounts": {
-                  "4cc1bab0-5584-7b47-a534-4422a5f571b3": { "Min": 1, "Max": 3 },
-                  "4790d989-80ae-e654-e0b3-05081cf6e026": { "Min": 1, "Max": 2 },
-                  "16efd285-2ece-c1cf-9b31-632c8958e482": { "Min": 1, "Max": 2 }
+                  "4cc1bab0-5584-7b47-a534-4422a5f571b3": {
+                    "Min": 1,
+                    "Max": 3
+                  },
+                  "4790d989-80ae-e654-e0b3-05081cf6e026": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "16efd285-2ece-c1cf-9b31-632c8958e482": {
+                    "Min": 1,
+                    "Max": 2
+                  }
                 }
               },
               "Buildplate": false,
-              "Animations": "auto"
+              "Animations": "auto",
+              "Terrain": "land"
             },
             {
               "Id": "piglin",
-              "Terrain": "land",
               "Tappable": {
                 "DropSets": [
-                  { "Items": [ "6194f06e-2462-25e0-0710-f1f39d7e1680" ], "Chance": 140 },
-                  { "Items": [ "1c548de0-92d4-3ba2-84d1-fc2671d388cb" ], "Chance": 120 },
-                  { "Items": [ "18f14347-4294-ec5a-9d47-62b8791084ac" ], "Chance": 90 },
-                  { "Items": [ "9daf4912-7cd2-172d-6d1b-aa4bd3fc8319" ], "Chance": 80 },
-                  { "Items": [ "6194f06e-2462-25e0-0710-f1f39d7e1680", "1c548de0-92d4-3ba2-84d1-fc2671d388cb" ], "Chance": 60 },
-                  { "Items": [ "5383ea79-1e8e-7809-a612-67157b86830c" ], "Chance": 30 }
+                  {
+                    "Items": [
+                      "6194f06e-2462-25e0-0710-f1f39d7e1680"
+                    ],
+                    "Chance": 140
+                  },
+                  {
+                    "Items": [
+                      "1c548de0-92d4-3ba2-84d1-fc2671d388cb"
+                    ],
+                    "Chance": 120
+                  },
+                  {
+                    "Items": [
+                      "18f14347-4294-ec5a-9d47-62b8791084ac"
+                    ],
+                    "Chance": 90
+                  },
+                  {
+                    "Items": [
+                      "9daf4912-7cd2-172d-6d1b-aa4bd3fc8319"
+                    ],
+                    "Chance": 80
+                  },
+                  {
+                    "Items": [
+                      "6194f06e-2462-25e0-0710-f1f39d7e1680",
+                      "1c548de0-92d4-3ba2-84d1-fc2671d388cb"
+                    ],
+                    "Chance": 60
+                  },
+                  {
+                    "Items": [
+                      "5383ea79-1e8e-7809-a612-67157b86830c"
+                    ],
+                    "Chance": 30
+                  }
                 ],
                 "ItemCounts": {
-                  "6194f06e-2462-25e0-0710-f1f39d7e1680": { "Min": 1, "Max": 3 },
-                  "1c548de0-92d4-3ba2-84d1-fc2671d388cb": { "Min": 1, "Max": 2 },
-                  "18f14347-4294-ec5a-9d47-62b8791084ac": { "Min": 1, "Max": 2 },
-                  "9daf4912-7cd2-172d-6d1b-aa4bd3fc8319": { "Min": 1, "Max": 2 },
-                  "5383ea79-1e8e-7809-a612-67157b86830c": { "Min": 1, "Max": 2 }
+                  "6194f06e-2462-25e0-0710-f1f39d7e1680": {
+                    "Min": 1,
+                    "Max": 3
+                  },
+                  "1c548de0-92d4-3ba2-84d1-fc2671d388cb": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "18f14347-4294-ec5a-9d47-62b8791084ac": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "9daf4912-7cd2-172d-6d1b-aa4bd3fc8319": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "5383ea79-1e8e-7809-a612-67157b86830c": {
+                    "Min": 1,
+                    "Max": 2
+                  }
                 }
               },
               "Buildplate": false,
-              "Animations": "verbatim"
+              "Animations": "verbatim",
+              "Terrain": "land"
             },
             {
               "Id": "piglin_brute",
-              "Terrain": "land",
               "Tappable": {
                 "DropSets": [
-                  { "Items": [ "1c548de0-92d4-3ba2-84d1-fc2671d388cb" ], "Chance": 140 },
-                  { "Items": [ "6194f06e-2462-25e0-0710-f1f39d7e1680" ], "Chance": 120 },
-                  { "Items": [ "18f14347-4294-ec5a-9d47-62b8791084ac" ], "Chance": 90 },
-                  { "Items": [ "9daf4912-7cd2-172d-6d1b-aa4bd3fc8319" ], "Chance": 80 },
-                  { "Items": [ "1c548de0-92d4-3ba2-84d1-fc2671d388cb", "6194f06e-2462-25e0-0710-f1f39d7e1680" ], "Chance": 60 },
-                  { "Items": [ "198e4b14-f7e1-1f8a-2a8d-9055d5a7697d" ], "Chance": 30 }
+                  {
+                    "Items": [
+                      "1c548de0-92d4-3ba2-84d1-fc2671d388cb"
+                    ],
+                    "Chance": 140
+                  },
+                  {
+                    "Items": [
+                      "6194f06e-2462-25e0-0710-f1f39d7e1680"
+                    ],
+                    "Chance": 120
+                  },
+                  {
+                    "Items": [
+                      "18f14347-4294-ec5a-9d47-62b8791084ac"
+                    ],
+                    "Chance": 90
+                  },
+                  {
+                    "Items": [
+                      "9daf4912-7cd2-172d-6d1b-aa4bd3fc8319"
+                    ],
+                    "Chance": 80
+                  },
+                  {
+                    "Items": [
+                      "1c548de0-92d4-3ba2-84d1-fc2671d388cb",
+                      "6194f06e-2462-25e0-0710-f1f39d7e1680"
+                    ],
+                    "Chance": 60
+                  },
+                  {
+                    "Items": [
+                      "198e4b14-f7e1-1f8a-2a8d-9055d5a7697d"
+                    ],
+                    "Chance": 30
+                  }
                 ],
                 "ItemCounts": {
-                  "1c548de0-92d4-3ba2-84d1-fc2671d388cb": { "Min": 1, "Max": 3 },
-                  "6194f06e-2462-25e0-0710-f1f39d7e1680": { "Min": 1, "Max": 3 },
-                  "18f14347-4294-ec5a-9d47-62b8791084ac": { "Min": 1, "Max": 2 },
-                  "9daf4912-7cd2-172d-6d1b-aa4bd3fc8319": { "Min": 1, "Max": 2 },
-                  "198e4b14-f7e1-1f8a-2a8d-9055d5a7697d": { "Min": 1, "Max": 1 }
+                  "1c548de0-92d4-3ba2-84d1-fc2671d388cb": {
+                    "Min": 1,
+                    "Max": 3
+                  },
+                  "6194f06e-2462-25e0-0710-f1f39d7e1680": {
+                    "Min": 1,
+                    "Max": 3
+                  },
+                  "18f14347-4294-ec5a-9d47-62b8791084ac": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "9daf4912-7cd2-172d-6d1b-aa4bd3fc8319": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "198e4b14-f7e1-1f8a-2a8d-9055d5a7697d": {
+                    "Min": 1,
+                    "Max": 1
+                  }
                 }
               },
               "Buildplate": false,
-              "Animations": "verbatim"
+              "Animations": "verbatim",
+              "Terrain": "land"
             },
             {
               "Id": "frog",
-              "Terrain": "land",
               "Tappable": {
                 "DropSets": [
-                  { "Items": [ "205398ce-3367-6d75-998e-182e95b137fe" ], "Chance": 140 },
-                  { "Items": [ "538fb01a-61f7-9513-d991-a416641ae037" ], "Chance": 120 },
-                  { "Items": [ "c3a5c83b-9c0f-275a-b101-bc0ae6d32e1e" ], "Chance": 90 },
-                  { "Items": [ "01eb6e48-c264-8670-e4fe-eb3d84b38083" ], "Chance": 80 },
-                  { "Items": [ "205398ce-3367-6d75-998e-182e95b137fe", "538fb01a-61f7-9513-d991-a416641ae037" ], "Chance": 60 },
-                  { "Items": [ "4aacd62f-ebb0-adb9-82ef-a9606efd1b6e" ], "Chance": 30 }
+                  {
+                    "Items": [
+                      "205398ce-3367-6d75-998e-182e95b137fe"
+                    ],
+                    "Chance": 140
+                  },
+                  {
+                    "Items": [
+                      "538fb01a-61f7-9513-d991-a416641ae037"
+                    ],
+                    "Chance": 120
+                  },
+                  {
+                    "Items": [
+                      "c3a5c83b-9c0f-275a-b101-bc0ae6d32e1e"
+                    ],
+                    "Chance": 90
+                  },
+                  {
+                    "Items": [
+                      "01eb6e48-c264-8670-e4fe-eb3d84b38083"
+                    ],
+                    "Chance": 80
+                  },
+                  {
+                    "Items": [
+                      "205398ce-3367-6d75-998e-182e95b137fe",
+                      "538fb01a-61f7-9513-d991-a416641ae037"
+                    ],
+                    "Chance": 60
+                  },
+                  {
+                    "Items": [
+                      "4aacd62f-ebb0-adb9-82ef-a9606efd1b6e"
+                    ],
+                    "Chance": 30
+                  }
                 ],
                 "ItemCounts": {
-                  "205398ce-3367-6d75-998e-182e95b137fe": { "Min": 1, "Max": 3 },
-                  "538fb01a-61f7-9513-d991-a416641ae037": { "Min": 1, "Max": 3 },
-                  "c3a5c83b-9c0f-275a-b101-bc0ae6d32e1e": { "Min": 1, "Max": 2 },
-                  "01eb6e48-c264-8670-e4fe-eb3d84b38083": { "Min": 1, "Max": 2 },
-                  "4aacd62f-ebb0-adb9-82ef-a9606efd1b6e": { "Min": 1, "Max": 2 }
+                  "205398ce-3367-6d75-998e-182e95b137fe": {
+                    "Min": 1,
+                    "Max": 3
+                  },
+                  "538fb01a-61f7-9513-d991-a416641ae037": {
+                    "Min": 1,
+                    "Max": 3
+                  },
+                  "c3a5c83b-9c0f-275a-b101-bc0ae6d32e1e": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "01eb6e48-c264-8670-e4fe-eb3d84b38083": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "4aacd62f-ebb0-adb9-82ef-a9606efd1b6e": {
+                    "Min": 1,
+                    "Max": 2
+                  }
                 }
               },
               "Buildplate": false,
-              "Animations": "auto"
+              "Animations": "auto",
+              "Terrain": "land"
             },
             {
               "Id": "axolotl",
-              "Terrain": "water",
               "Tappable": {
                 "DropSets": [
-                  { "Items": [ "d520eca3-a491-3cda-c51d-32e343371baf" ], "Chance": 140 },
-                  { "Items": [ "c14fc209-f280-bccc-bb4a-6c2a3fc71abc" ], "Chance": 120 },
-                  { "Items": [ "9b925673-d56d-435f-4728-0790727b33d3" ], "Chance": 90 },
-                  { "Items": [ "0dcb11b1-f725-7a04-f77a-eb2fef0c7e12" ], "Chance": 80 },
-                  { "Items": [ "d520eca3-a491-3cda-c51d-32e343371baf", "9b925673-d56d-435f-4728-0790727b33d3" ], "Chance": 60 },
-                  { "Items": [ "4165940c-458f-e81c-b694-9446460ef9f5" ], "Chance": 30 }
+                  {
+                    "Items": [
+                      "d520eca3-a491-3cda-c51d-32e343371baf"
+                    ],
+                    "Chance": 140
+                  },
+                  {
+                    "Items": [
+                      "c14fc209-f280-bccc-bb4a-6c2a3fc71abc"
+                    ],
+                    "Chance": 120
+                  },
+                  {
+                    "Items": [
+                      "9b925673-d56d-435f-4728-0790727b33d3"
+                    ],
+                    "Chance": 90
+                  },
+                  {
+                    "Items": [
+                      "0dcb11b1-f725-7a04-f77a-eb2fef0c7e12"
+                    ],
+                    "Chance": 80
+                  },
+                  {
+                    "Items": [
+                      "d520eca3-a491-3cda-c51d-32e343371baf",
+                      "9b925673-d56d-435f-4728-0790727b33d3"
+                    ],
+                    "Chance": 60
+                  },
+                  {
+                    "Items": [
+                      "4165940c-458f-e81c-b694-9446460ef9f5"
+                    ],
+                    "Chance": 30
+                  }
                 ],
                 "ItemCounts": {
-                  "d520eca3-a491-3cda-c51d-32e343371baf": { "Min": 1, "Max": 3 },
-                  "c14fc209-f280-bccc-bb4a-6c2a3fc71abc": { "Min": 1, "Max": 3 },
-                  "9b925673-d56d-435f-4728-0790727b33d3": { "Min": 1, "Max": 2 },
-                  "0dcb11b1-f725-7a04-f77a-eb2fef0c7e12": { "Min": 1, "Max": 2 },
-                  "4165940c-458f-e81c-b694-9446460ef9f5": { "Min": 1, "Max": 2 }
+                  "d520eca3-a491-3cda-c51d-32e343371baf": {
+                    "Min": 1,
+                    "Max": 3
+                  },
+                  "c14fc209-f280-bccc-bb4a-6c2a3fc71abc": {
+                    "Min": 1,
+                    "Max": 3
+                  },
+                  "9b925673-d56d-435f-4728-0790727b33d3": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "0dcb11b1-f725-7a04-f77a-eb2fef0c7e12": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "4165940c-458f-e81c-b694-9446460ef9f5": {
+                    "Min": 1,
+                    "Max": 2
+                  }
                 }
               },
               "Buildplate": false,
-              "Animations": "verbatim"
+              "Animations": "verbatim",
+              "Terrain": "water"
             },
             {
               "Id": "strider",
-              "Terrain": "lava",
               "Tappable": {
                 "DropSets": [
-                  { "Items": [ "815afac8-1606-7013-a2aa-1ccb6cf74de3" ], "Chance": 140 },
-                  { "Items": [ "7ff04f07-1b58-1e3c-5f78-5b8e251e4293" ], "Chance": 120 },
-                  { "Items": [ "0014bea1-1588-fed5-16e1-9ae3a6983e5c" ], "Chance": 90 },
-                  { "Items": [ "c1b685da-0e59-9877-0834-dddf39c46a26" ], "Chance": 80 },
-                  { "Items": [ "815afac8-1606-7013-a2aa-1ccb6cf74de3", "7ff04f07-1b58-1e3c-5f78-5b8e251e4293" ], "Chance": 60 },
-                  { "Items": [ "bc7973d3-488f-54a0-3f59-93285b2fda7f" ], "Chance": 30 }
+                  {
+                    "Items": [
+                      "815afac8-1606-7013-a2aa-1ccb6cf74de3"
+                    ],
+                    "Chance": 140
+                  },
+                  {
+                    "Items": [
+                      "7ff04f07-1b58-1e3c-5f78-5b8e251e4293"
+                    ],
+                    "Chance": 120
+                  },
+                  {
+                    "Items": [
+                      "0014bea1-1588-fed5-16e1-9ae3a6983e5c"
+                    ],
+                    "Chance": 90
+                  },
+                  {
+                    "Items": [
+                      "c1b685da-0e59-9877-0834-dddf39c46a26"
+                    ],
+                    "Chance": 80
+                  },
+                  {
+                    "Items": [
+                      "815afac8-1606-7013-a2aa-1ccb6cf74de3",
+                      "7ff04f07-1b58-1e3c-5f78-5b8e251e4293"
+                    ],
+                    "Chance": 60
+                  },
+                  {
+                    "Items": [
+                      "bc7973d3-488f-54a0-3f59-93285b2fda7f"
+                    ],
+                    "Chance": 30
+                  }
                 ],
                 "ItemCounts": {
-                  "815afac8-1606-7013-a2aa-1ccb6cf74de3": { "Min": 1, "Max": 3 },
-                  "7ff04f07-1b58-1e3c-5f78-5b8e251e4293": { "Min": 1, "Max": 2 },
-                  "0014bea1-1588-fed5-16e1-9ae3a6983e5c": { "Min": 1, "Max": 2 },
-                  "c1b685da-0e59-9877-0834-dddf39c46a26": { "Min": 1, "Max": 2 },
-                  "bc7973d3-488f-54a0-3f59-93285b2fda7f": { "Min": 1, "Max": 1 }
+                  "815afac8-1606-7013-a2aa-1ccb6cf74de3": {
+                    "Min": 1,
+                    "Max": 3
+                  },
+                  "7ff04f07-1b58-1e3c-5f78-5b8e251e4293": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "0014bea1-1588-fed5-16e1-9ae3a6983e5c": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "c1b685da-0e59-9877-0834-dddf39c46a26": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "bc7973d3-488f-54a0-3f59-93285b2fda7f": {
+                    "Min": 1,
+                    "Max": 1
+                  }
                 }
               },
               "Buildplate": false,
-              "Animations": "auto"
+              "Animations": "auto",
+              "Terrain": "lava"
             }
           ],
-          "Items": [],
+          "Items": [
+            {
+              "Id": "music_disc_relic",
+              "Category": "Items",
+              "Rarity": "EPIC",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "music_disc_pigstep",
+              "Category": "Items",
+              "Rarity": "EPIC",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "music_disc_otherside",
+              "Category": "Items",
+              "Rarity": "EPIC",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "music_disc_5",
+              "Category": "Items",
+              "Rarity": "EPIC",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "goat_horn",
+              "Category": "Equipment",
+              "Rarity": "RARE",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "echo_shard",
+              "Category": "Items",
+              "Rarity": "RARE",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "recovery_compass",
+              "IconId": "recovery_compass_item",
+              "Category": "Equipment",
+              "Rarity": "RARE",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "amethyst_shard",
+              "Category": "Nature",
+              "Rarity": "UNCOMMON",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "glow_berries",
+              "Category": "Nature",
+              "Rarity": "COMMON",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "torchflower_seeds",
+              "Category": "Nature",
+              "Rarity": "UNCOMMON",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "pitcher_pod",
+              "Category": "Nature",
+              "Rarity": "RARE",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "netherite_scrap",
+              "Category": "Items",
+              "Rarity": "EPIC",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "netherite_ingot",
+              "Category": "Items",
+              "Rarity": "LEGENDARY",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "glow_ink_sac",
+              "Category": "Nature",
+              "Rarity": "UNCOMMON",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "adventure_crystal_nether",
+              "Category": "Items",
+              "Rarity": "LEGENDARY",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "brush",
+              "Category": "Equipment",
+              "Rarity": "UNCOMMON",
+              "Type": "TOOL",
+              "CatalogCategory": "EQUIPMENT",
+              "Tool": {
+                "BlockDamage": 1,
+                "MobDamage": 0,
+                "MaxWear": 3
+              }
+            },
+            {
+              "Id": "angler_pottery_sherd",
+              "Category": "Items",
+              "Rarity": "RARE",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "archer_pottery_sherd",
+              "Category": "Items",
+              "Rarity": "RARE",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "arms_up_pottery_sherd",
+              "Category": "Items",
+              "Rarity": "RARE",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "blade_pottery_sherd",
+              "Category": "Items",
+              "Rarity": "RARE",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "brewer_pottery_sherd",
+              "Category": "Items",
+              "Rarity": "RARE",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "burn_pottery_sherd",
+              "Category": "Items",
+              "Rarity": "RARE",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "danger_pottery_sherd",
+              "Category": "Items",
+              "Rarity": "RARE",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "explorer_pottery_sherd",
+              "Category": "Items",
+              "Rarity": "RARE",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "friend_pottery_sherd",
+              "Category": "Items",
+              "Rarity": "RARE",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "heart_pottery_sherd",
+              "Category": "Items",
+              "Rarity": "RARE",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "heartbreak_pottery_sherd",
+              "Category": "Items",
+              "Rarity": "RARE",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "howl_pottery_sherd",
+              "Category": "Items",
+              "Rarity": "RARE",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "miner_pottery_sherd",
+              "Category": "Items",
+              "Rarity": "RARE",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "mourner_pottery_sherd",
+              "Category": "Items",
+              "Rarity": "RARE",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "plenty_pottery_sherd",
+              "Category": "Items",
+              "Rarity": "RARE",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "prize_pottery_sherd",
+              "Category": "Items",
+              "Rarity": "RARE",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "sheaf_pottery_sherd",
+              "Category": "Items",
+              "Rarity": "RARE",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "shelter_pottery_sherd",
+              "Category": "Items",
+              "Rarity": "RARE",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "skull_pottery_sherd",
+              "Category": "Items",
+              "Rarity": "RARE",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "snort_pottery_sherd",
+              "Category": "Items",
+              "Rarity": "RARE",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            }
+          ],
+          "Tappables": [
+            {
+              "Id": "suspicious_sand",
+              "TextureStages": [
+                "suspicious_sand_0",
+                "suspicious_sand_1",
+                "suspicious_sand_2",
+                "suspicious_sand_3"
+              ],
+              "Terrain": "sand",
+              "Tappable": {
+                "DropSets": [
+                  {
+                    "Items": [
+                      "a156ad98-26fe-5f08-b554-91ac255be6b8"
+                    ],
+                    "Chance": 20
+                  },
+                  {
+                    "Items": [
+                      "bea5f037-98d5-5341-b66d-949a7a5d915d"
+                    ],
+                    "Chance": 20
+                  },
+                  {
+                    "Items": [
+                      "7ac39a50-485d-50e4-8599-0f00c23647e8"
+                    ],
+                    "Chance": 20
+                  },
+                  {
+                    "Items": [
+                      "e2be409d-e853-5bbf-b90b-87726ed80368"
+                    ],
+                    "Chance": 20
+                  },
+                  {
+                    "Items": [
+                      "dfa45c54-0ff1-5702-8c23-e30cf639c9e3"
+                    ],
+                    "Chance": 20
+                  },
+                  {
+                    "Items": [
+                      "b4872e7e-4934-58f8-92c5-2b7b8316c27b"
+                    ],
+                    "Chance": 20
+                  },
+                  {
+                    "Items": [
+                      "21d27a44-6dbe-53e6-8561-7253cae249ae"
+                    ],
+                    "Chance": 20
+                  },
+                  {
+                    "Items": [
+                      "bf76df20-d05f-5aa2-8649-c3eefd1ce451"
+                    ],
+                    "Chance": 20
+                  },
+                  {
+                    "Items": [
+                      "c4aa5ec1-2d87-5bbf-9e8c-8a1959e79ed1"
+                    ],
+                    "Chance": 20
+                  },
+                  {
+                    "Items": [
+                      "e24f2268-7dca-5688-af7e-f9d7a5ed72c8"
+                    ],
+                    "Chance": 20
+                  },
+                  {
+                    "Items": [
+                      "2413c07b-70b2-5906-9879-38c147cc49a1"
+                    ],
+                    "Chance": 20
+                  },
+                  {
+                    "Items": [
+                      "34cad477-d7b5-5c42-980e-1cee10da1b82"
+                    ],
+                    "Chance": 20
+                  },
+                  {
+                    "Items": [
+                      "1553015e-188d-506d-a3a5-14d928ef0759"
+                    ],
+                    "Chance": 20
+                  },
+                  {
+                    "Items": [
+                      "6fa7aced-1d11-5806-a725-6cab0d5f40d8"
+                    ],
+                    "Chance": 20
+                  },
+                  {
+                    "Items": [
+                      "0618275f-6eee-5a98-8ac7-14c0a726247a"
+                    ],
+                    "Chance": 20
+                  },
+                  {
+                    "Items": [
+                      "3979b783-d7d9-5473-8f36-52a063d3184f"
+                    ],
+                    "Chance": 20
+                  },
+                  {
+                    "Items": [
+                      "baf3f0e0-6b38-5156-844e-c12b74b0d57c"
+                    ],
+                    "Chance": 20
+                  },
+                  {
+                    "Items": [
+                      "1bd4fd57-1e59-5ada-beb8-6862a4262cb4"
+                    ],
+                    "Chance": 20
+                  },
+                  {
+                    "Items": [
+                      "99c79a79-c467-5930-9bb8-7fe6d21e530f"
+                    ],
+                    "Chance": 20
+                  },
+                  {
+                    "Items": [
+                      "fe24e916-9808-5fc5-bdea-647fa3bdc3bd"
+                    ],
+                    "Chance": 20
+                  },
+                  {
+                    "Items": [
+                      "4165940c-458f-e81c-b694-9446460ef9f5"
+                    ],
+                    "Chance": 140
+                  },
+                  {
+                    "Items": [
+                      "538fb01a-61f7-9513-d991-a416641ae037"
+                    ],
+                    "Chance": 60
+                  },
+                  {
+                    "Items": [
+                      "d63d43d4-494f-5cd4-b442-e5e28d2b53cd"
+                    ],
+                    "Chance": 70
+                  },
+                  {
+                    "Items": [
+                      "e5dd2afd-bf6d-5541-b6a8-59f989eb7ebf"
+                    ],
+                    "Chance": 40
+                  },
+                  {
+                    "Items": [
+                      "957ed6b5-06c1-5753-999a-8721dfbde25f"
+                    ],
+                    "Chance": 35
+                  },
+                  {
+                    "Items": [
+                      "dd997d31-578d-58f7-9f45-98fdd8a4cb25"
+                    ],
+                    "Chance": 25
+                  },
+                  {
+                    "Items": [
+                      "bfbd146d-74c0-55b6-87e6-0e7dd5d42c30"
+                    ],
+                    "Chance": 15
+                  }
+                ],
+                "ItemCounts": {
+                  "a156ad98-26fe-5f08-b554-91ac255be6b8": {
+                    "Min": 1,
+                    "Max": 1
+                  },
+                  "bea5f037-98d5-5341-b66d-949a7a5d915d": {
+                    "Min": 1,
+                    "Max": 1
+                  },
+                  "7ac39a50-485d-50e4-8599-0f00c23647e8": {
+                    "Min": 1,
+                    "Max": 1
+                  },
+                  "e2be409d-e853-5bbf-b90b-87726ed80368": {
+                    "Min": 1,
+                    "Max": 1
+                  },
+                  "dfa45c54-0ff1-5702-8c23-e30cf639c9e3": {
+                    "Min": 1,
+                    "Max": 1
+                  },
+                  "b4872e7e-4934-58f8-92c5-2b7b8316c27b": {
+                    "Min": 1,
+                    "Max": 1
+                  },
+                  "21d27a44-6dbe-53e6-8561-7253cae249ae": {
+                    "Min": 1,
+                    "Max": 1
+                  },
+                  "bf76df20-d05f-5aa2-8649-c3eefd1ce451": {
+                    "Min": 1,
+                    "Max": 1
+                  },
+                  "c4aa5ec1-2d87-5bbf-9e8c-8a1959e79ed1": {
+                    "Min": 1,
+                    "Max": 1
+                  },
+                  "e24f2268-7dca-5688-af7e-f9d7a5ed72c8": {
+                    "Min": 1,
+                    "Max": 1
+                  },
+                  "2413c07b-70b2-5906-9879-38c147cc49a1": {
+                    "Min": 1,
+                    "Max": 1
+                  },
+                  "34cad477-d7b5-5c42-980e-1cee10da1b82": {
+                    "Min": 1,
+                    "Max": 1
+                  },
+                  "1553015e-188d-506d-a3a5-14d928ef0759": {
+                    "Min": 1,
+                    "Max": 1
+                  },
+                  "6fa7aced-1d11-5806-a725-6cab0d5f40d8": {
+                    "Min": 1,
+                    "Max": 1
+                  },
+                  "0618275f-6eee-5a98-8ac7-14c0a726247a": {
+                    "Min": 1,
+                    "Max": 1
+                  },
+                  "3979b783-d7d9-5473-8f36-52a063d3184f": {
+                    "Min": 1,
+                    "Max": 1
+                  },
+                  "baf3f0e0-6b38-5156-844e-c12b74b0d57c": {
+                    "Min": 1,
+                    "Max": 1
+                  },
+                  "1bd4fd57-1e59-5ada-beb8-6862a4262cb4": {
+                    "Min": 1,
+                    "Max": 1
+                  },
+                  "99c79a79-c467-5930-9bb8-7fe6d21e530f": {
+                    "Min": 1,
+                    "Max": 1
+                  },
+                  "fe24e916-9808-5fc5-bdea-647fa3bdc3bd": {
+                    "Min": 1,
+                    "Max": 1
+                  },
+                  "4165940c-458f-e81c-b694-9446460ef9f5": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "538fb01a-61f7-9513-d991-a416641ae037": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "d63d43d4-494f-5cd4-b442-e5e28d2b53cd": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "e5dd2afd-bf6d-5541-b6a8-59f989eb7ebf": {
+                    "Min": 1,
+                    "Max": 1
+                  },
+                  "957ed6b5-06c1-5753-999a-8721dfbde25f": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "dd997d31-578d-58f7-9f45-98fdd8a4cb25": {
+                    "Min": 1,
+                    "Max": 1
+                  },
+                  "bfbd146d-74c0-55b6-87e6-0e7dd5d42c30": {
+                    "Min": 1,
+                    "Max": 1
+                  }
+                }
+              }
+            }
+          ],
+          "Crafting": [
+            {
+              "Id": "65712653-a81f-5889-a8a5-43edfad43078",
+              "Category": "EQUIPMENT",
+              "Duration": 60,
+              "Ingredients": [
+                {
+                  "Count": 1,
+                  "PossibleItemIds": [
+                    "d78d2bdc-766f-e977-f0fb-15edc49d01e9"
+                  ]
+                },
+                {
+                  "Count": 1,
+                  "PossibleItemIds": [
+                    "a278b35c-297d-f144-8625-be5fe5d46143"
+                  ]
+                },
+                {
+                  "Count": 1,
+                  "PossibleItemIds": [
+                    "1c548de0-92d4-3ba2-84d1-fc2671d388cb"
+                  ]
+                }
+              ],
+              "Output": {
+                "ItemId": "67ad33ed-970e-57c8-bff0-174c03346700",
+                "Count": 1
+              },
+              "ReturnItems": []
+            }
+          ],
           "BlockMappings": []
         }
-        """;
+    """;
 }

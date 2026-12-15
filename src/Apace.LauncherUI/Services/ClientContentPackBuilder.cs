@@ -163,6 +163,130 @@ public static class ClientContentPackBuilder
             AxolotlMob(),
             StriderMob(),
         ],
+        Items = WaveThreeItems(),
+        Tappables = [SuspiciousSandTappable()],
+        Crafting = [BrushRecipe()],
+    };
+
+    /// <summary>The wave-three catalog UUID of the brush tool.</summary>
+    private const string BrushItemId = "67ad33ed-970e-57c8-bff0-174c03346700";             // minecraft:brush (ContentInjector.ItemUuid)
+
+    /// <summary>The brush recipe's catalog id.</summary>
+    private const string BrushRecipeId = "65712653-a81f-5889-a8a5-43edfad43078";
+
+    /// <summary>The 20 pottery sherds - the suspicious sand's signature loot.</summary>
+    private static readonly string[] PotterySherds =
+    [
+        "angler_pottery_sherd", "archer_pottery_sherd", "arms_up_pottery_sherd", "blade_pottery_sherd",
+        "brewer_pottery_sherd", "burn_pottery_sherd", "danger_pottery_sherd", "explorer_pottery_sherd",
+        "friend_pottery_sherd", "heart_pottery_sherd", "heartbreak_pottery_sherd", "howl_pottery_sherd",
+        "miner_pottery_sherd", "mourner_pottery_sherd", "plenty_pottery_sherd", "prize_pottery_sherd",
+        "sheaf_pottery_sherd", "shelter_pottery_sherd", "skull_pottery_sherd", "snort_pottery_sherd",
+    ];
+
+    /// <summary>
+    /// The wave-three items: the 1.20 collectibles that exist only as catalog
+    /// entries and item icons (the discs, the archaeology loot, the netherite
+    /// materials) plus the brush tool itself. Icons come from bedrock-samples;
+    /// the licensed discs, the glow ink sac and the nether crystal fall back
+    /// to staticdata-extras/item_icons.
+    /// </summary>
+    private static IReadOnlyList<ItemDefinition> WaveThreeItems() =>
+    [
+        // the music discs (relic's icon ships in samples; pigstep, otherside
+        // and 5 are music-licensed - own icons from staticdata-extras)
+        new ItemDefinition { Id = "music_disc_relic", Category = "Items", Rarity = "EPIC" },
+        new ItemDefinition { Id = "music_disc_pigstep", Category = "Items", Rarity = "EPIC" },
+        new ItemDefinition { Id = "music_disc_otherside", Category = "Items", Rarity = "EPIC" },
+        new ItemDefinition { Id = "music_disc_5", Category = "Items", Rarity = "EPIC" },
+        new ItemDefinition { Id = "goat_horn", Category = "Equipment", Rarity = "RARE" },
+        new ItemDefinition { Id = "echo_shard", Category = "Items", Rarity = "RARE" },
+        new ItemDefinition { Id = "recovery_compass", Category = "Equipment", Rarity = "RARE", IconId = "recovery_compass_item" },
+        new ItemDefinition { Id = "amethyst_shard", Category = "Nature", Rarity = "UNCOMMON" },
+        new ItemDefinition { Id = "glow_berries", Category = "Nature", Rarity = "COMMON" },
+        new ItemDefinition { Id = "torchflower_seeds", Category = "Nature", Rarity = "UNCOMMON" },
+        new ItemDefinition { Id = "pitcher_pod", Category = "Nature", Rarity = "RARE" },
+        new ItemDefinition { Id = "netherite_scrap", Category = "Items", Rarity = "EPIC" },
+        new ItemDefinition { Id = "netherite_ingot", Category = "Items", Rarity = "LEGENDARY" },
+        new ItemDefinition { Id = "glow_ink_sac", Category = "Nature", Rarity = "UNCOMMON" },
+        // the nether event's activator (useful from the NE wave; the golden
+        // tappables and the challenge chains hand it out)
+        new ItemDefinition { Id = "adventure_crystal_nether", Category = "Items", Rarity = "LEGENDARY" },
+        // the brush: three digs per craft, the archaeology gate
+        new ItemDefinition
+        {
+            Id = "brush",
+            Category = "Equipment",
+            Rarity = "UNCOMMON",
+            Type = "TOOL",
+            CatalogCategory = "EQUIPMENT",
+            Tool = new ToolDefinition { BlockDamage = 1, MobDamage = 0, MaxWear = 3 },
+        },
+        // the 20 pottery sherds - brush the suspicious sand for them
+        .. PotterySherds.Select(sherd => new ItemDefinition { Id = sherd, Category = "Items", Rarity = "RARE" }),
+    ];
+
+    /// <summary>
+    /// The suspicious sand: a block tappable cloned from the pack's own sand
+    /// mound, spawning on sand pixels only. The tap re-rolls against the
+    /// player's brush (ApiServer): brushless digs give a clay ball, brushed
+    /// digs the full table below - the sherds' only source, the seeds and the
+    /// pod's only source.
+    /// </summary>
+    private static BlockTappableDefinition SuspiciousSandTappable()
+    {
+        var dropSets = new List<TappableDropSet>();
+        var itemCounts = new Dictionary<string, TappableItemCount>();
+
+        // the sherds carry most of the weight: ~a 55% dig finds one
+        foreach (string sherd in PotterySherds)
+        {
+            string uuid = ContentInjector.ItemUuid(sherd);
+            dropSets.Add(new TappableDropSet { Items = [uuid], Chance = 20 });
+            itemCounts[uuid] = new TappableItemCount(1, 1);
+        }
+
+        foreach ((string item, int chance, TappableItemCount count) in new (string, int, TappableItemCount)[]
+                 {
+                     (ClayBallItemId, 140, new TappableItemCount(1, 2)),
+                     (ClayItemId, 60, new TappableItemCount(1, 2)),
+                     (ContentInjector.ItemUuid("torchflower_seeds"), 70, new TappableItemCount(1, 2)),
+                     (ContentInjector.ItemUuid("pitcher_pod"), 40, new TappableItemCount(1, 1)),
+                     (ContentInjector.ItemUuid("amethyst_shard"), 35, new TappableItemCount(1, 2)),
+                     (ContentInjector.ItemUuid("glow_ink_sac"), 25, new TappableItemCount(1, 1)),
+                     (ContentInjector.ItemUuid("echo_shard"), 15, new TappableItemCount(1, 1)),
+                 })
+        {
+            dropSets.Add(new TappableDropSet { Items = [item], Chance = chance });
+            itemCounts[item] = count;
+        }
+
+        return new BlockTappableDefinition
+        {
+            Id = "suspicious_sand",
+            Terrain = "sand",
+            TextureStages = ["suspicious_sand_0", "suspicious_sand_1", "suspicious_sand_2", "suspicious_sand_3"],
+            Tappable = new TappableDefinition { DropSets = dropSets, ItemCounts = itemCounts },
+        };
+    }
+
+    /// <summary>
+    /// The brush recipe: feather + stick + gold ingot (the vanilla copper
+    /// has no 0.33 catalog item, so the gold stands in for it), a minute on
+    /// the crafting table.
+    /// </summary>
+    private static CraftingRecipeDefinition BrushRecipe() => new()
+    {
+        Id = BrushRecipeId,
+        Category = "EQUIPMENT",
+        Duration = 60,
+        Ingredients =
+        [
+            new CraftingIngredientDefinition { Count = 1, PossibleItemIds = [FeatherItemId] },
+            new CraftingIngredientDefinition { Count = 1, PossibleItemIds = [StickItemId] },
+            new CraftingIngredientDefinition { Count = 1, PossibleItemIds = [GoldIngotItemId] },
+        ],
+        Output = new CraftingOutputDefinition { ItemId = BrushItemId, Count = 1 },
     };
 
     /// <summary>The sniffer, exactly the first wave shipped it.</summary>
@@ -908,11 +1032,12 @@ public static class ClientContentPackBuilder
     {
         ContentDefinition definition = LoadContentDefinition();
 
-        // the tappables pool and the catalog entries are pure definition
-        // data - refresh them first so the servers pick the definition up
-        // even when the served pack is already current
+        // the tappables pool, the catalog entries and the crafting recipes
+        // are pure definition data - refresh them first so the servers pick
+        // the definition up even when the served pack is already current
         TappableWriter.WriteAll(definition, Path.Combine(Program.StaticDataDir, "tappables"));
         ContentInjector.WriteCatalogItems(definition.Items, Path.Combine(Program.StaticDataDir, "catalog"));
+        ContentInjector.WriteCatalogRecipes(definition.Crafting, Path.Combine(Program.StaticDataDir, "catalog"));
 
         if (ServedPackHasContent(definition))
         {
@@ -949,7 +1074,7 @@ public static class ClientContentPackBuilder
                 await DownloadSamplesAsync(cancellationToken);
             }
 
-            ContentInjector.Inject(definition, workDir, SamplesResourcePackDir, message => log?.Invoke(message));
+            ContentInjector.Inject(definition, workDir, SamplesResourcePackDir, message => log?.Invoke(message), ExtrasIconsDir());
 
             // swap the served pack in, keeping the previous one as a backup
             string backup = ServedPackPath + ".bak-" + DateTimeOffset.UtcNow.ToString("yyyyMMdd-HHmmss");
@@ -1043,7 +1168,7 @@ public static class ClientContentPackBuilder
     /// and the regenerated indexes.
     /// </summary>
     internal static void InjectTappables(string packDir, string samplesDir, Action<string>? log = null)
-        => ContentInjector.Inject(LoadContentDefinition(), packDir, samplesDir, log);
+        => ContentInjector.Inject(LoadContentDefinition(), packDir, samplesDir, log, ExtrasIconsDir());
 
     // ---------------------------------------------------------------------
     // applying the whole pipeline (the Content page's Apply button and
@@ -1064,6 +1189,27 @@ public static class ClientContentPackBuilder
         ContentDefinition definition = LoadContentDefinition();
         TappableWriter.WriteAll(definition, Path.Combine(Program.StaticDataDir, "tappables"));
         ContentInjector.WriteCatalogItems(definition.Items, Path.Combine(Program.StaticDataDir, "catalog"));
+        ContentInjector.WriteCatalogRecipes(definition.Crafting, Path.Combine(Program.StaticDataDir, "catalog"));
+    }
+
+    /// <summary>
+    /// The operator-shipped item icons (staticdata-extras/item_icons in the
+    /// repository) for the items bedrock-samples carries no icon for - the
+    /// music-licensed discs, the glow ink sac, the nether crystal. Null when
+    /// no checkout with staticdata-extras sits above the running binary.
+    /// </summary>
+    internal static string? ExtrasIconsDir()
+    {
+        for (string? dir = AppContext.BaseDirectory; dir is not null; dir = Path.GetDirectoryName(dir))
+        {
+            string candidate = Path.Combine(dir, "staticdata-extras", "item_icons");
+            if (Directory.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -1154,7 +1300,7 @@ public static class ClientContentPackBuilder
     internal static async Task ApplyContentAsync(Action<string>? log = null, CancellationToken cancellationToken = default)
     {
         ContentDefinition definition = LoadContentDefinition();
-        log?.Invoke($"Applying the content definition: {definition.Mobs.Count} mob(s), {definition.Items.Count} item(s), {definition.BlockMappings.Count} block mapping(s).");
+        log?.Invoke($"Applying the content definition: {definition.Mobs.Count} mob(s), {definition.Items.Count} item(s), {definition.Tappables.Count} block tappable(s), {definition.Crafting.Count} crafting recipe(s), {definition.BlockMappings.Count} block mapping(s).");
 
         // the tappables pool is pure definition data - rewrite it first so the
         // tappables generator picks the definition up even when the served

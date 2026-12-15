@@ -27,7 +27,7 @@ public static class TappableWriter
 
     /// <summary>
     /// Writes a pool entry for every mob of the definition that has a
-    /// tappable config.
+    /// tappable config, and for every block tappable.
     /// </summary>
     public static void WriteAll(ContentDefinition definition, string tappablesDir)
     {
@@ -37,6 +37,11 @@ public static class TappableWriter
             {
                 Write(mob.Id, tappable, tappablesDir, mob.Terrain);
             }
+        }
+
+        foreach (BlockTappableDefinition tappable in definition.Tappables)
+        {
+            Write(tappable.Id, tappable.Tappable, tappablesDir, tappable.Terrain);
         }
     }
 

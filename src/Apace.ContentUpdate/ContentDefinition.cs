@@ -31,6 +31,12 @@ public sealed record ContentDefinition
 
     public IReadOnlyList<ItemDefinition> Items { get; init; } = [];
 
+    /// <summary>Block-shaped map tappables (the suspicious sand and friends).</summary>
+    public IReadOnlyList<BlockTappableDefinition> Tappables { get; init; } = [];
+
+    /// <summary>Custom crafting recipes merged over the staticdata recipes.</summary>
+    public IReadOnlyList<CraftingRecipeDefinition> Crafting { get; init; } = [];
+
     public IReadOnlyList<BlockMappingDefinition> BlockMappings { get; init; } = [];
 
     public static ContentDefinition? TryLoad(string path)
@@ -59,7 +65,17 @@ public sealed record ContentDefinition
 
     private static readonly HashSet<string> TerrainValues = new(StringComparer.OrdinalIgnoreCase)
     {
-        "water", "lava", "any", "land",
+        "water", "lava", "any", "land", "sand",
+    };
+
+    private static readonly HashSet<string> ItemTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "ITEM", "TOOL",
+    };
+
+    private static readonly HashSet<string> CatalogCategories = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "CONSTRUCTION", "EQUIPMENT", "ITEMS", "NATURE",
     };
 
     private void Validate(string source)
@@ -116,6 +132,79 @@ public sealed record ContentDefinition
             if (!ids.Add("item:" + item.Id))
             {
                 errors.Add($"duplicate item id '{item.Id}'");
+            }
+
+            if (!ItemTypes.Contains(item.Type))
+            {
+                errors.Add($"item '{item.Id}' has unknown type '{item.Type}' (expected ITEM or TOOL)");
+            }
+
+            if (!CatalogCategories.Contains(item.CatalogCategory))
+            {
+                errors.Add($"item '{item.Id}' has unknown catalog category '{item.CatalogCategory}'");
+            }
+
+            if (item.Type.Equals("TOOL", StringComparison.OrdinalIgnoreCase) && item.Tool is null)
+            {
+                errors.Add($"item '{item.Id}' is a TOOL without tool info");
+            }
+
+            if (item.Tool is { } tool && tool.MaxWear < 1)
+            {
+                errors.Add($"item '{item.Id}' has tool max wear {tool.MaxWear} (minimum 1)");
+            }
+        }
+
+        foreach (BlockTappableDefinition tappable in Tappables)
+        {
+            if (string.IsNullOrWhiteSpace(tappable.Id))
+            {
+                errors.Add("a block tappable is missing its id");
+                continue;
+            }
+
+            if (!ids.Add("tappable:" + tappable.Id))
+            {
+                errors.Add($"duplicate block tappable id '{tappable.Id}'");
+            }
+
+            if (!TerrainValues.Contains(tappable.Terrain))
+            {
+                errors.Add($"block tappable '{tappable.Id}' has unknown terrain '{tappable.Terrain}'");
+            }
+
+            foreach (TappableDropSet dropSet in tappable.Tappable.DropSets)
+            {
+                if (dropSet.Items.Count == 0)
+                {
+                    errors.Add($"block tappable '{tappable.Id}' has a drop set with no items");
+                }
+
+                foreach (string item in dropSet.Items)
+                {
+                    if (!tappable.Tappable.ItemCounts.TryGetValue(item, out _))
+                    {
+                        errors.Add($"block tappable '{tappable.Id}' drops item {item} without an item count");
+                    }
+                }
+            }
+        }
+
+        foreach (CraftingRecipeDefinition recipe in Crafting)
+        {
+            if (recipe.Ingredients.Count == 0)
+            {
+                errors.Add($"crafting recipe '{recipe.Id}' has no ingredients");
+            }
+
+            if (recipe.Output.Count < 1)
+            {
+                errors.Add($"crafting recipe '{recipe.Id}' outputs nothing");
+            }
+
+            if (recipe.Duration < 1)
+            {
+                errors.Add($"crafting recipe '{recipe.Id}' has duration {recipe.Duration} (minimum 1 second)");
             }
         }
 
@@ -211,11 +300,119 @@ public sealed record ItemDefinition
     /// </summary>
     public required string Id { get; init; }
 
+    /// <summary>
+    /// The icon texture id when it differs from the item id
+    /// (<c>recovery_compass</c> icons as <c>recovery_compass_item</c>).
+    /// Default null = same as <see cref="Id"/>.
+    /// </summary>
+    public string? IconId { get; init; }
+
     /// <summary>Journal category for items_client.json, e.g. <c>"Nature"</c>.</summary>
     public string Category { get; init; } = "Nature";
 
     /// <summary>Catalog rarity; default <c>"COMMON"</c>.</summary>
     public string Rarity { get; init; } = "COMMON";
+
+    /// <summary>
+    /// Catalog item type: <c>"ITEM"</c> (stackable) or <c>"TOOL"</c>
+    /// (non-stackable, carries <see cref="Tool"/>). Default <c>"ITEM"</c>.
+    /// </summary>
+    public string Type { get; init; } = "ITEM";
+
+    /// <summary>
+    /// Catalog category tab: <c>"ITEMS"</c> or <c>"EQUIPMENT"</c> for a
+    /// tool. Default <c>"ITEMS"</c>.
+    /// </summary>
+    public string CatalogCategory { get; init; } = "ITEMS";
+
+    /// <summary>Tool stats for a <c>"TOOL"</c> item; null otherwise.</summary>
+    public ToolDefinition? Tool { get; init; }
+}
+
+/// <summary>Catalog tool info for a tool item - the wear bar and damage.</summary>
+public sealed record ToolDefinition
+{
+    /// <summary>Block damage per use on a buildplate.</summary>
+    public int BlockDamage { get; init; } = 1;
+
+    /// <summary>Mob damage per hit.</summary>
+    public int MobDamage { get; init; } = 0;
+
+    /// <summary>
+    /// How many uses the tool survives - the wear bar shows
+    /// (maxWear - wear) / maxWear. The brush uses three digs.
+    /// </summary>
+    public int MaxWear { get; init; } = 3;
+
+    /// <summary>Optional efficiency category id from the staticdata catalog.</summary>
+    public string? EfficiencyCategory { get; init; }
+}
+
+/// <summary>
+/// A block-shaped map tappable cloned from the genoa pack's own
+/// <c>sand_mound</c> tappable (the map actor, the tap sequence and the
+/// vignette trio), textured from bedrock-samples block textures.
+/// </summary>
+public sealed record BlockTappableDefinition
+{
+    /// <summary>
+    /// The new tappable id, e.g. <c>suspicious_sand</c>: the pool icon is
+    /// <c>genoa:&lt;id&gt;_tappable_map</c> and every cloned file is named
+    /// after it.
+    /// </summary>
+    public required string Id { get; init; }
+
+    /// <summary>
+    /// The bedrock-samples block texture stages that paint the tappable:
+    /// stage 0 is the untouched look, later stages are dug/brushed away.
+    /// The 16x16 block textures tile up to the mound texture sizes.
+    /// </summary>
+    public required IReadOnlyList<string> TextureStages { get; init; }
+
+    /// <summary>
+    /// Where the tappable spawns on the map: <c>"sand"</c> only on sand
+    /// pixels (the suspicious sand), anything else per the mob rules.
+    /// Default <c>"sand"</c>.
+    /// </summary>
+    public string Terrain { get; init; } = "sand";
+
+    /// <summary>Pool icon (the cloned map actor) and the drop tables.</summary>
+    public required TappableDefinition Tappable { get; init; }
+}
+
+/// <summary>A custom crafting recipe written to recipes_content.json.</summary>
+public sealed record CraftingRecipeDefinition
+{
+    /// <summary>The recipe id (a UUID); deterministic per definition content.</summary>
+    public required string Id { get; init; }
+
+    /// <summary>Crafting tab: CONSTRUCTION, EQUIPMENT, ITEMS or NATURE.</summary>
+    public string Category { get; init; } = "ITEMS";
+
+    /// <summary>Craft duration in seconds.</summary>
+    public int Duration { get; init; } = 60;
+
+    public IReadOnlyList<CraftingIngredientDefinition> Ingredients { get; init; } = [];
+
+    public required CraftingOutputDefinition Output { get; init; }
+
+    public IReadOnlyList<CraftingOutputDefinition> ReturnItems { get; init; } = [];
+}
+
+public sealed record CraftingIngredientDefinition
+{
+    public int Count { get; init; } = 1;
+
+    /// <summary>Catalog item UUIDs the ingredient slot accepts.</summary>
+    public IReadOnlyList<string> PossibleItemIds { get; init; } = [];
+}
+
+public sealed record CraftingOutputDefinition
+{
+    /// <summary>Catalog item UUID.</summary>
+    public required string ItemId { get; init; }
+
+    public int Count { get; init; } = 1;
 }
 
 /// <summary>Maps a Java 1.20.4 blockstate prefix to a 0.33 client block.</summary>

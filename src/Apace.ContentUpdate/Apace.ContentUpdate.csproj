@@ -10,4 +10,12 @@
     <InternalsVisibleTo Include="Apace.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- the block-tappable textures are tiled up from the bedrock-samples
+         block textures at injection time -->
+    <PackageReference Include="SkiaSharp" Version="3.119.2" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.2" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="3.119.2" />
+  </ItemGroup>
+
 </Project>
