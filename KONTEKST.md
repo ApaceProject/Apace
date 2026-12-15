@@ -3,9 +3,8 @@
 > Ten plik to jednorazowy przewodnik po całym projekcie: co jest gdzie, jak
 > działa pipeline kosmetyków, jakie decyzje zapadły i dlaczego. Szczegóły
 > techniczne żyją w `docs/*.md` — tu jest mapa i kontekst. Aktualizowany przy
-> dużych zmianach (ostatnio: 2026-11-26 — **face-cosmetics recovery**
-> (restore script, cache-proof landing, karta coverage), **fix-qr-permission-context**
-> w patcherze, PR #4 iOS XAL keychain, „Cosmetics sources").
+> dużych zmianach (ostatnio: 2026-12-15 — **§15/§16**: dokładny opis zmian
+> sesji filler/twarze + procedury kontynuacji pracy i mostek Discord).
 
 ## 1. Co to jest
 
@@ -337,3 +336,107 @@ worktree), `update.sh/ps1`, `tailscale-setup.sh`, `entrypoint.sh` (Docker).
 - Emotes: w indexie (~2.2k), ale layout klienta nie ma zakładki — nie oferowane.
 - Kanał dev: obraz musi zawierać HEAD commitu; launcher pilnuje
   `ciPending` i re-checkuje co 3 min.
+
+## 15. Sesja 25.11 (commit `c288ed7`) — dokładny opis zmian
+
+Tytuł commitu: *„fix(persona): unfreeze the offer cache (the real 'filler
+doesn't work'), flatOnly flattens instead of hiding — face tabs fill,
+baseline defaults locked"*. Raport terenowy, który to wywołał: „NADAL NIE
+DZIAŁA FILL WITH RANDOM COSMETICS — nie filluje do limitu, nie pokazują się
+żadne kosmetyki twarzy".
+
+**Diagnoza z logu instalacji** (wszystkie liczby poniżej pochodzą z tamtego
+logu): filler działał mechanicznie (`offer=257 passed=33 dropped=224
+filled=223 limit=45`, pool 255 kandydatów), ale przez całą sesję pool stał
+na 255 mimo że warm-up pobrał w tym czasie 759 binarek (5350/8661, 4591
+dead), a zapytania klienta o `pieceType eq 'persona_mouth'` /
+`'persona_eyes'` dostawały **„matched no items"**. Dwa root cause'y:
+
+1. **Zamarznięty cache oferty.** `LivePersonaCatalog.BinaryIdsSnapshot()`
+   liczył stamp cache'u serwowalnych binarek z `Directory.GetLastWriteTimeUtc(BinariesDir)`
+   — na wolumenie Dockera (instalacja terenowa) mtime katalogu **nie drgnął
+   ani razu** przy zapisie setek plików, więc `GetHiddenItemIds()` w
+   nieskończoność zwracał stan sprzed warm-upu: oferta 257, pool fillera 255,
+   twarze puste, wszystko co pobrał pass — niewidoczne do restartu.
+   *Fix:* licznik `_binaryLandedVersion` (`Interlocked`) + publiczny
+   `MarkBinaryLanded()`, wywoływany z **4 miejsc lądowania** binarki (save
+   warm-upu, oba lazy-download save, import z mirroru), wliczony do stemplica
+   cache (mtime katalogu zostaje jako sygnał wtórny dla ręcznych dropów).
+   *Objaw regresji w logu:* „Blank-slot filler pool rebuilt: N candidate
+   piece(s)" z identycznym stampem przez wiele minut przy aktywnym warm-upie.
+   *Uwaga (uzupełnienie 27.11, §13.9):* ręczne/panelowe zapisy nie przechodzą
+   przez te 4 miejsca, więc doszły jeszcze content stamps i wymuszony
+   rebuild co 60 s.
+2. **flatOnly ukrywał wszystko z custom kośćmi.** Reguła
+   `hideCustomSkeleton && hasNonstandardBones` w `EvaluateCosmetic` chowała
+   piece z custom kośćmi **bezwarunkowo**, a prawie każdy head/eyes/mouth/
+   face_accessory ma custom kości — te zakładki nie mogły wystawić niczego
+   (klient nie ma wbudowanych piece'ów twarzy, staticdata skasowane, więc
+   zero fallbacku). *Fix:* warunek dostał `&& !allowRigRepair` — przy
+   aktywnym serve-time transformie (FlatOnly ⇒ transform aktywny) piece z
+   custom kośćmi przechodzi jako `RepairedRig` i serwuje się **stripped**
+   (= jest płaski, więc spełnia „flat only"). Ukryte zostają tylko piece,
+   których rewriter nie naprawi (particles, render controllers, texture
+   binding, format cap, oversized head bounds). Późniejsza sesja (26.11)
+   rozszerzyła to na kość face rigu (§6 „Face accessories wypełniają się").
+3. **Zbaseline'owane defaulty** (ŻĄDANE PRZEZ UŻYTKOWNIKA): limit kategorii
+   **45**, onlySupported **ON**, fill blank slots **ON**, auto-repair
+   **OFF**, customSkeletonMode **FlatOnly**. Kod: `DefaultCustomSkeletonMode
+   = FlatOnly` w `PersonaPackGate` (brak klucza w packs.json ⇒ FlatOnly;
+   jawne `"off"` dalej wyłącza — `ParseCustomSkeletonMode` rozpoznaje
+   `strip`/`flatonly|flat-only|flat`/`off`, śmieciowe wartości spadają na
+   default). Wcześniej defaultem był `Off`.
+4. **Mechanika wypełniania do limitu** (bez zmian w c288ed7, opis dla
+   jasności): pool fillera = wszystkie zmirrorowane akcesoria przechodzące
+   bramkę; doklejany po pack-selected; `ApplyGroupedCategoryLimit` bierze
+   pierwsze 45 na grupę (staticdata → customs → pack-selected → filler);
+   grupy z layoutu, nieznane typy mają własny kubełek. Sukcesywność: im więcej
+   binarek na dysku, tym pełniejsze kategorie — ceiling = liczba żywych
+   piece'ów danego typu (patrz karta „Cosmetics coverage").
+
+**CI tego commitu:** build przeszedł w całości (runtime 14/14), ale push
+na ghcr.io został odrzucony 2× — „denied: permission_denied: The requested
+installation does not exist" (incydent po stronie GitHub/GHCR, nie kodu;
+status page potwierdzał normalnie, ale kolejne runy tego samego dnia i
+późniejsze budują się zielono). **c288ed7 jest przodkiem HEAD dev**
+(sprawdzone 15.12 — HEAD to wtedy `fc5c375`), więc poprawki są w obrazie
+`:dev`.
+
+## 16. Kontynuacja pracy — procedury operacyjne
+
+1. **Sandbox agenta się recykluje** — katalog `~/my-project/Apace` potrafi
+   zostać wyczyszczony; cała praca żyje na GitHubie. Re-clone:
+   ```bash
+   cd /home/z/my-project
+   URL=$(cat scripts/.tokens/apace.git-creds)   # nigdy nie echo'wać
+   git clone --branch dev --recurse-submodules "$URL" Apace
+   ```
+   SDK .NET: `/home/z/my-project/scripts/dotnet-sdk/dotnet` (10.0.404).
+   API GitHub tym samym PAT (`Authorization: Bearer …`); endpoint
+   `/repos/KotPasztet/Apace/*` redirectuje — użyć `/repositories/1281547873/*`.
+   Token API (PAT) trzymany w czystym tekście w `.tokens/` — nie wrzucać
+   nigdzie dalej, nie printować.
+2. **Build lokalny:** `scripts/dotnet-sdk/dotnet build
+   src/Apace.ApiServer/Apace.ApiServer.csproj` (+ `Apace.LauncherUI`).
+3. **Publikacja:** push na `dev` → CI: Lint + obraz `ghcr.io/kotpasztet/apace:dev`
+   (multi-arch amd64+arm64). Telefon kanałem „dev" porównuje wersję z
+   obrazem i proponuje update w launcherze (panel → aplikuj APK).
+4. **Mostek Discord** (główny kanał komunikacji z użytkownikiem, skill
+   `skills/discord-bridge-agent`): wymaga `DISCORD_BOT_TOKEN` +
+   `DISCORD_USER_ID` (env) LUB plików `/tmp/discord_bash_bridge_$(id -u)/token`
+   i `/user_id` (chmod 600). **Na maszynie ich brak (stan 15.12)** —
+   użytkownik ma je dostarczyć (token bota z Discord Developer Portal,
+   ID użytkownika z trybu deweloperskiego). Użycie:
+   `source skills/discord-bridge-agent/scripts/discord_bash_bridge.sh`
+   → `discord_start` → `discord_send`/`await_discord` (nigdy łączyć
+   `discord_send` i `await_discord` w jednej komendzie; tokenu nie printować).
+5. **Zasady w skrócie** (szczegóły §13): mirror-first — klient nie widzi
+   piece'a bez binarki na dysku; zero Microsoft-copyright w repo; receipts
+   obejmują każdy uuid, który klient może pobrać; PlayFab API ≤2 r/s;
+   server_jars NIGDY nie przebudowywać z forków; release/tagów nie robimy
+   samodzielnie; PR-y tylko na dev, squash-merge z konwencjonalnym tytułem.
+6. **Weryfikacja w terenie po wdrożeniu zmian osobistych** (checklist):
+   log ApiServer — pool fillera rośnie podczas warm-upu (różne N w „rebuilt"),
+   „Live offer" z rosnącym `offer=`, brak „matched no items" dla
+   persona_mouth/eyes/head; karta „Cosmetics coverage" — brak czerwonych
+   badge'ów; w grze każda zakładka do 45 pozycji, equip twarzy bez wieszania.
