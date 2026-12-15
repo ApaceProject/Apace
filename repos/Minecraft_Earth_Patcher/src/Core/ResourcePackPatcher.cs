@@ -70,6 +70,21 @@ internal static class ResourcePackPatcher
                 Log.Debug("Done");
             }
 
+            if (options.RemoveSunsetButtons)
+            {
+                Log.Information("Removing the sunset information buttons");
+                try
+                {
+                    SunsetButtons.ApplyGenoaUi(Path.Combine(resourcePackRoot, "ui"));
+                }
+                catch (Exception exception) when (exception is InvalidDataException or FileNotFoundException)
+                {
+                    Log.Warning($"Keeping the sunset information buttons in the resource pack: {exception.Message}");
+                }
+
+                Log.Debug("Done");
+            }
+
             Log.Information("Patching resource pack json files");
 
             Log.Information("Generating _ui_defs.json");

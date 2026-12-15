@@ -68,6 +68,8 @@ public sealed record AndroidRequest
 
     public bool RemoveSunsetPopup { get; init; } = true;
 
+    public bool RemoveSunsetButtons { get; init; } = true;
+
     public bool FriendsScreens { get; init; }
 
     public required bool ChangeAppName { get; init; }
@@ -111,6 +113,7 @@ public sealed record IosRequest
     public required bool DisableSpeedLimit { get; init; }
     public bool BatterySaverFramerate { get; init; } = true;
     public bool RemoveSunsetPopup { get; init; } = true;
+    public bool RemoveSunsetButtons { get; init; } = true;
     public bool FriendsScreens { get; init; }
 
     public required bool ChangeAppName { get; init; }

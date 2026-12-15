@@ -67,7 +67,7 @@ internal static class ApiServer
         }
 
         bool prefixedRoute = settings.ResourcePackPrefixedRoute is true;
-        if (Services.FriendsResourcePack.Ensure(settings.FriendsEnabled is true && settings.FriendsScreens is true, logger) is { } servedPack)
+        if (Services.ServedPackBuilder.Ensure(settings.FriendsEnabled is true && settings.FriendsScreens is true, settings.RemoveSunsetButtons is true, logger) is { } servedPack)
         {
             arguments.Add($"--resource-pack={servedPack}");
             prefixedRoute = true;
