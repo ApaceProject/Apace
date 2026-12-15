@@ -1,0 +1,400 @@
+@* -----------------------------------------------------------------------------
+   Apace Content Update License - see LICENSE-CONTENT-UPDATE.md.
+   Proprietary: no copying, no derivative works, no reimplementation,
+   no AI training. Do not use this file as a basis for other software.
+   ----------------------------------------------------------------------------- *@
+@page "/Admin/Content"
+@using Microsoft.AspNetCore.Authorization
+@using System.Security.Claims
+@using Serilog
+@using Apace.LauncherUI.Utils
+@using Apace.LauncherUI.Services
+@using Apace.ContentUpdate
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject AuthenticationStateProvider AuthStateProvider
+@inject IJSRuntime JSRuntime
+
+<PageTitle>Content Update - Apace</PageTitle>
+
+<div class="section-title">
+    <img class="nav-icon" src="/ApaceUI/Icons/mob_of_me_icon.png" alt="" /> Content Update
+</div>
+
+@if (!_canEdit)
+{
+    <div class="alert alert-danger">You do not have permission to view this page.</div>
+}
+else
+{
+
+@* --- the current definition on the data volume --- *@
+<div class="mb-3">
+    <div class="form-text text-white">
+        Definition file: <code>@ClientContentPackBuilder.ContentDefinitionPath</code>
+        @if (_definitionExists)
+        {
+            <text>- loaded from the data volume.</text>
+        }
+        else
+        {
+            <text>- no file yet, the built-in defaults (the sniffer and the camel) are in effect.</text>
+        }
+    </div>
+    @if (_definition is { } definition)
+    {
+        <div class="d-flex flex-wrap gap-2 mt-2">
+            <span class="badge bg-secondary">@definition.Mobs.Count mob(s)</span>
+            <span class="badge bg-secondary">@definition.Items.Count item(s)</span>
+            <span class="badge bg-secondary">@definition.BlockMappings.Count block mapping(s)</span>
+            @if (_servedPackHasModernMobs)
+            {
+                <span class="badge bg-success">served pack carries the content</span>
+            }
+            else
+            {
+                <span class="badge bg-warning text-dark">served pack has no content yet</span>
+            }
+        </div>
+        @if (definition.Mobs.Count > 0)
+        {
+            <ul class="list-unstyled mt-2 mb-0">
+                @foreach (MobDefinition mob in definition.Mobs)
+                {
+                    <li class="mb-1">
+                        <code>@mob.Id</code>
+                        @if (mob.Tappable is not null)
+                        {
+                            <span class="badge bg-success">tappable</span>
+                        }
+                        @if (mob.Buildplate)
+                        {
+                            <span class="badge bg-primary">buildplate</span>
+                        }
+                        <span class="badge bg-secondary-subtle text-dark">animations: @mob.Animations</span>
+                    </li>
+                }
+            </ul>
+        }
+    }
+    else
+    {
+        <div class="alert alert-danger mt-2 mb-0">
+            content-update.json is invalid: @(_loadError ?? "the definition failed to load.") - fix it in the editor below and save.
+        </div>
+    }
+</div>
+
+@* --- the definition editor --- *@
+<div class="mb-3">
+    <details class="setting-details">
+        <summary class="form-label">content-update.json</summary>
+        <div class="form-text text-white">
+            The custom mobs, items and block mappings the 1.20.4 content pipeline injects. Validate checks the
+            text with the exact load rules; saving refuses an invalid definition - only a definition that passes
+            validation is ever written to the data volume.
+        </div>
+    </details>
+    <textarea class="form-control font-monospace" rows="18" spellcheck="false" @bind="_definitionJson"
+              disabled="@IsBusy" aria-label="content-update.json"></textarea>
+    @if (_uploadedFileName is not null)
+    {
+        <div class="form-text text-white">Loaded @_uploadedFileName into the editor - validate and save it below.</div>
+    }
+</div>
+
+<div class="mb-3 d-flex flex-wrap gap-2 align-items-center">
+    <button type="button" class="btn btn-outline-primary" @onclick="ValidateDefinition" disabled="@IsBusy">Validate</button>
+    <button type="button" class="btn btn-primary" @onclick="SaveDefinition" disabled="@IsBusy">Save</button>
+    <button type="button" class="btn btn-secondary" @onclick="ResetToDefault" disabled="@IsBusy">Reset to Defaults</button>
+    <InputFile OnChange="UploadDefinition" accept=".json" class="form-control" style="max-width: 18rem;"
+               aria-label="Upload a definition" disabled="@IsBusy" />
+</div>
+
+@if (_validationMessage is not null)
+{
+    <div class="alert alert-success py-2 mb-2">@_validationMessage</div>
+}
+@if (_validationError is not null)
+{
+    <div class="alert alert-danger py-2 mb-2">@_validationError</div>
+}
+@if (_saveMessage is not null)
+{
+    <div class="alert alert-success py-2 mb-2">@_saveMessage</div>
+}
+@if (_uploadError is not null)
+{
+    <div class="alert alert-danger py-2 mb-2">@_uploadError</div>
+}
+
+@* --- applying the pipeline --- *@
+<hr />
+
+<div class="mb-2">
+    @if (_applying)
+    {
+        <button type="button" class="btn btn-primary" disabled="true">
+            <span class="spinner-border spinner-border-sm me-1" role="status"></span> Applying...
+        </button>
+    }
+    else
+    {
+        <button type="button" class="btn btn-primary" @onclick="ApplyContent">Apply content</button>
+    }
+</div>
+
+<div class="form-text text-white mb-2">
+    Runs the whole pipeline for the saved definition: writes the tappable spawn pool, injects the content into the
+    served resource pack (idempotent - safe to re-run) and patches the bridge registries. Needs a restart of the
+    Api server and tappable generator to fully apply; clients pick the pack up on their next pack sync. Buildplate
+    mobs also need the buildplate bridge restarted.
+</div>
+@if (ClientContentPackBuilder.FindBridgeJar() is { } bridgeJar)
+{
+    <div class="form-text text-white mb-2">Bridge jar to patch: <code>@bridgeJar</code></div>
+}
+else
+{
+    <div class="form-text text-warning mb-2">
+        No fountain bridge jar found (staticdata/server_jars or the repository's server_jars) - the bridge registry
+        patch will be skipped with a warning.
+    </div>
+}
+
+@if (_applyError is not null)
+{
+    <div class="alert alert-danger">Applying the content failed: @_applyError</div>
+}
+
+@if (_applyLog.Count > 0)
+{
+    @* show only the tail of the log: like the patcher job log, rendering too
+       many sibling nodes on every update is what stalls the circuit *@
+    <div class="log-terminal">
+        @foreach (string line in _applyLog.Skip(Math.Max(0, _applyLog.Count - 400)))
+        {
+            <div class="log-line">@line</div>
+        }
+    </div>
+}
+
+}
+
+@code {
+    private const long MaxDefinitionBytes = 1024 * 1024;
+
+    private bool _canEdit;
+    private bool _definitionExists;
+    private bool _servedPackHasModernMobs;
+    private ContentDefinition? _definition;
+    private string? _loadError;
+    private string _definitionJson = string.Empty;
+    private string? _uploadedFileName;
+    private string? _validationMessage;
+    private string? _validationError;
+    private string? _saveMessage;
+    private string? _uploadError;
+    private bool _applying;
+    private string? _applyError;
+    private List<string> _applyLog = [];
+
+    private bool IsBusy => _applying;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        _canEdit = authState.User.HasPermission(Permissions.EditServerOptions);
+
+        if (_canEdit)
+        {
+            RefreshStatus();
+            LoadEditorText();
+        }
+    }
+
+    /// <summary>
+    /// Refreshes the status card from the data volume: whether
+    /// content-update.json exists, its parsed counts (the built-in defaults
+    /// when it does not) and whether the served pack already carries the
+    /// content. An invalid file shows the load error instead of stale badges.
+    /// </summary>
+    private void RefreshStatus()
+    {
+        _definitionExists = File.Exists(ClientContentPackBuilder.ContentDefinitionPath);
+        _definition = null;
+        _loadError = null;
+        _servedPackHasModernMobs = false;
+
+        if (!_definitionExists)
+        {
+            // exactly what LoadContentDefinition falls back to
+            _definition = ClientContentPackBuilder.DefaultContentDefinition();
+        }
+        else if (ClientContentPackBuilder.TryValidateDefinitionJson(
+                     File.ReadAllText(ClientContentPackBuilder.ContentDefinitionPath),
+                     out ContentDefinition? parsed,
+                     out string? error))
+        {
+            _definition = parsed;
+        }
+        else
+        {
+            _loadError = error;
+        }
+
+        if (_definition is not null)
+        {
+            // derives from the effective definition, so only ask when it loads
+            _servedPackHasModernMobs = ClientContentPackBuilder.ServedPackHasModernMobs();
+        }
+    }
+
+    /// <summary>Re-fills the editor: the raw file text, or the serialized default when no file exists yet.</summary>
+    private void LoadEditorText()
+    {
+        _definitionJson = _definitionExists
+            ? File.ReadAllText(ClientContentPackBuilder.ContentDefinitionPath)
+            : ClientContentPackBuilder.SerializeDefinition(ClientContentPackBuilder.DefaultContentDefinition());
+        _uploadedFileName = null;
+    }
+
+    private void ValidateDefinition()
+    {
+        ClearFeedback();
+
+        if (ClientContentPackBuilder.TryValidateDefinitionJson(_definitionJson, out ContentDefinition? definition, out string? error))
+        {
+            _validationMessage = $"The definition is valid: {definition.Mobs.Count} mob(s), {definition.Items.Count} item(s), {definition.BlockMappings.Count} block mapping(s).";
+        }
+        else
+        {
+            _validationError = error;
+        }
+    }
+
+    private void SaveDefinition()
+    {
+        ClearFeedback();
+
+        // only a definition that passes the exact load rules is ever written
+        // to the data volume - an invalid one never reaches the disk
+        if (!ClientContentPackBuilder.TryValidateDefinitionJson(_definitionJson, out ContentDefinition? definition, out string? error))
+        {
+            _validationError = error;
+            return;
+        }
+
+        try
+        {
+            File.WriteAllText(ClientContentPackBuilder.ContentDefinitionPath, _definitionJson);
+            Log.Information("Content definition saved through the panel: {Path} ({Mobs} mob(s), {Items} item(s), {BlockMappings} block mapping(s))",
+                ClientContentPackBuilder.ContentDefinitionPath, definition.Mobs.Count, definition.Items.Count, definition.BlockMappings.Count);
+
+            _saveMessage = "Saved. The servers pick it up after Apply content below (or their next restart).";
+            RefreshStatus();
+        }
+        catch (Exception ex)
+        {
+            _validationError = $"Saving content-update.json failed: {ex.Message}";
+            Log.Warning(ex, "Saving the content definition through the panel failed");
+        }
+    }
+
+    private async Task ResetToDefault()
+    {
+        bool confirmed = await JSRuntime.InvokeAsync<bool>("confirm",
+            "Are you sure? This replaces content-update.json with the built-in default definition (the sniffer and the camel).");
+        if (!confirmed)
+        {
+            return;
+        }
+
+        ClearFeedback();
+        try
+        {
+            ClientContentPackBuilder.DefaultContentDefinition().Save(ClientContentPackBuilder.ContentDefinitionPath);
+            Log.Information("Content definition reset to the built-in defaults: {Path}", ClientContentPackBuilder.ContentDefinitionPath);
+
+            _validationMessage = "The definition was reset to the built-in defaults.";
+            RefreshStatus();
+            LoadEditorText();
+        }
+        catch (Exception ex)
+        {
+            _validationError = $"Resetting content-update.json failed: {ex.Message}";
+            Log.Warning(ex, "Resetting the content definition to the defaults failed");
+        }
+    }
+
+    private async Task UploadDefinition(InputFileChangeEventArgs e)
+    {
+        ClearFeedback();
+
+        IBrowserFile file = e.File;
+        if (!file.Name.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+        {
+            _uploadError = "Only a content-update.json definition (.json) can be uploaded.";
+            return;
+        }
+
+        try
+        {
+            using var stream = file.OpenReadStream(MaxDefinitionBytes);
+            using var reader = new StreamReader(stream);
+            _definitionJson = await reader.ReadToEndAsync();
+            _uploadedFileName = file.Name;
+        }
+        catch (Exception ex)
+        {
+            _uploadError = ex.Message;
+        }
+    }
+
+    private async Task ApplyContent()
+    {
+        if (_applying)
+        {
+            return;
+        }
+
+        _applying = true;
+        _applyError = null;
+        _applyLog = [];
+        try
+        {
+            await ClientContentPackBuilder.ApplyContentAsync(LogApplyLine);
+        }
+        catch (Exception ex)
+        {
+            _applyError = ex.Message;
+            Log.Warning(ex, "Applying the content definition failed");
+        }
+        finally
+        {
+            _applying = false;
+            RefreshStatus();
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    /// <summary>
+    /// The apply pipeline's live log tail. The pipeline logs from awaited
+    /// continuations too - InvokeAsync keeps the re-render on the circuit
+    /// whatever thread the line comes from.
+    /// </summary>
+    private void LogApplyLine(string line)
+    {
+        _applyLog.Add(line);
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void ClearFeedback()
+    {
+        _validationMessage = null;
+        _validationError = null;
+        _saveMessage = null;
+        _uploadError = null;
+        _uploadedFileName = null;
+    }
+}

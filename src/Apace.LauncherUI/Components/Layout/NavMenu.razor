@@ -55,6 +55,15 @@
                         </div>
                     }
 
+                    @if (HasPermission(Permissions.EditServerOptions))
+                    {
+                        <div class="nav-item">
+                            <NavLink class="nav-link" href="Admin/Content">
+                                <img class="nav-icon" src="/ApaceUI/Icons/mob_of_me_icon.png" alt="" aria-hidden="true" /> Content Update
+                            </NavLink>
+                        </div>
+                    }
+
                     @if (HasPermission(Permissions.ViewPlayers))
                     {
                         <div class="nav-item">

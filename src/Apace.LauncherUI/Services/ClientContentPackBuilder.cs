@@ -3,8 +3,13 @@
 // Proprietary: no copying, no derivative works, no reimplementation,
 // no AI training. Do not use this file as a basis for other software.
 // -----------------------------------------------------------------------------
+using System.Diagnostics.CodeAnalysis;
 using System.IO.Compression;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Apace.Common.Utils;
 using Apace.ContentUpdate;
+using Apace.LauncherUI.Programs;
 using Serilog;
 
 namespace Apace.LauncherUI.Services;
@@ -141,6 +146,79 @@ public static class ClientContentPackBuilder
             },
         ],
     };
+
+    // the same options ContentDefinition.Save writes with, so the editor's
+    // pre-filled default is byte-compatible with what a save produces
+    private static readonly JsonSerializerOptions DefinitionJson = new()
+    {
+        WriteIndented = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    /// <summary>
+    /// Serializes a definition exactly the way <see cref="ContentDefinition.Save"/>
+    /// writes it - what the Content page pre-fills its editor with when no
+    /// content-update.json exists yet.
+    /// </summary>
+    internal static string SerializeDefinition(ContentDefinition definition)
+        => JsonSerializer.Serialize(definition, DefinitionJson);
+
+    /// <summary>
+    /// Validates definition JSON with the exact <see cref="ContentDefinition"/>
+    /// rules WITHOUT touching content-update.json: the text is round-tripped
+    /// through <see cref="ContentDefinition.TryLoad"/> on a temp file, so the
+    /// Content page and api/content validate precisely what a later load
+    /// would read. An invalid definition never reaches the disk - callers
+    /// only save after this returns true.
+    /// </summary>
+    internal static bool TryValidateDefinitionJson(
+        string json,
+        [NotNullWhen(true)] out ContentDefinition? definition,
+        [NotNullWhen(false)] out string? error)
+    {
+        definition = null;
+        error = null;
+
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            error = "The definition is empty.";
+            return false;
+        }
+
+        string tempPath = Path.Combine(Path.GetTempPath(), $"apace-content-update-{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(tempPath, json);
+            definition = ContentDefinition.TryLoad(tempPath);
+            if (definition is null)
+            {
+                error = "The definition must be a content definition object, not null.";
+                return false;
+            }
+
+            return true;
+        }
+        catch (ContentDefinitionException ex)
+        {
+            error = ex.Message;
+            return false;
+        }
+        catch (JsonException ex)
+        {
+            error = $"The JSON is malformed: {ex.Message}";
+            return false;
+        }
+        finally
+        {
+            try
+            {
+                File.Delete(tempPath);
+            }
+            catch
+            {
+            }
+        }
+    }
 
     /// <summary>
     /// Returns the built pack, downloading the samples and building it first
@@ -514,4 +592,124 @@ public static class ClientContentPackBuilder
     /// </summary>
     internal static void InjectTappables(string packDir, string samplesDir, Action<string>? log = null)
         => ContentInjector.Inject(LoadContentDefinition(), packDir, samplesDir, log);
+
+    // ---------------------------------------------------------------------
+    // applying the whole pipeline (the Content page's Apply button and
+    // api/content/apply both land here)
+
+    /// <summary>
+    /// Runs the whole content pipeline for the effective definition: rewrites
+    /// the tappable spawn pool on the staticdata volume, injects the
+    /// definition into the served client pack
+    /// (<see cref="InjectIntoServedPackAsync"/> - idempotent, so this never
+    /// conflicts with the ModernMobs toggle in the server options), and
+    /// patches the fountain bridge jar's embedded registries plus the C#
+    /// side registry copies (<see cref="BridgeRegistryPatcher"/>). The bridge
+    /// jar step is skipped with a visible warning line when no fountain jar is
+    /// installed - the rest of the pipeline still runs. Everything the
+    /// definition changes needs the Api server and the tappables generator
+    /// (and, for buildplate mobs, the buildplate bridge) restarted to fully
+    /// apply.
+    /// </summary>
+    internal static async Task ApplyContentAsync(Action<string>? log = null, CancellationToken cancellationToken = default)
+    {
+        ContentDefinition definition = LoadContentDefinition();
+        log?.Invoke($"Applying the content definition: {definition.Mobs.Count} mob(s), {definition.Items.Count} item(s), {definition.BlockMappings.Count} block mapping(s).");
+
+        // the tappables pool is pure definition data - rewrite it first so the
+        // tappables generator picks the definition up even when the served
+        // pack below turns out to be current already (idempotent)
+        log?.Invoke("Writing the tappable spawn pool...");
+        TappableWriter.WriteAll(definition, Path.Combine(Program.StaticDataDir, "tappables"));
+
+        // the served client pack + the catalog entries (idempotent)
+        await InjectIntoServedPackAsync(log, cancellationToken);
+
+        // the bridge registries: buildplate mobs only exist in-game once the
+        // fountain jar's embedded registries (and the C# copies) know them
+        if (FindBridgeJar() is { } bridgeJar)
+        {
+            log?.Invoke($"Patching the bridge registries in {Path.GetFileName(bridgeJar)}...");
+            BridgeRegistryPatcher.PatchBridgeJar(bridgeJar, definition, log);
+        }
+        else
+        {
+            log?.Invoke("[WRN] No fountain bridge jar found (looked in staticdata/server_jars and the repository's server_jars) - the bridge registry patch was skipped.");
+        }
+
+        string[] registryDirs = BridgeRegistryDirs().ToArray();
+        if (registryDirs.Length == 0)
+        {
+            log?.Invoke("[WRN] No C# registry directory found - the C# registry patch was skipped.");
+        }
+        else
+        {
+            foreach (string registryDir in registryDirs)
+            {
+                log?.Invoke($"Patching the C# registry copy in {registryDir}...");
+                BridgeRegistryPatcher.PatchCsharpRegistries(registryDir, definition, log);
+            }
+        }
+
+        log?.Invoke("Content applied. Restart the Api server and the tappable generator (buildplate mobs also need the buildplate bridge restarted) to fully apply the changes.");
+    }
+
+    /// <summary>
+    /// The fountain bridge jar the apply pipeline patches: the deployed copy
+    /// under &lt;staticdata&gt;/server_jars (the one the buildplate launcher
+    /// hands the bridge), or - in a development checkout - the repository's
+    /// own server_jars directory. Null when neither exists; the caller skips
+    /// the bridge patch with a warning instead of failing.
+    /// </summary>
+    internal static string? FindBridgeJar()
+    {
+        if (TryFindFountainJar(Program.StaticDataDir, out string? deployed))
+        {
+            return deployed;
+        }
+
+        // a development checkout: walk up from the panel binary to the
+        // repository root that carries server_jars/
+        for (string? dir = AppContext.BaseDirectory; dir is not null; dir = Path.GetDirectoryName(dir))
+        {
+            if (TryFindFountainJar(dir, out string? repository))
+            {
+                return repository;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool TryFindFountainJar(string root, [NotNullWhen(true)] out string? jarPath)
+        => File.TryFindCompatibleFile(
+            Path.Combine(root, "server_jars"),
+            BuildplateLauncher.MinimumFountainBridgeVersion,
+            "fountain-{{version}}-SNAPSHOT-jar-with-dependencies.jar",
+            out jarPath);
+
+    /// <summary>
+    /// The C# side registry directories the apply pipeline keeps in sync with
+    /// the bridge jar: the runtime &lt;staticdata&gt;/registry the preview
+    /// generator reads, plus the repository's src/Apace.Buildplate/registry
+    /// in a development checkout. Only directories that exist are returned.
+    /// </summary>
+    private static IEnumerable<string> BridgeRegistryDirs()
+    {
+        string runtime = Path.Combine(Program.StaticDataDir, "registry");
+        if (Directory.Exists(runtime))
+        {
+            yield return runtime;
+        }
+
+        for (string? dir = AppContext.BaseDirectory; dir is not null; dir = Path.GetDirectoryName(dir))
+        {
+            string repository = Path.Combine(dir, "src", "Apace.Buildplate", "registry");
+            if (Directory.Exists(repository))
+            {
+                yield return repository;
+                yield break;
+            }
+        }
+    }
 }
