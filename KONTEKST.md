@@ -337,3 +337,25 @@ worktree), `update.sh/ps1`, `tailscale-setup.sh`, `entrypoint.sh` (Docker).
 - Emotes: w indexie (~2.2k), ale layout klienta nie ma zakładki — nie oferowane.
 - Kanał dev: obraz musi zawierać HEAD commitu; launcher pilnuje
   `ciPending` i re-checkuje co 3 min.
+
+## 12. Content update 1.20.4 (branch `feat/mce-1.20.4`, licencja zamknięta)
+
+Wyzwanie: „dosłownie zaktualizować MCE do 1.20.4" — custom API mobów/bloków/itemów,
+każdą drogą (resourcepack, patcher, serwer, bridge). Cały nowy kod pod
+`LICENSE-CONTENT-UPDATE.md` (anty-kopiowanie/anty-reimplementacja/anty-AI), nie MIT.
+
+| Element | Gdzie |
+| --- | --- |
+| Definicja contentu (`content-update.json` na data-volume; fallback sniffer+camel w kodzie) | `src/Apace.ContentUpdate/ContentDefinition.cs` |
+| Injektor (tappable z klona krowy + realne modele z bedrock-samples v1.20.40.1; itemy: ikona + item_texture/items_client + katalog `items_content.json` z UUID v5) | `src/Apace.ContentUpdate/ContentInjector.cs`, `TappableWriter.cs` |
+| Pseudo-mózg animacji (rewrite kontrolerów na query.life_time + math.random; niuchanie/dig bez flag serwerowych) | `src/Apace.ContentUpdate/AnimationControllerRewriter.cs` |
+| Bridge: patch rejestrów w jarze (entities rid=max+1, blocks_java substytucje) | `src/Apace.ContentUpdate/BridgeRegistryPatcher.cs` |
+| Panel: strona „Content update" + REST `api/content` | `Components/Admin/Pages/Content.razor`, `Controllers/ContentController.cs` |
+| Fasada panelu (served pack = staticdata/resourcepacks/vanilla.zip) | `Services/ClientContentPackBuilder.cs` |
+
+Kluczowe fakty: klient spawnuje tappable PO nazwie ikony z API (= identyfikator encji z
+packa); bridge czyta rejestry TYLKO z jarа (klaspath); EntityTranslator to hardcoded
+switch — case'y sniffer/camel wypchnięte do forka Fountain-bridge (fefed52), **jar
+wymaga rebuildu u operatora** (customowe zależności: connector-plugin-base +
+bedrock-connection Genoa). Testy: 1042 zielone, 25 czerwonych = baza sprzed zmian.
+Fix patchera (pełny pack zamiast mob-only — crash FiveCrystalSlots): dev `caf3adc`.
