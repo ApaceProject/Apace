@@ -144,6 +144,14 @@ public static class IpaProcessor
             Log.Debug("Done");
         }
 
+        if (options.RemoveSunsetButtons)
+        {
+            Log.Information("Removing the sunset information buttons");
+            SunsetButtons.ApplyGenoaUi(Path.Combine(appDir, "data", "resource_packs", "genoa", "ui"));
+            SunsetButtons.ApplyStoreUi(Path.Combine(appDir, "data", "resource_packs", "genoa_base", "ui"));
+            Log.Debug("Done");
+        }
+
         Log.Information("Aligning symbol string table");
         AlignSymbolStringTable(exePath);
         Log.Debug("Done");
@@ -317,6 +325,13 @@ public static class IpaProcessor
                 patchedFiles[$"{appEntryPrefix}data/resource_packs/genoa/ui/{fileName}"] = Path.Combine(appDir, "data", "resource_packs", "genoa", "ui", fileName);
             foreach (var fileName in friendsLangFiles)
                 patchedFiles[$"{appEntryPrefix}data/resource_packs/genoa_base/texts/{fileName}"] = Path.Combine(appDir, "data", "resource_packs", "genoa_base", "texts", fileName);
+        }
+
+        if (options.RemoveSunsetButtons)
+        {
+            foreach (var fileName in SunsetButtons.GenoaUiFileNames)
+                patchedFiles[$"{appEntryPrefix}data/resource_packs/genoa/ui/{fileName}"] = Path.Combine(appDir, "data", "resource_packs", "genoa", "ui", fileName);
+            patchedFiles[$"{appEntryPrefix}data/resource_packs/genoa_base/ui/{SunsetButtons.StoreUiFileName}"] = Path.Combine(appDir, "data", "resource_packs", "genoa_base", "ui", SunsetButtons.StoreUiFileName);
         }
 
         // Write a new archive instead of updating a copy of the original in place. The original IPA's entries use
@@ -1196,6 +1211,7 @@ public static class IpaProcessor
         public bool DisableSpeedLimit { get; set; } = false;
         public bool FixUiAnimation { get; set; } = true;
         public bool RemoveSunsetPopup { get; set; } = true;
+        public bool RemoveSunsetButtons { get; set; } = true;
         public bool CraftingSmeltingBoosts { get; set; } = true;
         public bool FiveCrystalSlots { get; set; } = true;
         public bool FriendsScreens { get; set; } = false;

@@ -135,6 +135,18 @@ else
                     </div>
                     <div class="col-12 mt-3">
                         <div class="form-check form-switch">
+                            <InputCheckbox @bind-Value="SettingsModel.RemoveSunsetButtons" class="form-check-input"
+                                           id="removeSunsetButtons" aria-label="Remove the sunset information buttons on Android" />
+                            <details class="setting-details">
+                                <summary class="form-check-label">Remove the sunset information buttons on Android</summary>
+                                <div class="form-text text-white">
+                                    Hides the Sunset Information buttons in crafting, smelting, boosts and settings on Android; the patcher already removes them in iOS apps and the store button on both. Takes effect after the Api server restarts; Android players then get a 126 MB content update at their next start, and another one when this is turned off again.
+                                </div>
+                            </details>
+                        </div>
+                    </div>
+                    <div class="col-12 mt-3">
+                        <div class="form-check form-switch">
                             <InputCheckbox @bind-Value="SettingsModel.TutorialEnabled" class="form-check-input"
                                            id="tutorialEnabled" aria-label="Tutorial" />
                             <details class="setting-details">
@@ -668,6 +680,7 @@ else
         SettingsModel.FriendsEnabled = source.FriendsEnabled ?? false;
         SettingsModel.FriendsOwnPlateTitles = source.FriendsOwnPlateTitles ?? false;
         SettingsModel.FriendsScreens = source.FriendsScreens ?? false;
+        SettingsModel.RemoveSunsetButtons = source.RemoveSunsetButtons ?? false;
         SettingsModel.TutorialEnabled = source.TutorialEnabled is not false;
         SettingsModel.TutorialForEveryone = source.TutorialForEveryone ?? false;
         SettingsModel.WorkshopBoosts = source.WorkshopBoosts ?? false;
@@ -725,6 +738,7 @@ else
         settings.FriendsEnabled = SettingsModel.FriendsEnabled;
         settings.FriendsOwnPlateTitles = SettingsModel.FriendsOwnPlateTitles;
         settings.FriendsScreens = SettingsModel.FriendsScreens;
+        settings.RemoveSunsetButtons = SettingsModel.RemoveSunsetButtons;
         settings.TutorialEnabled = SettingsModel.TutorialEnabled;
         settings.TutorialForEveryone = SettingsModel.TutorialForEveryone;
         settings.WorkshopBoosts = SettingsModel.WorkshopBoosts;
@@ -866,6 +880,7 @@ else
         public bool FriendsOwnPlateTitles { get; set; }
 
         public bool FriendsScreens { get; set; }
+        public bool RemoveSunsetButtons { get; set; }
 
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {

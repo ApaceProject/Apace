@@ -248,6 +248,13 @@
                             <label class="form-check-label" for="advSunsetPopup">Remove the sunset popup on the map</label>
                         </div>
                         <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="advSunsetButtons" @bind="removeSunsetButtons" />
+                            <label class="form-check-label" for="advSunsetButtons">Remove the sunset information button in the store</label>
+                            <p class="text-muted" style="font-size: 0.75rem;">
+                                Android gets the other Sunset Information buttons from the server's pack; "Remove the sunset information buttons on Android" in the server options hides those.
+                            </p>
+                        </div>
+                        <div class="form-check">
                             <input type="checkbox" class="form-check-input" id="advLicense" @bind="disableLicense" />
                             <label class="form-check-label" for="advLicense">Disable license check <span class="req-star">*</span></label>
                         </div>
@@ -495,6 +502,10 @@
                         <div class="form-check">
                             <input type="checkbox" class="form-check-input" id="iosSunsetPopup" @bind="iosRemoveSunsetPopup" />
                             <label class="form-check-label" for="iosSunsetPopup">Remove the sunset popup on the map</label>
+                        </div>
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="iosSunsetButtons" @bind="iosRemoveSunsetButtons" />
+                            <label class="form-check-label" for="iosSunsetButtons">Remove the sunset information buttons</label>
                         </div>
                         <div class="form-check">
                             <input type="checkbox" class="form-check-input" id="iosSpeed" @bind="iosDisableSpeedLimit" />
@@ -861,6 +872,7 @@
     private bool fixArSessionExit = true;
     private bool batterySaverFramerate = true;
     private bool removeSunsetPopup = true;
+    private bool removeSunsetButtons = true;
     private bool friendsScreens = ServerHasFriendsScreens;
     private bool changeAppName = true;
     private string appName = "Apace";
@@ -893,6 +905,7 @@
     private bool iosDisableSpeedLimit;
     private bool iosBatterySaverFramerate = true;
     private bool iosRemoveSunsetPopup = true;
+    private bool iosRemoveSunsetButtons = true;
     private bool iosFriendsScreens = ServerHasFriendsScreens;
     private bool iosChangeAppName = true;
     private string iosAppName = "Apace";
@@ -1309,6 +1322,7 @@
             FixArcoreSessionRace = true,
             FixArSessionExit = true,
             RemoveSunsetPopup = true,
+            RemoveSunsetButtons = true,
             FriendsScreens = ServerHasFriendsScreens,
             ChangeAppName = true,
             AppName = appName,
@@ -1352,6 +1366,7 @@
             FixArSessionExit = fixArSessionExit,
             BatterySaverFramerate = batterySaverFramerate,
             RemoveSunsetPopup = removeSunsetPopup,
+            RemoveSunsetButtons = removeSunsetButtons,
             FriendsScreens = friendsScreens,
             ChangeAppName = changeAppName,
             AppName = appName,
@@ -1387,6 +1402,7 @@
             DisableSunsetTimeCheck = true,
             DisableSpeedLimit = false,
             RemoveSunsetPopup = true,
+            RemoveSunsetButtons = true,
             FriendsScreens = ServerHasFriendsScreens,
             ChangeAppName = true,
             AppName = iosAppName,
@@ -1427,6 +1443,7 @@
             DisableSunsetTimeCheck = true,
             DisableSpeedLimit = false,
             RemoveSunsetPopup = true,
+            RemoveSunsetButtons = true,
             FriendsScreens = ServerHasFriendsScreens,
             ChangeAppName = true,
             AppName = iosAppName,
@@ -1466,6 +1483,7 @@
             DisableSpeedLimit = iosDisableSpeedLimit,
             BatterySaverFramerate = iosBatterySaverFramerate,
             RemoveSunsetPopup = iosRemoveSunsetPopup,
+            RemoveSunsetButtons = iosRemoveSunsetButtons,
             FriendsScreens = iosFriendsScreens,
             ChangeAppName = iosChangeAppName,
             AppName = iosAppName,

@@ -448,6 +448,7 @@ public sealed class PatcherService
             Patches = GetAndroidPatches(a),
             Variables = GetAndroidVariables(a),
             FriendsScreens = a.FriendsScreens,
+            RemoveSunsetButtons = a.RemoveSunsetButtons,
         };
 
         return await ApkProcessor.Run(options);
@@ -498,6 +499,7 @@ public sealed class PatcherService
             DisableSunsetTimeCheck = a.DisableSunsetTimeCheck,
             DisableSpeedLimit = a.DisableSpeedLimit,
             RemoveSunsetPopup = a.RemoveSunsetPopup,
+            RemoveSunsetButtons = a.RemoveSunsetButtons,
             FriendsScreens = a.FriendsScreens,
             BatterySaverFramerate = a.BatterySaverFramerate,
             ChangeAppName = a.ChangeAppName,

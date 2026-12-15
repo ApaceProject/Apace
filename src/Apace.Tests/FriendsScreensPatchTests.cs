@@ -57,6 +57,26 @@ public sealed class FriendsScreensPatchTests : IDisposable
         "    ]\n" +
         "}\n";
 
+    private const string StoreUi =
+        "{\r\n" +
+        "  \"store_panel\": {\r\n" +
+        "    \"controls\": [\r\n" +
+        "      {\r\n" +
+        "        \"sunset_information_buttton@genoa_common.button\": {\r\n" +
+        "          \"$button_text\": \"sunset.settings.button\"\r\n" +
+        "        }\r\n" +
+        "      }\r\n" +
+        "    ]\r\n" +
+        "  }\r\n" +
+        "}\r\n";
+
+    private const string SettingsUi =
+        "{\n" +
+        "  \"sunset_information@genoa_settings_common.genoa_setting_main\": {\n" +
+        "    \"$setting_text\": \"sunset.settings.button\"\n" +
+        "  }\n" +
+        "}\n";
+
     private readonly string _dir = Path.Combine(Path.GetTempPath(), $"friends-screens-{Guid.NewGuid():N}");
 
     public FriendsScreensPatchTests()
@@ -157,25 +177,25 @@ public sealed class FriendsScreensPatchTests : IDisposable
         });
         var logger = Serilog.Core.Logger.None;
 
-        Assert.Null(Apace.LauncherUI.Services.FriendsResourcePack.Ensure(_dir, false, logger));
+        Assert.Null(Apace.LauncherUI.Services.ServedPackBuilder.Ensure(_dir, false, false, logger));
 
-        string served = Apace.LauncherUI.Services.FriendsResourcePack.Ensure(_dir, true, logger)!;
+        string served = Apace.LauncherUI.Services.ServedPackBuilder.Ensure(_dir, true, false, logger)!;
         Assert.Equal([2020, 1214, 104], ServedResourcePack.ReadHeaderVersion(served));
         Assert.Contains("friends_compass_button", ReadPack(served)["ui/gps_overlay.json"]);
         DateTime built = File.GetLastWriteTimeUtc(served);
 
-        Assert.Equal(served, Apace.LauncherUI.Services.FriendsResourcePack.Ensure(_dir, true, logger));
+        Assert.Equal(served, Apace.LauncherUI.Services.ServedPackBuilder.Ensure(_dir, true, false, logger));
         Assert.Equal(built, File.GetLastWriteTimeUtc(served));
 
-        Assert.Equal(served, Apace.LauncherUI.Services.FriendsResourcePack.Ensure(_dir, false, logger));
+        Assert.Equal(served, Apace.LauncherUI.Services.ServedPackBuilder.Ensure(_dir, false, false, logger));
         Assert.Equal([2020, 1214, 204], ServedResourcePack.ReadHeaderVersion(served));
         Assert.Equal(MapUi, ReadPack(served)["ui/gps_overlay.json"]);
         Assert.False(ReadPack(served).ContainsKey("texts/en_US.lang"));
 
-        Assert.Equal(served, Apace.LauncherUI.Services.FriendsResourcePack.Ensure(_dir, false, logger));
+        Assert.Equal(served, Apace.LauncherUI.Services.ServedPackBuilder.Ensure(_dir, false, false, logger));
         Assert.Equal([2020, 1214, 204], ServedResourcePack.ReadHeaderVersion(served));
 
-        Apace.LauncherUI.Services.FriendsResourcePack.Ensure(_dir, true, logger);
+        Apace.LauncherUI.Services.ServedPackBuilder.Ensure(_dir, true, false, logger);
         Assert.Equal([2020, 1214, 304], ServedResourcePack.ReadHeaderVersion(served));
         Assert.Contains("friends_compass_button", ReadPack(served)["ui/gps_overlay.json"]);
 
@@ -189,7 +209,7 @@ public sealed class FriendsScreensPatchTests : IDisposable
             ["ui/genoa_adventure_crystals.json"] = CrystalsUi,
             ["entity/sniffer.entity.json"] = "{}",
         });
-        Apace.LauncherUI.Services.FriendsResourcePack.Ensure(_dir, true, logger);
+        Apace.LauncherUI.Services.ServedPackBuilder.Ensure(_dir, true, false, logger);
         Assert.Equal([2020, 1214, 404], ServedResourcePack.ReadHeaderVersion(served));
         Assert.Equal("{}", ReadPack(served)["entity/sniffer.entity.json"]);
         Assert.Contains("friends_compass_button", ReadPack(served)["ui/gps_overlay.json"]);
@@ -288,11 +308,132 @@ public sealed class FriendsScreensPatchTests : IDisposable
         };
 
         Assert.True(ios.RemoveSunsetPopup);
+        Assert.True(ios.RemoveSunsetButtons);
         Assert.False(ios.FriendsScreens);
+        Assert.True(AndroidRequestWith(true).RemoveSunsetButtons);
         Assert.False(AndroidRequestWith(true).FriendsScreens);
         Assert.True(new IpaProcessor.Options().RemoveSunsetPopup);
+        Assert.True(new IpaProcessor.Options().RemoveSunsetButtons);
         Assert.False(new IpaProcessor.Options().FriendsScreens);
     }
+
+    [Fact]
+    public void TheSunsetButtonsAreHiddenOnce()
+    {
+        string store = SunsetButtons.ApplyToUiText(SunsetButtons.StoreUiFileName, StoreUi);
+        Assert.Contains("\"sunset_information_buttton@genoa_common.button\": {\r\n          \"ignored\": true,\r\n          \"$button_text\"", store);
+        Assert.Equal(store, SunsetButtons.ApplyToUiText(SunsetButtons.StoreUiFileName, store));
+
+        string settings = SunsetButtons.ApplyToUiText("genoa_settings.json", SettingsUi);
+        Assert.Contains("genoa_setting_main\": {\n    \"ignored\": true,\n    \"$setting_text\"", settings);
+
+        string potions = SunsetButtons.ApplyToUiText("genoa_potions.json", ButtonsUi(2));
+        Assert.Equal(2, potions.Split("\"ignored\": true,").Length - 1);
+    }
+
+    [Fact]
+    public void AnUnexpectedSunsetButtonLayoutIsRefused()
+    {
+        Assert.Throws<InvalidDataException>(() => SunsetButtons.ApplyToUiText("genoa_potions.json", ButtonsUi(1)));
+        Assert.Throws<InvalidDataException>(() => SunsetButtons.ApplyToUiText("genoa_crafting.json", "{}"));
+        Assert.Throws<ArgumentException>(() => SunsetButtons.ApplyToUiText("genoa_inventory.json", ButtonsUi(1)));
+    }
+
+    [Fact]
+    public void TheAppUiFilesLoseTheirSunsetButtons()
+    {
+        string genoa = Path.Combine(_dir, "genoa");
+        string genoaBase = Path.Combine(_dir, "genoa_base");
+        Directory.CreateDirectory(genoa);
+        Directory.CreateDirectory(genoaBase);
+        File.WriteAllText(Path.Combine(genoa, "genoa_crafting.json"), ButtonsUi(1));
+        File.WriteAllText(Path.Combine(genoa, "genoa_smelting.json"), ButtonsUi(1));
+        File.WriteAllText(Path.Combine(genoa, "genoa_potions.json"), ButtonsUi(2));
+        File.WriteAllText(Path.Combine(genoa, "genoa_settings.json"), SettingsUi);
+        File.WriteAllText(Path.Combine(genoaBase, SunsetButtons.StoreUiFileName), StoreUi);
+
+        SunsetButtons.ApplyGenoaUi(genoa);
+        SunsetButtons.ApplyStoreUi(genoaBase);
+
+        foreach (var fileName in SunsetButtons.GenoaUiFileNames)
+        {
+            Assert.Contains("\"ignored\": true,", File.ReadAllText(Path.Combine(genoa, fileName)));
+        }
+
+        Assert.Contains("\"ignored\": true,", File.ReadAllText(Path.Combine(genoaBase, SunsetButtons.StoreUiFileName)));
+        Assert.Equal(4, SunsetButtons.GenoaUiFileNames.Count);
+    }
+
+    [Fact]
+    public void TheServedPackHidesTheSunsetButtonsAndSwitchesBack()
+    {
+        WritePack(Path.Combine(_dir, "vanilla.zip"), new()
+        {
+            ["manifest.json"] = "{\"header\":{\"version\":[2020,1214,4]}}",
+            ["contents.json"] = Contents,
+            ["ui/gps_overlay.json"] = MapUi,
+            ["ui/gps_buildplates.json"] = BuildplatesUi,
+            ["ui/genoa_adventure_crystals.json"] = CrystalsUi,
+            ["ui/genoa_crafting.json"] = ButtonsUi(1),
+            ["ui/genoa_smelting.json"] = ButtonsUi(1),
+            ["ui/genoa_potions.json"] = ButtonsUi(2),
+            ["ui/genoa_settings.json"] = SettingsUi,
+        });
+        var logger = Serilog.Core.Logger.None;
+
+        string served = Apace.LauncherUI.Services.ServedPackBuilder.Ensure(_dir, false, true, logger)!;
+        var files = ReadPack(served);
+        Assert.Equal([2020, 1214, 104], ServedResourcePack.ReadHeaderVersion(served));
+        Assert.Contains("\"ignored\": true,", files["ui/genoa_crafting.json"]);
+        Assert.Contains("\"ignored\": true,", files["ui/genoa_settings.json"]);
+        Assert.Equal(2, files["ui/genoa_potions.json"].Split("\"ignored\": true,").Length - 1);
+        Assert.Equal(MapUi, files["ui/gps_overlay.json"]);
+        Assert.Equal(Contents, files["contents.json"]);
+        Assert.False(files.ContainsKey("texts/en_US.lang"));
+
+        Assert.Equal(served, Apace.LauncherUI.Services.ServedPackBuilder.Ensure(_dir, false, true, logger));
+        Assert.Equal([2020, 1214, 104], ServedResourcePack.ReadHeaderVersion(served));
+
+        Apace.LauncherUI.Services.ServedPackBuilder.Ensure(_dir, true, true, logger);
+        files = ReadPack(served);
+        Assert.Equal([2020, 1214, 204], ServedResourcePack.ReadHeaderVersion(served));
+        Assert.Contains("friends_compass_button", files["ui/gps_overlay.json"]);
+        Assert.Contains("\"ignored\": true,", files["ui/genoa_smelting.json"]);
+
+        Apace.LauncherUI.Services.ServedPackBuilder.Ensure(_dir, false, false, logger);
+        files = ReadPack(served);
+        Assert.Equal([2020, 1214, 304], ServedResourcePack.ReadHeaderVersion(served));
+        Assert.Equal(ButtonsUi(1), files["ui/genoa_crafting.json"]);
+        Assert.Equal(MapUi, files["ui/gps_overlay.json"]);
+    }
+
+    [Fact]
+    public void AServedPackWithAnUnexpectedSunsetButtonKeepsThatFile()
+    {
+        string stock = Path.Combine(_dir, "vanilla.zip");
+        string served = Path.Combine(_dir, "served.zip");
+        WritePack(stock, new()
+        {
+            ["manifest.json"] = "{\"header\":{\"version\":[2020,1214,4]}}",
+            ["ui/genoa_crafting.json"] = ButtonsUi(1),
+            ["ui/genoa_settings.json"] = "{}",
+        });
+
+        ServedResourcePack.Build(stock, served, new ServedResourcePack.Options { RemoveSunsetButtons = true, HeaderVersion = [2020, 1214, 104] });
+
+        var files = ReadPack(served);
+        Assert.Contains("\"ignored\": true,", files["ui/genoa_crafting.json"]);
+        Assert.Equal("{}", files["ui/genoa_settings.json"]);
+    }
+
+    private static string ButtonsUi(int count) => "{\n  \"controls\": [\n" +
+        string.Join(",\n", Enumerable.Range(0, count).Select(_ =>
+            "    {\n" +
+            "      \"sunset_information_buttton@genoa_common.button\": {\n" +
+            "        \"$button_text\": \"sunset.settings.button\"\n" +
+            "      }\n" +
+            "    }")) +
+        "\n  ]\n}\n";
 
     private static AndroidRequest AndroidRequestWith(bool removePopup) => new()
     {

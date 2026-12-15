@@ -57,6 +57,7 @@ public sealed class Settings
         FriendsEnabled = true,
         FriendsOwnPlateTitles = false,
         FriendsScreens = false,
+        RemoveSunsetButtons = false,
         TutorialEnabled = true,
         TutorialForEveryone = false,
         WorkshopBoosts = true,
@@ -109,6 +110,7 @@ public sealed class Settings
     public bool? FriendsEnabled { get; set; }
     public bool? FriendsOwnPlateTitles { get; set; }
     public bool? FriendsScreens { get; set; }
+    public bool? RemoveSunsetButtons { get; set; }
     public string? ResourcePackVersion { get; set; }
     public bool? ResourcePackPrefixedRoute { get; set; }
     public bool? TutorialEnabled { get; set; }
@@ -503,6 +505,7 @@ public sealed class Settings
         settings.FriendsEnabled ??= Default.FriendsEnabled;
         settings.FriendsOwnPlateTitles ??= Default.FriendsOwnPlateTitles;
         settings.FriendsScreens ??= Default.FriendsScreens;
+        settings.RemoveSunsetButtons ??= Default.RemoveSunsetButtons;
         settings.TutorialEnabled ??= Default.TutorialEnabled;
         settings.TutorialForEveryone ??= Default.TutorialForEveryone;
         settings.WorkshopBoosts ??= Default.WorkshopBoosts;

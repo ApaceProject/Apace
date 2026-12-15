@@ -3,16 +3,16 @@ using MCEPatcher.Core;
 
 namespace Apace.LauncherUI.Services;
 
-public static class FriendsResourcePack
+public static class ServedPackBuilder
 {
     public const int VersionStep = 100;
 
     public const string ServedFileName = "vanilla.served.zip";
 
-    public static string? Ensure(bool friendsScreens, Serilog.ILogger logger)
-        => Ensure(Path.Combine(Program.StaticDataDir, "resourcepacks"), friendsScreens, logger);
+    public static string? Ensure(bool friendsScreens, bool removeSunsetButtons, Serilog.ILogger logger)
+        => Ensure(Path.Combine(Program.StaticDataDir, "resourcepacks"), friendsScreens, removeSunsetButtons, logger);
 
-    public static string? Ensure(string resourcePackDir, bool friendsScreens, Serilog.ILogger logger)
+    public static string? Ensure(string resourcePackDir, bool friendsScreens, bool removeSunsetButtons, Serilog.ILogger logger)
     {
         string stockPath = Path.GetFullPath(Path.Combine(resourcePackDir, "vanilla.zip"));
         string servedPath = Path.GetFullPath(Path.Combine(resourcePackDir, ServedFileName));
@@ -22,7 +22,7 @@ public static class FriendsResourcePack
         {
             string[] state = File.Exists(statePath) ? File.ReadAllLines(statePath) : [];
             int lastPatch = state.Length == 3 && int.TryParse(state[1], NumberStyles.None, CultureInfo.InvariantCulture, out int parsed) ? parsed : -1;
-            if (lastPatch < 0 && !friendsScreens)
+            if (lastPatch < 0 && !friendsScreens && !removeSunsetButtons)
             {
                 return null;
             }
@@ -34,7 +34,8 @@ public static class FriendsResourcePack
                 return null;
             }
 
-            string kind = friendsScreens ? "friends" : "stock";
+            string[] changes = [.. new[] { friendsScreens ? "friends" : null, removeSunsetButtons ? "sunset" : null }.OfType<string>()];
+            string kind = changes.Length == 0 ? "stock" : string.Join('+', changes);
             string source = friendsScreens
                 ? $"{stock.Length}|{stock.LastWriteTimeUtc.Ticks}|{FriendsScreensUi.Revision()}"
                 : $"{stock.Length}|{stock.LastWriteTimeUtc.Ticks}";
@@ -45,12 +46,13 @@ public static class FriendsResourcePack
 
             int[] version = ServedResourcePack.ReadHeaderVersion(stockPath);
             int patch = Math.Max(lastPatch, version[2]) + VersionStep;
-            logger.Information(friendsScreens
-                ? "Building the resource pack with the friends screens"
-                : "Building the stock resource pack under a newer version, so clients that had the friends screens switch back");
+            logger.Information(changes.Length == 0
+                ? "Building the stock resource pack under a newer version, so clients that had the changed pack switch back"
+                : $"Building the resource pack with: {string.Join(", ", changes)}");
             ServedResourcePack.Build(stockPath, servedPath, new ServedResourcePack.Options
             {
                 FriendsScreens = friendsScreens,
+                RemoveSunsetButtons = removeSunsetButtons,
                 HeaderVersion = [version[0], version[1], patch],
             });
             File.WriteAllLines(statePath, [kind, patch.ToString(CultureInfo.InvariantCulture), source]);

@@ -135,6 +135,13 @@ public static class ApkProcessor
             Log.Debug("Done");
         }
 
+        if (options.RemoveSunsetButtons)
+        {
+            Log.Information("Removing the sunset information button in the store");
+            SunsetButtons.ApplyStoreUi(Path.Combine(decodedDir.FullName, "assets", "resource_packs", "genoa_base", "ui"));
+            Log.Debug("Done");
+        }
+
         if (!string.IsNullOrEmpty(options.ResourcePack))
         {
             if (!await ResourcePackPatcher.Patch(options))
@@ -242,6 +249,8 @@ public static class ApkProcessor
         public bool FiveCrystalSlots { get; init; } = true;
 
         public bool FriendsScreens { get; init; }
+
+        public bool RemoveSunsetButtons { get; init; } = true;
 
         public bool NonInteractive { get; init; }
 

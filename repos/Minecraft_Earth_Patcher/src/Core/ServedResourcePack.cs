@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Serilog;
 
 namespace MCEPatcher.Core;
 
@@ -16,6 +17,8 @@ public static class ServedResourcePack
     public sealed class Options
     {
         public bool FriendsScreens { get; init; }
+
+        public bool RemoveSunsetButtons { get; init; }
 
         public int[]? HeaderVersion { get; init; }
     }
@@ -176,7 +179,9 @@ public static class ServedResourcePack
             return false;
         }
 
-        return options.FriendsScreens && FriendsScreensUi.UiFileNames.Contains(name[UiPrefix.Length..]);
+        string fileName = name[UiPrefix.Length..];
+        return (options.FriendsScreens && FriendsScreensUi.UiFileNames.Contains(fileName))
+            || (options.RemoveSunsetButtons && SunsetButtons.GenoaUiFileNames.Contains(fileName));
     }
 
     private static string Transform(string name, string text, Options options)
@@ -191,7 +196,25 @@ public static class ServedResourcePack
             return FriendsScreensUi.AddToContents(text, FriendsScreensUi.ServedFiles().Select(file => file.Path));
         }
 
-        return FriendsScreensUi.ApplyToUiText(name[UiPrefix.Length..], text);
+        string fileName = name[UiPrefix.Length..];
+        if (options.FriendsScreens && FriendsScreensUi.UiFileNames.Contains(fileName))
+        {
+            text = FriendsScreensUi.ApplyToUiText(fileName, text);
+        }
+
+        if (options.RemoveSunsetButtons && SunsetButtons.GenoaUiFileNames.Contains(fileName))
+        {
+            try
+            {
+                text = SunsetButtons.ApplyToUiText(fileName, text);
+            }
+            catch (InvalidDataException exception)
+            {
+                Log.Warning($"Keeping the sunset information button in {fileName}: {exception.Message}");
+            }
+        }
+
+        return text;
     }
 
     private static string SetHeaderVersion(string manifest, int[] version)
