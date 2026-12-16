@@ -420,3 +420,43 @@ id ofert do query z InventoryItemOffer — tab boosts); zakup przez fallback w
 (pinned w kodzie). Kategoria „Adventures — Nether": folder `nether` w
 DefaultFolders + `NETHER` w RarityE + syntetyczny crystal type (PickWeight 0);
 pula pusta (treść = backlog po testach).
+
+### 12.5 Nocne fale B (16.12, commits 6d87635→d97fa04)
+
+**B-1 (6d87635):** spawn point próbkowany PRZED wyborem obiektu — kafel wybiera pulę
+kandydatów indeksowaną per area type (prefetch w ctorze); wagi biome × sezon mnożą się
+przy losowaniu (sniffer=las ×8/wiosna ×8, camel=piasek/lato, goat=góry/zima — zimą mapa
+i tak śniegowa); pula lawowa kandyduje WYŁĄCZNIE w oknie NE (z terenem ON i OFF).
+Łańcuchy wyzwań: reference id = UUID loc (karty pokazywały zero GUID i surowy klucz),
+locy pl_PL/en w master_loc_contents.json. Jajko moba = drop-sygnatura (~1/8, było ~1/70).
+
+**Allay fix właściwy (1b490ba):** pozycje w animacjach bedrockowych są w PIKSELACH
+(1/16 bloku — humanoid base_pose = 24, krowa mapIdle = −16.9). Hover z d17012a wpisywał
+wysokość 2 bloków jako 2 piksele = 0.147 bloku — allay „lewitował" milimetry. Teraz:
+×16 przy wejściu (root na 32 px, buja ±5.6 px, pełny sinus), lotnia z mappingu „fly"
+entity definition, a bez niego idle-fallback. Golden dziedziczy tę samą animację.
+
+**Sezony pod kalendarz (7ca2a2e):** `MapBiome: "seasonal"` (NOWY DEFAULT) —
+`ContentInjector.ResolveMapTheme` rozstrzyga do konkretnego motywu PRZY KAŻDEJ decyzji
+(injection, stamp, self-heal generatora): XII–II winter, IX–XI autumn (NOWA paleta:
+bursztyn, rdzawe lasy, szaro-turkusowa woda, ochra), III–VIII plains (zielenia packa).
+Pack i stamp zawsze niosą KONKRETNY temat (nigdy alias); nether-override nadal wygrywa
+w oknie; config usera z konkretnym motywem wygrywa z kalendarzem.
+
+**END (d97fa04):** enderman/endermite/shulker (THE_END, HOSTILE, ląd) + ender_crystal
+(samples `ender_crystal` — Fly=1, lewituje i kręci się na własnej animacji „move";
+render controller = tylko Texture.default, controllers=null jak strider). Łupy: pearl/
+eye/chorus/popped (ikona `chorus_fruit_popped` — bedrockowa nazwa!)/shell +
+adventure_crystal_end (ikona = hue-shift kryształu nether na cyjan, staticdata-extras).
+Złoty jackpot: perły/oczy wagi złota, muszle wagi netherite. BiomeE.THE_END +
+CatalogController „TheEnd" (wzór NETHER→„Hell"). Registry items_catalog.json +10 uuid
+(skrypt scripts/registry_items_end.py; UUID wg ContentInjector.ItemUuid v5 — NIE
+wymyślać ręcznie!). Pinned ExpectedDefaultDefinitionJson zregenerowany (16 mobów).
+
+**„Stifft" = The Sift:** 4. wymiar z Minecraft LIVE IX 2026 (premiera 2027; mob „blub" —
+mały króliczo-podobny; teren łososiowy, blade drzewa). Assetów brak w bedrock-samples
+(nawet entity def) → teraz tylko decyzja: motyw mapy „sift" dołożymy, gdy assets
+wylądują; blub czeka na samples.
+
+**Testy nocne:** 1111 total, 1086 zielonych, 25 failów = znane środowiskowe (pusty
+submodule staticdata w sandboxie; potwierdzone identyczne na czystym HEAD stashem).
