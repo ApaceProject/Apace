@@ -30,7 +30,7 @@ RUN set -eux; \
             curl \
             wget \
             unzip \
-            openjdk-17-jre \
+            openjdk-25-jre-headless \
 ; then ok=1; break; fi; \
         echo "apt attempt ${attempt} failed - retrying in 10s"; \
         sleep 10; \
@@ -115,7 +115,7 @@ RUN set -eux; \
     ok=0; \
     for attempt in 1 2 3; do \
         if apt-get update && apt-get install -y \
-            openjdk-17-jre \
+            openjdk-25-jre-headless \
             aapt \
             zipalign \
             curl \

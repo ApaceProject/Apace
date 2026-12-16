@@ -239,8 +239,8 @@ internal static class FileChecker
             {
                 logger.Warning("Fabric api mod not found, downloading");
 
-                var response = await httpClient.GetAsync("https://cdn.modrinth.com/data/P7dR8mSH/versions/xklQBMta/fabric-api-0.97.0%2B1.20.4.jar", cancellationToken);
-                using (var fs = File.OpenWriteNew(Path.Combine(Program.StaticDataDir, "server_template_dir", "mods", "fabric-api-0.97.0+1.20.4.jar")))
+                var response = await httpClient.GetAsync("https://cdn.modrinth.com/data/P7dR8mSH/versions/wlxCP3za/fabric-api-0.169.4%2B26.3.jar", cancellationToken);
+                using (var fs = File.OpenWriteNew(Path.Combine(Program.StaticDataDir, "server_template_dir", "mods", "fabric-api-0.169.4+26.3.jar")))
                 {
                     await response.Content.CopyToAsync(fs, cancellationToken);
                 }
@@ -252,7 +252,7 @@ internal static class FileChecker
             {
                 logger.Warning("Fabric server not found, downloading");
 
-                var response = await httpClient.GetAsync("https://meta.fabricmc.net/v2/versions/loader/1.20.4/0.15.10/1.0.1/server/jar", cancellationToken);
+                var response = await httpClient.GetAsync("https://meta.fabricmc.net/v2/versions/loader/26.3/0.20.1/1.1.2/server/jar", cancellationToken);
                 using (var fs = File.OpenWriteNew(Path.Combine(Program.StaticDataDir, "server_template_dir", BuildplateLauncher.ServerJarName)))
                 {
                     await response.Content.CopyToAsync(fs, cancellationToken);
