@@ -186,10 +186,10 @@ public sealed class ContentSelfHealTests : IDisposable
         Assert.Equal("winter", ContentInjector.SeasonalTheme(Stamp(2026, 12, 16)));
         Assert.Equal("winter", ContentInjector.SeasonalTheme(Stamp(2027, 1, 31)));
         Assert.Equal("winter", ContentInjector.SeasonalTheme(Stamp(2027, 2, 28)));
-        Assert.Equal("plains", ContentInjector.SeasonalTheme(Stamp(2027, 3, 1)));
-        Assert.Equal("plains", ContentInjector.SeasonalTheme(Stamp(2027, 5, 31)));
-        Assert.Equal("plains", ContentInjector.SeasonalTheme(Stamp(2027, 7, 15)));
-        Assert.Equal("plains", ContentInjector.SeasonalTheme(Stamp(2027, 8, 31)));
+        Assert.Equal("verdant", ContentInjector.SeasonalTheme(Stamp(2027, 3, 1)));
+        Assert.Equal("verdant", ContentInjector.SeasonalTheme(Stamp(2027, 5, 31)));
+        Assert.Equal("verdant", ContentInjector.SeasonalTheme(Stamp(2027, 7, 15)));
+        Assert.Equal("verdant", ContentInjector.SeasonalTheme(Stamp(2027, 8, 31)));
         Assert.Equal("autumn", ContentInjector.SeasonalTheme(Stamp(2027, 9, 1)));
         Assert.Equal("autumn", ContentInjector.SeasonalTheme(Stamp(2027, 10, 31)));
         Assert.Equal("autumn", ContentInjector.SeasonalTheme(Stamp(2027, 11, 30)));
@@ -198,7 +198,7 @@ public sealed class ContentSelfHealTests : IDisposable
         // concrete theme never follows the calendar; null stays plains
         Assert.Equal("winter", ContentInjector.ResolveMapTheme("seasonal", Stamp(2026, 12, 16)));
         Assert.Equal("autumn", ContentInjector.ResolveMapTheme("seasonal", Stamp(2027, 10, 31)));
-        Assert.Equal("plains", ContentInjector.ResolveMapTheme("seasonal", Stamp(2027, 7, 15)));
+        Assert.Equal("verdant", ContentInjector.ResolveMapTheme("seasonal", Stamp(2027, 7, 15)));
         Assert.Equal("winter", ContentInjector.ResolveMapTheme("winter", Stamp(2027, 7, 15)));
         Assert.Equal("nether", ContentInjector.ResolveMapTheme("nether", Stamp(2026, 12, 16)));
         Assert.Equal("plains", ContentInjector.ResolveMapTheme(null, Stamp(2026, 12, 16)));
@@ -228,6 +228,36 @@ public sealed class ContentSelfHealTests : IDisposable
     }
 
     [Fact]
+    public void TheVerdantPalettePaintsEveryAreaItsOwnGreen()
+    {
+        string samples = ContentPackFixtures.WriteSamplesFixture(_dir);
+        string pack = ContentPackFixtures.WriteGenoaPackFixture(_dir);
+        string original = File.ReadAllText(Path.Combine(pack, "map", "biome_palette.json"));
+
+        ContentInjector.Inject(Definition("verdant"), pack, samples);
+
+        JsonNode biome = JsonNode.Parse(File.ReadAllText(Path.Combine(pack, "map", "biome_palette.json")))!["biomes"]![0]!;
+        // the dark spruce forests, the light park green, the pitch fields
+        Assert.Equal([0.1f, 0.26f, 0.12f], ReadRgb(biome["forests"]!["base_color"]!));
+        Assert.Equal([0.56f, 0.72f, 0.32f], ReadRgb(biome["open_public_areas"]!["base_color"]!));
+        Assert.Equal([0.16f, 0.42f, 0.22f], ReadRgb(biome["athletic_fields"]!["base_color"]!));
+        // the olive fields, the blue water, the earth paths, the gray buildings
+        Assert.Equal([0.45f, 0.5f, 0.26f], ReadRgb(biome["base_background"]!["base_color"]!));
+        Assert.Equal([0.28f, 0.48f, 0.72f], ReadRgb(biome["water"]!["base_color"]!));
+        Assert.Equal([0.45f, 0.36f, 0.25f], ReadRgb(biome["footpaths"]!["base_color"]!));
+        Assert.Equal([0.55f, 0.53f, 0.5f], ReadRgb(biome["buildings"]!["base_color"]!));
+        Assert.True(File.Exists(Path.Combine(pack, "map", "biome_palette.plains.json")));
+
+        // the roads stay asphalt: the highways keep the pack's own color
+        Assert.Equal(ReadRgb(JsonNode.Parse(original)!["biomes"]![0]!["highway_major"]!["base_color"]!.DeepClone()),
+            ReadRgb(biome["highway_major"]!["base_color"]!));
+
+        // an explicit plains is still the original palette byte for byte
+        ContentInjector.ApplyBiomePalette("plains", pack);
+        Assert.Equal(original, File.ReadAllText(Path.Combine(pack, "map", "biome_palette.json")));
+    }
+
+    [Fact]
     public void ASeasonalDefinitionStampsTheConcreteSeasonalTheme()
     {
         string samples = ContentPackFixtures.WriteSamplesFixture(_dir);
@@ -239,7 +269,7 @@ public sealed class ContentSelfHealTests : IDisposable
         // picked (mid-December: the snow) - the served-pack completeness
         // check compares concrete themes, never the "seasonal" alias
         JsonNode stamp = JsonNode.Parse(File.ReadAllText(Path.Combine(pack, "tappables", "apace_stamp.json")))!;
-        Assert.Contains(stamp["map"]!.GetValue<string>(), new[] { "winter", "plains", "autumn", "nether" });
+        Assert.Contains(stamp["map"]!.GetValue<string>(), new[] { "winter", "plains", "autumn", "verdant", "nether" });
         Assert.NotEqual("seasonal", stamp["map"]!.GetValue<string>());
     }
 

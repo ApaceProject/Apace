@@ -163,6 +163,31 @@ public sealed class SeasonalSpawnTests : IDisposable
     }
 
     [Fact]
+    public void TheTreesFlushThreefoldOverTheGreensInSpringAndSummer()
+    {
+        var tree = new TappablesConfig.TappableConfig("genoa:tree_oak_a_tappable_map", [], [], null, null);
+        var cow = new TappablesConfig.TappableConfig("genoa:cow_tappable_map", [], [], null, null);
+
+        // the flush: the tree triples over the greens in spring and summer
+        Assert.Equal(3, TappableGenerator.SpawnWeight(tree, "forest", "spring"));
+        Assert.Equal(3, TappableGenerator.SpawnWeight(tree, "open_public_area", "summer"));
+        Assert.Equal(3, TappableGenerator.SpawnWeight(tree, "open_private_area", "spring"));
+        // outside the flush - the winter forest, the autumn park - the tree
+        // keeps its normal weight
+        Assert.Equal(1, TappableGenerator.SpawnWeight(tree, "forest", "winter"));
+        Assert.Equal(1, TappableGenerator.SpawnWeight(tree, "open_public_area", "autumn"));
+        // off the greens - the asphalt - the tree never flushes
+        Assert.Equal(1, TappableGenerator.SpawnWeight(tree, "highway_major", "spring"));
+        // a non-tree entry on the green in spring: no flush
+        Assert.Equal(1, TappableGenerator.SpawnWeight(cow, "forest", "spring"));
+        // the flush stacks with the entry's own maps: the tree at forest x8
+        // in spring comes out 24
+        var weighted = new TappablesConfig.TappableConfig("genoa:tree_oak_b_tappable_map", [], [], null, null,
+            new Dictionary<string, int> { ["forest"] = 8 }, null);
+        Assert.Equal(24, TappableGenerator.SpawnWeight(weighted, "forest", "spring"));
+    }
+
+    [Fact]
     public void TheWeightedPickPrefersTheBiomeHome()
     {
         WritePool(

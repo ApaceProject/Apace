@@ -91,7 +91,7 @@ public sealed record ContentDefinition
 
     private static readonly HashSet<string> MapBiomeValues = new(StringComparer.OrdinalIgnoreCase)
     {
-        "plains", "winter", "nether", "seasonal",
+        "plains", "winter", "autumn", "verdant", "nether", "seasonal",
     };
 
     private static readonly HashSet<string> CatalogCategories = new(StringComparer.OrdinalIgnoreCase)
@@ -273,7 +273,7 @@ public sealed record ContentDefinition
 
         if (MapBiome is not null && !MapBiomeValues.Contains(MapBiome))
         {
-            errors.Add($"the map biome '{MapBiome}' is unknown (expected plains, winter, autumn, nether or seasonal - seasonal follows the calendar)");
+            errors.Add($"the map biome '{MapBiome}' is unknown (expected plains, winter, autumn, verdant, nether or seasonal - seasonal follows the calendar)");
         }
 
         if (errors.Count > 0)

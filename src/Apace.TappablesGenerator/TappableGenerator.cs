@@ -321,21 +321,42 @@ public class TappableGenerator
         return candidates[^1];
     }
 
-    /// <summary>An entry's spawn weight on this ground in this season: the biome map times the season map, both neutral 1.</summary>
+    /// <summary>
+    /// An entry's spawn weight on this ground in this season: the biome map
+    /// times the season map, both neutral 1 - and the foliage flush: the
+    /// trees (the pool's tree tappables) flush threefold over the greens
+    /// (the forests and the parks) in spring and summer, stacking with the
+    /// entry's own maps. Outside the flush the trees keep their normal
+    /// weight.
+    /// </summary>
     internal static int SpawnWeight(TappablesConfig.TappableConfig candidate, string? biome, string season)
     {
         int biomeWeight = biome is not null
             && candidate.BiomeWeights is { } biomes
-            && biomes.TryGetValue(biome, out int weight)
-            ? weight
+            && biomes.TryGetValue(biome, out int biomeValue)
+            ? biomeValue
             : 1;
 
         int seasonWeight = candidate.SeasonWeights is { } seasons && seasons.TryGetValue(season, out int seasonMultiplier)
             ? seasonMultiplier
             : 1;
 
-        return Math.Max(1, biomeWeight * seasonWeight);
+        int weight = Math.Max(1, biomeWeight * seasonWeight);
+
+        // the foliage flush: the spring/summer trees triple over the green
+        // areas - the forests, the parks and the yards
+        if (biome is "forest" or "open_public_area" or "open_private_area"
+            && season is "spring" or "summer"
+            && candidate.Icon.Contains("tree_", StringComparison.Ordinal))
+        {
+            weight *= FoliageFlushMultiplier;
+        }
+
+        return weight;
     }
+
+    /// <summary>The foliage flush multiplier: the trees triple over the greens in spring and summer.</summary>
+    private const int FoliageFlushMultiplier = 3;
 
     /// <summary>The real season of a timestamp: December-February winter, March-May spring, June-August summer, September-November autumn.</summary>
     internal static string SeasonFor(long timestamp)

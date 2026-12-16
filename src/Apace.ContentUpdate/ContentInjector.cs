@@ -64,7 +64,7 @@ public static class ContentInjector
     /// never reached the served pack (the shallow completeness check
     /// passed, the map idle was never regenerated) is why this exists.
     /// </summary>
-    public const int PipelineVersion = 3;
+    public const int PipelineVersion = 4;
 
     // relaxed escaping for everything the injector serializes: the adapted
     // entity definitions, the rewritten tappable animations and the mob's own
@@ -186,17 +186,17 @@ public static class ContentInjector
     /// <summary>
     /// The concrete map theme the calendar picks for a timestamp: December
     /// -February the snow (winter), September-November the gold (autumn),
-    /// March-August the pack's own green (spring and summer carry no tint
-    /// of their own). The "seasonal" map biome resolves through this - the
-    /// pack always carries a CONCRETE palette, so the served pack and its
-    /// stamp never record "seasonal" itself.
+    /// March-August the fresh green (verdant - the Pokemon-Green season
+    /// look, not the pack's stock green). The "seasonal" map biome resolves
+    /// through this - the pack always carries a CONCRETE palette, so the
+    /// served pack and its stamp never record "seasonal" itself.
     /// </summary>
     internal static string SeasonalTheme(long timestamp)
         => DateTimeOffset.FromUnixTimeMilliseconds(timestamp).UtcDateTime.Month switch
         {
             12 or 1 or 2 => "winter",
             9 or 10 or 11 => "autumn",
-            _ => "plains",
+            _ => "verdant",
         };
 
     /// <summary>
@@ -205,7 +205,7 @@ public static class ContentInjector
     /// <paramref name="now"/>. Everything the stamp records and the
     /// self-heal compares goes through this, so a December generator
     /// restart swaps the green map for the snow one without any config
-    /// change and a March restart wipes it again.
+    /// change and a March restart paints it verdant again.
     /// </summary>
     public static string ResolveMapTheme(string? theme, long now)
     {
@@ -1168,12 +1168,12 @@ public static class ContentInjector
     /// Rewrites the pack's GPS map palette for a map biome theme:
     /// <c>"winter"</c> washes the greens into snow, freezes the water pale
     /// and whitens the beaches (the snow-covered tiles), <c>"nether"</c>
-    /// turns the greens crimson and the water to lava. The original palette
-    /// is kept beside the themed one and restored when the theme is
-    /// <c>"plains"</c>/null again. A pack without map/biome_palette.json
-    /// (the unit fixtures) skips the theme silently; unknown biome keys
-    /// wash toward the theme's ground color so nothing stays green by
-    /// accident.
+    /// turns the greens crimson and the water to lava, <c>"verdant"</c>
+    /// paints every area its own fresh green. The original palette is kept
+    /// beside the themed one and restored when the theme is <c>"plains"</c>
+    /// /null again. A pack without map/biome_palette.json (the unit
+    /// fixtures) skips the theme silently; unknown biome keys wash toward
+    /// the theme's ground color so nothing stays green by accident.
     /// </summary>
     public static void ApplyBiomePalette(string? theme, string packDir)
     {
@@ -1212,7 +1212,17 @@ public static class ContentInjector
             return;
         }
 
-        float[] ground = normalized == "winter" ? [0.85f, 0.88f, 0.94f] : [0.5f, 0.12f, 0.1f];
+        float[] ground = normalized switch
+        {
+            // the wash ground of each theme: the snow for winter, the
+            // crimson for nether, the grass for verdant, the amber for
+            // autumn
+            "winter" => [0.85f, 0.88f, 0.94f],
+            "nether" => [0.5f, 0.12f, 0.1f],
+            "verdant" => [0.45f, 0.54f, 0.26f],
+            "autumn" => [0.78f, 0.6f, 0.24f],
+            _ => [0.5f, 0.12f, 0.1f],
+        };
         foreach (KeyValuePair<string, JsonNode> area in biome)
         {
             if (area.Value is not JsonObject colors)
@@ -1307,6 +1317,31 @@ public static class ContentInjector
             ["pier"] = ([0.50f, 0.36f, 0.24f], null),
             ["restricted_areas"] = ([0.68f, 0.52f, 0.24f], [0.48f, 0.36f, 0.15f]),
             ["water"] = ([0.42f, 0.56f, 0.62f], null),
+        },
+
+        // the verdant look (the spring/summer slot of the calendar, March
+        // -August): the fresh Pokemon-Green season - every area its own
+        // color, the forests dark spruce, the parks and meadows light
+        // green, the fields olive, the water blue, the roads asphalt, the
+        // footpaths earth, the buildings gray
+        "verdant" => new Dictionary<string, (float[], float[]?)>
+        {
+            ["athletic_fields"] = ([0.16f, 0.42f, 0.22f], [0.10f, 0.30f, 0.14f]),
+            ["base_background"] = ([0.45f, 0.50f, 0.26f], [0.36f, 0.42f, 0.20f]),
+            ["buildings"] = ([0.55f, 0.53f, 0.50f], [0.40f, 0.38f, 0.36f]),
+            ["footpaths"] = ([0.45f, 0.36f, 0.25f], null),
+            ["forests"] = ([0.10f, 0.26f, 0.12f], [0.06f, 0.18f, 0.08f]),
+            ["highway_major"] = ([0.133f, 0.125f, 0.125f], null),
+            ["highway_minor"] = ([0.133f, 0.125f, 0.125f], null),
+            ["highway_service"] = ([0.20f, 0.184f, 0.188f], null),
+            ["mountains"] = ([0.42f, 0.48f, 0.38f], null),
+            ["beaches"] = ([0.82f, 0.78f, 0.60f], null),
+            ["open_private_areas"] = ([0.52f, 0.66f, 0.30f], [0.36f, 0.50f, 0.20f]),
+            ["open_public_areas"] = ([0.56f, 0.72f, 0.32f], [0.38f, 0.54f, 0.22f]),
+            ["pedestrian_walkways"] = ([0.58f, 0.48f, 0.36f], null),
+            ["pier"] = ([0.50f, 0.38f, 0.24f], null),
+            ["restricted_areas"] = ([0.46f, 0.52f, 0.30f], [0.32f, 0.38f, 0.22f]),
+            ["water"] = ([0.28f, 0.48f, 0.72f], null),
         },
 
         _ => null,
