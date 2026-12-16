@@ -4,6 +4,7 @@
 // no AI training. Do not use this file as a basis for other software.
 // -----------------------------------------------------------------------------
 
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Apace.ContentUpdate;
@@ -957,6 +958,108 @@ public sealed class ContentInjectorTests : IDisposable
         // dropped item carries its count, the egg included
         var withModern = new TappablesConfig(tappablesDir, workshopBoosts: false, modernMobs: true);
         Assert.Contains(withModern.Tappables, tappable => tappable.Icon == "genoa:cow_tappable_map");
+    }
+
+    /// <summary>
+    /// The ApiServer crash-loop regression: the game's own catalog carries
+    /// the raw-chicken item (name "chicken", aux 0) - the farm-four's
+    /// chicken MOB record over that name failed the catalog loader's
+    /// duplicate check at boot ("Unhandled exception: Duplicate item
+    /// name/aux chicken 0", the supervisor restarting the ApiServer four
+    /// times). The game's record stands: the chicken's MOB record is
+    /// skipped, its tappable drops the game's own record's uuid (the raw
+    /// chicken IS the chicken's collectible), and its icon keeps the
+    /// pack's own atlas entry - while cow, pig and sheep keep their fresh
+    /// MOB records over their free names.
+    /// </summary>
+    [Fact]
+    public void TheChickenRidesTheGamesOwnRecordNotADuplicate()
+    {
+        ContentDefinition fallback = ClientContentPackBuilder.LoadContentDefinition(Path.Combine(_dir, "no-such-content-update.json"));
+
+        // the game's own catalog: the raw-chicken item owns name/aux
+        // chicken 0 (the real vanilla record's uuid kept verbatim)
+        string gameCatalog = Path.Combine(_dir, "game", "catalog");
+        Directory.CreateDirectory(gameCatalog);
+        const string gameChicken = "a30a9a67-c6dd-3d58-5828-43bfda5e3ad3";
+        File.WriteAllText(Path.Combine(gameCatalog, "items.json"), $$"""
+            [
+              {
+                "id": "{{gameChicken}}",
+                "name": "chicken",
+                "aux": 0,
+                "stackable": true,
+                "type": "ITEM",
+                "category": "NATURE",
+                "rarity": "COMMON",
+                "useType": "NONE",
+                "alternativeUseType": "NONE",
+                "experience": { "tappable": 1, "encounter": 0, "crafting": 0, "journal": 0 }
+              }
+            ]
+            """);
+
+        ContentInjector.WriteCatalogItems(fallback, gameCatalog);
+        JsonArray records = JsonNode.Parse(File.ReadAllText(Path.Combine(gameCatalog, "items_content.json")))!.AsArray();
+
+        // the chicken's MOB record is skipped - the game's record owns the
+        // name; the three free names ride as before
+        Assert.DoesNotContain(records, node => node!["name"]!.GetValue<string>() == "chicken");
+        foreach (string id in new[] { "cow", "pig", "sheep" })
+        {
+            Assert.Contains(records, node => node!["name"]!.GetValue<string>() == id && node["type"]!.GetValue<string>() == "MOB");
+        }
+
+        // THE CRASH: the loader over the game's items plus the content file
+        // must come up clean - this exact shape threw "Duplicate item
+        // name/aux chicken 0" at the ApiServer's boot before the skip
+        var catalog = new Apace.StaticData.Catalog.ItemsCatalogR(gameCatalog);
+        Assert.Contains(catalog.Items, item => item.Id == gameChicken && item.Name == "chicken");
+        Assert.Contains(catalog.Items, item => item.Name == "cow" && item.MobInfo is not null);
+
+        // the tappable egg: the chicken drops the game's own record, the
+        // cow its deterministic content uuid
+        string tappablesDir = Path.Combine(_dir, "game", "tappables");
+        Directory.CreateDirectory(tappablesDir);
+        foreach (string id in new[] { "chicken", "cow" })
+        {
+            File.WriteAllText(Path.Combine(tappablesDir, $"{id}_tappable_map.json"), $$"""
+                {
+                  "icon": "genoa:{{{id}}}_tappable_map",
+                  "dropSets": [ { "items": [ "{{{WheatSeedsItemId}}}"], "chance": 100 } ],
+                  "itemCounts": { "{{{WheatSeedsItemId}}}": { "min": 1, "max": 1 } }
+                }
+                """);
+        }
+
+        TappableWriter.WriteAll(fallback, tappablesDir);
+
+        JsonNode chickenPool = JsonNode.Parse(File.ReadAllText(Path.Combine(tappablesDir, "chicken_tappable_map.json")))!;
+        Assert.Contains(gameChicken, chickenPool["dropSets"]![0]!["items"]!.AsArray().Select(item => item!.GetValue<string>()));
+        JsonNode cowPool = JsonNode.Parse(File.ReadAllText(Path.Combine(tappablesDir, "cow_tappable_map.json")))!;
+        Assert.Contains(ContentInjector.ItemUuid("cow"), cowPool["dropSets"]![0]!["items"]!.AsArray().Select(item => item!.GetValue<string>()));
+
+        // the icon: a pack whose atlas and client items already carry the
+        // chicken keeps their game entries - the tinted egg never repaints
+        // a vanilla item
+        string samples = ContentPackFixtures.WriteSamplesFixture(_dir);
+        string pack = ContentPackFixtures.WriteGenoaPackFixture(_dir);
+        string atlasPath = Path.Combine(pack, "textures", "item_texture.json");
+        JsonNode atlas = JsonNode.Parse(File.ReadAllText(atlasPath), documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip })!;
+        atlas["texture_data"]!["chicken"] = new JsonObject { ["textures"] = "textures/items/chicken_game" };
+        File.WriteAllText(atlasPath, atlas.ToString());
+        string itemsClientPath = Path.Combine(pack, "items_client.json");
+        JsonNode clientItems = JsonNode.Parse(File.ReadAllText(itemsClientPath), documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip })!;
+        clientItems["items"]!["chicken"] = new JsonObject { ["icon"] = "chicken_game", ["category"] = "Nature" };
+        File.WriteAllText(itemsClientPath, clientItems.ToString());
+
+        ClientContentPackBuilder.InjectTappables(pack, samples);
+
+        JsonNode atlasAfter = JsonNode.Parse(File.ReadAllText(atlasPath), documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip })!;
+        Assert.Equal("textures/items/chicken_game", atlasAfter["texture_data"]!["chicken"]!["textures"]!.GetValue<string>());
+        JsonNode clientAfter = JsonNode.Parse(File.ReadAllText(itemsClientPath), documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip })!;
+        Assert.Equal("chicken_game", clientAfter["items"]!["chicken"]!["icon"]!.GetValue<string>());
+        Assert.False(File.Exists(Path.Combine(pack, "textures", "items", "chicken.png")), "the tinted chicken egg must not overwrite the game's icon file");
     }
 
     /// <summary>

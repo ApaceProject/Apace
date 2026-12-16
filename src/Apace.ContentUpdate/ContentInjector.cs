@@ -600,9 +600,22 @@ public static class ContentInjector
         }
 
         // the vanilla collection mobs (cow, pig, chicken, sheep): the same
-        // MOB record and bestiary card over their own bare ids
+        // MOB record and bestiary card over their own bare ids - except the
+        // names the game's own catalog already owns (the raw chicken IS an
+        // item in its own right, name chicken aux 0): a second record with
+        // the same name/aux fails the loader's duplicate check at boot -
+        // the field report's ApiServer crash-loop, "Duplicate item
+        // name/aux chicken 0". The tappable drops the game's own record
+        // instead (the egg rewrite resolves it); the tinted-egg icon skips
+        // it too (the game's icon owns the atlas key)
+        HashSet<string> gameNames = GameItemNames(catalogDir);
         foreach (VanillaCollectionDefinition vanilla in definition.VanillaCollections)
         {
+            if (gameNames.Contains($"{vanilla.Id}.0"))
+            {
+                continue;
+            }
+
             records.Add(MobRecord(vanilla.Id, vanilla.Collection));
         }
 
@@ -641,6 +654,82 @@ public static class ContentInjector
     /// ride "spawn_egg"+aux, and ours ride the mob's own bare id - the
     /// tinted egg lands at item_texture.json[&lt;id&gt;] under exactly that key.
     /// </summary>
+    /// <summary>
+    /// The name/aux pairs the game's own catalog (the staticdata
+    /// <c>items.json</c> beside the content file) already owns. Empty when
+    /// the file is absent (a fresh test dir, the cold-start build) - nothing
+    /// is taken, every record rides.
+    /// </summary>
+    private static HashSet<string> GameItemNames(string catalogDir)
+    {
+        string file = Path.Combine(catalogDir, "items.json");
+        if (!File.Exists(file))
+        {
+            return [];
+        }
+
+        HashSet<string> names = [];
+        try
+        {
+            if (JsonNode.Parse(StripJsonComments(File.ReadAllText(file))) is not JsonArray records)
+            {
+                return [];
+            }
+
+            foreach (JsonNode? record in records)
+            {
+                if (record?["name"] is JsonValue name && record["aux"] is JsonValue aux)
+                {
+                    names.Add($"{name.GetValue<string>()}.{aux.GetValue<int>()}");
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // the game's own catalog is malformed beyond the injector's
+            // reach - behave as if nothing is taken rather than block the
+            // content write; the loader will speak up on its own
+        }
+
+        return names;
+    }
+
+    /// <summary>
+    /// The item id the tappable of a vanilla collection mob drops as its own
+    /// egg: the game's own record's uuid when the game's catalog owns the
+    /// name (the chicken - the raw-chicken item drops as the chicken itself,
+    /// exactly "tap the chicken, get the chicken"), the deterministic
+    /// content uuid otherwise.
+    /// </summary>
+    public static string VanillaCollectionEggItemId(string id, string? catalogDir)
+    {
+        if (catalogDir is not null && File.Exists(Path.Combine(catalogDir, "items.json")))
+        {
+            try
+            {
+                if (JsonNode.Parse(StripJsonComments(File.ReadAllText(Path.Combine(catalogDir, "items.json")))) is JsonArray records)
+                {
+                    foreach (JsonNode? record in records)
+                    {
+                        if (record?["name"] is JsonValue name
+                            && name.GetValue<string>() == id
+                            && record["aux"] is JsonValue aux && aux.GetValue<int>() == 0
+                            && record["id"] is JsonValue uuid)
+                        {
+                            return uuid.GetValue<string>();
+                        }
+                    }
+                }
+            }
+            catch (JsonException)
+            {
+                // fall through to the deterministic uuid
+            }
+        }
+
+        return ItemUuid(id);
+    }
+
     private static JsonObject MobRecord(string id, MobCollectionDefinition collection)
         => new()
         {
@@ -955,6 +1044,24 @@ public static class ContentInjector
             throw new InvalidOperationException("bedrock-samples has no egg.png to tint the collection mobs' eggs from");
         }
 
+        // the ids the pack's own registries already carry (the vanilla
+        // chicken food item owns its atlas key and its client item) keep
+        // their game icons - the tinted egg must not repaint a vanilla
+        // item; their MOB catalog record is skipped the same way (the
+        // game's own record stands)
+        JsonNode? atlas = JsonNode.Parse(StripJsonComments(File.ReadAllText(Path.Combine(packDir, "textures", "item_texture.json"))))
+            ?? throw new InvalidOperationException("Malformed textures/item_texture.json.");
+        JsonObject textureData = atlas["texture_data"]!.AsObject();
+        string itemsClientPath = Path.Combine(packDir, "items_client.json");
+        JsonNode? itemsClient = JsonNode.Parse(StripJsonComments(File.ReadAllText(itemsClientPath)))
+            ?? throw new InvalidOperationException("Malformed items_client.json.");
+        JsonObject clientItems = itemsClient["items"]!.AsObject();
+        eggs = [.. eggs.Where(pair => !textureData.ContainsKey(pair.Id) && !clientItems.ContainsKey(pair.Id))];
+        if (eggs.Count == 0)
+        {
+            return;
+        }
+
         foreach ((string id, MobCollectionDefinition collection) in eggs)
         {
             string targetPath = Path.Combine(packDir, "textures", "items", $"{id}.png");
@@ -962,21 +1069,13 @@ public static class ContentInjector
             WriteTintedTexture(egg, targetPath, collection.EggTint);
         }
 
-        string atlasPath = Path.Combine(packDir, "textures", "item_texture.json");
-        JsonNode? atlas = JsonNode.Parse(StripJsonComments(File.ReadAllText(atlasPath)))
-            ?? throw new InvalidOperationException("Malformed textures/item_texture.json.");
-        JsonObject textureData = atlas["texture_data"]!.AsObject();
         foreach ((string id, _) in eggs)
         {
             textureData[id] = new JsonObject { ["textures"] = $"textures/items/{id}" };
         }
 
-        File.WriteAllText(atlasPath, atlas.ToJsonString(IndentJson));
+        File.WriteAllText(Path.Combine(packDir, "textures", "item_texture.json"), atlas.ToJsonString(IndentJson));
 
-        string itemsClientPath = Path.Combine(packDir, "items_client.json");
-        JsonNode? itemsClient = JsonNode.Parse(StripJsonComments(File.ReadAllText(itemsClientPath)))
-            ?? throw new InvalidOperationException("Malformed items_client.json.");
-        JsonObject clientItems = itemsClient["items"]!.AsObject();
         foreach ((string id, _) in eggs)
         {
             clientItems[id] = new JsonObject
