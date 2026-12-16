@@ -64,7 +64,7 @@ public static class ContentInjector
     /// never reached the served pack (the shallow completeness check
     /// passed, the map idle was never regenerated) is why this exists.
     /// </summary>
-    public const int PipelineVersion = 4;
+    public const int PipelineVersion = 5;
 
     // relaxed escaping for everything the injector serializes: the adapted
     // entity definitions, the rewritten tappable animations and the mob's own
