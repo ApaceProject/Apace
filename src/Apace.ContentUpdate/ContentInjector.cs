@@ -2029,10 +2029,18 @@ public static class ContentInjector
     /// animation stretches to at least two seconds so the bob completes a
     /// full cycle. Every other bone and channel is untouched - the flight
     /// pose (flapping arms, pitched body) keeps playing under the hover.
+    /// Bedrock animation position channels are in PIXELS (1/16 of a block
+    /// - the humanoid base pose lifts the root by 24, the cow's map idle
+    /// sways its body by -16.9), so the block height and amplitude are
+    /// scaled x16 on the way in: 2 blocks = 32 pixels, a real hover and
+    /// not the 2-pixel whisper the raw block numbers produced.
     /// </summary>
     private static void HoverMapIdle(JsonNode idle, string rootBone, float height)
     {
-        const float amplitude = 0.35f;
+        // the bob amplitude in blocks: a third of a block up and down -
+        // visible at the map's camera distance, not seasick
+        const float amplitudeBlocks = 0.35f;
+        const float PixelsPerBlock = 16f;
 
         float length = (float?)idle["animation_length"] ?? 2f;
         length = MathF.Max(length, 2f);
@@ -2049,7 +2057,7 @@ public static class ContentInjector
         for (int step = 0; step <= 8; step++)
         {
             float t = step / 8f;
-            float y = height + amplitude * MathF.Sin(2f * MathF.PI * t);
+            float y = (height + amplitudeBlocks * MathF.Sin(2f * MathF.PI * t)) * PixelsPerBlock;
             position[NumberKey(t * length)] = new JsonArray(0, y, 0);
         }
 

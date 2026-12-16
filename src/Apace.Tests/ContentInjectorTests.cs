@@ -586,16 +586,18 @@ public sealed class ContentInjectorTests : IDisposable
         Assert.NotNull(idle["bones"]!["right_arm"]!["rotation"]);
 
         // the hover: the root bone bobs around the fly height, nine
-        // keyframes of a full sine cycle, all within the bob band
+        // keyframes of a full sine cycle, all within the bob band - in
+        // PIXELS (bedrock position channels are 1/16 block: 2 blocks of
+        // height = 32 pixels, the bob band ±0.35 blocks = ±5.6 pixels)
         JsonNode position = idle["bones"]!["root"]!["position"]!;
         Assert.Equal(9, position!.AsObject().Count);
         Assert.All(
             position.AsObject().Select(keyframe => keyframe.Value![1]!.GetValue<float>()),
-            y => Assert.InRange(y, 1.6f, 2.4f));
+            y => Assert.InRange(y, (2f - 0.35f) * 16f, (2f + 0.35f) * 16f));
 
         // the loop starts and ends at the height itself
-        Assert.Equal(2f, position["0"]![1]!.GetValue<float>());
-        Assert.Equal(2f, position["2"]![1]!.GetValue<float>());
+        Assert.Equal(2f * 16f, position["0"]![1]!.GetValue<float>());
+        Assert.Equal(2f * 16f, position["2"]![1]!.GetValue<float>());
 
         // looped, and stretched to at least the two-second bob cycle
         Assert.True(idle["loop"]!.GetValue<bool>());
