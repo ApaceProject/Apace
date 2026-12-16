@@ -50,6 +50,8 @@ internal sealed class ChallengesController : ControllerBase
     internal const string MiningSpeedBoostId = "1b527574-8260-42f4-bd34-49d2cad6b91f";
     internal const string CoalBlockId = "00aaa165-3797-13f6-a8d1-6d5449316e15";
     internal const string UncommonAdventureCrystalId = "81a84b7e-928f-7157-254c-6543e90dbc59";
+    /// <summary>The nether event's crystal (ContentInjector.ItemUuid("adventure_crystal_nether")) - the login day three hands it out.</summary>
+    internal const string NetherCrystalId = "01ffa323-8f35-56c8-a9c6-f8bb88b44a88";
     internal const string StrengthBoostId = "b6bd9483-b995-413c-b9ba-447e4daf8e69";
     internal const string TappableRadiusBoostId = "234432db-03c6-46f3-85c6-289cc710ca90";
     internal const string HoardingBoostId = "bef8b1c2-54c6-4f69-a6c9-f1aa1ee18119";
@@ -61,7 +63,11 @@ internal sealed class ChallengesController : ControllerBase
     [
         new(0, MiningSpeedBoostId, 1),
         new(0, CoalBlockId, 3),
-        new(0, UncommonAdventureCrystalId, 1),
+        // login day three hands out the nether event's crystal instead of
+        // the stock uncommon one - every player gets a shot at opening the
+        // nether window once a week, and the common crystal still rides
+        // along every login day
+        new(0, NetherCrystalId, 1),
         new(0, StrengthBoostId, 1),
         new(0, TappableRadiusBoostId, 1),
         new(0, HoardingBoostId, 1),

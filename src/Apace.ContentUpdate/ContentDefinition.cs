@@ -86,7 +86,7 @@ public sealed record ContentDefinition
 
     private static readonly HashSet<string> ItemTypes = new(StringComparer.OrdinalIgnoreCase)
     {
-        "ITEM", "TOOL",
+        "ITEM", "TOOL", "ADVENTURE_SCROLL",
     };
 
     private static readonly HashSet<string> MapBiomeValues = new(StringComparer.OrdinalIgnoreCase)
@@ -157,7 +157,7 @@ public sealed record ContentDefinition
 
             if (!ItemTypes.Contains(item.Type))
             {
-                errors.Add($"item '{item.Id}' has unknown type '{item.Type}' (expected ITEM or TOOL)");
+                errors.Add($"item '{item.Id}' has unknown type '{item.Type}' (expected ITEM, TOOL or ADVENTURE_SCROLL)");
             }
 
             if (!CatalogCategories.Contains(item.CatalogCategory))
@@ -402,10 +402,22 @@ public sealed record ItemDefinition
     public string Rarity { get; init; } = "COMMON";
 
     /// <summary>
-    /// Catalog item type: <c>"ITEM"</c> (stackable) or <c>"TOOL"</c>
-    /// (non-stackable, carries <see cref="Tool"/>). Default <c>"ITEM"</c>.
+    /// Catalog item type: <c>"ITEM"</c> (stackable), <c>"TOOL"</c>
+    /// (non-stackable, carries <see cref="Tool"/>) or
+    /// <c>"ADVENTURE_SCROLL"</c> (an adventure crystal the client lists
+    /// and uses from its Adventures tab). Default <c>"ITEM"</c>.
     /// </summary>
     public string Type { get; init; } = "ITEM";
+
+    /// <summary>
+    /// The catalog item name, overriding the default
+    /// <c>"minecraft:&lt;Id&gt;"</c>: an adventure crystal carries the
+    /// vanilla bare crystal name (<c>"adventure_crystal_nether"</c> - no
+    /// minecraft: prefix, exactly the shape the client's crystal machinery
+    /// and the server's template resolution match on). Default null = the
+    /// prefixed id.
+    /// </summary>
+    public string? Name { get; init; }
 
     /// <summary>
     /// Catalog category tab: <c>"ITEMS"</c> or <c>"EQUIPMENT"</c> for a

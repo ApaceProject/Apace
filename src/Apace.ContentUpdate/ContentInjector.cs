@@ -524,16 +524,20 @@ public static class ContentInjector
         foreach (ItemDefinition item in definition.Items)
         {
             bool isTool = item.Type.Equals("TOOL", StringComparison.OrdinalIgnoreCase);
+            bool isScroll = item.Type.Equals("ADVENTURE_SCROLL", StringComparison.OrdinalIgnoreCase);
             JsonObject record = new()
             {
                 ["id"] = ItemUuid(item.Id),
-                ["name"] = $"minecraft:{item.Id}",
+                ["name"] = item.Name ?? $"minecraft:{item.Id}",
                 ["aux"] = 0,
                 ["stackable"] = !isTool,
-                ["type"] = isTool ? "TOOL" : "ITEM",
+                ["type"] = isTool ? "TOOL" : isScroll ? "ADVENTURE_SCROLL" : "ITEM",
                 ["category"] = item.CatalogCategory,
                 ["rarity"] = item.Rarity,
-                ["useType"] = "NONE",
+                // an adventure crystal is consumed on use - the vanilla
+                // crystals carry CONSUME, and the client's Adventures tab
+                // offers the use exactly for that use type
+                ["useType"] = isScroll ? "CONSUME" : "NONE",
                 ["alternativeUseType"] = "NONE",
                 ["experience"] = new JsonObject
                 {

@@ -480,9 +480,19 @@ Trzy bugi z terenu, trzy twarde reguły klienta genoa 0.33:
    log warning). Plus root cause: **katalog ApiServer bywał wesoły raz na proces** —
    panel pisze items_content.json, ApiServer trzyma pre-Apply wersję w pamięci →
    StaticData.Catalog teraz re-stempuje mtimes plików merge i przebudowuje się.
+4. **Kryształy = ADVENTURE_SCROLL** — klient używa kryształów WYŁĄCZNIE przez zakładkę
+   Adventures → POST adventures/scrolls/{itemId} (endpoint odrzuca typ ≠ ADVENTURE_SCROLL).
+   Nasz kryształ netherowy był zwykłym ITEM-em → martwy przedmiot, event nieosiągalny
+   („jak aktywować nether event?”). Fix: kryształ = ADVENTURE_SCROLL, nazwa goła
+   `adventure_crystal_nether` (BEZ prefiksu minecraft:), useType CONSUME; endpoint
+   scrolls przy zużyciu KRYSZTAŁU NETHEROWEGO otwiera okno (publish na busie — to samo,
+   co słucha generator) + spawnuje zwykłą przygodę (klient oczekuje przygody w
+   odpowiedzi). Login day 3 = kryształ netherowy (zamiast uncommon; common i tak leci
+   codziennie). Zasada: przedmioty „do użycia” jeżdżą na typach vanilla (ADVENTURE_SCROLL
+   + CONSUME), nie na własnych endpointach klient nie zna.
 
-**Testy:** 1115 total / 1097 zielonych / 18 znanych środowiskowych (te same co na
-czystym HEAD; +2 nowe: flush foliage i paleta verdant).
+**Testy:** 1116 total / 1098 zielonych / 18 znanych środowiskowych (te same co na
+czystym HEAD; +3 nowe: flush foliage, paleta verdant, kształt kryształu nether).
 
 ### 12.7 Verdant + foliage flush (odbudowa commita z recycle, 16.12)
 

@@ -825,7 +825,16 @@ internal sealed class BuildplatesController : ApaceControllerBase
                 return TypedResults.NotFound();
             }
 
-            TutorialCrystal.Activation? activation = TutorialCrystal.Resolve(catalogItem, Program.TutorialEnabled, Program.staticData, Random.Shared, tutorialAdventurePending);
+            // the nether crystal: the crystal flow (Adventures tab -> this
+            // endpoint) is the only path the stock client can drive, so THIS
+            // is where using it opens the fifteen-minute global nether window
+            // - the generator hears the announcement on the event bus and
+            // paints the map - while the crystal still spawns a common
+            // adventure the client can hunt at the reported location
+            bool netherCrystal = string.Equals(catalogItem.Name, NetherEvents.CrystalName, StringComparison.Ordinal);
+            TutorialCrystal.Activation? activation = netherCrystal
+                ? NetherEvents.ResolveCompanionAdventure(Program.staticData, Random.Shared)
+                : TutorialCrystal.Resolve(catalogItem, Program.TutorialEnabled, Program.staticData, Random.Shared, tutorialAdventurePending);
             if (activation is null)
             {
                 return TypedResults.NotFound();
@@ -857,6 +866,17 @@ internal sealed class BuildplatesController : ApaceControllerBase
             catch (EarthDB.DatabaseException exception)
             {
                 throw new ServerErrorException(exception);
+            }
+
+            // the crystal is spent and the adventure is set: open the nether
+            // window itself (the generator hears the announcement and opens
+            // the lava gate - the piglins, the striders, the gold blocks and
+            // the nether chests spawn for the next fifteen minutes, and the
+            // served map palette swaps to the nether look and reverts after)
+            if (netherCrystal)
+            {
+                long end = await NetherEvents.OpenWindow(requestStartedOn);
+                Log.Information("Player {PlayerId} used the nether crystal - the nether window is open until {End}", playerId, end);
             }
 
             string rarity = activation.Rarity;

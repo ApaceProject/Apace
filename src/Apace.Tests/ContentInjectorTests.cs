@@ -680,6 +680,38 @@ public sealed class ContentInjectorTests : IDisposable
     }
 
     /// <summary>
+    /// An ADVENTURE_SCROLL item (the nether crystal) writes the vanilla
+    /// crystal record shape: the bare crystal name (no minecraft: prefix),
+    /// the CONSUME use type and a stackable scroll - the client's
+    /// Adventures tab lists and uses crystals exactly through those fields,
+    /// and the scrolls endpoint rejects anything not typed ADVENTURE_SCROLL.
+    /// </summary>
+    [Fact]
+    public void AnAdventureScrollItemWritesTheVanillaCrystalShape()
+    {
+        var definition = new ContentDefinition
+        {
+            Items =
+            [
+                new ItemDefinition { Id = "adventure_crystal_nether", Name = "adventure_crystal_nether", Type = "ADVENTURE_SCROLL", Category = "Items", Rarity = "LEGENDARY" },
+            ],
+        };
+
+        string catalogDir = Path.Combine(_dir, "crystal-catalog");
+        ContentInjector.WriteCatalogItems(definition, catalogDir);
+
+        JsonNode crystal = JsonNode.Parse(File.ReadAllText(Path.Combine(catalogDir, "items_content.json")))![0]!;
+        Assert.Equal(ContentInjector.ItemUuid("adventure_crystal_nether"), crystal["id"]!.GetValue<string>());
+        Assert.Equal("adventure_crystal_nether", crystal["name"]!.GetValue<string>());
+        Assert.Equal("ADVENTURE_SCROLL", crystal["type"]!.GetValue<string>());
+        Assert.Equal("CONSUME", crystal["useType"]!.GetValue<string>());
+        Assert.Equal("NONE", crystal["alternativeUseType"]!.GetValue<string>());
+        Assert.True(crystal["stackable"]!.GetValue<bool>());
+        Assert.Equal("LEGENDARY", crystal["rarity"]!.GetValue<string>());
+        Assert.Equal("ITEMS", crystal["category"]!.GetValue<string>());
+    }
+
+    /// <summary>
     /// The catalog merges items_content.json over the game's own items:
     /// custom entries join the catalog, a custom entry wins over a base item
     /// with the same id, and invalid entries fail loudly like items.json.
@@ -2823,9 +2855,10 @@ public sealed class ContentInjectorTests : IDisposable
             },
             {
               "Id": "adventure_crystal_nether",
+              "Name": "adventure_crystal_nether",
               "Category": "Items",
               "Rarity": "LEGENDARY",
-              "Type": "ITEM",
+              "Type": "ADVENTURE_SCROLL",
               "CatalogCategory": "ITEMS"
             },
             {

@@ -216,7 +216,8 @@ public sealed class DailyGoodiesTests(ITestOutputHelper output) : IDisposable
     [
         (0, ChallengesController.MiningSpeedBoostId, 1),
         (0, ChallengesController.CoalBlockId, 3),
-        (0, ChallengesController.UncommonAdventureCrystalId, 1),
+        // login day three hands out the nether event's crystal (the window opener)
+        (0, ChallengesController.NetherCrystalId, 1),
         (0, ChallengesController.StrengthBoostId, 1),
         (0, ChallengesController.TappableRadiusBoostId, 1),
         (0, ChallengesController.HoardingBoostId, 1),

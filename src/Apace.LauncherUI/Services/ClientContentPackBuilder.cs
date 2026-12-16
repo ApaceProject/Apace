@@ -679,8 +679,11 @@ public static class ClientContentPackBuilder
         new ItemDefinition { Id = "netherite_ingot", Category = "Items", Rarity = "LEGENDARY" },
         new ItemDefinition { Id = "glow_ink_sac", Category = "Nature", Rarity = "UNCOMMON" },
         // the nether event's activator (useful from the NE wave; the golden
-        // tappables and the challenge chains hand it out)
-        new ItemDefinition { Id = "adventure_crystal_nether", Category = "Items", Rarity = "LEGENDARY" },
+        // tappables, the challenge chains, the login day and the shop hand
+        // it out): an ADVENTURE_SCROLL crystal with the vanilla bare name,
+        // so the client lists it in the Adventures tab and its use rides
+        // the adventure-scrolls endpoint - which opens the window
+        new ItemDefinition { Id = "adventure_crystal_nether", Name = "adventure_crystal_nether", Type = "ADVENTURE_SCROLL", Category = "Items", Rarity = "LEGENDARY" },
         // the brush: three digs per craft, the archaeology gate
         new ItemDefinition
         {
