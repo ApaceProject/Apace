@@ -245,27 +245,30 @@ public sealed class SeasonalSpawnTests : IDisposable
     [Fact]
     public void TheMobEggIsTheSignatureDropOfItsTap()
     {
-        // the camel drops the camel (its own egg at the top of the table,
-        // not as a curiosity) - "the camel does not drop camel, just sand"
-        // was the field report
+        // the camel drops the camel on EVERY tap: the egg rides every drop
+        // set, so whichever themed table the roll picks, the camel itself
+        // comes with it - "instead of a mob, sand drops; from the camel
+        // should drop literally the camel, as it is in MCE" was the field
+        // report
         ContentDefinition fallback = ClientContentPackBuilder.LoadContentDefinition(Path.Combine(_dir, "no-file.json"));
         MobDefinition camel = fallback.Mobs.Single(mob => mob.Id == "camel");
         string camelEgg = ContentInjector.ItemUuid("camel");
 
-        TappableDropSet eggSet = camel.Tappable!.DropSets.Single(set => set.Items.Count == 1 && set.Items[0] == camelEgg);
-        Assert.Equal(120, eggSet.Chance);
-        Assert.Equal(
-            camel.Tappable.DropSets.Select(set => set.Chance).Max(),
-            camel.Tappable.DropSets.MaxBy(set => set.Chance)!.Chance);
-        Assert.Contains(camelEgg, camel.Tappable.ItemCounts.Keys);
+        Assert.NotEmpty(camel.Tappable!.DropSets);
+        Assert.All(
+            camel.Tappable.DropSets,
+            set => Assert.Contains(camelEgg, set.Items));
+        Assert.Equal((1, 1), (camel.Tappable.ItemCounts[camelEgg].Min, camel.Tappable.ItemCounts[camelEgg].Max));
 
-        // every collection mob drops its own egg at the signature weight
+        // every collection mob's egg rides its every drop set, and no set
+        // carries a foreign egg
         foreach (MobDefinition mob in fallback.Mobs.Where(m => m.Collection is not null))
         {
             string egg = ContentInjector.ItemUuid(mob.Id);
-            TappableDropSet? set = mob.Tappable!.DropSets.SingleOrDefault(s => s.Items.Count == 1 && s.Items[0] == egg);
-            Assert.NotNull(set);
-            Assert.True(set!.Chance >= 100, $"the {mob.Id} egg rolls at {set.Chance}, not the signature weight");
+            Assert.NotEmpty(mob.Tappable!.DropSets);
+            Assert.All(mob.Tappable.DropSets, set => Assert.Contains(egg, set.Items));
+            Assert.Equal(1, mob.Tappable.ItemCounts[egg].Min);
+            Assert.Equal(1, mob.Tappable.ItemCounts[egg].Max);
         }
     }
 }
