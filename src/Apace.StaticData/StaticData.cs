@@ -7,6 +7,49 @@ public sealed class StaticData
     public readonly string Directory;
 
     private Catalog? _catalog;
+    private string? _catalogStamp;
+
+    /// <summary>
+    /// The catalog the servers serve, rebuilt when the content-update files
+    /// change underneath a running process: the panel's Apply (and the
+    /// generator's definition refresh) write items_content.json and friends
+    /// while the ApiServer keeps running, and a process that stays on its
+    /// pre-Apply catalog serves stale item definitions - a tapped drop the
+    /// catalog does not know then fails the redeem outright. The stamp is
+    /// the mtimes of the catalog's merge inputs; a rebuild is cheap and
+    /// races benignly (the loser's instance is garbage-collected).
+    /// </summary>
+    public Catalog Catalog
+    {
+        get
+        {
+            string stamp = CatalogStamp();
+            if (_catalog is null || _catalogStamp != stamp)
+            {
+                _catalog = new Catalog(Path.Combine(Directory, "catalog"));
+                _catalogStamp = stamp;
+            }
+
+            return _catalog;
+        }
+    }
+
+    private string CatalogStamp()
+    {
+        string dir = Path.Combine(Directory, "catalog");
+        string stamp = "";
+        foreach (string file in new[]
+                 {
+                     "items.json", "items_content.json", "itemEfficiencyCategories.json", "itemJournalGroups.json",
+                     "itemJournalGroups_content.json", "recipes.json", "recipes_content.json", "recipeDurations.json", "nfc.json",
+                 })
+        {
+            stamp += file + ":" + (File.Exists(Path.Combine(dir, file)) ? File.GetLastWriteTimeUtc(Path.Combine(dir, file)).Ticks : 0) + ";";
+        }
+
+        return stamp;
+    }
+
     private PlayerLevels? _levels;
     private TappablesConfig? _tappablesConfig;
     private EncountersConfig? _encountersConfig;
@@ -28,8 +71,6 @@ public sealed class StaticData
         _workshopBoosts = workshopBoosts;
         _modernMobs = modernMobs;
     }
-
-    public Catalog Catalog => _catalog ??= new Catalog(Path.Combine(Directory, "catalog"));
 
     public PlayerLevels Levels => _levels ??= new PlayerLevels(Path.Combine(Directory, "levels"));
 

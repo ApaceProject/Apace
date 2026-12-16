@@ -279,7 +279,14 @@ internal sealed class CatalogController : ApaceControllerBase
                     CICIJEBiome.SWAMP => "Swampland",
                     CICIJEBiome.TAIGA => "Taiga",
                     CICIJEBiome.WARM_OCEAN => "WarmOcean",
-                    CICIJEBiome.THE_END => "TheEnd",
+                    // the end biome never goes on the wire as "TheEnd": the
+                    // 0.33 client's journal-biome enum predates the end
+                    // dimension, and one unparsable biome string makes the
+                    // client reject the WHOLE items catalog response - the
+                    // journal screen then never loads and no tap can hand
+                    // out its award (the item definitions never arrive).
+                    // The end trio files under no biome tag instead.
+                    CICIJEBiome.THE_END => "None",
                     _ => throw new UnreachableException(),
                 };
 

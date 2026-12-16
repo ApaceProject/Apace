@@ -132,24 +132,40 @@ public sealed class ChallengeChainsTests
         progress.EnsureDate(now);
         JsonObject challenges = List(progress, now);
 
-        JsonNode daily = challenges["chain-daily-1"]!;
-        Assert.Equal("daily-chain", daily["groupId"]!.GetValue<string>());
+        JsonNode daily = challenges["35c669c9-ae5d-5ea1-8bda-cc389bb3ea52"]!;
+        Assert.Equal(ChallengeChains.DailyChainGroupId, daily["groupId"]!.GetValue<string>());
         Assert.Equal("Active", daily["state"]!.GetValue<string>());
         Assert.Empty(daily["prerequisiteIds"]!.AsArray());
 
-        JsonNode daily2 = challenges["chain-daily-2"]!;
+        JsonNode daily2 = challenges["16a24302-758c-5912-8c83-3a529e00ec20"]!;
         JsonArray prerequisites = daily2["prerequisiteIds"]!.AsArray();
         Assert.Single(prerequisites);
-        Assert.Equal("chain-daily-1", prerequisites[0]!.GetValue<string>());
+        Assert.Equal("35c669c9-ae5d-5ea1-8bda-cc389bb3ea52", prerequisites[0]!.GetValue<string>());
 
-        JsonNode weekly = challenges["chain-week-1"]!;
-        Assert.Equal("weekly-chain", weekly["groupId"]!.GetValue<string>());
+        JsonNode weekly = challenges["31294eca-6f5b-5f88-9595-e237d96c7be2"]!;
+        Assert.Equal(ChallengeChains.WeeklyChainGroupId, weekly["groupId"]!.GetValue<string>());
         Assert.Equal("Epic", weekly["rarity"]!.GetValue<string>());
 
-        JsonNode weeklyFinale = challenges["chain-week-5"]!;
-        Assert.Equal("chain-week-4", weeklyFinale["prerequisiteIds"]!.AsArray()[0]!.GetValue<string>());
+        JsonNode weeklyFinale = challenges["db826c42-f568-5dbf-8fa3-6cacc9cddad1"]!;
+        Assert.Equal("6f5e226f-75d9-5a2b-9735-b23c9a593ac7", weeklyFinale["prerequisiteIds"]!.AsArray()[0]!.GetValue<string>());
         JsonNode finaleRewards = weeklyFinale["rewards"]!;
         Assert.NotNull(finaleRewards["inventory"]);
+    }
+
+    [Fact]
+    public void TheChainIdsAndGroupsAreGuidsTheClientCanParse()
+    {
+        // the 0.33 client parses every id in the challenge listing as a
+        // GUID - a plain-string id ("daily-chain", "chain-daily-1")
+        // renders as unresolvable key gibberish on the card
+        foreach ((string key, string referenceId) in ChallengeChains.AllSteps.Select(step => (step.Key, step.ReferenceId)))
+        {
+            Assert.True(Guid.TryParse(key, out Guid _), $"the step key {key} is not a GUID");
+            Assert.True(Guid.TryParse(referenceId, out Guid _), $"the step reference id {referenceId} is not a GUID");
+        }
+
+        Assert.True(Guid.TryParse(ChallengeChains.DailyChainGroupId, out Guid _));
+        Assert.True(Guid.TryParse(ChallengeChains.WeeklyChainGroupId, out Guid _));
     }
 
     [Fact]

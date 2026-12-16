@@ -458,5 +458,40 @@ mały króliczo-podobny; teren łososiowy, blade drzewa). Assetów brak w bedroc
 (nawet entity def) → teraz tylko decyzja: motyw mapy „sift" dołożymy, gdy assets
 wylądują; blub czeka na samples.
 
+### 12.6 Kontrakt klienta 0.33 — lekcje z raportu z gry (16.12, fiks po falach)
+
+Trzy bugi z terenu, trzy twarde reguły klienta genoa 0.33:
+1. **Zamknięty enum biomów journala** — katalog itemów mapuje journalEntry.biome na
+   string, ale klient parsuje go do SWOJEGO enuma (2019: brak THE_END; „Hell” zamiast
+   „Nether”, „Swampland”, „SunFlowerPlains”). JEDEN nieznany string = klient odrzuca
+   CAŁĄ odpowiedź /inventory/catalogv3 → journal się nie ładuje, tap nie daje łupu
+   (itemy nie dochodzą do klienta). Fix: THE_END → „None” na wire (wewnętrzny enum
+   zostaje). Zasada: nowe „enumy” klienta = NIGDY na wire; tylko wartości z vanilla
+   items.json.
+2. **Nazwy wyzwań tylko z baked templates** — klient rozwiązuje nazwy/ikony wyzwań
+   WYŁĄCZNIE z wypalonych w kliencie 14 szablonów (zestaw vanilla daily). master_loc_
+   contents.json NIE jest konsultowany dla kart wyzwań (28 kluczy challenge_ w locu to
+   strona serwerowa). Własny UUID = gibberish („challenge_jdjirkvnlalvjd”). Fix: kroki
+   łańcuchów jeżdżą na vanilla referenceId (14 znanych, rozdzielone), klucze i grupy
+   jako GUID-y (klient parsuje KAŻDY id jako GUID; „daily-chain”/„chain-daily-1”
+   łamały parse).
+3. **Redeem nie może ginąć na braku itemu w katalogu** — GetItem(id)!.Experience → NRE
+   → 500 → w grze „animacja ułamek sekundy, zero łupu”. Fix: null-safe (item bez XP,
+   log warning). Plus root cause: **katalog ApiServer bywał wesoły raz na proces** —
+   panel pisze items_content.json, ApiServer trzyma pre-Apply wersję w pamięci →
+   StaticData.Catalog teraz re-stempuje mtimes plików merge i przebudowuje się.
+
+**Testy:** 1115 total / 1097 zielonych / 18 znanych środowiskowych (te same co na
+czystym HEAD; +2 nowe: flush foliage i paleta verdant).
+
+### 12.7 Verdant + foliage flush (odbudowa commita z recycle, 16.12)
+
+Mapa GPS à la Pokemon Go: slot III–VIII kalendarza seasonal → paleta **verdant**
+(lasy świerk, parki jasno, boiska pitch, pola oliwkowe, woda niebieska, drogi asfalt,
+ścieżki ziemia, budynki szarość; niepomalowane area → 80% wash w trawę). Jawne
+„verdant” w MapBiome (+ walidacja — komunikat obiecywał, zestaw nie znał!). Explicit
+plains = oryginał bajt w bajt. **Foliage flush:** drzewa 3× na lasach/parkach
+wiosną i latem (mnoży się z wagami biome/season wpisów). PipelineVersion → 4.
+
 **Testy nocne:** 1111 total, 1086 zielonych, 25 failów = znane środowiskowe (pusty
 submodule staticdata w sandboxie; potwierdzone identyczne na czystym HEAD stashem).

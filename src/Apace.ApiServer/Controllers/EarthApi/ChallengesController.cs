@@ -244,19 +244,20 @@ internal sealed class ChallengesController : ControllerBase
             dailyEndTime,
             weeklyEndTime,
             (step, order, done, currentCount, threshold, prerequisites) => new ChallengeRecord(
-                // the reference id is the step's localization UUID - the
-                // client resolves challenge_<LocId>.title/.desc.single/.multiple
-                // from master_loc_contents.json (a plain string key would
-                // render as the zero GUID and show the raw loc key)
-                step.LocId,
+                // the reference id is one of the client's own challenge
+                // templates (the vanilla daily-challenge UUIDs): the 0.33
+                // client resolves the name and icon from its baked data, so
+                // the chain card shows a real title - a custom UUID has no
+                // client-side template and the card renders as key gibberish
+                step.ReferenceId,
                 null,
-                step.Key.StartsWith("chain-daily", StringComparison.Ordinal) ? ChallengeChains.DailyChainGroupId : ChallengeChains.WeeklyChainGroupId,
+                step.Daily ? ChallengeChains.DailyChainGroupId : ChallengeChains.WeeklyChainGroupId,
                 "PersonalTimed",
                 "Regular",
                 "retention",
-                step.Key.StartsWith("chain-daily", StringComparison.Ordinal) ? "Common" : "Epic",
+                step.Daily ? "Common" : "Epic",
                 order,
-                step.Key.StartsWith("chain-daily", StringComparison.Ordinal) ? dailyEndTime : weeklyEndTime,
+                step.Daily ? dailyEndTime : weeklyEndTime,
                 done ? "Completed" : "Active",
                 done,
                 currentCount * 100 / threshold,

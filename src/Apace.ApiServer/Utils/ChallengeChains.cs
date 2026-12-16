@@ -22,8 +22,12 @@ namespace Apace.ApiServer.Utils;
 /// </summary>
 public static class ChallengeChains
 {
-    public const string DailyChainGroupId = "daily-chain";
-    public const string WeeklyChainGroupId = "weekly-chain";
+    // the groups and the step record ids are real GUIDs: the 0.33 client
+    // parses every id in the challenge listing as a GUID, and a plain
+    // string id ("daily-chain", "chain-daily-1") breaks that parse - the
+    // card renders as unresolvable key gibberish.
+    public const string DailyChainGroupId = "f51b7e27-6938-5ccd-9ba9-8fc1eb5aefe7";
+    public const string WeeklyChainGroupId = "ca1eb098-9892-5ab6-adc3-9ce6948eaf57";
 
     /// <summary>The categories a tap event can advance a chain step with.</summary>
     public enum Category
@@ -44,36 +48,39 @@ public static class ChallengeChains
         int ExperiencePoints,
         string? ItemId,
         int ItemCount,
-        string LocId);
+        string ReferenceId,
+        bool Daily);
 
     /// <summary>
     /// The daily chain: warm up with taps, collect the loot, meet the mob -
-    /// the sherd step is the archaeology nudge. Each step's LocId is its
-    /// localization UUID (a pinned UUID v5 of the step key): the client
-    /// resolves challenge_&lt;LocId&gt;.title / .desc.single / .desc.multiple
-    /// from master_loc_contents.json, and the challenge's reference id
-    /// MUST be a real UUID - a plain string renders as the zero GUID and
-    /// the card shows the raw loc key.
+    /// the sherd step is the archaeology nudge. Each step's ReferenceId is
+    /// one of the fourteen challenge templates the 0.33 client carries
+    /// baked-in names and icons for (the vanilla daily-challenge set):
+    /// the client resolves those reference ids from its own data, so the
+    /// chain cards always show readable names - a custom UUID has no
+    /// client-side template and renders as unresolvable key gibberish.
+    /// The ids are distinct so no two cards share a template.
     /// </summary>
     private static readonly ChainStep[] DailySteps =
     [
-        new("chain-daily-1", "chain-daily-taps", Category.Tap, 5, 2, 25, null, 0, "031ed5ab-61be-5c96-b278-02560bed62cc"),
-        new("chain-daily-2", "chain-daily-items", Category.Items, 10, 0, 25, "bea5f037-98d5-5341-b66d-949a7a5d915d", 1, "498633b5-b545-5e96-bcfb-b0f240c821ae"),
-        new("chain-daily-3", "chain-daily-mobs", Category.Mob, 3, 3, 25, null, 0, "e03570e0-e11c-5a4e-b77e-f0ac137429c7"),
+        new("35c669c9-ae5d-5ea1-8bda-cc389bb3ea52", "chain-daily-taps", Category.Tap, 5, 2, 25, null, 0, "6b0655aa-cc63-4876-a1e1-afb319403c1c", Daily: true),
+        new("16a24302-758c-5912-8c83-3a529e00ec20", "chain-daily-items", Category.Items, 10, 0, 25, "bea5f037-98d5-5341-b66d-949a7a5d915d", 1, "bd9d3fd7-12ef-49e0-91fa-c971795f8e35", Daily: true),
+        new("2939425c-bb5a-590e-a2a0-db73f3ed9ca9", "chain-daily-mobs", Category.Mob, 3, 3, 25, null, 0, "6d01c0d0-2ac9-4549-be82-acd7f5631950", Daily: true),
     ];
 
     /// <summary>
     /// The weekly chain: five days' worth of pacing - the fourth step waits
     /// for a golden tappable, the finale hands out the nether event's
-    /// crystal.
+    /// crystal. The reference ids stay within the client's own template
+    /// set (see the daily chain's note).
     /// </summary>
     private static readonly ChainStep[] WeeklySteps =
     [
-        new("chain-week-1", "chain-week-taps", Category.Tap, 15, 5, 50, null, 0, "9ded0f53-c253-5ddf-b8dc-48f55c620300"),
-        new("chain-week-2", "chain-week-mobs", Category.Mob, 10, 0, 50, "1553015e-188d-506d-a3a5-14d928ef0759", 1, "dd4e2cde-1df6-5aff-88ce-988f6734d9b1"),
-        new("chain-week-3", "chain-week-items", Category.Items, 35, 0, 50, "74742eec-8464-59b6-964c-3431f80a5451", 1, "016b4f9f-0bd4-5d2a-a65f-fe8100440713"),
-        new("chain-week-4", "chain-week-golden", Category.Golden, 1, 0, 75, "e7dcfd2b-c479-5a44-b885-6899a6ce6f76", 1, "dad08bfe-bc1c-54ee-ae17-908f6487a839"),
-        new("chain-week-5", "chain-week-chests", Category.Chest, 3, 5, 100, "01ffa323-8f35-56c8-a9c6-f8bb88b44a88", 1, "1c6e36d7-95a6-5cc1-9bd1-47fa4d70a483"),
+        new("31294eca-6f5b-5f88-9595-e237d96c7be2", "chain-week-taps", Category.Tap, 15, 5, 50, null, 0, "2425a33a-8c73-48d9-9de9-2f11d66c8016", Daily: false),
+        new("3c7c25ec-abae-5c8f-80af-b348c532e7a4", "chain-week-mobs", Category.Mob, 10, 0, 50, "1553015e-188d-506d-a3a5-14d928ef0759", 1, "61e55110-e206-4752-95a3-aeb2b98ad6ad", Daily: false),
+        new("6f4b1964-3169-5670-9ea2-4cc2aaabdb42", "chain-week-items", Category.Items, 35, 0, 50, "74742eec-8464-59b6-964c-3431f80a5451", 1, "1d981b84-a03a-451d-82a6-9bfe0fc885fb", Daily: false),
+        new("6f5e226f-75d9-5a2b-9735-b23c9a593ac7", "chain-week-golden", Category.Golden, 1, 0, 75, "e7dcfd2b-c479-5a44-b885-6899a6ce6f76", 1, "14e99996-0b42-4d2d-ad84-4ff279827ea6", Daily: false),
+        new("db826c42-f568-5dbf-8fa3-6cacc9cddad1", "chain-week-chests", Category.Chest, 3, 5, 100, "01ffa323-8f35-56c8-a9c6-f8bb88b44a88", 1, "d5cbfe47-504a-4e8a-a7b8-481de901c20f", Daily: false),
     ];
 
     /// <summary>All chain step keys (for the daily/weekly claim resets).</summary>
@@ -81,7 +88,7 @@ public static class ChallengeChains
 
     public static readonly string[] WeeklyChainKeys = [.. WeeklySteps.Select(step => step.Key)];
 
-    /// <summary>Every chain step with its localization id (the tests pin the loc coverage).</summary>
+    /// <summary>Every chain step with its client-known reference id (the tests pin the template coverage).</summary>
     internal static readonly ChainStep[] AllSteps = [.. DailySteps, .. WeeklySteps];
 
     /// <summary>The ISO-week stamp of a timestamp, e.g. <c>2026-W51</c>.</summary>

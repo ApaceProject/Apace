@@ -392,7 +392,21 @@ internal sealed class TappablesController : ApaceControllerBase
                     {
                         collectedItemIds.Add(item.Id);
                         rewards.AddItem(item.Id, item.Count);
-                        int experiencePoints = staticData.Catalog.ItemsCatalog.GetItem(item.Id)!.Experience.Tappable;
+                        // the item's tappable experience: a drop the catalog
+                        // does not know (the panel wrote the tappable files
+                        // while this process still holds its pre-Apply
+                        // catalog) must not kill the WHOLE redeem with a
+                        // NullReferenceException - the 500 shows up in game
+                        // as the brief award animation with nothing
+                        // collected. Award the item, skip the experience.
+                        Catalog.ItemsCatalogR.Item? itemDefinition = staticData.Catalog.ItemsCatalog.GetItem(item.Id);
+                        if (itemDefinition is null)
+                        {
+                            Log.Warning("The tapped drop {ItemId} is not in the catalog - it is awarded without experience points", item.Id);
+                            continue;
+                        }
+
+                        int experiencePoints = itemDefinition.Experience.Tappable;
                         int experiencePointsMultiplier = experiencePointsGlobalMultiplier + experiencePointsPerItemMultiplier.GetValueOrDefault(item.Id);
                         if (experiencePointsMultiplier > 0)
                         {
