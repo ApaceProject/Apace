@@ -2017,15 +2017,24 @@ public static class ClientContentPackBuilder
     }
 
     /// <summary>
-    /// The operator-shipped item icons (staticdata-extras/item_icons in the
-    /// repository) for the items bedrock-samples carries no icon for - the
-    /// music-licensed discs, the glow ink sac, the nether crystal. Null when
-    /// no checkout with staticdata-extras sits above the running binary.
+    /// The operator-shipped item icons for the items bedrock-samples carries
+    /// no icon for - the music-licensed discs, the glow ink sac, the nether
+    /// crystal. Two layout shapes carry them: a deployment's publish
+    /// flattens staticdata-extras onto staticdata (publish.ps1), so the icons
+    /// sit at staticdata/item_icons next to the running binary; a dev
+    /// checkout keeps them at staticdata-extras/item_icons above it. Null
+    /// when neither sits above the start directory.
     /// </summary>
-    internal static string? ExtrasIconsDir()
+    internal static string? ExtrasIconsDir(string? startDir = null)
     {
-        for (string? dir = AppContext.BaseDirectory; dir is not null; dir = Path.GetDirectoryName(dir))
+        for (string? dir = startDir ?? AppContext.BaseDirectory; dir is not null; dir = Path.GetDirectoryName(dir))
         {
+            string overlay = Path.Combine(dir, "staticdata", "item_icons");
+            if (Directory.Exists(overlay))
+            {
+                return overlay;
+            }
+
             string candidate = Path.Combine(dir, "staticdata-extras", "item_icons");
             if (Directory.Exists(candidate))
             {
