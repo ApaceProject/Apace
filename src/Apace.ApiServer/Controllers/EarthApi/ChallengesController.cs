@@ -29,6 +29,18 @@ internal sealed class ChallengesController : ControllerBase
     internal const string DailyBonusChallengeId = "c1a1beef-0d01-4b1a-8d1e-000000000002";
     private const string DailyLoginGroupId = "d4111000-0000-4000-8000-000000000000";
     internal const string DailyLoginParentId = "d4111000-0000-4000-8000-0000000000f0";
+    /// <summary>
+    /// The login parent card's reference id: one of the fourteen vanilla
+    /// daily-challenge templates the 0.33 client carries baked-in names and
+    /// icons for (the one the daily pool and the chains never use, so the
+    /// parent never shares a title with a live card). The client resolves a
+    /// challenge card's title ONLY from its baked templates - a custom UUID
+    /// renders as unresolvable key gibberish ("challenge_jdjirkvnlalvjd"
+    /// was the field report), and the parent card rode its own custom GUID.
+    /// The sign-in day cards keep the client's own SignIn rendering (their
+    /// baked day titles), so only the parent needed the template.
+    /// </summary>
+    private const string DailyLoginParentReferenceId = "2619913d-6504-4c74-9fc9-e03649a70efc";
     private const string TreasureHuntReferenceId = "2b64c950-f80b-4491-b81d-bf90cee88db1";
     private const string BestDefenseReferenceId = "06eb0e50-b18d-43e8-9aad-422203ffdf28";
     private const string ChopChopReferenceId = "bd9d3fd7-12ef-49e0-91fa-c971795f8e35";
@@ -460,7 +472,7 @@ internal sealed class ChallengesController : ControllerBase
         string today = DateTimeOffset.FromUnixTimeMilliseconds(now).UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         int currentDay = TokenUtils.GetDailyLoginCycleDay(tokenClaims, today);
         challenges[DailyLoginParentId] = new ChallengeRecord(
-            DailyLoginParentId,
+            DailyLoginParentReferenceId,
             null,
             DailyLoginGroupId,
             "SignIn",

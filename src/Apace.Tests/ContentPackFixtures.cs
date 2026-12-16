@@ -48,6 +48,18 @@ internal static class ContentPackFixtures
         return data;
     }
 
+    /// A minimal true-color 24-bit uncompressed TGA (2x2, bottom-left
+    /// origin) - exactly the format the real samples ship the enderman's
+    /// texture in, so the inject path's TGA-to-PNG conversion runs against
+    /// real bytes the reader must handle.
+    /// </summary>
+    private static readonly byte[] EndermanTgaBytes =
+    [
+        0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x02, 0x00, 0x02, 0x00, 0x18, 0x00,
+        0x20, 0x20, 0x2B, 0x20, 0x20, 0x2B, 0x20, 0x20, 0x2B, 0x20, 0x20, 0x2B,
+    ];
+
     /// <summary>A minimal extracted genoa pack with the cow tappable to clone from.</summary>
     public static string WriteGenoaPackFixture(string dir)
     {
@@ -731,30 +743,51 @@ internal static class ContentPackFixtures
                 _ => """[ { "name": "body", "pivot": [0, 12, 0] }, { "name": "head", "parent": "body", "pivot": [0, 16, -6] } ]""",
             };
 
-            File.WriteAllText(Path.Combine(root, "models", "entity", $"{mob}.geo.json"), $$"""
-                {
-                  "format_version": "1.12.0",
-                  "minecraft:geometry": [
+            // the end trio's geometry files ship in the LEGACY 1.8 shape the
+            // real v1.20.40.1 samples carry (a top-level geometry.<id> key
+            // with texturewidth/height and the visible bounds inside), the
+            // rest in the modern 1.12 shape - the injector normalizes the
+            // legacy rigs, and the fixtures must exercise exactly that
+            if (mob is "enderman" or "endermite" or "shulker")
+            {
+                File.WriteAllText(Path.Combine(root, "models", "entity", $"{mob}.geo.json"), $$"""
                     {
                       "description": { "identifier": "{{geometryIdentifier}}", "texture_width": 64, "texture_height": 64 },
                       "bones": {{bones}}
                     }
-                  ]
-                }
-                """);
+                    """);
+            }
+            else
+            {
+                File.WriteAllText(Path.Combine(root, "models", "entity", $"{mob}.geo.json"), $$"""
+                    {
+                      "format_version": "1.12.0",
+                      "minecraft:geometry": [
+                        {
+                          "description": { "identifier": "geometry.{{mob}}", "texture_width": 64, "texture_height": 64 },
+                          "bones": {{bones}}
+                        }
+                      ]
+                    }
+                    """);
+            }
 
             // the wave-two variant textures: the fixed skins the resolver
             // pins must exist - the frog's temperate, the axolotl's lucy
             // (first entry of the render controller array, not the first
             // declared texture), the strider's base. All real PNGs: the
             // golden-tappable gilding decodes every tappable texture. The
-            // bogged ships its skin as a TGA like the real samples' - the
-            // resolver accepts either, and the pack's copy must come out a
-            // real PNG
+            // TGA-shipped skins - the bogged's fixture and the enderman's
+            // (exactly what the real samples carry) - prove the resolver
+            // accepts either and the pack's copies come out real PNGs
             byte[] mobPng = Convert.FromBase64String(SandPngBase64);
             if (mob == "bogged")
             {
                 File.WriteAllBytes(Path.Combine(root, "textures", "entity", mob, $"{mob}.tga"), TinyTga());
+            }
+            else if (mob == "enderman")
+            {
+                File.WriteAllBytes(Path.Combine(root, "textures", "entity", mob, $"{mob}.tga"), EndermanTgaBytes);
             }
             else
             {

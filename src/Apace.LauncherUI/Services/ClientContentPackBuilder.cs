@@ -810,25 +810,31 @@ public static class ClientContentPackBuilder
     /// <summary>
     /// Gives a definition mob its collection profile: the spawn-egg MOB item
     /// with its bestiary journal entry (the tinted-egg icon, the health, the
-    /// biome and the behavior), and the mob's own tap rarely dropping the
-    /// egg - one egg out of every ~70 taps of that mob.
+    /// biome and the behavior). The mob keeps its own terrain when the call
+    /// does not pin one - the strider arrives from its definition with
+    /// <c>lava</c> (the nether event's reservation) and a defaulted
+    /// <paramref name="terrain"/> here must not clobber it back to land.
+    /// The mob's own egg rides EVERY tap award - the MCE collection loop
+    /// is "tap the camel, get the camel": the themed loot is the bonus, not
+    /// the prize.
     /// </summary>
     private static MobDefinition WithCollection(
-        MobDefinition mob, string eggTint, int health, string biome, int order, string behavior = "PASSIVE", string rarity = "RARE", string terrain = "land", int eggChance = 120)
+        MobDefinition mob, string eggTint, int health, string biome, int order, string behavior = "PASSIVE", string rarity = "RARE", string? terrain = null)
     {
         string egg = ContentInjector.ItemUuid(mob.Id);
         TappableDefinition tappable = mob.Tappable is { } config
             ? config with
             {
-                // the mob's own egg is its signature drop: the collection's
-                // core loop is "tap the camel, get the camel" - the egg
-                // rolls at the top of the table, not as a curiosity
-                DropSets = [.. config.DropSets, new TappableDropSet { Items = [egg], Chance = eggChance }],
+                // the mob's own egg joins every drop set: whichever themed
+                // table the tap rolls, the camel comes with it (one egg, the
+                // stack pinned 1-1) - "from the camel should drop literally
+                // the camel, as it is in MCE" was the field report
+                DropSets = [.. config.DropSets.Select(set => set with { Items = [.. set.Items, egg] })],
                 ItemCounts = new Dictionary<string, TappableItemCount>(config.ItemCounts) { [egg] = new TappableItemCount(1, 1) },
             }
             : null;
 
-        return mob with { Tappable = tappable, Terrain = terrain, Collection = new MobCollectionDefinition { EggTint = eggTint, Health = health, Biome = biome, Behavior = behavior, Order = order, Rarity = rarity } };
+        return mob with { Tappable = tappable, Terrain = terrain ?? mob.Terrain, Collection = new MobCollectionDefinition { EggTint = eggTint, Health = health, Biome = biome, Behavior = behavior, Order = order, Rarity = rarity } };
     }
 
     /// <summary>The wave-three catalog UUID of the brush tool.</summary>

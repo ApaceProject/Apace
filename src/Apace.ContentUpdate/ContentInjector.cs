@@ -416,11 +416,12 @@ public static class ContentInjector
         // the sibling's texture directory - the piglin brute's texture is
         // textures/entity/piglin/piglin_brute, not .../piglin_brute/...).
         // Whatever the samples file is, the pack carries PNG bytes: the
-        // TGA sources (the enderman) decode on the way in instead of
-        // landing as .png-named TGA bytes the old client cannot decode
+        // PNG sources copy verbatim, the TGA sources (the enderman's)
+        // decode through the built-in TGA reader - a raw File.Copy would
+        // land TGA bytes in the .png targets and the golden gilding
+        // (which decodes the tappable texture) dies on them
         byte[] texturePng = TextureAsPngBytes(assets.TextureFile);
         string textureReference = assets.TextureReference;
-
         string baseTexturePath = Path.Combine(packDir, textureReference + ".png");
         Directory.CreateDirectory(Path.GetDirectoryName(baseTexturePath)!);
         File.WriteAllBytes(baseTexturePath, texturePng);
@@ -548,7 +549,15 @@ public static class ContentInjector
             JsonObject record = new()
             {
                 ["id"] = ItemUuid(item.Id),
-                ["name"] = item.Name ?? $"minecraft:{item.Id}",
+                // the name rides the vanilla contract: the shipped items.json
+                // carries no "minecraft:" prefix on ANY of its 688 names,
+                // and the client resolves an item's icon (and its journal
+                // rendering) by the bare name into the pack's icon registries
+                // (item_texture.json keys are bare). A prefixed name is a
+                // name the client cannot resolve - the journal screen that
+                // renders every catalog item never finishes loading, exactly
+                // the field report ("nadal dziennik nie działa")
+                ["name"] = item.Name ?? item.Id,
                 ["aux"] = 0,
                 ["stackable"] = !isTool,
                 ["type"] = isTool ? "TOOL" : isScroll ? "ADVENTURE_SCROLL" : "ITEM",
@@ -599,7 +608,11 @@ public static class ContentInjector
             records.Add(new JsonObject
             {
                 ["id"] = ItemUuid(mob.Id),
-                ["name"] = $"minecraft:{mob.Id}",
+                // the same bare-name contract for the spawn-egg MOB item: the
+                // vanilla mob items ride "spawn_egg"+aux, and ours ride the
+                // mob's own bare id - the tinted egg lands at
+                // item_texture.json[<id>] under exactly that key
+                ["name"] = mob.Id,
                 ["aux"] = 0,
                 ["stackable"] = true,
                 ["type"] = "MOB",
@@ -1605,6 +1618,76 @@ public static class ContentInjector
             .Replace("\r", "")
             .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
+    /// <summary>
+    /// Parses a bedrock-samples geometry file into the modern 1.12 shape the
+    /// pack writes. Files that already carry <c>"minecraft:geometry"</c>
+    /// pass through untouched; the legacy 1.8 files - a top-level
+    /// <c>geometry.&lt;id&gt;</c> key per rig, which v1.20.40.1 still ships for
+    /// the enderman, the endermite and the shulker - normalize into the
+    /// same modern form: the key becomes the description's identifier, the
+    /// texturewidth/textureheight pair moves under description as
+    /// texture_width/texture_height, and the visible bounds ride along.
+    /// Every consumer downstream of the parse then speaks one format.
+    /// </summary>
+    private static (JsonObject Root, JsonArray Geometries) ParseGeometry(string geometryFile, string mob)
+    {
+        JsonObject root = JsonNode.Parse(File.ReadAllText(geometryFile)) as JsonObject
+            ?? throw new InvalidOperationException($"Malformed geometry for '{mob}'");
+
+        if (root["minecraft:geometry"] is JsonArray geometries)
+        {
+            return (root, geometries);
+        }
+
+        JsonArray modern = [];
+        foreach (KeyValuePair<string, JsonNode?> entry in root)
+        {
+            if (!entry.Key.StartsWith("geometry.", StringComparison.Ordinal) || entry.Value is not JsonObject rig)
+            {
+                continue;
+            }
+
+            JsonObject description = new() { ["identifier"] = entry.Key };
+            JsonObject geometry = new() { ["description"] = description };
+            foreach (KeyValuePair<string, JsonNode?> field in rig)
+            {
+                switch (field.Key)
+                {
+                    case "texturewidth":
+                        description["texture_width"] = field.Value?.DeepClone();
+                        break;
+                    case "textureheight":
+                        description["texture_height"] = field.Value?.DeepClone();
+                        break;
+                    case "bones":
+                        geometry["bones"] = field.Value?.DeepClone();
+                        break;
+                    default:
+                        // the visible bounds and anything else the rig carries
+                        // keep their own names under description
+                        description[field.Key] = field.Value?.DeepClone();
+                        break;
+                }
+            }
+
+            modern.Add(geometry);
+        }
+
+        if (modern.Count == 0)
+        {
+            throw new InvalidOperationException($"Malformed geometry for '{mob}'");
+        }
+
+        // the normalized file the pack writes speaks 1.12.0 - the format
+        // every other mob's geometry copy in the pack already carries
+        JsonObject normalized = new()
+        {
+            ["format_version"] = "1.12.0",
+            ["minecraft:geometry"] = modern,
+        };
+        return (normalized, modern);
+    }
+
     private static void WriteRenamedGeometry(string geometryFile, string packDir, string mob, string? identifier, string target, string? syntheticRoot = null)
     {
         if (!File.Exists(geometryFile))
@@ -1612,9 +1695,7 @@ public static class ContentInjector
             throw new InvalidOperationException($"bedrock-samples has no geometry for '{mob}' at {geometryFile}");
         }
 
-        JsonNode? root = JsonNode.Parse(File.ReadAllText(geometryFile));
-        JsonArray geometries = root?["minecraft:geometry"]?.AsArray()
-            ?? throw new InvalidOperationException($"Malformed geometry for '{mob}'");
+        (JsonObject root, JsonArray geometries) = ParseGeometry(geometryFile, mob);
 
         foreach (JsonNode? geometry in geometries)
         {
@@ -1652,7 +1733,7 @@ public static class ContentInjector
 
         string targetPath = Path.Combine(packDir, target);
         Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
-        File.WriteAllText(targetPath, root!.ToJsonString(IndentJson));
+        File.WriteAllText(targetPath, root.ToJsonString(IndentJson));
     }
 
     // ------------------------------------------------------------------
@@ -2363,9 +2444,10 @@ public static class ContentInjector
             throw new InvalidOperationException($"bedrock-samples has no geometry for '{mob}' at {geometryFile}");
         }
 
-        JsonNode? root = JsonNode.Parse(File.ReadAllText(geometryFile));
-        JsonArray geometries = root?["minecraft:geometry"]?.AsArray()
-            ?? throw new InvalidOperationException($"Malformed geometry for '{mob}'");
+        // the legacy 1.8 rigs (the end trio) arrive normalized through the
+        // same ParseGeometry the writer uses - the skeleton reads the bones
+        // of every rig either way
+        JsonArray geometries = ParseGeometry(geometryFile, mob).Geometries;
 
         HashSet<string> bones = new(StringComparer.Ordinal);
         List<string> parentless = [];

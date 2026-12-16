@@ -192,4 +192,26 @@ public sealed class ChallengeChainsTests
         ChallengeChains.AddCompletedChainRewards(new EarthDB.Query(true), PlayerId, claims, progress, secondRewards, day);
         Assert.Equal(0, secondRewards.ToApiResponse().Rubies);
     }
+
+    [Fact]
+    public void TheLoginParentRidesAVanillaTemplateReferenceId()
+    {
+        long now = At("2026-12-05T10:00:00Z");
+        var progress = new ChallengeProgressVersion();
+        progress.EnsureDate(now);
+        string end = TimeFormatter.FormatTime(progress.GetSeasonEndsAt());
+        var listing = ChallengesController.BuildChallengeListing(PlayerId, progress, new TokenClaims(), now, end, end);
+        JsonObject challenges = JsonNode.Parse(Json.Serialize(listing.Challenges))!.AsObject();
+
+        // the sign-in parent card (the SignIn header, id ...0f0) resolves its
+        // title ONLY from the client's baked daily-challenge templates - a
+        // custom UUID renders as unresolvable key gibberish
+        // ("challenge_jdjirkvnlalvjd" was the field report), and the parent
+        // rode its own custom GUID. The template is the one the daily pool
+        // and the chains never use, so no card shares its title
+        JsonNode? parent = challenges.FirstOrDefault(pair => pair.Key.EndsWith("0000000000f0")).Value;
+        Assert.NotNull(parent);
+        Assert.Equal("2619913d-6504-4c74-9fc9-e03649a70efc", parent!["referenceId"]!.GetValue<string>());
+        Assert.Equal("SignIn", parent["duration"]!.GetValue<string>());
+    }
 }
