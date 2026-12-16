@@ -935,6 +935,25 @@ public sealed class ContentInjectorTests : IDisposable
             Assert.True(File.Exists(Path.Combine(pack, "textures", "entity", id, $"{FixedSkinTexture(id)}.png")));
         }
 
+        // the end trio's samples geometry ships in the legacy 1.8 shape (a
+        // top-level geometry.<id> key per rig - the real v1.20.40.1
+        // bedrock-samples): the injector normalizes every copy it writes to
+        // the 1.12 form the pack speaks, with the rig's identifier
+        // preserved and the texture sizes moved under description, so the
+        // pack's enderman parses exactly like every other mob's geometry
+        // (the "Malformed geometry for 'enderman'" field report - the
+        // served pack re-injection died on the legacy shape)
+        foreach (string id in new[] { "enderman", "endermite", "shulker" })
+        {
+            JsonNode geo = JsonNode.Parse(File.ReadAllText(Path.Combine(pack, "models", "entity", $"{id}.geo.json")))!;
+            Assert.Equal("1.12.0", geo["format_version"]!.GetValue<string>());
+            JsonNode rig = geo["minecraft:geometry"]!.AsArray().Single();
+            Assert.Equal($"geometry.{id}", rig["description"]!["identifier"]!.GetValue<string>());
+            Assert.Equal(64, rig["description"]!["texture_width"]!.GetValue<int>());
+            Assert.Equal(64, rig["description"]!["texture_height"]!.GetValue<int>());
+            Assert.NotEmpty(rig["bones"]!.AsArray());
+        }
+
         // the tappable metadata covers all sixteen mobs
         string metadata = File.ReadAllText(Path.Combine(pack, "tappables", "tappable_metadata.json"));
         Assert.All(fallback.Mobs, mob => Assert.Contains($"genoa:{mob.Id}_tappable_map", metadata));

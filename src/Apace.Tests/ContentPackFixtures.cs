@@ -633,17 +633,41 @@ internal static class ContentPackFixtures
                 _ => """[ { "name": "body", "pivot": [0, 12, 0] }, { "name": "head", "parent": "body", "pivot": [0, 16, -6] } ]""",
             };
 
-            File.WriteAllText(Path.Combine(root, "models", "entity", $"{mob}.geo.json"), $$"""
-                {
-                  "format_version": "1.12.0",
-                  "minecraft:geometry": [
+            // the end trio's geometry files ship in the LEGACY 1.8 shape the
+            // real v1.20.40.1 samples carry (a top-level geometry.<id> key
+            // with texturewidth/height and the visible bounds inside), the
+            // rest in the modern 1.12 shape - the injector normalizes the
+            // legacy rigs, and the fixtures must exercise exactly that
+            if (mob is "enderman" or "endermite" or "shulker")
+            {
+                File.WriteAllText(Path.Combine(root, "models", "entity", $"{mob}.geo.json"), $$"""
                     {
-                      "description": { "identifier": "geometry.{{mob}}", "texture_width": 64, "texture_height": 64 },
-                      "bones": {{bones}}
+                      "format_version": "1.8.0",
+                      "geometry.{{mob}}": {
+                        "texturewidth": 64,
+                        "textureheight": 64,
+                        "visible_bounds_width": 1.5,
+                        "visible_bounds_height": 3,
+                        "visible_bounds_offset": [ 0, 1.5, 0 ],
+                        "bones": {{bones}}
+                      }
                     }
-                  ]
-                }
-                """);
+                    """);
+            }
+            else
+            {
+                File.WriteAllText(Path.Combine(root, "models", "entity", $"{mob}.geo.json"), $$"""
+                    {
+                      "format_version": "1.12.0",
+                      "minecraft:geometry": [
+                        {
+                          "description": { "identifier": "geometry.{{mob}}", "texture_width": 64, "texture_height": 64 },
+                          "bones": {{bones}}
+                        }
+                      ]
+                    }
+                    """);
+            }
 
             // the wave-two variant textures: the fixed skins the resolver
             // pins must exist - the frog's temperate, the axolotl's lucy
