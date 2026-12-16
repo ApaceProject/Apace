@@ -351,6 +351,43 @@ public sealed class ClientContentPackTests : IDisposable
     private const string CowItemId = "214103ec-f98b-4d7a-3dea-a69b696cefc2";
     private const string WheatSeedsItemId = "e5a9653f-62bf-1782-cc4c-4deafd4ab098";
 
+    /// <summary>
+    /// The operator icons must be found in BOTH layout shapes: a deployment's
+    /// publish flattens staticdata-extras onto staticdata (publish.ps1) - the
+    /// docker image's only copy - while a dev checkout keeps them at
+    /// staticdata-extras/item_icons above the binaries. The field report was
+    /// the deployment shape: "Background pack re-injection failed:
+    /// bedrock-samples has no item icon for 'music_disc_pigstep' ... and no
+    /// custom icon directory was given" - the pack froze at the wave-two
+    /// state and every later wave looked like "nothing changed".
+    /// </summary>
+    [Fact]
+    public void TheOperatorIconsResolveInBothTheOverlayAndTheCheckoutShape()
+    {
+        // the deployment shape: staticdata/item_icons next to the binary's
+        // great-grandparent (publish.ps1's flattened overlay)
+        string deployRoot = Path.Combine(_dir, "deploy");
+        string deployIcons = Path.Combine(deployRoot, "staticdata", "item_icons");
+        string deployBinary = Path.Combine(deployRoot, "launcher");
+        Directory.CreateDirectory(deployIcons);
+        Directory.CreateDirectory(deployBinary);
+        Assert.Equal(deployIcons, ClientContentPackBuilder.ExtrasIconsDir(deployBinary));
+
+        // the checkout shape: staticdata-extras/item_icons above the binary
+        string repoRoot = Path.Combine(_dir, "repo");
+        string checkoutIcons = Path.Combine(repoRoot, "staticdata-extras", "item_icons");
+        string checkoutBinary = Path.Combine(repoRoot, "src", "Apace.LauncherUI", "bin", "Release", "net10.0");
+        Directory.CreateDirectory(checkoutIcons);
+        Directory.CreateDirectory(checkoutBinary);
+        Assert.Equal(checkoutIcons, ClientContentPackBuilder.ExtrasIconsDir(checkoutBinary));
+
+        // nothing above: null (the icons genuinely absent, the injection
+        // would fail loudly with the item's id in the message)
+        string bareRoot = Path.Combine(_dir, "bare");
+        Directory.CreateDirectory(bareRoot);
+        Assert.Null(ClientContentPackBuilder.ExtrasIconsDir(bareRoot));
+    }
+
     private static string ReadEntry(ZipArchive archive, string entryName)
     {
         using var reader = new StreamReader(archive.GetEntry(entryName)!.Open());
