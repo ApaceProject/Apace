@@ -3,7 +3,6 @@ name: Build and publish Docker image (content)
 on:
   push:
     branches:
-      - feat/mce-1.20.4
       - feat/mc-port
   workflow_dispatch:
 
