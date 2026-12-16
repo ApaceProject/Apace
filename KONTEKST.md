@@ -505,3 +505,44 @@ wiosną i latem (mnoży się z wagami biome/season wpisów). PipelineVersion →
 
 **Testy nocne:** 1111 total, 1086 zielonych, 25 failów = znane środowiskowe (pusty
 submodule staticdata w sandboxie; potwierdzone identyczne na czystym HEAD stashem).
+
+### 12.8 Poranek 16.12 po raporcie z gry — siedem fal na feat/mce-1.20.4 (nadal ten dzień)
+
+Raport: „striders po overworldzie, camels/goats wszędzie, zamiast moba wypada piasek,
+wielbłąd ma wypadać dosłownie wielbłąd jak w MCE, nadal dziennik nie działa, jeden
+challenge ma bullshit nazwę” + ERR z logu serwera: „Background pack re-injection
+failed: Malformed geometry for 'enderman'”. Root cause kaskadowy, każda fala osobny
+commit (KotPasztet):
+
+1. **Legacy geometry 1.8** — enderman/endermite/shulker w realnych samples v1.20.40.1
+   jadą w starym formacie (klucz `geometry.enderman.v1.8` na szczycie pliku), parser
+   znał tylko 1.12 `minecraft:geometry` → KAŻDA iniekcja od fali END ginęła → pack bez
+   end mobów, palety (stąd brak śniegu na mapie!), itemów, jajek, stampki. Testy były
+   zielone bo fixture'y pisały geometrię w 1.12 (klamały!). ParseGeometry normalizuje
+   legacy→1.12 przy parsowaniu; fixture'y end trio = legacy. Zasada: **fixture musi
+   odwzorowywać realny format samples, nie idealny**.
+2. **TGA w inject path** — e2e na prawdziwym packu genoa wykopało NASTĘPNY blok:
+   AddMob robił `File.Copy` tekstury → bajty TGA lądowały w `.png` celownikach, gilding
+   złota padał na dekodowaniu. Wszystkie copie tekstur przez TextureAsPngBytes.
+3. **Strider terrain** — WithCollection nadpisywało `Terrain=lava` stridera domyślnym
+   `land` → stridery po overworldzie. Teraz terrain mobka wygrywa gdy call nie pinuje.
+4. **Biome GATE zamiast bias** — mapy biomów tylko przeważały 8×; twarde bramki jak
+   w MCE: camel TYLKO piasek, koza TYLKO skała, sniffer TYLKO las. Poza biomem = brak
+   kandydatury, kafel bez gruntu nie spawni mobka w cyklu.
+5. **Jajko w KAŻDYM secie** — „tap the camel, GET the camel”: wielbłąd przychodzi z
+   każdym tapnięciem (stack 1-1), lup tematyczny to bonus.
+6. **Gołe nazwy w katalogu** — items.json vanilla: ZERO prefiksów `minecraft:` na 688
+   nazwach; klient rozwiązuje item po gołej nazwie (klucze item_texture.json gołe).
+   Rekordy z prefiksem = nierozwiązywalne → journal nie ładuje się w ogóle. Wszystkie
+   rekordy contentu (itemy + 16 mobów) jadą gołymi nazwami.
+7. **Login parent na templacie vanilla** — tytuł karty challenge'a klient rozwiązuje
+   WYŁĄCZNIE z 14 wypalonych szablonów; parent logowania jechał własnym GUID-em =
+   jedyna karta z gibberish nazwą. Teraz jedzie wolnym szablonem 2619913d.
+
+**E2E harness** (scripts/, poza repo): pełny `ContentInjector.Inject` default definition
+na PRAWDZIWYM community genoa pack + realnych samples v1.20.40.1 — iniekcja przechodzi
+end-to-end, stampka z `"map": "winter"` (grudzień!), wszystkie ikony, klony cow dla end
+trio. **10× gate: STABLE 1117/1099/18 znanych** (fix w skrypcie: porównanie failing-set
+bez duracji xUnit — `[< 1 ms]` vs `[1 ms]` robiło fałszywy UNSTABLE).
+
+**Testy:** 1117 total / 1099 zielonych / 18 znanych środowiskowych.
