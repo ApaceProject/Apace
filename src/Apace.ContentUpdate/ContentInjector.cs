@@ -305,7 +305,11 @@ public static class ContentInjector
         // (world/root/body/head/legN); retarget them onto the mob's own
         // skeleton, then replace the map idle with the mob's own idle
         RetargetTappableAnimations(packDir, id, skeleton);
-        WriteMobMapIdle(mob, samplesDir, Path.Combine(samplesDir, assets.AnimationsRelative), packDir, skeleton.RootBone);
+        // a controller-less mob (the strider ships no animation_controllers
+        // file - its scripts drive the animations) shows its legs as the
+        // idle: the walk beats a frozen look_at tilt
+        bool preferWalk = assets.ControllersRelative is null;
+        WriteMobMapIdle(mob, samplesDir, Path.Combine(samplesDir, assets.AnimationsRelative), packDir, skeleton.RootBone, preferWalk);
 
         // the tap sequence entity keeps the cow's opaque "entity" material,
         // but the real mob textures are largely transparent with black RGB
@@ -2336,10 +2340,47 @@ public static class ContentInjector
     /// loop, so the map actor hangs in the air instead of standing on
     /// the ground.
     /// </summary>
-    private static void WriteMobMapIdle(MobDefinition mob, string samplesDir, string? animationsFile, string packDir, string rootBone)
+    private static void WriteMobMapIdle(MobDefinition mob, string samplesDir, string? animationsFile, string packDir, string rootBone, bool preferWalk)
     {
-        JsonNode? idle = SelectMobIdle(mob, samplesDir, animationsFile)?.DeepClone() ?? new JsonObject();
+        JsonNode? idle = SelectMobIdle(mob, samplesDir, animationsFile, preferWalk)?.DeepClone() ?? new JsonObject();
         idle["loop"] = true;
+
+        // the old client loops against animation_length, and the samples'
+        // locomotion animations often ship without one - without it the
+        // walk-in-place idle freezes after its first pass. The last
+        // keyframe time across the bones decides the cycle's end
+        if (idle["animation_length"] is not JsonValue)
+        {
+            float lastKey = 0f;
+            if (idle["bones"] is JsonObject bones)
+            {
+                foreach (KeyValuePair<string, JsonNode?> bone in bones)
+                {
+                    if (bone.Value is not JsonObject channels)
+                    {
+                        continue;
+                    }
+
+                    foreach (KeyValuePair<string, JsonNode?> channel in channels)
+                    {
+                        if (channel.Value is not JsonObject keyframes)
+                        {
+                            continue;
+                        }
+
+                        foreach (KeyValuePair<string, JsonNode?> keyframe in keyframes)
+                        {
+                            if (float.TryParse(keyframe.Key, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float time))
+                            {
+                                lastKey = MathF.Max(lastKey, time);
+                            }
+                        }
+                    }
+                }
+            }
+
+            idle["animation_length"] = lastKey > 0f ? lastKey : 2f;
+        }
 
         if (mob.Fly is float height)
         {
@@ -2400,10 +2441,53 @@ public static class ContentInjector
     private static string NumberKey(float value)
         => value.ToString("0.###", CultureInfo.InvariantCulture);
 
-    private static JsonNode? SelectMobIdle(MobDefinition mob, string samplesDir, string? animationsFile)
+    /// <summary>
+    /// Parses a samples animation file tolerating duplicate keys: Mojang's
+    /// own strider.animation.json (v1.20.40.1) declares the bristle3 bone
+    /// twice inside one animation - JsonNode.Parse keeps both lazily and
+    /// the first enumeration of the object throws. The document view
+    /// enumerates the pairs without materializing anything, and the
+    /// rebuild keeps the LAST duplicate at every level - the value the
+    /// old client renders anyway.
+    /// </summary>
+    private static JsonNode? ParseAnimationsLeniently(string animationsFile)
+    {
+        using JsonDocument document = JsonDocument.Parse(File.ReadAllText(animationsFile));
+        return CleanNode(document.RootElement);
+    }
+
+    /// <summary>The array arm of the clean rebuild - JsonArray has no
+    /// IEnumerable constructor, so the nodes join one by one.</summary>
+    private static JsonArray BuildArray(IEnumerable<JsonNode?> nodes)
+    {
+        JsonArray array = [];
+        foreach (JsonNode? node in nodes)
+        {
+            array.Add(node);
+        }
+
+        return array;
+    }
+
+    /// <summary>The duplicate-free rebuild of a document element.</summary>
+    private static JsonNode? CleanNode(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.Object => new JsonObject(element.EnumerateObject()
+            .GroupBy(property => property.Name)
+            .Select(group => group.Last())
+            .Select(property => new KeyValuePair<string, JsonNode?>(property.Name, CleanNode(property.Value)))),
+        JsonValueKind.Array => BuildArray(element.EnumerateArray().Select(CleanNode)),
+        JsonValueKind.String => JsonValue.Create(element.GetString()),
+        JsonValueKind.Number => JsonNode.Parse(element.GetRawText()),
+        JsonValueKind.True => JsonValue.Create(true),
+        JsonValueKind.False => JsonValue.Create(false),
+        _ => null,
+    };
+
+    private static JsonNode? SelectMobIdle(MobDefinition mob, string samplesDir, string? animationsFile, bool preferWalk)
     {
         if (animationsFile is null || !File.Exists(animationsFile)
-            || JsonNode.Parse(File.ReadAllText(animationsFile))?["animations"] is not JsonObject animations
+            || ParseAnimationsLeniently(animationsFile)?["animations"] is not JsonObject animations
             || animations.Count == 0)
         {
             return null;
@@ -2432,13 +2516,15 @@ public static class ContentInjector
 
         // then the animation names - matched on the fragment after the last
         // dot, because every id carries the mob's name in its namespace and
-        // the sniffer's own name contains "sniff"; look_at_target follows
-        // (a gentle head motion - the best idle a mob with only locomotion
-        // animations has, like the hoglin family), then the file's first
-        // animation
+        // the sniffer's own name contains "sniff"; a controller-less mob
+        // that maps no idle takes its walk (the strider's file has no idle
+        // at all, and a frozen look_at tilt read as the mob standing dead
+        // on the map), then look_at_target (a gentle head motion), then the
+        // file's first animation
         Func<string, string> shortName = id => id[(id.LastIndexOf('.') + 1)..];
         return animations.FirstOrDefault(pair => shortName(pair.Key).Contains("idle", StringComparison.OrdinalIgnoreCase)).Value
             ?? animations.FirstOrDefault(pair => shortName(pair.Key).Contains("sniff", StringComparison.OrdinalIgnoreCase)).Value
+            ?? (preferWalk ? animations.FirstOrDefault(pair => shortName(pair.Key).Contains("walk", StringComparison.OrdinalIgnoreCase)).Value : null)
             ?? animations.FirstOrDefault(pair => shortName(pair.Key).Contains("look_at_target", StringComparison.OrdinalIgnoreCase)).Value
             ?? animations.First().Value;
     }

@@ -611,6 +611,36 @@ public sealed class ContentInjectorTests : IDisposable
     }
 
     /// <summary>
+    /// A controller-less mob that maps no idle shows its legs as the map
+    /// idle: the strider's file has no idle at all, and its old idle - the
+    /// look_at target tilt, a single body bone - read as the mob standing
+    /// dead on the map ("the strider walks slowly" was the field report;
+    /// it never moved a leg). The walk takes over, and the length the
+    /// samples omit (the fixture's walk carries no time keys either) falls
+    /// back to the two-second floor so the loop actually cycles.
+    /// </summary>
+    [Fact]
+    public void ControllerlessMobsWalkAsTheirIdle()
+    {
+        string samples = ContentPackFixtures.WriteSamplesFixture(_dir);
+        string pack = ContentPackFixtures.WriteGenoaPackFixture(_dir);
+
+        ContentInjector.Inject(TestDefinition(), pack, samples);
+
+        string mapIdle = File.ReadAllText(Path.Combine(pack, "tappables", "strider", "map", "strider_tappable_mapIdle.anim.json"));
+        JsonNode idle = JsonNode.Parse(mapIdle)!["animations"]!["animation.strider.tappable.mapIdle"]!;
+
+        // the walk's leg - not the look_at tilt's single body bone
+        Assert.NotNull(idle["bones"]!["left_leg"]!["rotation"]);
+        Assert.Null(idle["bones"]?["body"]);
+
+        // looped with the derived length (no time keys in the fixture's
+        // walk - the two-second floor)
+        Assert.True(idle["loop"]!.GetValue<bool>());
+        Assert.Equal(2f, idle["animation_length"]!.GetValue<float>());
+    }
+
+    /// <summary>
     /// The definition's items land in the pack (icon, atlas entry, client
     /// journal entry) and in catalog/items_content.json with deterministic
     /// UUID v5 ids that stay identical across runs.
