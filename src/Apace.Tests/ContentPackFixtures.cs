@@ -25,6 +25,19 @@ internal static class ContentPackFixtures
     /// </summary>
     private const string SandPngBase64 = "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAHUlEQVR4nGM8saXiPwMFgIkSzaMGjBowasBgMgAAOWADE3s7TzIAAAAASUVORK5CYII=";
 
+    /// <summary>
+    /// A minimal true-color 24-bit uncompressed TGA (2x2, bottom-left
+    /// origin) - exactly the format the real samples ship the enderman's
+    /// texture in, so the inject path's TGA-to-PNG conversion runs against
+    /// real bytes the reader must handle.
+    /// </summary>
+    private static readonly byte[] EndermanTgaBytes =
+    [
+        0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x02, 0x00, 0x02, 0x00, 0x18, 0x00,
+        0x20, 0x20, 0x2B, 0x20, 0x20, 0x2B, 0x20, 0x20, 0x2B, 0x20, 0x20, 0x2B,
+    ];
+
     /// <summary>A minimal extracted genoa pack with the cow tappable to clone from.</summary>
     public static string WriteGenoaPackFixture(string dir)
     {
@@ -674,8 +687,18 @@ internal static class ContentPackFixtures
             // (first entry of the render controller array, not the first
             // declared texture), the strider's base. All real PNGs: the
             // golden-tappable gilding decodes every tappable texture.
+            // The enderman ships its texture as a TGA (exactly what the real
+            // v1.20.40.1 samples carry) so the inject path's TGA-to-PNG
+            // conversion is exercised on it like on the real box
             byte[] mobPng = Convert.FromBase64String(SandPngBase64);
-            File.WriteAllBytes(Path.Combine(root, "textures", "entity", mob, $"{mob}.png"), mobPng);
+            if (mob == "enderman")
+            {
+                File.WriteAllBytes(Path.Combine(root, "textures", "entity", mob, $"{mob}.tga"), EndermanTgaBytes);
+            }
+            else
+            {
+                File.WriteAllBytes(Path.Combine(root, "textures", "entity", mob, $"{mob}.png"), mobPng);
+            }
             string[] variantSkins = mob switch
             {
                 "frog" => ["temperate_frog", "cold_frog", "warm_frog"],

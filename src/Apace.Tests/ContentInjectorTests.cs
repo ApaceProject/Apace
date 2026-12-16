@@ -961,6 +961,21 @@ public sealed class ContentInjectorTests : IDisposable
             Assert.NotEmpty(rig["bones"]!.AsArray());
         }
 
+        // the enderman's samples texture ships as a TGA: every .png target
+        // the injection writes (the base texture, the tappable copy the
+        // golden gilding decodes, the AR copy) carries real PNG bytes - a
+        // raw copy of the TGA would kill the gilding and hand the client
+        // garbage ('Could not decode the texture enderman_tappable.png'
+        // was the e2e report)
+        byte[] endermanTappable = File.ReadAllBytes(Path.Combine(pack, "tappables", "enderman", "enderman_tappable.png"));
+        Assert.True(
+            endermanTappable is [0x89, (byte)'P', (byte)'N', (byte)'G', ..],
+            "the enderman's tappable texture is not a PNG");
+        byte[] endermanBase = File.ReadAllBytes(Path.Combine(pack, "textures", "entity", "enderman", "enderman.png"));
+        Assert.True(
+            endermanBase is [0x89, (byte)'P', (byte)'N', (byte)'G', ..],
+            "the enderman's base texture is not a PNG");
+
         // the tappable metadata covers all sixteen mobs
         string metadata = File.ReadAllText(Path.Combine(pack, "tappables", "tappable_metadata.json"));
         Assert.All(fallback.Mobs, mob => Assert.Contains($"genoa:{mob.Id}_tappable_map", metadata));

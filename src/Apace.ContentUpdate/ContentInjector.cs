@@ -401,15 +401,21 @@ public static class ContentInjector
         string texture = assets.TextureFile;
         string textureReference = assets.TextureReference;
 
+        // the pack carries PNG bytes for every texture: the PNG sources
+        // copy verbatim, the TGA sources (the enderman's) decode through
+        // the built-in TGA reader - a raw File.Copy would land TGA bytes in
+        // the .png targets and the golden gilding (which decodes the
+        // tappable texture) dies on them
+        byte[] textureBytes = TextureAsPngBytes(texture);
         string baseTexturePath = Path.Combine(packDir, textureReference + ".png");
         Directory.CreateDirectory(Path.GetDirectoryName(baseTexturePath)!);
-        File.Copy(texture, baseTexturePath, overwrite: true);
+        File.WriteAllBytes(baseTexturePath, textureBytes);
 
         foreach (string target in new[] { $"tappables/{id}/{id}_tappable.png", $"textures/entity/{id}_tappable.png" })
         {
             string targetPath = Path.Combine(packDir, target);
             Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
-            File.Copy(texture, targetPath, overwrite: true);
+            File.WriteAllBytes(targetPath, textureBytes);
         }
     }
 
