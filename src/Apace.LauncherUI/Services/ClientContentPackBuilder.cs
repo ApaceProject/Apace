@@ -322,11 +322,12 @@ public static class ClientContentPackBuilder
     /// </summary>
     internal static ContentDefinition DefaultContentDefinition() => new()
     {
-        // it is mid-December: the default map is winter - snow-covered
-        // tiles everywhere until the operator's content-update.json says
-        // otherwise (the heal fills this into a stored file that predates
-        // the field)
-        MapBiome = "winter",
+        // the seasons run the calendar: the map follows the real month -
+        // December-February snow-covered tiles, September-November gold,
+        // the rest of the year the pack's own green - without any config
+        // change (the heal fills this into a stored file that predates
+        // the field; a file pinning a concrete theme still wins)
+        MapBiome = "seasonal",
 
         Mobs =
         [

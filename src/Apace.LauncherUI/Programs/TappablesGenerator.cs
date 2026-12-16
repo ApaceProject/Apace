@@ -129,7 +129,9 @@ internal static class TappablesGenerator
     {
         try
         {
-            string desired = ContentInjector.ThemeName(Services.ClientContentPackBuilder.LoadContentDefinition().MapBiome);
+            string desired = ContentInjector.ResolveMapTheme(
+                Services.ClientContentPackBuilder.LoadContentDefinition().MapBiome,
+                U.CurrentTimeMillis());
             if (NetherWindowState.TryRead(Program.StaticDataDir) is { } window
                 && NetherWindowState.IsActive(window, U.CurrentTimeMillis()))
             {

@@ -128,7 +128,7 @@ public static class ContentInjector
         }
 
         PatchTappableMetadata(definition.Mobs, definition.Tappables, packDir);
-        ApplyBiomePalette(definition.MapBiome, packDir);
+        ApplyBiomePalette(ResolveMapTheme(definition.MapBiome, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()), packDir);
         WriteStamp(definition, packDir);
         BumpManifestVersion(packDir);
         RegeneratePackIndexes(packDir);
@@ -153,7 +153,7 @@ public static class ContentInjector
         {
             ["pipeline"] = PipelineVersion,
             ["stamp"] = ComputeStamp(definition),
-            ["map"] = ThemeName(definition.MapBiome),
+            ["map"] = ResolveMapTheme(definition.MapBiome, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()),
         }.ToJsonString(IndentJson));
     }
 
@@ -182,6 +182,36 @@ public static class ContentInjector
     /// <summary>The normalized theme name: null and "plains" both mean the pack's own map.</summary>
     public static string ThemeName(string? theme)
         => string.IsNullOrWhiteSpace(theme) || theme.Equals("plains", StringComparison.OrdinalIgnoreCase) ? "plains" : theme.ToLowerInvariant();
+
+    /// <summary>
+    /// The concrete map theme the calendar picks for a timestamp: December
+    /// -February the snow (winter), September-November the gold (autumn),
+    /// March-August the pack's own green (spring and summer carry no tint
+    /// of their own). The "seasonal" map biome resolves through this - the
+    /// pack always carries a CONCRETE palette, so the served pack and its
+    /// stamp never record "seasonal" itself.
+    /// </summary>
+    internal static string SeasonalTheme(long timestamp)
+        => DateTimeOffset.FromUnixTimeMilliseconds(timestamp).UtcDateTime.Month switch
+        {
+            12 or 1 or 2 => "winter",
+            9 or 10 or 11 => "autumn",
+            _ => "plains",
+        };
+
+    /// <summary>
+    /// The theme to actually paint the map with: the given theme, with
+    /// "seasonal" resolved to the calendar's concrete choice for
+    /// <paramref name="now"/>. Everything the stamp records and the
+    /// self-heal compares goes through this, so a December generator
+    /// restart swaps the green map for the snow one without any config
+    /// change and a March restart wipes it again.
+    /// </summary>
+    public static string ResolveMapTheme(string? theme, long now)
+    {
+        string normalized = ThemeName(theme);
+        return normalized == "seasonal" ? SeasonalTheme(now) : normalized;
+    }
 
     /// <summary>
     /// Clones the pack's own cow tappable for a definition mob: the entity
@@ -1254,6 +1284,29 @@ public static class ContentInjector
             ["pier"] = ([0.40f, 0.20f, 0.14f], null),
             ["restricted_areas"] = ([0.44f, 0.10f, 0.09f], [0.30f, 0.06f, 0.05f]),
             ["water"] = ([0.85f, 0.25f, 0.05f], null),
+        },
+
+        // the autumn look: the greens turn gold and amber, the forests
+        // rust, the water cools to slate-teal, the beaches go ochre and
+        // the mountains dress in dying heather
+        "autumn" => new Dictionary<string, (float[], float[]?)>
+        {
+            ["athletic_fields"] = ([0.72f, 0.55f, 0.22f], [0.50f, 0.38f, 0.16f]),
+            ["base_background"] = ([0.78f, 0.60f, 0.24f], [0.50f, 0.38f, 0.16f]),
+            ["buildings"] = ([0.62f, 0.48f, 0.30f], [0.55f, 0.26f, 0.14f]),
+            ["footpaths"] = ([0.45f, 0.33f, 0.20f], null),
+            ["forests"] = ([0.55f, 0.30f, 0.08f], [0.38f, 0.20f, 0.06f]),
+            ["highway_major"] = ([0.133f, 0.125f, 0.125f], null),
+            ["highway_minor"] = ([0.133f, 0.125f, 0.125f], null),
+            ["highway_service"] = ([0.20f, 0.184f, 0.188f], null),
+            ["mountains"] = ([0.52f, 0.36f, 0.34f], null),
+            ["beaches"] = ([0.80f, 0.65f, 0.38f], null),
+            ["open_private_areas"] = ([0.70f, 0.54f, 0.24f], [0.48f, 0.36f, 0.15f]),
+            ["open_public_areas"] = ([0.74f, 0.57f, 0.25f], [0.48f, 0.36f, 0.15f]),
+            ["pedestrian_walkways"] = ([0.55f, 0.42f, 0.26f], null),
+            ["pier"] = ([0.50f, 0.36f, 0.24f], null),
+            ["restricted_areas"] = ([0.68f, 0.52f, 0.24f], [0.48f, 0.36f, 0.15f]),
+            ["water"] = ([0.42f, 0.56f, 0.62f], null),
         },
 
         _ => null,

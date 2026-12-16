@@ -1326,7 +1326,7 @@ public sealed class ContentInjectorTests : IDisposable
     // shipped them, plus the seven wave-one tappables
     private const string ExpectedDefaultDefinitionJson = """
         {
-          "MapBiome": "winter",
+          "MapBiome": "seasonal",
           "Mobs": [
             {
               "Id": "sniffer",
