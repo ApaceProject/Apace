@@ -2,6 +2,7 @@ using CommandLine;
 using Serilog;
 using System.Diagnostics;
 using Apace.Common;
+using Apace.Common.Utils;
 using Apace.ContentUpdate;
 using Apace.EventBus.Client;
 using Apace.StaticData;
@@ -175,11 +176,12 @@ internal static class Program
         NetherMapTheme.RestoreAtStartup(options.StaticDataPath);
 
         // The nether event window: the ApiServer publishes the window on the
-        // event bus when a player uses the nether crystal; while it runs the
-        // lava terrain gate opens, the nether pool spawns and the GPS map
+        // event bus when a player uses the nether crystal (and the panel's
+        // Tappables trigger publishes the same shape directly); while it runs
+        // the lava terrain gate opens, the nether pool spawns and the GPS map
         // palette turns nether (the greens crimson, the water lava) until
         // the window ends.
-        _ = await eventBusClient.AddSubscriberAsync("nether-event", new SubscriberListener(
+        _ = await eventBusClient.AddSubscriberAsync(BusPayloads.NetherEventQueue, new SubscriberListener(
             async netherEvent =>
             {
                 try
@@ -201,6 +203,53 @@ internal static class Program
                 Log.Warning("The nether event subscriber hit an error - the event window keeps its last state");
             }));
 
+        // The panel's "spawn a tappable next to the player" trigger: the
+        // panel publishes the pool icon and the exact coordinates (its
+        // REST surface api/content/spawn-tappable); the built tappable
+        // rides the same tappables stream the map's own spawns ride, so
+        // the ApiServer serves it like any other tappable.
+        Publisher triggerPublisher = await eventBusClient.AddPublisherAsync();
+        _ = await eventBusClient.AddSubscriberAsync(BusPayloads.TappableSpawnQueue, new SubscriberListener(
+            async spawnEvent =>
+            {
+                try
+                {
+                    TappableSpawnRequest? request = Json.Deserialize<TappableSpawnRequest>(spawnEvent.Data);
+                    if (request is null)
+                    {
+                        return;
+                    }
+
+                    long now = U.CurrentTimeMillis();
+                    Tappable? tappable = TappableSpawnHandler.Build(staticData, request, now, Random.Shared);
+                    if (tappable is null)
+                    {
+                        Log.Warning("Tappable spawn trigger for icon {Icon} found no pool entry - the pool may have changed since the panel read it", request.Icon);
+                        return;
+                    }
+
+                    if (!await triggerPublisher.PublishAsync("tappables", "tappableSpawn", Json.Serialize(new[] { tappable })))
+                    {
+                        Log.Error("Event bus server rejected the triggered tappable spawn event");
+                        return;
+                    }
+
+                    // the same line every spawn logs, so a triggered tappable
+                    // is indistinguishable in the log trail
+                    Log.Information(
+                        "Spawning tappable {Icon} (rarity {Rarity}, {StackCount} item stacks) at lat {Lat:F5}, lon {Lon:F5} (panel-triggered), lifetime {Duration}ms",
+                        tappable.Icon, tappable.Rarity, tappable.Items.Length, tappable.Lat, tappable.Lon, tappable.ValidFor);
+                }
+                catch (Exception ex)
+                {
+                    Log.Warning(ex, "Malformed tappable spawn trigger: {Data}", spawnEvent.Data);
+                }
+            },
+            async () =>
+            {
+                Log.Warning("The tappable spawn trigger subscriber hit an error - the trigger is skipped");
+            }));
+
         var spawner = new Spawner[1];
         ActiveTiles activeTiles = await ActiveTiles.CreateAsync(eventBusClient, new ActiveTiles.ActiveTileListener(
             async activeTiles =>
@@ -220,7 +269,4 @@ internal static class Program
     }
 
     private sealed record RenderTileRequest(int TileX, int TileY, int Zoom);
-
-    /// <summary>The nether event announcement the ApiServer publishes.</summary>
-    private sealed record NetherEventWindow(long Start, long End);
 }

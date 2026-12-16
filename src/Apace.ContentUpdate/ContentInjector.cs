@@ -117,8 +117,10 @@ public static class ContentInjector
             AddBlockTappable(tappable, packDir, samplesDir);
         }
 
-        // the collection mobs' egg icons: egg.png tinted per mob
+        // the collection mobs' egg icons: egg.png tinted per mob, and the
+        // vanilla collection mobs' (the farm four) beside them
         AddMobEggIcons(definition.Mobs, packDir, samplesDir);
+        AddVanillaCollectionEggIcons(definition.VanillaCollections, packDir, samplesDir);
 
         // the golden variants of every tappable in the pack, when the
         // definition rolled golden tappables on
@@ -305,7 +307,11 @@ public static class ContentInjector
         // (world/root/body/head/legN); retarget them onto the mob's own
         // skeleton, then replace the map idle with the mob's own idle
         RetargetTappableAnimations(packDir, id, skeleton);
-        WriteMobMapIdle(mob, samplesDir, assets.MergedAnimations ?? ReadTextIfExists(Path.Combine(samplesDir, assets.AnimationsRelative)), packDir, skeleton.RootBone);
+        // a controller-less mob (the strider ships no animation_controllers
+        // file - its scripts drive the animations) shows its legs as the
+        // idle: the walk beats a frozen look_at tilt
+        bool preferWalk = assets.ControllersRelative is null;
+        WriteMobMapIdle(mob, samplesDir, assets.MergedAnimations ?? ReadTextIfExists(Path.Combine(samplesDir, assets.AnimationsRelative)), packDir, skeleton.RootBone, preferWalk);
 
         // the tap sequence entity keeps the cow's opaque "entity" material,
         // but the real mob textures are largely transparent with black RGB
@@ -607,41 +613,14 @@ public static class ContentInjector
                 continue;
             }
 
-            records.Add(new JsonObject
-            {
-                ["id"] = ItemUuid(mob.Id),
-                // the same bare-name contract for the spawn-egg MOB item: the
-                // vanilla mob items ride "spawn_egg"+aux, and ours ride the
-                // mob's own bare id - the tinted egg lands at
-                // item_texture.json[<id>] under exactly that key
-                ["name"] = mob.Id,
-                ["aux"] = 0,
-                ["stackable"] = true,
-                ["type"] = "MOB",
-                ["category"] = "MOBS",
-                ["rarity"] = collection.Rarity,
-                ["useType"] = "NONE",
-                ["alternativeUseType"] = "NONE",
-                ["mobInfo"] = new JsonObject
-                {
-                    ["health"] = collection.Health,
-                },
-                ["journalEntry"] = new JsonObject
-                {
-                    ["group"] = collection.JournalGroup,
-                    ["order"] = collection.Order,
-                    ["biome"] = collection.Biome,
-                    ["behavior"] = collection.Behavior,
-                    ["sound"] = null,
-                },
-                ["experience"] = new JsonObject
-                {
-                    ["tappable"] = 0,
-                    ["encounter"] = 0,
-                    ["crafting"] = 0,
-                    ["journal"] = collection.JournalExperience,
-                },
-            });
+            records.Add(MobRecord(mob.Id, collection));
+        }
+
+        // the vanilla collection mobs (cow, pig, chicken, sheep): the same
+        // MOB record and bestiary card over their own bare ids
+        foreach (VanillaCollectionDefinition vanilla in definition.VanillaCollections)
+        {
+            records.Add(MobRecord(vanilla.Id, vanilla.Collection));
         }
 
         Directory.CreateDirectory(catalogDir);
@@ -649,9 +628,11 @@ public static class ContentInjector
 
         // the bestiary journal groups the MOB cards file under, merged over
         // the game's own groups by the runtime catalog
-        HashSet<string> groupNames = [.. definition.Mobs
-            .Where(mob => mob.Collection is not null)
-            .Select(mob => mob.Collection!.JournalGroup)];
+        HashSet<string> groupNames =
+        [
+            .. definition.Mobs.Where(mob => mob.Collection is not null).Select(mob => mob.Collection!.JournalGroup),
+            .. definition.VanillaCollections.Select(vanilla => vanilla.Collection.JournalGroup),
+        ];
         if (groupNames.Count > 0)
         {
             var groups = new JsonArray();
@@ -670,6 +651,45 @@ public static class ContentInjector
             File.WriteAllText(Path.Combine(catalogDir, "itemJournalGroups_content.json"), groups.ToJsonString(IndentJson));
         }
     }
+
+    /// <summary>
+    /// The spawn-egg MOB catalog record of a collection (content or vanilla):
+    /// the bare-name contract rides the mob's own id - the vanilla mob items
+    /// ride "spawn_egg"+aux, and ours ride the mob's own bare id - the
+    /// tinted egg lands at item_texture.json[&lt;id&gt;] under exactly that key.
+    /// </summary>
+    private static JsonObject MobRecord(string id, MobCollectionDefinition collection)
+        => new()
+        {
+            ["id"] = ItemUuid(id),
+            ["name"] = id,
+            ["aux"] = 0,
+            ["stackable"] = true,
+            ["type"] = "MOB",
+            ["category"] = "MOBS",
+            ["rarity"] = collection.Rarity,
+            ["useType"] = "NONE",
+            ["alternativeUseType"] = "NONE",
+            ["mobInfo"] = new JsonObject
+            {
+                ["health"] = collection.Health,
+            },
+            ["journalEntry"] = new JsonObject
+            {
+                ["group"] = collection.JournalGroup,
+                ["order"] = collection.Order,
+                ["biome"] = collection.Biome,
+                ["behavior"] = collection.Behavior,
+                ["sound"] = null,
+            },
+            ["experience"] = new JsonObject
+            {
+                ["tappable"] = 0,
+                ["encounter"] = 0,
+                ["crafting"] = 0,
+                ["journal"] = collection.JournalExperience,
+            },
+        };
 
     /// <summary>
     /// Writes the definition's crafting recipes to
@@ -928,9 +948,20 @@ public static class ContentInjector
     /// client journal under the mob's own id.
     /// </summary>
     public static void AddMobEggIcons(IReadOnlyList<MobDefinition> mobs, string packDir, string samplesDir)
+        => AddEggIcons([.. mobs.Where(mob => mob.Collection is not null).Select(mob => (mob.Id, mob.Collection!))], packDir, samplesDir);
+
+    /// <summary>
+    /// The vanilla collection mobs' egg icons: egg.png tinted per collection,
+    /// registered in the atlas and the client item journal exactly like a
+    /// content mob's - the client resolves the bare item name into the
+    /// pack's registries, so the served pack must carry the four eggs too.
+    /// </summary>
+    public static void AddVanillaCollectionEggIcons(IReadOnlyList<VanillaCollectionDefinition> vanilla, string packDir, string samplesDir)
+        => AddEggIcons([.. vanilla.Select(entry => (entry.Id, entry.Collection))], packDir, samplesDir);
+
+    private static void AddEggIcons(IReadOnlyList<(string Id, MobCollectionDefinition Collection)> eggs, string packDir, string samplesDir)
     {
-        List<MobDefinition> collection = [.. mobs.Where(mob => mob.Collection is not null)];
-        if (collection.Count == 0)
+        if (eggs.Count == 0)
         {
             return;
         }
@@ -941,20 +972,20 @@ public static class ContentInjector
             throw new InvalidOperationException("bedrock-samples has no egg.png to tint the collection mobs' eggs from");
         }
 
-        foreach (MobDefinition mob in collection)
+        foreach ((string id, MobCollectionDefinition collection) in eggs)
         {
-            string targetPath = Path.Combine(packDir, "textures", "items", $"{mob.Id}.png");
+            string targetPath = Path.Combine(packDir, "textures", "items", $"{id}.png");
             Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
-            WriteTintedTexture(egg, targetPath, mob.Collection!.EggTint);
+            WriteTintedTexture(egg, targetPath, collection.EggTint);
         }
 
         string atlasPath = Path.Combine(packDir, "textures", "item_texture.json");
         JsonNode? atlas = JsonNode.Parse(StripJsonComments(File.ReadAllText(atlasPath)))
             ?? throw new InvalidOperationException("Malformed textures/item_texture.json.");
         JsonObject textureData = atlas["texture_data"]!.AsObject();
-        foreach (MobDefinition mob in collection)
+        foreach ((string id, _) in eggs)
         {
-            textureData[mob.Id] = new JsonObject { ["textures"] = $"textures/items/{mob.Id}" };
+            textureData[id] = new JsonObject { ["textures"] = $"textures/items/{id}" };
         }
 
         File.WriteAllText(atlasPath, atlas.ToJsonString(IndentJson));
@@ -963,11 +994,11 @@ public static class ContentInjector
         JsonNode? itemsClient = JsonNode.Parse(StripJsonComments(File.ReadAllText(itemsClientPath)))
             ?? throw new InvalidOperationException("Malformed items_client.json.");
         JsonObject clientItems = itemsClient["items"]!.AsObject();
-        foreach (MobDefinition mob in collection)
+        foreach ((string id, _) in eggs)
         {
-            clientItems[mob.Id] = new JsonObject
+            clientItems[id] = new JsonObject
             {
-                ["icon"] = mob.Id,
+                ["icon"] = id,
                 ["category"] = "Nature",
                 ["use_animation"] = null,
                 ["render_offsets"] = "miscellaneous",
@@ -2606,10 +2637,47 @@ public static class ContentInjector
     /// loop, so the map actor hangs in the air instead of standing on
     /// the ground.
     /// </summary>
-    private static void WriteMobMapIdle(MobDefinition mob, string samplesDir, string? animationsJson, string packDir, string rootBone)
+    private static void WriteMobMapIdle(MobDefinition mob, string samplesDir, string? animationsJson, string packDir, string rootBone, bool preferWalk)
     {
-        JsonNode? idle = SelectMobIdle(mob, samplesDir, animationsJson)?.DeepClone() ?? new JsonObject();
+        JsonNode? idle = SelectMobIdle(mob, samplesDir, animationsJson, preferWalk)?.DeepClone() ?? new JsonObject();
         idle["loop"] = true;
+
+        // the old client loops against animation_length, and the samples'
+        // locomotion animations often ship without one - without it the
+        // walk-in-place idle freezes after its first pass. The last
+        // keyframe time across the bones decides the cycle's end
+        if (idle["animation_length"] is not JsonValue)
+        {
+            float lastKey = 0f;
+            if (idle["bones"] is JsonObject bones)
+            {
+                foreach (KeyValuePair<string, JsonNode?> bone in bones)
+                {
+                    if (bone.Value is not JsonObject channels)
+                    {
+                        continue;
+                    }
+
+                    foreach (KeyValuePair<string, JsonNode?> channel in channels)
+                    {
+                        if (channel.Value is not JsonObject keyframes)
+                        {
+                            continue;
+                        }
+
+                        foreach (KeyValuePair<string, JsonNode?> keyframe in keyframes)
+                        {
+                            if (float.TryParse(keyframe.Key, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float time))
+                            {
+                                lastKey = MathF.Max(lastKey, time);
+                            }
+                        }
+                    }
+                }
+            }
+
+            idle["animation_length"] = lastKey > 0f ? lastKey : 2f;
+        }
 
         if (mob.Fly is float height)
         {
@@ -2670,10 +2738,54 @@ public static class ContentInjector
     private static string NumberKey(float value)
         => value.ToString("0.###", CultureInfo.InvariantCulture);
 
-    private static JsonNode? SelectMobIdle(MobDefinition mob, string samplesDir, string? animationsJson)
+    /// <summary>
+    /// Parses a samples animation document tolerating duplicate keys: Mojang's
+    /// own strider.animation.json (v1.20.40.1) declares the bristle3 bone
+    /// twice inside one animation - JsonNode.Parse keeps both lazily and
+    /// the first enumeration of the object throws. The document view
+    /// enumerates the pairs without materializing anything, and the
+    /// rebuild keeps the LAST duplicate at every level - the value the
+    /// old client renders anyway. Comments strip first: the modern
+    /// samples ship them, and the family merge can pile them in too.
+    /// </summary>
+    private static JsonNode? ParseAnimationsLeniently(string animationsJson)
+    {
+        using JsonDocument document = JsonDocument.Parse(StripJsonComments(animationsJson));
+        return CleanNode(document.RootElement);
+    }
+
+    /// <summary>The array arm of the clean rebuild - JsonArray has no
+    /// IEnumerable constructor, so the nodes join one by one.</summary>
+    private static JsonArray BuildArray(IEnumerable<JsonNode?> nodes)
+    {
+        JsonArray array = [];
+        foreach (JsonNode? node in nodes)
+        {
+            array.Add(node);
+        }
+
+        return array;
+    }
+
+    /// <summary>The duplicate-free rebuild of a document element.</summary>
+    private static JsonNode? CleanNode(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.Object => new JsonObject(element.EnumerateObject()
+            .GroupBy(property => property.Name)
+            .Select(group => group.Last())
+            .Select(property => new KeyValuePair<string, JsonNode?>(property.Name, CleanNode(property.Value)))),
+        JsonValueKind.Array => BuildArray(element.EnumerateArray().Select(CleanNode)),
+        JsonValueKind.String => JsonValue.Create(element.GetString()),
+        JsonValueKind.Number => JsonNode.Parse(element.GetRawText()),
+        JsonValueKind.True => JsonValue.Create(true),
+        JsonValueKind.False => JsonValue.Create(false),
+        _ => null,
+    };
+
+    private static JsonNode? SelectMobIdle(MobDefinition mob, string samplesDir, string? animationsJson, bool preferWalk)
     {
         if (animationsJson is null
-            || JsonNode.Parse(StripJsonComments(animationsJson))?["animations"] is not JsonObject animations
+            || ParseAnimationsLeniently(animationsJson)?["animations"] is not JsonObject animations
             || animations.Count == 0)
         {
             return null;
@@ -2702,13 +2814,15 @@ public static class ContentInjector
 
         // then the animation names - matched on the fragment after the last
         // dot, because every id carries the mob's name in its namespace and
-        // the sniffer's own name contains "sniff"; look_at_target follows
-        // (a gentle head motion - the best idle a mob with only locomotion
-        // animations has, like the hoglin family), then the file's first
-        // animation
+        // the sniffer's own name contains "sniff"; a controller-less mob
+        // that maps no idle takes its walk (the strider's file has no idle
+        // at all, and a frozen look_at tilt read as the mob standing dead
+        // on the map), then look_at_target (a gentle head motion), then the
+        // file's first animation
         Func<string, string> shortName = id => id[(id.LastIndexOf('.') + 1)..];
         return animations.FirstOrDefault(pair => shortName(pair.Key).Contains("idle", StringComparison.OrdinalIgnoreCase)).Value
             ?? animations.FirstOrDefault(pair => shortName(pair.Key).Contains("sniff", StringComparison.OrdinalIgnoreCase)).Value
+            ?? (preferWalk ? animations.FirstOrDefault(pair => shortName(pair.Key).Contains("walk", StringComparison.OrdinalIgnoreCase)).Value : null)
             ?? animations.FirstOrDefault(pair => shortName(pair.Key).Contains("look_at_target", StringComparison.OrdinalIgnoreCase)).Value
             ?? animations.First().Value;
     }

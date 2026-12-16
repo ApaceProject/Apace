@@ -197,6 +197,12 @@ internal sealed class TappablesController : ApaceControllerBase
 
         await tappablesManager.NotifyTileActiveAsync(playerId, lat, lon);
 
+        // the position riding this poll is the player's last known one:
+        // remember it (guarded - a stationary poll loop never hammers the
+        // profile) so the panel can spawn a tappable next to where they
+        // actually stand; a failed write never fails the tappables response
+        await LastPlayerLocation.RecordAsync(earthDB, playerId, lat, lon, requestStartedOn, cancellationToken);
+
         // Solace serves a 5-tile radius and includes every tappable that is
         // still alive or yet to spawn — the client shows them with their
         // start time right away. Apace's 1.5 tiles + the 30s future cutoff
