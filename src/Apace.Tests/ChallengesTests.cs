@@ -36,7 +36,12 @@ public sealed class ChallengesTests
 
         JsonObject challenges = List(progress, now);
 
-        Assert.DoesNotContain(challenges, entry => entry.Value!["referenceId"]!.GetValue<string>() == DailyReferenceId);
+        // the sign-in parent card rides the DailyReferenceId template for
+        // its title (the one template no live card uses, so the parent
+        // never shares a title); no OTHER card may carry it - the made-up
+        // daily cards this guard removed rode exactly that reference id
+        Assert.DoesNotContain(challenges, entry => entry.Value!["referenceId"]!.GetValue<string>() == DailyReferenceId
+            && entry.Value!["duration"]!.GetValue<string>() != "SignIn");
         Assert.False(challenges.ContainsKey("c1a1beef-0d01-4b1a-8d1e-000000000001"));
         JsonNode chicken = challenges[ChickenKey]!;
         Assert.Equal(2, chicken["currentCount"]!.GetValue<int>());
