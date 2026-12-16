@@ -362,7 +362,9 @@ public static class ContentInjector
                 throw new InvalidOperationException($"bedrock-samples has no {assets.AnimationsRelative} for '{id}'");
             }
 
-            File.Copy(source, Path.Combine(packDir, assets.AnimationsRelative), overwrite: true);
+            string animationsTargetPath = Path.Combine(packDir, assets.AnimationsRelative);
+            Directory.CreateDirectory(Path.GetDirectoryName(animationsTargetPath)!);
+            File.Copy(source, animationsTargetPath, overwrite: true);
         }
 
         // the render controller at the name the definition gives; a variant

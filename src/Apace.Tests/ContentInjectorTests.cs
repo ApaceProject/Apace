@@ -829,7 +829,7 @@ public sealed class ContentInjectorTests : IDisposable
     {
         ContentDefinition fallback = ClientContentPackBuilder.LoadContentDefinition(Path.Combine(_dir, "no-such-content-update.json"));
         Assert.Equal(
-            ["sniffer", "camel", .. WaveOneMobIds, .. WaveTwoMobIds, .. WaveEndMobIds, .. WavePortMobIds],
+            ["sniffer", "camel", .. WaveOneMobIds, .. WaveTwoMobIds, .. WaveEndMobIds, .. WavePortMobIds, "bogged", "copper_golem"],
             fallback.Mobs.Select(mob => mob.Id));
 
         // the first wave stays verbatim; the wave-one animal mobs run the
@@ -859,6 +859,8 @@ public sealed class ContentInjectorTests : IDisposable
                 ["breeze"] = "auto",
                 ["creaking"] = "auto",
                 ["happy_ghast"] = "auto",
+                ["bogged"] = "auto",
+                ["copper_golem"] = "auto",
             },
             fallback.Mobs.ToDictionary(mob => mob.Id, mob => mob.Animations));
 
@@ -2801,34 +2803,32 @@ public sealed class ContentInjectorTests : IDisposable
                 "DropSets": [
                   {
                     "Items": [
-                      "d7a39fe9-d69e-5dc6-a185-20847e7479c4"
+                      "d7a39fe9-d69e-5dc6-a185-20847e7479c4",
+                      "ac5198aa-02e1-543a-9d5c-171500af2edb"
                     ],
                     "Chance": 130
                   },
                   {
                     "Items": [
-                      "e5a9653f-62bf-1782-cc4c-4deafd4ab098"
+                      "e5a9653f-62bf-1782-cc4c-4deafd4ab098",
+                      "ac5198aa-02e1-543a-9d5c-171500af2edb"
                     ],
                     "Chance": 90
                   },
                   {
                     "Items": [
-                      "c3a5c83b-9c0f-275a-b101-bc0ae6d32e1e"
+                      "c3a5c83b-9c0f-275a-b101-bc0ae6d32e1e",
+                      "ac5198aa-02e1-543a-9d5c-171500af2edb"
                     ],
                     "Chance": 50
                   },
                   {
                     "Items": [
                       "d7a39fe9-d69e-5dc6-a185-20847e7479c4",
-                      "e5a9653f-62bf-1782-cc4c-4deafd4ab098"
-                    ],
-                    "Chance": 60
-                  },
-                  {
-                    "Items": [
+                      "e5a9653f-62bf-1782-cc4c-4deafd4ab098",
                       "ac5198aa-02e1-543a-9d5c-171500af2edb"
                     ],
-                    "Chance": 120
+                    "Chance": 60
                   }
                 ],
                 "ItemCounts": {
@@ -2870,33 +2870,31 @@ public sealed class ContentInjectorTests : IDisposable
                 "DropSets": [
                   {
                     "Items": [
-                      "40a3ec73-074d-5cf3-81a5-ea460a719939"
+                      "40a3ec73-074d-5cf3-81a5-ea460a719939",
+                      "db61288f-d8da-54af-a628-86ef602ff1da"
                     ],
                     "Chance": 130
                   },
                   {
                     "Items": [
-                      "eea50131-e909-214f-d5d2-e8b83febe31a"
+                      "eea50131-e909-214f-d5d2-e8b83febe31a",
+                      "db61288f-d8da-54af-a628-86ef602ff1da"
                     ],
                     "Chance": 80
                   },
                   {
                     "Items": [
-                      "bfbd146d-74c0-55b6-87e6-0e7dd5d42c30"
+                      "bfbd146d-74c0-55b6-87e6-0e7dd5d42c30",
+                      "db61288f-d8da-54af-a628-86ef602ff1da"
                     ],
                     "Chance": 60
                   },
                   {
                     "Items": [
-                      "b2ab92dc-1d6d-561b-be69-ed6310f7297c"
-                    ],
-                    "Chance": 25
-                  },
-                  {
-                    "Items": [
+                      "b2ab92dc-1d6d-561b-be69-ed6310f7297c",
                       "db61288f-d8da-54af-a628-86ef602ff1da"
                     ],
-                    "Chance": 120
+                    "Chance": 25
                   }
                 ],
                 "ItemCounts": {
@@ -2942,34 +2940,32 @@ public sealed class ContentInjectorTests : IDisposable
                 "DropSets": [
                   {
                     "Items": [
-                      "7b5253ae-2f09-5b3f-b607-86de0b321175"
+                      "7b5253ae-2f09-5b3f-b607-86de0b321175",
+                      "33724cbe-9798-54a5-8382-3e819586477b"
                     ],
                     "Chance": 130
                   },
                   {
                     "Items": [
-                      "16efd285-2ece-c1cf-9b31-632c8958e482"
+                      "16efd285-2ece-c1cf-9b31-632c8958e482",
+                      "33724cbe-9798-54a5-8382-3e819586477b"
                     ],
                     "Chance": 70
                   },
                   {
                     "Items": [
                       "7b5253ae-2f09-5b3f-b607-86de0b321175",
-                      "16efd285-2ece-c1cf-9b31-632c8958e482"
+                      "16efd285-2ece-c1cf-9b31-632c8958e482",
+                      "33724cbe-9798-54a5-8382-3e819586477b"
                     ],
                     "Chance": 60
                   },
                   {
                     "Items": [
-                      "c544c8aa-45c9-51e8-96f9-8c9d5d8e13d7"
-                    ],
-                    "Chance": 15
-                  },
-                  {
-                    "Items": [
+                      "c544c8aa-45c9-51e8-96f9-8c9d5d8e13d7",
                       "33724cbe-9798-54a5-8382-3e819586477b"
                     ],
-                    "Chance": 120
+                    "Chance": 15
                   }
                 ],
                 "ItemCounts": {
@@ -3011,28 +3007,25 @@ public sealed class ContentInjectorTests : IDisposable
                 "DropSets": [
                   {
                     "Items": [
-                      "c1b685da-0e59-9877-0834-dddf39c46a26"
+                      "c1b685da-0e59-9877-0834-dddf39c46a26",
+                      "5a4082c0-389a-5435-9aa4-b285e4371e99"
                     ],
                     "Chance": 130
                   },
                   {
                     "Items": [
-                      "c3a5c83b-9c0f-275a-b101-bc0ae6d32e1e"
+                      "c3a5c83b-9c0f-275a-b101-bc0ae6d32e1e",
+                      "5a4082c0-389a-5435-9aa4-b285e4371e99"
                     ],
                     "Chance": 60
                   },
                   {
                     "Items": [
                       "c1b685da-0e59-9877-0834-dddf39c46a26",
-                      "c3a5c83b-9c0f-275a-b101-bc0ae6d32e1e"
-                    ],
-                    "Chance": 50
-                  },
-                  {
-                    "Items": [
+                      "c3a5c83b-9c0f-275a-b101-bc0ae6d32e1e",
                       "5a4082c0-389a-5435-9aa4-b285e4371e99"
                     ],
-                    "Chance": 120
+                    "Chance": 50
                   }
                 ],
                 "ItemCounts": {
@@ -3071,34 +3064,32 @@ public sealed class ContentInjectorTests : IDisposable
                 "DropSets": [
                   {
                     "Items": [
-                      "461705a4-5287-5387-ac46-10c04f0f2e70"
+                      "461705a4-5287-5387-ac46-10c04f0f2e70",
+                      "030fb0b3-a4d2-52d9-9ff2-60ddef7cfb60"
                     ],
                     "Chance": 25
                   },
                   {
                     "Items": [
-                      "16efd285-2ece-c1cf-9b31-632c8958e482"
+                      "16efd285-2ece-c1cf-9b31-632c8958e482",
+                      "030fb0b3-a4d2-52d9-9ff2-60ddef7cfb60"
                     ],
                     "Chance": 100
                   },
                   {
                     "Items": [
-                      "eea50131-e909-214f-d5d2-e8b83febe31a"
+                      "eea50131-e909-214f-d5d2-e8b83febe31a",
+                      "030fb0b3-a4d2-52d9-9ff2-60ddef7cfb60"
                     ],
                     "Chance": 80
                   },
                   {
                     "Items": [
                       "16efd285-2ece-c1cf-9b31-632c8958e482",
-                      "eea50131-e909-214f-d5d2-e8b83febe31a"
-                    ],
-                    "Chance": 60
-                  },
-                  {
-                    "Items": [
+                      "eea50131-e909-214f-d5d2-e8b83febe31a",
                       "030fb0b3-a4d2-52d9-9ff2-60ddef7cfb60"
                     ],
-                    "Chance": 120
+                    "Chance": 60
                   }
                 ],
                 "ItemCounts": {
@@ -3140,34 +3131,32 @@ public sealed class ContentInjectorTests : IDisposable
                 "DropSets": [
                   {
                     "Items": [
-                      "304d9569-87d4-5202-875c-ba7b54a5011e"
+                      "304d9569-87d4-5202-875c-ba7b54a5011e",
+                      "384c25ba-8b16-5065-aaca-c4696fb8a60b"
                     ],
                     "Chance": 130
                   },
                   {
                     "Items": [
-                      "45a12ea7-aee9-e377-3d1e-f7fb27c8cbcc"
+                      "45a12ea7-aee9-e377-3d1e-f7fb27c8cbcc",
+                      "384c25ba-8b16-5065-aaca-c4696fb8a60b"
                     ],
                     "Chance": 70
                   },
                   {
                     "Items": [
-                      "8765f3ca-41b4-455e-a8b6-81358e250ee1"
+                      "8765f3ca-41b4-455e-a8b6-81358e250ee1",
+                      "384c25ba-8b16-5065-aaca-c4696fb8a60b"
                     ],
                     "Chance": 50
                   },
                   {
                     "Items": [
                       "304d9569-87d4-5202-875c-ba7b54a5011e",
-                      "45a12ea7-aee9-e377-3d1e-f7fb27c8cbcc"
-                    ],
-                    "Chance": 60
-                  },
-                  {
-                    "Items": [
+                      "45a12ea7-aee9-e377-3d1e-f7fb27c8cbcc",
                       "384c25ba-8b16-5065-aaca-c4696fb8a60b"
                     ],
-                    "Chance": 120
+                    "Chance": 60
                   }
                 ],
                 "ItemCounts": {
@@ -3547,6 +3536,20 @@ public sealed class ContentInjectorTests : IDisposable
               "Id": "resin_clump",
               "Category": "Nature",
               "Rarity": "UNCOMMON",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "copper_ingot",
+              "Category": "Items",
+              "Rarity": "UNCOMMON",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "ominous_trial_key",
+              "Category": "Items",
+              "Rarity": "EPIC",
               "Type": "ITEM",
               "CatalogCategory": "ITEMS"
             }

@@ -610,8 +610,8 @@ internal static class ContentPackFixtures
             // the copper golem's pose rigs sit beside the default
             string geometryMap = mob switch
             {
-                "bogged" => """geometry": { "default": "geometry.skeleton.bogged", "overlay": "geometry.bogged.armor" }""",
-                "copper_golem" => """geometry": { "default": "geometry.copper_golem", "sitting": "geometry.copper_golem.sitting", "star": "geometry.copper_golem.star" }""",
+                "bogged" => $"\"geometry\": {{ \"default\": \"geometry.skeleton.bogged\", \"overlay\": \"geometry.bogged.armor\" }}",
+                "copper_golem" => $"\"geometry\": {{ \"default\": \"geometry.copper_golem\", \"sitting\": \"geometry.copper_golem.sitting\", \"star\": \"geometry.copper_golem.star\" }}",
                 _ => $"\"geometry\": {{ \"default\": \"geometry.{mob}\" }}",
             };
 
@@ -747,13 +747,22 @@ internal static class ContentPackFixtures
             // real v1.20.40.1 samples carry (a top-level geometry.<id> key
             // with texturewidth/height and the visible bounds inside), the
             // rest in the modern 1.12 shape - the injector normalizes the
-            // legacy rigs, and the fixtures must exercise exactly that
+            // legacy rigs, and the fixtures must exercise exactly that. A
+            // family mob declares the family id (the bogged's file carries
+            // geometry.skeleton.bogged), which the resolver scans for
             if (mob is "enderman" or "endermite" or "shulker")
             {
                 File.WriteAllText(Path.Combine(root, "models", "entity", $"{mob}.geo.json"), $$"""
                     {
-                      "description": { "identifier": "{{geometryIdentifier}}", "texture_width": 64, "texture_height": 64 },
-                      "bones": {{bones}}
+                      "format_version": "1.8.0",
+                      "geometry.{{mob}}": {
+                        "texturewidth": 64,
+                        "textureheight": 64,
+                        "visible_bounds_width": 1.5,
+                        "visible_bounds_height": 3,
+                        "visible_bounds_offset": [ 0, 1.5, 0 ],
+                        "bones": {{bones}}
+                      }
                     }
                     """);
             }
@@ -764,7 +773,7 @@ internal static class ContentPackFixtures
                       "format_version": "1.12.0",
                       "minecraft:geometry": [
                         {
-                          "description": { "identifier": "geometry.{{mob}}", "texture_width": 64, "texture_height": 64 },
+                          "description": { "identifier": "{{geometryIdentifier}}", "texture_width": 64, "texture_height": 64 },
                           "bones": {{bones}}
                         }
                       ]
