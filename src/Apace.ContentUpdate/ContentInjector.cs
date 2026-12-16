@@ -528,7 +528,15 @@ public static class ContentInjector
             JsonObject record = new()
             {
                 ["id"] = ItemUuid(item.Id),
-                ["name"] = item.Name ?? $"minecraft:{item.Id}",
+                // the name rides the vanilla contract: the shipped items.json
+                // carries no "minecraft:" prefix on ANY of its 688 names,
+                // and the client resolves an item's icon (and its journal
+                // rendering) by the bare name into the pack's icon registries
+                // (item_texture.json keys are bare). A prefixed name is a
+                // name the client cannot resolve - the journal screen that
+                // renders every catalog item never finishes loading, exactly
+                // the field report ("nadal dziennik nie działa")
+                ["name"] = item.Name ?? item.Id,
                 ["aux"] = 0,
                 ["stackable"] = !isTool,
                 ["type"] = isTool ? "TOOL" : isScroll ? "ADVENTURE_SCROLL" : "ITEM",
@@ -579,7 +587,11 @@ public static class ContentInjector
             records.Add(new JsonObject
             {
                 ["id"] = ItemUuid(mob.Id),
-                ["name"] = $"minecraft:{mob.Id}",
+                // the same bare-name contract for the spawn-egg MOB item: the
+                // vanilla mob items ride "spawn_egg"+aux, and ours ride the
+                // mob's own bare id - the tinted egg lands at
+                // item_texture.json[<id>] under exactly that key
+                ["name"] = mob.Id,
                 ["aux"] = 0,
                 ["stackable"] = true,
                 ["type"] = "MOB",

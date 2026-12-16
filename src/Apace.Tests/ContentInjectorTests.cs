@@ -652,12 +652,19 @@ public sealed class ContentInjectorTests : IDisposable
         JsonNode torchflower = JsonNode.Parse(records)![0]!;
         Assert.Equal(TorchflowerSeedsItemUuid, torchflower["id"]!.GetValue<string>());
         Assert.Equal(TorchflowerSeedsItemUuid, ContentInjector.ItemUuid("torchflower_seeds"));
-        Assert.Equal("minecraft:torchflower_seeds", torchflower["name"]!.GetValue<string>());
+        // the bare-name contract: no shipped items.json name carries the
+        // minecraft: prefix, and the client resolves an item's icon and its
+        // journal rendering by the bare name - a prefixed record is a name
+        // the client cannot resolve (the journal screen never loads)
+        Assert.Equal("torchflower_seeds", torchflower["name"]!.GetValue<string>());
         Assert.Equal(0, torchflower["aux"]!.GetValue<int>());
         Assert.True(torchflower["stackable"]!.GetValue<bool>());
         Assert.Equal("ITEM", torchflower["type"]!.GetValue<string>());
         Assert.Equal("ITEMS", torchflower["category"]!.GetValue<string>());
         Assert.Equal("COMMON", torchflower["rarity"]!.GetValue<string>());
+
+        // every written record - item and MOB alike - stays bare
+        Assert.DoesNotContain("minecraft:", records);
 
         JsonNode snifferEgg = JsonNode.Parse(records)![1]!;
         Assert.Equal(SnifferEggItemUuid, snifferEgg["id"]!.GetValue<string>());
@@ -741,7 +748,7 @@ public sealed class ContentInjectorTests : IDisposable
 
         // the custom entry wins over the base item with the same id
         Catalog.ItemsCatalogR.Item custom = catalog.ItemsCatalog.GetItem(TorchflowerSeedsItemUuid)!;
-        Assert.Equal("minecraft:torchflower_seeds", custom.Name);
+        Assert.Equal("torchflower_seeds", custom.Name);
         Assert.Equal(Catalog.ItemsCatalogR.Item.RarityE.COMMON, custom.Rarity);
         Assert.True(custom.Stackable);
         Assert.Equal(0, custom.Experience.Tappable);

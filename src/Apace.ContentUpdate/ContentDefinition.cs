@@ -410,12 +410,12 @@ public sealed record ItemDefinition
     public string Type { get; init; } = "ITEM";
 
     /// <summary>
-    /// The catalog item name, overriding the default
-    /// <c>"minecraft:&lt;Id&gt;"</c>: an adventure crystal carries the
-    /// vanilla bare crystal name (<c>"adventure_crystal_nether"</c> - no
-    /// minecraft: prefix, exactly the shape the client's crystal machinery
-    /// and the server's template resolution match on). Default null = the
-    /// prefixed id.
+    /// The catalog item name, overriding the default <c>&lt;Id&gt;</c>
+    /// (the bare id - the vanilla items.json carries no
+    /// <c>minecraft:</c> prefix on any of its names, and the client
+    /// resolves items by the bare name): an adventure crystal carries
+    /// the vanilla bare crystal name
+    /// (<c>"adventure_crystal_nether"</c>). Default null = the bare id.
     /// </summary>
     public string? Name { get; init; }
 
