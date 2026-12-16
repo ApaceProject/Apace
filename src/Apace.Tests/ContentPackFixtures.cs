@@ -935,7 +935,7 @@ internal static class ContentPackFixtures
             // queries the old client never receives - the variant arrays the
             // injector pins to the fixed skin, the strider's shaking
             // conditional; every wave-one mob's controller selects statically
-            string renderControllers = mob switch
+            string renderControllerFile = mob switch
             {
                 "frog" => """
                     {
@@ -997,7 +997,7 @@ internal static class ContentPackFixtures
                 _ => "{}",
             };
 
-            File.WriteAllText(Path.Combine(root, "render_controllers", $"{mob}.render_controllers.json"), renderControllers);
+            File.WriteAllText(Path.Combine(root, "render_controllers", $"{mob}.render_controllers.json"), renderControllerFile);
         }
 
         // the bogged ships no animation file under its own name either -
