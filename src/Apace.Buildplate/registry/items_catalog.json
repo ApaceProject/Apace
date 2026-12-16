@@ -240,6 +240,22 @@
     "rarity": "RARE"
   },
   {
+    "uuid": "ac5198aa-02e1-543a-9d5c-171500af2edb",
+    "name": "minecraft:armadillo",
+    "aux": 0,
+    "stackable": true,
+    "category": "MOBS",
+    "rarity": "RARE"
+  },
+  {
+    "uuid": "d7a39fe9-d69e-5dc6-a185-20847e7479c4",
+    "name": "minecraft:armadillo_scute",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "UNCOMMON"
+  },
+  {
     "uuid": "7ac39a50-485d-50e4-8599-0f00c23647e8",
     "name": "minecraft:arms_up_pottery_sherd",
     "aux": 0,
@@ -583,6 +599,22 @@
     "stackable": true,
     "category": "equipment",
     "rarity": "uncommon"
+  },
+  {
+    "uuid": "db61288f-d8da-54af-a628-86ef602ff1da",
+    "name": "minecraft:breeze",
+    "aux": 0,
+    "stackable": true,
+    "category": "MOBS",
+    "rarity": "RARE"
+  },
+  {
+    "uuid": "40a3ec73-074d-5cf3-81a5-ea460a719939",
+    "name": "minecraft:breeze_rod",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "RARE"
   },
   {
     "uuid": "dfa45c54-0ff1-5702-8c23-e30cf639c9e3",
@@ -1463,6 +1495,14 @@
     "stackable": true,
     "category": "invalid",
     "rarity": "common"
+  },
+  {
+    "uuid": "33724cbe-9798-54a5-8382-3e819586477b",
+    "name": "minecraft:creaking",
+    "aux": 0,
+    "stackable": true,
+    "category": "MOBS",
+    "rarity": "RARE"
   },
   {
     "uuid": "cc92a51e-e8a0-b0b8-d81d-3dbc7f25a8e8",
@@ -2404,6 +2444,14 @@
     "rarity": "common"
   },
   {
+    "uuid": "5a4082c0-389a-5435-9aa4-b285e4371e99",
+    "name": "minecraft:happy_ghast",
+    "aux": 0,
+    "stackable": true,
+    "category": "MOBS",
+    "rarity": "RARE"
+  },
+  {
     "uuid": "79c98155-b1d5-13e0-ac5d-a8c3c9a48d83",
     "name": "minecraft:hardened_clay",
     "aux": 0,
@@ -2873,6 +2921,14 @@
     "rarity": "rare"
   },
   {
+    "uuid": "cce7ef55-393c-5d6f-83cc-c515c0b00bb1",
+    "name": "minecraft:mace",
+    "aux": 0,
+    "stackable": true,
+    "category": "EQUIPMENT",
+    "rarity": "LEGENDARY"
+  },
+  {
     "uuid": "aa27137d-eb9f-473b-290e-2b8467add1c4",
     "name": "minecraft:magenta_glazed_terracotta",
     "aux": 0,
@@ -3151,6 +3207,14 @@
     "stackable": true,
     "category": "construction",
     "rarity": "common"
+  },
+  {
+    "uuid": "c544c8aa-45c9-51e8-96f9-8c9d5d8e13d7",
+    "name": "minecraft:ominous_bottle",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "EPIC"
   },
   {
     "uuid": "7411f28b-5ea9-ce1e-46d4-e1f31ec4b0fe",
@@ -3759,6 +3823,14 @@
     "stackable": true,
     "category": "construction",
     "rarity": "common"
+  },
+  {
+    "uuid": "7b5253ae-2f09-5b3f-b607-86de0b321175",
+    "name": "minecraft:resin_clump",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "UNCOMMON"
   },
   {
     "uuid": "50539b69-3d2e-40c8-bef1-490d3286b9db",
@@ -5629,6 +5701,14 @@
     "stackable": true,
     "category": "construction",
     "rarity": "common"
+  },
+  {
+    "uuid": "b2ab92dc-1d6d-561b-be69-ed6310f7297c",
+    "name": "minecraft:trial_key",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "RARE"
   },
   {
     "uuid": "e2a1516b-07c1-4cab-bf13-976688e558d2",

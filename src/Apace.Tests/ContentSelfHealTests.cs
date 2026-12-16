@@ -320,6 +320,56 @@ public sealed class ContentSelfHealTests : IDisposable
         Assert.Contains(healed.Items, item => item.Id == "adventure_crystal_end");
     }
 
+    [Fact]
+    public void ThePortWaveRidesTheDefaults()
+    {
+        // the port wave rides the built-in defaults: the modern mobs (the
+        // armadillo, the breeze, the creaking and the happy ghast) join the
+        // bestiary with their vanilla behaviors, the happy ghast HOVERS
+        // (three blocks up, the allay's hover at ghast height), and the
+        // modern items (the scute, the breeze rod, the mace, the trial key,
+        // the ominous bottle, the resin) land in the catalog
+        ContentDefinition healed = ClientContentPackBuilder.LoadContentDefinition(Path.Combine(_dir, "no-such-content-update.json"));
+
+        MobDefinition armadillo = healed.Mobs.Single(mob => mob.Id == "armadillo");
+        MobDefinition breeze = healed.Mobs.Single(mob => mob.Id == "breeze");
+        MobDefinition creaking = healed.Mobs.Single(mob => mob.Id == "creaking");
+        MobDefinition ghast = healed.Mobs.Single(mob => mob.Id == "happy_ghast");
+
+        Assert.Equal("MESA", armadillo.Collection!.Biome);
+        Assert.Equal("PASSIVE", armadillo.Collection!.Behavior);
+        Assert.Equal("OVERWORLD", breeze.Collection!.Biome);
+        Assert.Equal("HOSTILE", breeze.Collection!.Behavior);
+        Assert.Equal("ROOFED_FOREST", creaking.Collection!.Biome);
+        Assert.Equal("HOSTILE", creaking.Collection!.Behavior);
+        Assert.Equal("OVERWORLD", ghast.Collection!.Biome);
+        Assert.Equal("PASSIVE", ghast.Collection!.Behavior);
+        Assert.Equal(3f, ghast.Fly);
+        Assert.Null(armadillo.Fly);
+
+        // the port drops resolve to shipped registry items
+        DirectoryInfo? dir = new(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Apace.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
+        string registry = Path.Combine(dir!.FullName, "src", "Apace.Buildplate", "registry", "items_catalog.json");
+        HashSet<string> registryUuids = [.. JsonNode.Parse(File.ReadAllText(registry))!.AsArray()
+            .Select(item => item!["uuid"]!.GetValue<string>())];
+        Assert.All(
+            new[] { armadillo, breeze, creaking, ghast }.SelectMany(mob => mob.Tappable!.DropSets.SelectMany(set => set.Items)),
+            item => Assert.Contains(item, registryUuids));
+
+        // the port items ride the defaults too
+        Assert.Contains(healed.Items, item => item.Id == "armadillo_scute");
+        Assert.Contains(healed.Items, item => item.Id == "breeze_rod");
+        Assert.Contains(healed.Items, item => item.Id == "mace");
+        Assert.Contains(healed.Items, item => item.Id == "trial_key");
+        Assert.Contains(healed.Items, item => item.Id == "ominous_bottle");
+        Assert.Contains(healed.Items, item => item.Id == "resin_clump");
+    }
+
     private static float[] ReadRgb(JsonNode color)
         => [.. color.AsArray().Take(3).Select(channel => channel!.GetValue<float>())];
 

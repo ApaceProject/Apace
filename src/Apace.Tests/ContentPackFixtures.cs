@@ -424,7 +424,8 @@ internal static class ContentPackFixtures
         // its animations through scripts.animate
         foreach (string mob in new[]
                  { "sniffer", "camel", "goat", "allay", "tadpole", "hoglin", "zoglin", "piglin", "piglin_brute",
-                   "frog", "axolotl", "strider", "enderman", "endermite", "shulker", "ender_crystal" })
+                   "frog", "axolotl", "strider", "enderman", "endermite", "shulker", "ender_crystal",
+                   "armadillo", "breeze", "creaking", "happy_ghast" })
         {
             Directory.CreateDirectory(Path.Combine(root, "entity"));
             Directory.CreateDirectory(Path.Combine(root, "models", "entity"));
@@ -861,6 +862,7 @@ internal static class ContentPackFixtures
                      "glow_berries", "torchflower_seeds", "pitcher_pod", "netherite_scrap", "netherite_ingot",
                      "brush", "sniffer_egg",
                      "ender_pearl", "ender_eye", "chorus_fruit", "chorus_fruit_popped", "shulker_shell",
+                     "armadillo_scute", "breeze_rod", "mace", "trial_key", "ominous_bottle", "resin_clump",
                      "angler_pottery_sherd", "archer_pottery_sherd", "arms_up_pottery_sherd", "blade_pottery_sherd",
                      "brewer_pottery_sherd", "burn_pottery_sherd", "danger_pottery_sherd", "explorer_pottery_sherd",
                      "friend_pottery_sherd", "heart_pottery_sherd", "heartbreak_pottery_sherd", "howl_pottery_sherd",

@@ -1427,7 +1427,7 @@ public static class ContentInjector
         string? fixedTexture = null,
         bool keepOwnScripts = false)
     {
-        JsonNode? root = JsonNode.Parse(json);
+        JsonNode? root = JsonNode.Parse(StripJsonComments(json));
         JsonNode description = root?["minecraft:client_entity"]?["description"]
             ?? throw new InvalidOperationException($"Malformed entity definition for '{mob}'");
 
@@ -1704,7 +1704,7 @@ public static class ContentInjector
             throw new InvalidOperationException($"bedrock-samples has no entity definition for '{mob}' at entity/{mob}.entity.json");
         }
 
-        JsonObject description = JsonNode.Parse(File.ReadAllText(entityPath))?["minecraft:client_entity"]?["description"]?.AsObject()
+        JsonObject description = JsonNode.Parse(StripJsonComments(File.ReadAllText(entityPath)))?["minecraft:client_entity"]?["description"]?.AsObject()
             ?? throw new InvalidOperationException($"Malformed entity definition for '{mob}'");
 
         // geometry: the value names the sibling (geometry.hoglin -> the
@@ -1716,14 +1716,26 @@ public static class ContentInjector
         string geometryShort = mob;
         if (description["geometry"] is JsonObject geometries)
         {
-            foreach (KeyValuePair<string, JsonNode?> geometry in geometries)
+            // the "default" key decides (a multi-part mob - the breeze's
+            // wind parts, the armadillo's baby - names its MAIN rig there);
+            // without a default the first resolvable reference wins
+            if (geometries["default"]?.GetValue<string>() is { } named
+                && File.Exists(Path.Combine(samplesDir, "models", "entity", $"{GeometryFileName(named)}.geo.json")))
             {
-                if (geometry.Value?.GetValue<string>() is { } named)
+                geometryShort = GeometryFileName(named);
+            }
+            else
+            {
+                foreach (KeyValuePair<string, JsonNode?> geometry in geometries)
                 {
-                    string candidate = GeometryFileName(named);
-                    if (File.Exists(Path.Combine(samplesDir, "models", "entity", $"{candidate}.geo.json")))
+                    if (geometry.Value?.GetValue<string>() is { } fallback)
                     {
-                        geometryShort = candidate;
+                        string candidate = GeometryFileName(fallback);
+                        if (File.Exists(Path.Combine(samplesDir, "models", "entity", $"{candidate}.geo.json")))
+                        {
+                            geometryShort = candidate;
+                            break;
+                        }
                     }
                 }
             }
@@ -1756,11 +1768,13 @@ public static class ContentInjector
             : null;
 
         // render controllers: the name the definition gives (reuse mobs
-        // have their own - same rig, different texture)
+        // have their own - same rig, different texture). Versioned generic
+        // names (the modern sniffer's controller.render.sniffer.v2) resolve
+        // to the versioned file: sniffer.v2.render_controllers.json
         string renderShort = mob;
         if (description["render_controllers"] is JsonArray renderControllers && renderControllers.Count > 0)
         {
-            renderShort = ShortIdentifier(renderControllers[0]!.GetValue<string>());
+            renderShort = RenderControllerFileName(renderControllers[0]!.GetValue<string>());
         }
 
         string renderControllersRelative = $"render_controllers/{renderShort}.render_controllers.json";
@@ -1834,7 +1848,7 @@ public static class ContentInjector
     /// </summary>
     public static string FixVariantRenderControllerSkins(string renderControllersJson)
     {
-        JsonNode? root = JsonNode.Parse(renderControllersJson);
+        JsonNode? root = JsonNode.Parse(StripJsonComments(renderControllersJson));
         if (root?["render_controllers"] is not JsonObject controllers)
         {
             return renderControllersJson;
@@ -2067,6 +2081,28 @@ public static class ContentInjector
 
         var info = new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Unpremul);
         return SKImage.FromPixelCopy(info, bgra);
+    }
+
+    /// <summary>
+    /// The render controller FILE name a definition's reference resolves
+    /// to: the "controller.render." prefix (or its bare "controller.")
+    /// stripped, the version suffix KEPT - the modern definitions
+    /// reference controller.render.sniffer.v2 and the samples file is
+    /// sniffer.v2.render_controllers.json.
+    /// </summary>
+    private static string RenderControllerFileName(string reference)
+    {
+        if (reference.StartsWith("controller.render.", StringComparison.Ordinal))
+        {
+            return reference["controller.render.".Length..];
+        }
+
+        if (reference.StartsWith("controller.", StringComparison.Ordinal))
+        {
+            return reference["controller.".Length..];
+        }
+
+        return reference;
     }
 
     /// <summary>
@@ -2328,7 +2364,7 @@ public static class ContentInjector
         // wants, and a mob without one falls back to the same idle walk)
         string entityPath = Path.Combine(samplesDir, "entity", $"{mob.Id}.entity.json");
         if (File.Exists(entityPath)
-            && JsonNode.Parse(File.ReadAllText(entityPath))?["minecraft:client_entity"]?["description"]?["animations"]
+            && JsonNode.Parse(StripJsonComments(File.ReadAllText(entityPath)))?["minecraft:client_entity"]?["description"]?["animations"]
                 is JsonObject entityAnimations)
         {
             string[] shortNames = mob.Fly is null ? ["idle"] : ["fly", "idle"];

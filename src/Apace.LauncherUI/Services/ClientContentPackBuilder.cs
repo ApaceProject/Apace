@@ -52,7 +52,11 @@ namespace Apace.LauncherUI.Services;
 /// </summary>
 public static class ClientContentPackBuilder
 {
-    private const string SamplesTag = "v1.20.40.1";
+    // the samples tag the port branch builds against: the CURRENT Minecraft
+    // (the 1.26 line - the same tag the main branch's v1.20.40.1 pipeline
+    // began from, bumped to the modern asset set; the download stays dynamic,
+    // Mojang's assets are never committed)
+    private const string SamplesTag = "v1.26.70.3";
 
     // the zipball root contains the resource_pack/ folder we need
     private static readonly string SamplesUrl =
@@ -282,6 +286,7 @@ public static class ClientContentPackBuilder
     private const string NoteBlockItemId = "bfa1ceb6-2ec2-24b0-f664-2b34bdf923bb";       // minecraft:noteblock
     private const string SeagrassItemId = "0dcb11b1-f725-7a04-f77a-eb2fef0c7e12";        // minecraft:seagrass
     private const string SlimeBallItemId = "c3a5c83b-9c0f-275a-b101-bc0ae6d32e1e";       // minecraft:slime_ball
+    private const string ArrowItemId = "eea50131-e909-214f-d5d2-e8b83febe31a";           // minecraft:arrow
     private const string ClayBallItemId = "4165940c-458f-e81c-b694-9446460ef9f5";        // minecraft:clay_ball
     private const string PorkchopItemId = "4790d989-80ae-e654-e0b3-05081cf6e026";        // minecraft:porkchop
     private const string CookedPorkchopItemId = "c6692b8d-e595-591a-bd8a-0f468df3af07";  // minecraft:cooked_porkchop
@@ -347,8 +352,12 @@ public static class ClientContentPackBuilder
             WithCollection(EndermiteMob(), eggTint: "#5c4a63", health: 8, biome: "THE_END", behavior: "HOSTILE", order: 14),
             WithCollection(ShulkerMob(), eggTint: "#8a6d8a", health: 30, biome: "THE_END", behavior: "HOSTILE", order: 15),
             WithCollection(EnderCrystalMob(), eggTint: "#d9a7e0", health: 5, biome: "THE_END", behavior: "NEUTRAL", order: 16),
+            WithCollection(ArmadilloMob(), eggTint: "#b08d6a", health: 14, biome: "MESA", order: 17),
+            WithCollection(BreezeMob(), eggTint: "#8fd3e8", health: 30, biome: "OVERWORLD", behavior: "HOSTILE", order: 18),
+            WithCollection(CreakingMob(), eggTint: "#4a4a52", health: 60, biome: "ROOFED_FOREST", behavior: "HOSTILE", order: 19),
+            WithCollection(HappyGhastMob(), eggTint: "#e8e8e8", health: 20, biome: "OVERWORLD", order: 20),
         ],
-        Items = [.. WaveThreeItems(), .. EndItems()],
+        Items = [.. WaveThreeItems(), .. EndItems(), .. PortItems()],
         Tappables = [SuspiciousSandTappable(), GoldBlockTappable(), NetherChestTappable()],
         Crafting = [BrushRecipe()],
         Golden = GoldenTappables(),
@@ -446,6 +455,127 @@ public static class ClientContentPackBuilder
                 { ContentInjector.ItemUuid("chorus_fruit"), new TappableItemCount(1, 2) },
                 { ContentInjector.ItemUuid("popped_chorus_fruit"), new TappableItemCount(1, 2) },
                 { ContentInjector.ItemUuid("ender_pearl"), new TappableItemCount(1, 1) },
+            },
+        },
+    };
+
+    /// <summary>
+    /// The port wave's items, straight from CURRENT Minecraft: the armadillo
+    /// scute, the breeze rod, the mace, the trial key, the ominous bottle
+    /// and the creaking's resin - all icons ship in the modern samples.
+    /// </summary>
+    private static IReadOnlyList<ItemDefinition> PortItems() =>
+    [
+        new ItemDefinition { Id = "armadillo_scute", Category = "Items", Rarity = "UNCOMMON" },
+        new ItemDefinition { Id = "breeze_rod", Category = "Items", Rarity = "RARE" },
+        new ItemDefinition { Id = "mace", Category = "Equipment", Rarity = "LEGENDARY" },
+        new ItemDefinition { Id = "trial_key", Category = "Items", Rarity = "RARE" },
+        new ItemDefinition { Id = "ominous_bottle", Category = "Items", Rarity = "EPIC" },
+        new ItemDefinition { Id = "resin_clump", Category = "Nature", Rarity = "UNCOMMON" },
+    ];
+
+    /// <summary>
+    /// The armadillo: the badlands' rolling scute - its scute is the
+    /// signature drop, with seeds and slime balls around it. The modern
+    /// samples' own rig and idle, nothing adapted.
+    /// </summary>
+    private static MobDefinition ArmadilloMob() => new()
+    {
+        Id = "armadillo",
+        Animations = "auto",
+        Tappable = new TappableDefinition
+        {
+            DropSets =
+            [
+                new TappableDropSet { Items = [ContentInjector.ItemUuid("armadillo_scute")], Chance = 130 },
+                new TappableDropSet { Items = [WheatSeedsItemId], Chance = 90 },
+                new TappableDropSet { Items = [SlimeBallItemId], Chance = 50 },
+                new TappableDropSet { Items = [ContentInjector.ItemUuid("armadillo_scute"), WheatSeedsItemId], Chance = 60 },
+            ],
+            ItemCounts = new Dictionary<string, TappableItemCount>
+            {
+                { ContentInjector.ItemUuid("armadillo_scute"), new TappableItemCount(1, 2) },
+                { WheatSeedsItemId, new TappableItemCount(1, 3) },
+                { SlimeBallItemId, new TappableItemCount(1, 2) },
+            },
+        },
+    };
+
+    /// <summary>
+    /// The breeze: the trial chambers' wind - the breeze rod is its
+    /// signature loot, with echo shards and a trial key as the rare finds.
+    /// </summary>
+    private static MobDefinition BreezeMob() => new()
+    {
+        Id = "breeze",
+        Animations = "auto",
+        Tappable = new TappableDefinition
+        {
+            DropSets =
+            [
+                new TappableDropSet { Items = [ContentInjector.ItemUuid("breeze_rod")], Chance = 130 },
+                new TappableDropSet { Items = [ArrowItemId], Chance = 80 },
+                new TappableDropSet { Items = [ContentInjector.ItemUuid("echo_shard")], Chance = 60 },
+                new TappableDropSet { Items = [ContentInjector.ItemUuid("trial_key")], Chance = 25 },
+            ],
+            ItemCounts = new Dictionary<string, TappableItemCount>
+            {
+                { ContentInjector.ItemUuid("breeze_rod"), new TappableItemCount(1, 2) },
+                { ArrowItemId, new TappableItemCount(2, 5) },
+                { ContentInjector.ItemUuid("echo_shard"), new TappableItemCount(1, 2) },
+                { ContentInjector.ItemUuid("trial_key"), new TappableItemCount(1, 1) },
+            },
+        },
+    };
+
+    /// <summary>
+    /// The creaking: the pale garden's guardian - the resin clumps are its
+    /// signature loot, with bones left over from the adventurers it caught.
+    /// </summary>
+    private static MobDefinition CreakingMob() => new()
+    {
+        Id = "creaking",
+        Animations = "auto",
+        Tappable = new TappableDefinition
+        {
+            DropSets =
+            [
+                new TappableDropSet { Items = [ContentInjector.ItemUuid("resin_clump")], Chance = 130 },
+                new TappableDropSet { Items = [BoneItemId], Chance = 70 },
+                new TappableDropSet { Items = [ContentInjector.ItemUuid("resin_clump"), BoneItemId], Chance = 60 },
+                new TappableDropSet { Items = [ContentInjector.ItemUuid("ominous_bottle")], Chance = 15 },
+            ],
+            ItemCounts = new Dictionary<string, TappableItemCount>
+            {
+                { ContentInjector.ItemUuid("resin_clump"), new TappableItemCount(1, 3) },
+                { BoneItemId, new TappableItemCount(1, 2) },
+                { ContentInjector.ItemUuid("ominous_bottle"), new TappableItemCount(1, 1) },
+            },
+        },
+    };
+
+    /// <summary>
+    /// The happy ghast: the friendly flyer - it HOVERS on the map (the fly
+    /// height three blocks up, the same hover the allay and the ender
+    /// crystal ride) and its harness-era leather is the signature loot.
+    /// </summary>
+    private static MobDefinition HappyGhastMob() => new()
+    {
+        Id = "happy_ghast",
+        Animations = "auto",
+        Fly = 3,
+        Tappable = new TappableDefinition
+        {
+            DropSets =
+            [
+                new TappableDropSet { Items = [LeatherItemId], Chance = 130 },
+                new TappableDropSet { Items = [SlimeBallItemId], Chance = 60 },
+                new TappableDropSet { Items = [LeatherItemId, SlimeBallItemId], Chance = 50 },
+            ],
+            ItemCounts = new Dictionary<string, TappableItemCount>
+            {
+                { LeatherItemId, new TappableItemCount(1, 3) },
+                { SlimeBallItemId, new TappableItemCount(1, 2) },
             },
         },
     };
