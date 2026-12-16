@@ -14,7 +14,7 @@ namespace Apace.Tests;
 
 /// <summary>
 /// The field-feedback spawn contract: the nether pool exists ONLY inside
-/// the nether event window (the strider never walks the overworld, with
+/// the nether event window (a lava entry never walks the overworld, with
 /// the terrain feature on OR off), the biome map GATES an entry to the
 /// grounds it names (the camel on sand, the goat on the painted rock,
 /// the sniffer in the forest - MCE's own biome contract) while the
@@ -270,5 +270,46 @@ public sealed class SeasonalSpawnTests : IDisposable
             Assert.Equal(1, mob.Tappable.ItemCounts[egg].Min);
             Assert.Equal(1, mob.Tappable.ItemCounts[egg].Max);
         }
+    }
+
+    [Fact]
+    public void TheStriderIsLavaPinnedByItsIconWhateverTheServedEntrySays()
+    {
+        // the field report: "the strider walks WITHOUT the nether event".
+        // The strider's served pool entry says "lava" in a healthy install
+        // - but a data directory served by an older injector (from before
+        // the nether wave, when the strider was wave-two plain land), or a
+        // hand-edited entry with no terrain at all, must not leak the
+        // strider into the overworld either. The ICON is the reservation:
+        // the resolve pins every strider icon to lava before the terrain
+        // field gets a word in, so the stale "land" and the missing field
+        // both stay inside the nether window.
+        Assert.Equal(TerrainKind.LAVA, TerrainRules.Resolve("land", "genoa:strider_tappable_map"));
+        Assert.Equal(TerrainKind.LAVA, TerrainRules.Resolve(null, "genoa:strider_tappable_map"));
+        Assert.Equal(TerrainKind.LAVA, TerrainRules.Resolve("land", "genoa:strider_golden_tappable_map"));
+        Assert.Equal(TerrainKind.LAND, TerrainRules.Resolve("land", "genoa:cow_tappable_map"));
+
+        // the stale shapes end to end: a land-terrain strider entry and a
+        // terrain-less one sit in the served pool next to a healthy cow -
+        // outside the window neither strider candidates anywhere; inside
+        // the window the lava gate opens and they join the land backgrounds
+        WritePool(
+            ("genoa:cow_tappable_map", "land", null, null),
+            ("genoa:strider_tappable_map", "land", null, null),
+            ("genoa:strider_golden_tappable_map", null, null, null));
+        TappableGenerator generator = Generator();
+
+        foreach (byte area in new[] { AreaTypes.Background, AreaTypes.Forest, AreaTypes.Sand, AreaTypes.Building, AreaTypes.Mountain })
+        {
+            IReadOnlyList<TappablesConfig.TappableConfig>? candidates = generator.CandidatesFor(area, netherWindow: false);
+            Assert.True(
+                candidates is null || candidates.All(c => !c.Icon.StartsWith("genoa:strider")),
+                $"a stale land-terrain strider must not candidate on area 0x{area:X} outside the window");
+        }
+        IReadOnlyList<TappablesConfig.TappableConfig>? free = generator.CandidatesFor(null, netherWindow: false);
+        Assert.DoesNotContain(free!, c => c.Icon.StartsWith("genoa:strider"));
+
+        IReadOnlyList<TappablesConfig.TappableConfig>? landInWindow = generator.CandidatesFor(AreaTypes.Background, netherWindow: true);
+        Assert.Contains(landInWindow!, c => c.Icon == "genoa:strider_tappable_map");
     }
 }

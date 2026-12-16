@@ -107,8 +107,21 @@ public static class TerrainRules
     /// </summary>
     private static readonly HashSet<string> ClassicWaterIcons = ["genoa:squid_tappable_map"];
 
+    /// <summary>
+    /// The nether event's reserved icons: the strider is lava's own, and the
+    /// ICON says so - whatever a served pool entry's terrain field claims.
+    /// A stale served file from before the nether wave (or a hand-edited,
+    /// terrain-less one) must not leak the strider into the overworld pool
+    /// outside the window; the icon check runs BEFORE the field, so a wrong
+    /// "land" cannot un-reserve it. The golden variant rides the same
+    /// reservation (a gilded strider is still the nether's).
+    /// </summary>
+    private static readonly HashSet<string> NetherReservedIcons =
+        ["genoa:strider_tappable_map", "genoa:strider_golden_tappable_map"];
+
     public static TerrainKind Resolve(string? terrain, string icon)
-        => terrain?.ToLowerInvariant() switch
+        => NetherReservedIcons.Contains(icon) ? TerrainKind.LAVA
+        : terrain?.ToLowerInvariant() switch
         {
             "water" => TerrainKind.WATER,
             "lava" => TerrainKind.LAVA,
