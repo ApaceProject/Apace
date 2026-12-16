@@ -104,6 +104,14 @@
     "rarity": "common"
   },
   {
+    "uuid": "59b83851-77b8-53a5-a28f-c3e3bcb209cf",
+    "name": "minecraft:adventure_crystal_end",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "LEGENDARY"
+  },
+  {
     "uuid": "1d549957-68d0-730a-56f3-d33996738d84",
     "name": "minecraft:adventure_crystal_epic",
     "aux": 0,
@@ -935,6 +943,14 @@
     "stackable": true,
     "category": "nature",
     "rarity": "common"
+  },
+  {
+    "uuid": "59572c5c-11f4-518d-8083-1a303fbb3f7c",
+    "name": "minecraft:chorus_fruit",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "COMMON"
   },
   {
     "uuid": "538fb01a-61f7-9513-d991-a416641ae037",
@@ -1924,6 +1940,46 @@
     "stackable": true,
     "category": "nature",
     "rarity": "common"
+  },
+  {
+    "uuid": "9fcf29df-c21b-5df9-a829-0e873e311aba",
+    "name": "minecraft:ender_crystal",
+    "aux": 0,
+    "stackable": true,
+    "category": "MOBS",
+    "rarity": "RARE"
+  },
+  {
+    "uuid": "23ede02f-7cc0-5199-acf0-b725f8ce553d",
+    "name": "minecraft:ender_eye",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "RARE"
+  },
+  {
+    "uuid": "260fbc53-f531-58ab-805b-33090f94f33d",
+    "name": "minecraft:ender_pearl",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "UNCOMMON"
+  },
+  {
+    "uuid": "724dff85-3ebf-5a84-9f01-c6a8976b4d27",
+    "name": "minecraft:enderman",
+    "aux": 0,
+    "stackable": true,
+    "category": "MOBS",
+    "rarity": "RARE"
+  },
+  {
+    "uuid": "cc5c969b-7e1d-5782-9ef8-00dc0545da8a",
+    "name": "minecraft:endermite",
+    "aux": 0,
+    "stackable": true,
+    "category": "MOBS",
+    "rarity": "RARE"
   },
   {
     "uuid": "bf76df20-d05f-5aa2-8649-c3eefd1ce451",
@@ -3257,6 +3313,14 @@
     "rarity": "rare"
   },
   {
+    "uuid": "17451192-33c1-550d-8e67-eff3d6047665",
+    "name": "minecraft:popped_chorus_fruit",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "UNCOMMON"
+  },
+  {
     "uuid": "4790d989-80ae-e654-e0b3-05081cf6e026",
     "name": "minecraft:porkchop",
     "aux": 0,
@@ -3868,6 +3932,22 @@
   {
     "uuid": "1bd4fd57-1e59-5ada-beb8-6862a4262cb4",
     "name": "minecraft:shelter_pottery_sherd",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "RARE"
+  },
+  {
+    "uuid": "c14869bc-4b0e-5139-9ad0-51e52b377e92",
+    "name": "minecraft:shulker",
+    "aux": 0,
+    "stackable": true,
+    "category": "MOBS",
+    "rarity": "RARE"
+  },
+  {
+    "uuid": "f0ad7f36-8513-5481-a073-a93692f3c636",
+    "name": "minecraft:shulker_shell",
     "aux": 0,
     "stackable": true,
     "category": "ITEMS",

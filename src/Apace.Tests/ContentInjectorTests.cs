@@ -790,7 +790,7 @@ public sealed class ContentInjectorTests : IDisposable
     {
         ContentDefinition fallback = ClientContentPackBuilder.LoadContentDefinition(Path.Combine(_dir, "no-such-content-update.json"));
         Assert.Equal(
-            ["sniffer", "camel", .. WaveOneMobIds, .. WaveTwoMobIds],
+            ["sniffer", "camel", .. WaveOneMobIds, .. WaveTwoMobIds, .. WaveEndMobIds],
             fallback.Mobs.Select(mob => mob.Id));
 
         // the first wave stays verbatim; the wave-one animal mobs run the
@@ -812,6 +812,10 @@ public sealed class ContentInjectorTests : IDisposable
                 ["frog"] = "auto",
                 ["axolotl"] = "verbatim",
                 ["strider"] = "auto",
+                ["enderman"] = "auto",
+                ["endermite"] = "auto",
+                ["shulker"] = "auto",
+                ["ender_crystal"] = "auto",
             },
             fallback.Mobs.ToDictionary(mob => mob.Id, mob => mob.Animations));
 
@@ -820,7 +824,7 @@ public sealed class ContentInjectorTests : IDisposable
 
         // every wave-one and wave-two mob is a tappable with a complete
         // drop table: non-empty sets, and every dropped item carries a count
-        foreach (string id in WaveOneMobIds.Concat(WaveTwoMobIds))
+        foreach (string id in WaveOneMobIds.Concat(WaveTwoMobIds).Concat(WaveEndMobIds))
         {
             MobDefinition mob = fallback.Mobs.Single(definition => definition.Id == id);
             Assert.NotNull(mob.Tappable);
@@ -834,6 +838,13 @@ public sealed class ContentInjectorTests : IDisposable
         // the whole fallback is pinned: the serialization deep-equals the
         // expected definition (the very same JSON the Content page pre-fills
         // its editor with when no content-update.json exists)
+        if (!JsonNode.DeepEquals(
+                JsonNode.Parse(ExpectedDefaultDefinitionJson),
+                JsonNode.Parse(ClientContentPackBuilder.SerializeDefinition(fallback))))
+        {
+            File.WriteAllText("/tmp/actual-default.json", JsonNode.Parse(ClientContentPackBuilder.SerializeDefinition(fallback))!.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+        }
+
         Assert.True(JsonNode.DeepEquals(
             JsonNode.Parse(ExpectedDefaultDefinitionJson),
             JsonNode.Parse(ClientContentPackBuilder.SerializeDefinition(fallback))));
@@ -862,8 +873,8 @@ public sealed class ContentInjectorTests : IDisposable
             JsonNode.Parse(OriginalCamelTappableMap),
             JsonNode.Parse(File.ReadAllText(Path.Combine(tappablesDir, "modern", "camel_tappable_map.json")))));
 
-        // every wave-one and wave-two mob's pool entry carries its drop table
-        foreach (string id in WaveOneMobIds.Concat(WaveTwoMobIds))
+        // every wave-one, wave-two and end mob's pool entry carries its drop table
+        foreach (string id in WaveOneMobIds.Concat(WaveTwoMobIds).Concat(WaveEndMobIds))
         {
             JsonNode poolEntry = JsonNode.Parse(File.ReadAllText(Path.Combine(tappablesDir, "modern", $"{id}_tappable_map.json")))!;
             Assert.Equal($"genoa:{id}_tappable_map", poolEntry["icon"]!.GetValue<string>());
@@ -881,18 +892,18 @@ public sealed class ContentInjectorTests : IDisposable
         Assert.True(File.Exists(Path.Combine(pack, "tappables", "camel", "sequence", "camel_tap_seq_idle.anim.json")));
         Assert.True(File.Exists(Path.Combine(pack, "entity", "sniffer.entity.json")));
 
-        // every wave-one and wave-two mob's tappable set lands in the pack,
+        // every wave-one, wave-two and end mob's tappable set lands in the pack,
         // with its texture at the fixed-skin path (the frog's temperate, the
         // axolotl's lucy - the render controller array's first entry - and
         // the strider's own default key)
-        foreach (string id in WaveOneMobIds.Concat(WaveTwoMobIds))
+        foreach (string id in WaveOneMobIds.Concat(WaveTwoMobIds).Concat(WaveEndMobIds))
         {
             Assert.True(File.Exists(Path.Combine(pack, "tappables", id, "map", $"{id}_tap_map.ent.json")));
             Assert.True(File.Exists(Path.Combine(pack, "entity", $"{id}.entity.json")));
             Assert.True(File.Exists(Path.Combine(pack, "textures", "entity", id, $"{FixedSkinTexture(id)}.png")));
         }
 
-        // the tappable metadata covers all twelve mobs
+        // the tappable metadata covers all sixteen mobs
         string metadata = File.ReadAllText(Path.Combine(pack, "tappables", "tappable_metadata.json"));
         Assert.All(fallback.Mobs, mob => Assert.Contains($"genoa:{mob.Id}_tappable_map", metadata));
 
@@ -1287,6 +1298,9 @@ public sealed class ContentInjectorTests : IDisposable
     // the wave-two tappable mobs of the built-in fallback definition
     private static readonly string[] WaveTwoMobIds = ["frog", "axolotl", "strider"];
 
+    // the end wave's tappable mobs of the built-in fallback definition
+    private static readonly string[] WaveEndMobIds = ["enderman", "endermite", "shulker", "ender_crystal"];
+
     /// <summary>
     /// The texture file name the fixed skin of a default-definition mob
     /// lands at - every wave-one mob's own id, the frog's temperate, the
@@ -1326,16 +1340,9 @@ public sealed class ContentInjectorTests : IDisposable
     // shipped them, plus the seven wave-one tappables
     private const string ExpectedDefaultDefinitionJson = """
         {
-          "MapBiome": "seasonal",
           "Mobs": [
             {
               "Id": "sniffer",
-              "BiomeWeights": {
-                "forest": 8
-              },
-              "SeasonWeights": {
-                "spring": 8
-              },
               "Tappable": {
                 "DropSets": [
                   {
@@ -1412,6 +1419,12 @@ public sealed class ContentInjectorTests : IDisposable
               "Buildplate": false,
               "Animations": "verbatim",
               "Terrain": "land",
+              "BiomeWeights": {
+                "forest": 8
+              },
+              "SeasonWeights": {
+                "spring": 8
+              },
               "Collection": {
                 "Health": 14,
                 "Rarity": "RARE",
@@ -1425,12 +1438,6 @@ public sealed class ContentInjectorTests : IDisposable
             },
             {
               "Id": "camel",
-              "BiomeWeights": {
-                "sand": 8
-              },
-              "SeasonWeights": {
-                "summer": 8
-              },
               "Tappable": {
                 "DropSets": [
                   {
@@ -1504,6 +1511,12 @@ public sealed class ContentInjectorTests : IDisposable
               "Buildplate": false,
               "Animations": "verbatim",
               "Terrain": "land",
+              "BiomeWeights": {
+                "sand": 8
+              },
+              "SeasonWeights": {
+                "summer": 8
+              },
               "Collection": {
                 "Health": 32,
                 "Rarity": "RARE",
@@ -1517,12 +1530,6 @@ public sealed class ContentInjectorTests : IDisposable
             },
             {
               "Id": "goat",
-              "BiomeWeights": {
-                "mountain": 8
-              },
-              "SeasonWeights": {
-                "winter": 8
-              },
               "Tappable": {
                 "DropSets": [
                   {
@@ -1596,6 +1603,12 @@ public sealed class ContentInjectorTests : IDisposable
               "Buildplate": false,
               "Animations": "auto",
               "Terrain": "land",
+              "BiomeWeights": {
+                "mountain": 8
+              },
+              "SeasonWeights": {
+                "winter": 8
+              },
               "Collection": {
                 "Health": 10,
                 "Rarity": "RARE",
@@ -2396,6 +2409,316 @@ public sealed class ContentInjectorTests : IDisposable
                 "Behavior": "PASSIVE",
                 "JournalExperience": 50
               }
+            },
+            {
+              "Id": "enderman",
+              "Tappable": {
+                "DropSets": [
+                  {
+                    "Items": [
+                      "260fbc53-f531-58ab-805b-33090f94f33d"
+                    ],
+                    "Chance": 140
+                  },
+                  {
+                    "Items": [
+                      "59572c5c-11f4-518d-8083-1a303fbb3f7c"
+                    ],
+                    "Chance": 90
+                  },
+                  {
+                    "Items": [
+                      "17451192-33c1-550d-8e67-eff3d6047665"
+                    ],
+                    "Chance": 60
+                  },
+                  {
+                    "Items": [
+                      "260fbc53-f531-58ab-805b-33090f94f33d",
+                      "59572c5c-11f4-518d-8083-1a303fbb3f7c"
+                    ],
+                    "Chance": 70
+                  },
+                  {
+                    "Items": [
+                      "23ede02f-7cc0-5199-acf0-b725f8ce553d"
+                    ],
+                    "Chance": 20
+                  },
+                  {
+                    "Items": [
+                      "724dff85-3ebf-5a84-9f01-c6a8976b4d27"
+                    ],
+                    "Chance": 120
+                  }
+                ],
+                "ItemCounts": {
+                  "260fbc53-f531-58ab-805b-33090f94f33d": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "59572c5c-11f4-518d-8083-1a303fbb3f7c": {
+                    "Min": 1,
+                    "Max": 3
+                  },
+                  "17451192-33c1-550d-8e67-eff3d6047665": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "23ede02f-7cc0-5199-acf0-b725f8ce553d": {
+                    "Min": 1,
+                    "Max": 1
+                  },
+                  "724dff85-3ebf-5a84-9f01-c6a8976b4d27": {
+                    "Min": 1,
+                    "Max": 1
+                  }
+                }
+              },
+              "Buildplate": false,
+              "Animations": "auto",
+              "Terrain": "land",
+              "Collection": {
+                "Health": 40,
+                "Rarity": "RARE",
+                "EggTint": "#2b2b3a",
+                "JournalGroup": "1.20.4 mobs",
+                "Order": 13,
+                "Biome": "THE_END",
+                "Behavior": "HOSTILE",
+                "JournalExperience": 50
+              }
+            },
+            {
+              "Id": "endermite",
+              "Tappable": {
+                "DropSets": [
+                  {
+                    "Items": [
+                      "59572c5c-11f4-518d-8083-1a303fbb3f7c"
+                    ],
+                    "Chance": 120
+                  },
+                  {
+                    "Items": [
+                      "260fbc53-f531-58ab-805b-33090f94f33d"
+                    ],
+                    "Chance": 70
+                  },
+                  {
+                    "Items": [
+                      "17451192-33c1-550d-8e67-eff3d6047665"
+                    ],
+                    "Chance": 60
+                  },
+                  {
+                    "Items": [
+                      "59572c5c-11f4-518d-8083-1a303fbb3f7c",
+                      "260fbc53-f531-58ab-805b-33090f94f33d"
+                    ],
+                    "Chance": 50
+                  },
+                  {
+                    "Items": [
+                      "cc5c969b-7e1d-5782-9ef8-00dc0545da8a"
+                    ],
+                    "Chance": 120
+                  }
+                ],
+                "ItemCounts": {
+                  "59572c5c-11f4-518d-8083-1a303fbb3f7c": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "260fbc53-f531-58ab-805b-33090f94f33d": {
+                    "Min": 1,
+                    "Max": 1
+                  },
+                  "17451192-33c1-550d-8e67-eff3d6047665": {
+                    "Min": 1,
+                    "Max": 1
+                  },
+                  "cc5c969b-7e1d-5782-9ef8-00dc0545da8a": {
+                    "Min": 1,
+                    "Max": 1
+                  }
+                }
+              },
+              "Buildplate": false,
+              "Animations": "auto",
+              "Terrain": "land",
+              "Collection": {
+                "Health": 8,
+                "Rarity": "RARE",
+                "EggTint": "#5c4a63",
+                "JournalGroup": "1.20.4 mobs",
+                "Order": 14,
+                "Biome": "THE_END",
+                "Behavior": "HOSTILE",
+                "JournalExperience": 50
+              }
+            },
+            {
+              "Id": "shulker",
+              "Tappable": {
+                "DropSets": [
+                  {
+                    "Items": [
+                      "f0ad7f36-8513-5481-a073-a93692f3c636"
+                    ],
+                    "Chance": 110
+                  },
+                  {
+                    "Items": [
+                      "59572c5c-11f4-518d-8083-1a303fbb3f7c"
+                    ],
+                    "Chance": 90
+                  },
+                  {
+                    "Items": [
+                      "17451192-33c1-550d-8e67-eff3d6047665"
+                    ],
+                    "Chance": 60
+                  },
+                  {
+                    "Items": [
+                      "260fbc53-f531-58ab-805b-33090f94f33d"
+                    ],
+                    "Chance": 50
+                  },
+                  {
+                    "Items": [
+                      "f0ad7f36-8513-5481-a073-a93692f3c636",
+                      "17451192-33c1-550d-8e67-eff3d6047665"
+                    ],
+                    "Chance": 40
+                  },
+                  {
+                    "Items": [
+                      "c14869bc-4b0e-5139-9ad0-51e52b377e92"
+                    ],
+                    "Chance": 120
+                  }
+                ],
+                "ItemCounts": {
+                  "f0ad7f36-8513-5481-a073-a93692f3c636": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "59572c5c-11f4-518d-8083-1a303fbb3f7c": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "17451192-33c1-550d-8e67-eff3d6047665": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "260fbc53-f531-58ab-805b-33090f94f33d": {
+                    "Min": 1,
+                    "Max": 1
+                  },
+                  "c14869bc-4b0e-5139-9ad0-51e52b377e92": {
+                    "Min": 1,
+                    "Max": 1
+                  }
+                }
+              },
+              "Buildplate": false,
+              "Animations": "auto",
+              "Terrain": "land",
+              "Collection": {
+                "Health": 30,
+                "Rarity": "RARE",
+                "EggTint": "#8a6d8a",
+                "JournalGroup": "1.20.4 mobs",
+                "Order": 15,
+                "Biome": "THE_END",
+                "Behavior": "HOSTILE",
+                "JournalExperience": 50
+              }
+            },
+            {
+              "Id": "ender_crystal",
+              "Tappable": {
+                "DropSets": [
+                  {
+                    "Items": [
+                      "23ede02f-7cc0-5199-acf0-b725f8ce553d"
+                    ],
+                    "Chance": 100
+                  },
+                  {
+                    "Items": [
+                      "260fbc53-f531-58ab-805b-33090f94f33d"
+                    ],
+                    "Chance": 80
+                  },
+                  {
+                    "Items": [
+                      "17451192-33c1-550d-8e67-eff3d6047665"
+                    ],
+                    "Chance": 60
+                  },
+                  {
+                    "Items": [
+                      "f0ad7f36-8513-5481-a073-a93692f3c636"
+                    ],
+                    "Chance": 40
+                  },
+                  {
+                    "Items": [
+                      "59b83851-77b8-53a5-a28f-c3e3bcb209cf"
+                    ],
+                    "Chance": 25
+                  },
+                  {
+                    "Items": [
+                      "9fcf29df-c21b-5df9-a829-0e873e311aba"
+                    ],
+                    "Chance": 120
+                  }
+                ],
+                "ItemCounts": {
+                  "23ede02f-7cc0-5199-acf0-b725f8ce553d": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "260fbc53-f531-58ab-805b-33090f94f33d": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "17451192-33c1-550d-8e67-eff3d6047665": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "f0ad7f36-8513-5481-a073-a93692f3c636": {
+                    "Min": 1,
+                    "Max": 1
+                  },
+                  "59b83851-77b8-53a5-a28f-c3e3bcb209cf": {
+                    "Min": 1,
+                    "Max": 1
+                  },
+                  "9fcf29df-c21b-5df9-a829-0e873e311aba": {
+                    "Min": 1,
+                    "Max": 1
+                  }
+                }
+              },
+              "Buildplate": false,
+              "Animations": "auto",
+              "Fly": 1,
+              "Terrain": "land",
+              "Collection": {
+                "Health": 5,
+                "Rarity": "RARE",
+                "EggTint": "#d9a7e0",
+                "JournalGroup": "1.20.4 mobs",
+                "Order": 16,
+                "Biome": "THE_END",
+                "Behavior": "NEUTRAL",
+                "JournalExperience": 50
+              }
             }
           ],
           "Items": [
@@ -2654,6 +2977,50 @@ public sealed class ContentInjectorTests : IDisposable
               "Id": "snort_pottery_sherd",
               "Category": "Items",
               "Rarity": "RARE",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "ender_pearl",
+              "Category": "Items",
+              "Rarity": "UNCOMMON",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "ender_eye",
+              "IconId": "ender_eye",
+              "Category": "Items",
+              "Rarity": "RARE",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "chorus_fruit",
+              "Category": "Nature",
+              "Rarity": "COMMON",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "popped_chorus_fruit",
+              "IconId": "chorus_fruit_popped",
+              "Category": "Nature",
+              "Rarity": "UNCOMMON",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "shulker_shell",
+              "Category": "Items",
+              "Rarity": "RARE",
+              "Type": "ITEM",
+              "CatalogCategory": "ITEMS"
+            },
+            {
+              "Id": "adventure_crystal_end",
+              "Category": "Items",
+              "Rarity": "LEGENDARY",
               "Type": "ITEM",
               "CatalogCategory": "ITEMS"
             }
@@ -3239,6 +3606,24 @@ public sealed class ContentInjectorTests : IDisposable
                   "01ffa323-8f35-56c8-a9c6-f8bb88b44a88"
                 ],
                 "Chance": 5
+              },
+              {
+                "Items": [
+                  "260fbc53-f531-58ab-805b-33090f94f33d"
+                ],
+                "Chance": 40
+              },
+              {
+                "Items": [
+                  "23ede02f-7cc0-5199-acf0-b725f8ce553d"
+                ],
+                "Chance": 25
+              },
+              {
+                "Items": [
+                  "f0ad7f36-8513-5481-a073-a93692f3c636"
+                ],
+                "Chance": 15
               }
             ],
             "ItemCounts": {
@@ -3278,6 +3663,18 @@ public sealed class ContentInjectorTests : IDisposable
                 "Min": 1,
                 "Max": 1
               },
+              "260fbc53-f531-58ab-805b-33090f94f33d": {
+                "Min": 2,
+                "Max": 5
+              },
+              "23ede02f-7cc0-5199-acf0-b725f8ce553d": {
+                "Min": 1,
+                "Max": 2
+              },
+              "f0ad7f36-8513-5481-a073-a93692f3c636": {
+                "Min": 1,
+                "Max": 1
+              },
               "74742eec-8464-59b6-964c-3431f80a5451": {
                 "Min": 1,
                 "Max": 1
@@ -3304,7 +3701,8 @@ public sealed class ContentInjectorTests : IDisposable
               }
             }
           },
-          "BlockMappings": []
+          "BlockMappings": [],
+          "MapBiome": "seasonal"
         }
     """;
 }

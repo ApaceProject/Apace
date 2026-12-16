@@ -279,6 +279,7 @@ internal sealed class CatalogController : ApaceControllerBase
                     CICIJEBiome.SWAMP => "Swampland",
                     CICIJEBiome.TAIGA => "Taiga",
                     CICIJEBiome.WARM_OCEAN => "WarmOcean",
+                    CICIJEBiome.THE_END => "TheEnd",
                     _ => throw new UnreachableException(),
                 };
 

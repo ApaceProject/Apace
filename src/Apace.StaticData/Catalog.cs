@@ -306,7 +306,8 @@ public sealed class Catalog
                     SUNFLOWER_PLAINS,
                     SWAMP,
                     TAIGA,
-                    WARM_OCEAN
+                    WARM_OCEAN,
+                    THE_END
 #pragma warning restore CA1707 // Identifiers should not contain underscores
                 }
 

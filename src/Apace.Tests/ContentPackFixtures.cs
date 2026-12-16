@@ -414,8 +414,9 @@ internal static class ContentPackFixtures
 
         // the sniffer + camel (the first wave) plus the wave-one tappable mobs
         // of the default definition (goat, allay, tadpole, hoglin, zoglin,
-        // piglin, piglin_brute) and the wave-two set (frog, axolotl,
-        // strider) - goat also doubles as a no-tappable mob in the
+        // piglin, piglin_brute), the wave-two set (frog, axolotl,
+        // strider) and the end wave's set (enderman, endermite, shulker,
+        // ender_crystal) - goat also doubles as a no-tappable mob in the
         // ContentInjectorTests definition, the frog/axolotl pair carries the
         // variant render controllers (Array.skins[query.variant], the
         // fixed skins temperate and lucy), and the strider ships no
@@ -423,7 +424,7 @@ internal static class ContentPackFixtures
         // its animations through scripts.animate
         foreach (string mob in new[]
                  { "sniffer", "camel", "goat", "allay", "tadpole", "hoglin", "zoglin", "piglin", "piglin_brute",
-                   "frog", "axolotl", "strider" })
+                   "frog", "axolotl", "strider", "enderman", "endermite", "shulker", "ender_crystal" })
         {
             Directory.CreateDirectory(Path.Combine(root, "entity"));
             Directory.CreateDirectory(Path.Combine(root, "models", "entity"));
@@ -859,6 +860,7 @@ internal static class ContentPackFixtures
                      "music_disc_relic", "goat_horn", "echo_shard", "recovery_compass_item", "amethyst_shard",
                      "glow_berries", "torchflower_seeds", "pitcher_pod", "netherite_scrap", "netherite_ingot",
                      "brush", "sniffer_egg",
+                     "ender_pearl", "ender_eye", "chorus_fruit", "chorus_fruit_popped", "shulker_shell",
                      "angler_pottery_sherd", "archer_pottery_sherd", "arms_up_pottery_sherd", "blade_pottery_sherd",
                      "brewer_pottery_sherd", "burn_pottery_sherd", "danger_pottery_sherd", "explorer_pottery_sherd",
                      "friend_pottery_sherd", "heart_pottery_sherd", "heartbreak_pottery_sherd", "howl_pottery_sherd",

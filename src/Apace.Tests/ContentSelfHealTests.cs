@@ -243,6 +243,53 @@ public sealed class ContentSelfHealTests : IDisposable
         Assert.NotEqual("seasonal", stamp["map"]!.GetValue<string>());
     }
 
+    [Fact]
+    public void TheEndWaveRidesTheDefaults()
+    {
+        // the end wave rides the built-in defaults: the enderman, the
+        // endermite, the shulker and the floating ender crystal file under
+        // THE_END in the bestiary (the hostile trio hostile, the crystal
+        // neutral), the crystal hovers (its vanilla float above the frame),
+        // and the end items (pearl, eye, chorus, popped chorus, shell) plus
+        // the end adventure crystal land in the catalog
+        ContentDefinition healed = ClientContentPackBuilder.LoadContentDefinition(Path.Combine(_dir, "no-such-content-update.json"));
+
+        MobDefinition enderman = healed.Mobs.Single(mob => mob.Id == "enderman");
+        MobDefinition endermite = healed.Mobs.Single(mob => mob.Id == "endermite");
+        MobDefinition shulker = healed.Mobs.Single(mob => mob.Id == "shulker");
+        MobDefinition crystal = healed.Mobs.Single(mob => mob.Id == "ender_crystal");
+
+        Assert.All(new[] { enderman, endermite, shulker, crystal }, mob => Assert.Equal("THE_END", mob.Collection!.Biome));
+        Assert.All(new[] { enderman, endermite, shulker }, mob => Assert.Equal("HOSTILE", mob.Collection!.Behavior));
+        Assert.Equal("NEUTRAL", crystal.Collection!.Behavior);
+        Assert.Equal(1f, crystal.Fly);
+        Assert.Null(enderman.Fly);
+
+        // the end drops resolve to shipped registry items (the pearl, the
+        // eye, the chorus chain, the shells, the end crystal - every uuid
+        // the end mobs may roll)
+        DirectoryInfo? dir = new(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Apace.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
+        string registry = Path.Combine(dir!.FullName, "src", "Apace.Buildplate", "registry", "items_catalog.json");
+        HashSet<string> registryUuids = [.. JsonNode.Parse(File.ReadAllText(registry))!.AsArray()
+            .Select(item => item!["uuid"]!.GetValue<string>())];
+        Assert.All(
+            new[] { enderman, endermite, shulker, crystal }.SelectMany(mob => mob.Tappable!.DropSets.SelectMany(set => set.Items)),
+            item => Assert.Contains(item, registryUuids));
+
+        // the end items ride the defaults too: the pearl, the eye, the
+        // chorus pair, the shell and the end adventure crystal
+        Assert.Contains(healed.Items, item => item.Id == "ender_pearl");
+        Assert.Contains(healed.Items, item => item.Id == "ender_eye");
+        Assert.Contains(healed.Items, item => item.Id == "popped_chorus_fruit");
+        Assert.Contains(healed.Items, item => item.Id == "shulker_shell");
+        Assert.Contains(healed.Items, item => item.Id == "adventure_crystal_end");
+    }
+
     private static float[] ReadRgb(JsonNode color)
         => [.. color.AsArray().Take(3).Select(channel => channel!.GetValue<float>())];
 

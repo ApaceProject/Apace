@@ -343,11 +343,143 @@ public static class ClientContentPackBuilder
             WithCollection(FrogMob(), eggTint: "#96bf5e", health: 10, biome: "SWAMP", order: 10),
             WithCollection(AxolotlMob(), eggTint: "#facdd6", health: 14, biome: "SWAMP", order: 11),
             WithCollection(StriderMob(), eggTint: "#96483f", health: 20, biome: "NETHER", order: 12),
+            WithCollection(EndermanMob(), eggTint: "#2b2b3a", health: 40, biome: "THE_END", behavior: "HOSTILE", order: 13),
+            WithCollection(EndermiteMob(), eggTint: "#5c4a63", health: 8, biome: "THE_END", behavior: "HOSTILE", order: 14),
+            WithCollection(ShulkerMob(), eggTint: "#8a6d8a", health: 30, biome: "THE_END", behavior: "HOSTILE", order: 15),
+            WithCollection(EnderCrystalMob(), eggTint: "#d9a7e0", health: 5, biome: "THE_END", behavior: "NEUTRAL", order: 16),
         ],
-        Items = WaveThreeItems(),
+        Items = [.. WaveThreeItems(), .. EndItems()],
         Tappables = [SuspiciousSandTappable(), GoldBlockTappable(), NetherChestTappable()],
         Crafting = [BrushRecipe()],
         Golden = GoldenTappables(),
+    };
+
+    /// <summary>
+    /// The end wave's items: the end loot chain (pearl, eye, chorus, shell)
+    /// and the end adventure crystal - the collectibles the end mobs and the
+    /// ender crystal hand out, and the future end event's activator. Icons
+    /// come from bedrock-samples except the crystal (staticdata-extras).
+    /// </summary>
+    private static IReadOnlyList<ItemDefinition> EndItems() =>
+    [
+        new ItemDefinition { Id = "ender_pearl", Category = "Items", Rarity = "UNCOMMON" },
+        new ItemDefinition { Id = "ender_eye", Category = "Items", Rarity = "RARE", IconId = "ender_eye" },
+        new ItemDefinition { Id = "chorus_fruit", Category = "Nature", Rarity = "COMMON" },
+        new ItemDefinition { Id = "popped_chorus_fruit", Category = "Nature", Rarity = "UNCOMMON", IconId = "chorus_fruit_popped" },
+        new ItemDefinition { Id = "shulker_shell", Category = "Items", Rarity = "RARE" },
+        new ItemDefinition { Id = "adventure_crystal_end", Category = "Items", Rarity = "LEGENDARY" },
+    ];
+
+    /// <summary>
+    /// The enderman: the end's signature taker - pearls, chorus fruit and a
+    /// rare eye of ender. It walks the overworld's land at night in vanilla;
+    /// on the map it roams everywhere a land mob may stand.
+    /// </summary>
+    private static MobDefinition EndermanMob() => new()
+    {
+        Id = "enderman",
+        Animations = "auto",
+        Tappable = new TappableDefinition
+        {
+            DropSets =
+            [
+                new TappableDropSet { Items = [ContentInjector.ItemUuid("ender_pearl")], Chance = 140 },
+                new TappableDropSet { Items = [ContentInjector.ItemUuid("chorus_fruit")], Chance = 90 },
+                new TappableDropSet { Items = [ContentInjector.ItemUuid("popped_chorus_fruit")], Chance = 60 },
+                new TappableDropSet { Items = [ContentInjector.ItemUuid("ender_pearl"), ContentInjector.ItemUuid("chorus_fruit")], Chance = 70 },
+                new TappableDropSet { Items = [ContentInjector.ItemUuid("ender_eye")], Chance = 20 },
+            ],
+            ItemCounts = new Dictionary<string, TappableItemCount>
+            {
+                { ContentInjector.ItemUuid("ender_pearl"), new TappableItemCount(1, 2) },
+                { ContentInjector.ItemUuid("chorus_fruit"), new TappableItemCount(1, 3) },
+                { ContentInjector.ItemUuid("popped_chorus_fruit"), new TappableItemCount(1, 2) },
+                { ContentInjector.ItemUuid("ender_eye"), new TappableItemCount(1, 1) },
+            },
+        },
+    };
+
+    /// <summary>The endermite: the end's smallest pest - chorus crumbs with the odd pearl.</summary>
+    private static MobDefinition EndermiteMob() => new()
+    {
+        Id = "endermite",
+        Animations = "auto",
+        Tappable = new TappableDefinition
+        {
+            DropSets =
+            [
+                new TappableDropSet { Items = [ContentInjector.ItemUuid("chorus_fruit")], Chance = 120 },
+                new TappableDropSet { Items = [ContentInjector.ItemUuid("ender_pearl")], Chance = 70 },
+                new TappableDropSet { Items = [ContentInjector.ItemUuid("popped_chorus_fruit")], Chance = 60 },
+                new TappableDropSet { Items = [ContentInjector.ItemUuid("chorus_fruit"), ContentInjector.ItemUuid("ender_pearl")], Chance = 50 },
+            ],
+            ItemCounts = new Dictionary<string, TappableItemCount>
+            {
+                { ContentInjector.ItemUuid("chorus_fruit"), new TappableItemCount(1, 2) },
+                { ContentInjector.ItemUuid("ender_pearl"), new TappableItemCount(1, 1) },
+                { ContentInjector.ItemUuid("popped_chorus_fruit"), new TappableItemCount(1, 1) },
+            },
+        },
+    };
+
+    /// <summary>
+    /// The shulker: the end's shell hoarder - the shells are its signature
+    /// loot, with chorus and the odd pearl around them.
+    /// </summary>
+    private static MobDefinition ShulkerMob() => new()
+    {
+        Id = "shulker",
+        Animations = "auto",
+        Tappable = new TappableDefinition
+        {
+            DropSets =
+            [
+                new TappableDropSet { Items = [ContentInjector.ItemUuid("shulker_shell")], Chance = 110 },
+                new TappableDropSet { Items = [ContentInjector.ItemUuid("chorus_fruit")], Chance = 90 },
+                new TappableDropSet { Items = [ContentInjector.ItemUuid("popped_chorus_fruit")], Chance = 60 },
+                new TappableDropSet { Items = [ContentInjector.ItemUuid("ender_pearl")], Chance = 50 },
+                new TappableDropSet { Items = [ContentInjector.ItemUuid("shulker_shell"), ContentInjector.ItemUuid("popped_chorus_fruit")], Chance = 40 },
+            ],
+            ItemCounts = new Dictionary<string, TappableItemCount>
+            {
+                { ContentInjector.ItemUuid("shulker_shell"), new TappableItemCount(1, 2) },
+                { ContentInjector.ItemUuid("chorus_fruit"), new TappableItemCount(1, 2) },
+                { ContentInjector.ItemUuid("popped_chorus_fruit"), new TappableItemCount(1, 2) },
+                { ContentInjector.ItemUuid("ender_pearl"), new TappableItemCount(1, 1) },
+            },
+        },
+    };
+
+    /// <summary>
+    /// The ender crystal: the end's crown - it floats a block up spinning
+    /// (its own move animation loops on the map, the fly hover lifts it to
+    /// the height it keeps above its bedrock frame) and drops the end's
+    /// premium chain, the end adventure crystal included.
+    /// </summary>
+    private static MobDefinition EnderCrystalMob() => new()
+    {
+        Id = "ender_crystal",
+        Animations = "auto",
+        Fly = 1,
+        Tappable = new TappableDefinition
+        {
+            DropSets =
+            [
+                new TappableDropSet { Items = [ContentInjector.ItemUuid("ender_eye")], Chance = 100 },
+                new TappableDropSet { Items = [ContentInjector.ItemUuid("ender_pearl")], Chance = 80 },
+                new TappableDropSet { Items = [ContentInjector.ItemUuid("popped_chorus_fruit")], Chance = 60 },
+                new TappableDropSet { Items = [ContentInjector.ItemUuid("shulker_shell")], Chance = 40 },
+                new TappableDropSet { Items = [ContentInjector.ItemUuid("adventure_crystal_end")], Chance = 25 },
+            ],
+            ItemCounts = new Dictionary<string, TappableItemCount>
+            {
+                { ContentInjector.ItemUuid("ender_eye"), new TappableItemCount(1, 2) },
+                { ContentInjector.ItemUuid("ender_pearl"), new TappableItemCount(1, 2) },
+                { ContentInjector.ItemUuid("popped_chorus_fruit"), new TappableItemCount(1, 2) },
+                { ContentInjector.ItemUuid("shulker_shell"), new TappableItemCount(1, 1) },
+                { ContentInjector.ItemUuid("adventure_crystal_end"), new TappableItemCount(1, 1) },
+            },
+        },
     };
 
     /// <summary>
@@ -452,6 +584,11 @@ public static class ClientContentPackBuilder
             new TappableDropSet { Items = [ContentInjector.ItemUuid("music_disc_5")], Chance = 8 },
             new TappableDropSet { Items = [ContentInjector.ItemUuid("netherite_ingot")], Chance = 5 },
             new TappableDropSet { Items = [ContentInjector.ItemUuid("adventure_crystal_nether")], Chance = 5 },
+            // the end's share of the jackpot: pearls and eyes at gold weights,
+            // the shells at the netherite weight
+            new TappableDropSet { Items = [ContentInjector.ItemUuid("ender_pearl")], Chance = 40 },
+            new TappableDropSet { Items = [ContentInjector.ItemUuid("ender_eye")], Chance = 25 },
+            new TappableDropSet { Items = [ContentInjector.ItemUuid("shulker_shell")], Chance = 15 },
         ],
         ItemCounts = new Dictionary<string, TappableItemCount>
         {
@@ -464,6 +601,9 @@ public static class ClientContentPackBuilder
             { ContentInjector.ItemUuid("echo_shard"), new TappableItemCount(1, 2) },
             { ContentInjector.ItemUuid("goat_horn"), new TappableItemCount(1, 1) },
             { ContentInjector.ItemUuid("netherite_scrap"), new TappableItemCount(1, 1) },
+            { ContentInjector.ItemUuid("ender_pearl"), new TappableItemCount(2, 5) },
+            { ContentInjector.ItemUuid("ender_eye"), new TappableItemCount(1, 2) },
+            { ContentInjector.ItemUuid("shulker_shell"), new TappableItemCount(1, 1) },
             { ContentInjector.ItemUuid("music_disc_relic"), new TappableItemCount(1, 1) },
             { ContentInjector.ItemUuid("music_disc_pigstep"), new TappableItemCount(1, 1) },
             { ContentInjector.ItemUuid("music_disc_otherside"), new TappableItemCount(1, 1) },
