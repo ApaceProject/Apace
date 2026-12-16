@@ -151,6 +151,81 @@ internal sealed class ContentController : ControllerBase
         }
     }
 
+    /// <summary>
+    /// Opens the nether event window (body <c>{ "minutes": 15 }</c> -
+    /// optional, default 15, clamped 1..60): publishes the same announcement
+    /// the nether crystal's use rides, so the running tappables generator
+    /// opens the lava terrain gate and paints the map for the window.
+    /// </summary>
+    [HttpPost("nether")]
+    public async Task<IActionResult> Nether([FromBody] NetherRequestDto? request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            int minutes = ContentTriggers.ClampNetherMinutes(request?.Minutes);
+            long end = await ContentTriggers.OpenNetherWindowAsync(minutes, cancellationToken);
+            return Ok(new NetherResultDto(minutes, end));
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Opening the nether window through the REST API failed");
+            return Problem($"Could not open the nether window: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Spawns a tappable at exact coordinates (body
+    /// <c>{ "icon", "latitude", "longitude", "minutes" }</c> - minutes
+    /// optional, default 30, clamped 5..120): publishes the trigger the
+    /// tappables generator serves on the tappables stream.
+    /// </summary>
+    [HttpPost("spawn-tappable")]
+    public async Task<IActionResult> SpawnTappable([FromBody] SpawnTappableRequestDto? request, CancellationToken cancellationToken)
+    {
+        if (request is null || string.IsNullOrWhiteSpace(request.Icon) || request.Latitude is null || request.Longitude is null)
+        {
+            return BadRequest("A spawn request needs an icon, a latitude and a longitude.");
+        }
+
+        try
+        {
+            int minutes = ContentTriggers.ClampSpawnMinutes(request.Minutes);
+            await ContentTriggers.PublishTappableSpawnAsync(request.Icon, request.Latitude.Value, request.Longitude.Value, minutes, cancellationToken);
+            return Ok(new SpawnTappableResultDto(request.Icon, request.Latitude.Value, request.Longitude.Value, minutes));
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Triggering a tappable spawn through the REST API failed");
+            return Problem($"Could not trigger the tappable spawn: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// The served tappable pool the generator reads (classic + modern
+    /// entries): the icon of every entry with a label for the dropdowns.
+    /// </summary>
+    [HttpGet("tappable-pool")]
+    public IActionResult TappablePool()
+    {
+        try
+        {
+            return Ok(ContentTriggers.ListTappablePool());
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Listing the tappable pool failed");
+            return Problem($"Could not list the tappable pool: {ex.Message}");
+        }
+    }
+
     /// <summary>Reads the definition state the same way the Content page does.</summary>
     private ContentStatusDto BuildStatus()
     {
@@ -191,4 +266,16 @@ internal sealed class ContentController : ControllerBase
         bool ServedPackHasModernMobs);
 
     internal sealed record ContentApplyResultDto(bool Succeeded, string? Error, IReadOnlyList<string> Log);
+
+    /// <summary>POST api/content/nether body - the window length in minutes (optional).</summary>
+    internal sealed record NetherRequestDto(int? Minutes);
+
+    /// <summary>POST api/content/nether result - the applied minutes and the window's end (epoch ms).</summary>
+    internal sealed record NetherResultDto(int Minutes, long End);
+
+    /// <summary>POST api/content/spawn-tappable body - the pool icon, the exact coordinates and the minutes (optional).</summary>
+    internal sealed record SpawnTappableRequestDto(string? Icon, double? Latitude, double? Longitude, int? Minutes);
+
+    /// <summary>POST api/content/spawn-tappable result - the applied spawn the generator received.</summary>
+    internal sealed record SpawnTappableResultDto(string Icon, double Latitude, double Longitude, int Minutes);
 }

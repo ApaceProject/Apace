@@ -117,8 +117,10 @@ public static class ContentInjector
             AddBlockTappable(tappable, packDir, samplesDir);
         }
 
-        // the collection mobs' egg icons: egg.png tinted per mob
+        // the collection mobs' egg icons: egg.png tinted per mob, and the
+        // vanilla collection mobs' (the farm four) beside them
         AddMobEggIcons(definition.Mobs, packDir, samplesDir);
+        AddVanillaCollectionEggIcons(definition.VanillaCollections, packDir, samplesDir);
 
         // the golden variants of every tappable in the pack, when the
         // definition rolled golden tappables on
@@ -594,41 +596,14 @@ public static class ContentInjector
                 continue;
             }
 
-            records.Add(new JsonObject
-            {
-                ["id"] = ItemUuid(mob.Id),
-                // the same bare-name contract for the spawn-egg MOB item: the
-                // vanilla mob items ride "spawn_egg"+aux, and ours ride the
-                // mob's own bare id - the tinted egg lands at
-                // item_texture.json[<id>] under exactly that key
-                ["name"] = mob.Id,
-                ["aux"] = 0,
-                ["stackable"] = true,
-                ["type"] = "MOB",
-                ["category"] = "MOBS",
-                ["rarity"] = collection.Rarity,
-                ["useType"] = "NONE",
-                ["alternativeUseType"] = "NONE",
-                ["mobInfo"] = new JsonObject
-                {
-                    ["health"] = collection.Health,
-                },
-                ["journalEntry"] = new JsonObject
-                {
-                    ["group"] = collection.JournalGroup,
-                    ["order"] = collection.Order,
-                    ["biome"] = collection.Biome,
-                    ["behavior"] = collection.Behavior,
-                    ["sound"] = null,
-                },
-                ["experience"] = new JsonObject
-                {
-                    ["tappable"] = 0,
-                    ["encounter"] = 0,
-                    ["crafting"] = 0,
-                    ["journal"] = collection.JournalExperience,
-                },
-            });
+            records.Add(MobRecord(mob.Id, collection));
+        }
+
+        // the vanilla collection mobs (cow, pig, chicken, sheep): the same
+        // MOB record and bestiary card over their own bare ids
+        foreach (VanillaCollectionDefinition vanilla in definition.VanillaCollections)
+        {
+            records.Add(MobRecord(vanilla.Id, vanilla.Collection));
         }
 
         Directory.CreateDirectory(catalogDir);
@@ -636,9 +611,11 @@ public static class ContentInjector
 
         // the bestiary journal groups the MOB cards file under, merged over
         // the game's own groups by the runtime catalog
-        HashSet<string> groupNames = [.. definition.Mobs
-            .Where(mob => mob.Collection is not null)
-            .Select(mob => mob.Collection!.JournalGroup)];
+        HashSet<string> groupNames =
+        [
+            .. definition.Mobs.Where(mob => mob.Collection is not null).Select(mob => mob.Collection!.JournalGroup),
+            .. definition.VanillaCollections.Select(vanilla => vanilla.Collection.JournalGroup),
+        ];
         if (groupNames.Count > 0)
         {
             var groups = new JsonArray();
@@ -657,6 +634,45 @@ public static class ContentInjector
             File.WriteAllText(Path.Combine(catalogDir, "itemJournalGroups_content.json"), groups.ToJsonString(IndentJson));
         }
     }
+
+    /// <summary>
+    /// The spawn-egg MOB catalog record of a collection (content or vanilla):
+    /// the bare-name contract rides the mob's own id - the vanilla mob items
+    /// ride "spawn_egg"+aux, and ours ride the mob's own bare id - the
+    /// tinted egg lands at item_texture.json[&lt;id&gt;] under exactly that key.
+    /// </summary>
+    private static JsonObject MobRecord(string id, MobCollectionDefinition collection)
+        => new()
+        {
+            ["id"] = ItemUuid(id),
+            ["name"] = id,
+            ["aux"] = 0,
+            ["stackable"] = true,
+            ["type"] = "MOB",
+            ["category"] = "MOBS",
+            ["rarity"] = collection.Rarity,
+            ["useType"] = "NONE",
+            ["alternativeUseType"] = "NONE",
+            ["mobInfo"] = new JsonObject
+            {
+                ["health"] = collection.Health,
+            },
+            ["journalEntry"] = new JsonObject
+            {
+                ["group"] = collection.JournalGroup,
+                ["order"] = collection.Order,
+                ["biome"] = collection.Biome,
+                ["behavior"] = collection.Behavior,
+                ["sound"] = null,
+            },
+            ["experience"] = new JsonObject
+            {
+                ["tappable"] = 0,
+                ["encounter"] = 0,
+                ["crafting"] = 0,
+                ["journal"] = collection.JournalExperience,
+            },
+        };
 
     /// <summary>
     /// Writes the definition's crafting recipes to
@@ -915,9 +931,20 @@ public static class ContentInjector
     /// client journal under the mob's own id.
     /// </summary>
     public static void AddMobEggIcons(IReadOnlyList<MobDefinition> mobs, string packDir, string samplesDir)
+        => AddEggIcons([.. mobs.Where(mob => mob.Collection is not null).Select(mob => (mob.Id, mob.Collection!))], packDir, samplesDir);
+
+    /// <summary>
+    /// The vanilla collection mobs' egg icons: egg.png tinted per collection,
+    /// registered in the atlas and the client item journal exactly like a
+    /// content mob's - the client resolves the bare item name into the
+    /// pack's registries, so the served pack must carry the four eggs too.
+    /// </summary>
+    public static void AddVanillaCollectionEggIcons(IReadOnlyList<VanillaCollectionDefinition> vanilla, string packDir, string samplesDir)
+        => AddEggIcons([.. vanilla.Select(entry => (entry.Id, entry.Collection))], packDir, samplesDir);
+
+    private static void AddEggIcons(IReadOnlyList<(string Id, MobCollectionDefinition Collection)> eggs, string packDir, string samplesDir)
     {
-        List<MobDefinition> collection = [.. mobs.Where(mob => mob.Collection is not null)];
-        if (collection.Count == 0)
+        if (eggs.Count == 0)
         {
             return;
         }
@@ -928,20 +955,20 @@ public static class ContentInjector
             throw new InvalidOperationException("bedrock-samples has no egg.png to tint the collection mobs' eggs from");
         }
 
-        foreach (MobDefinition mob in collection)
+        foreach ((string id, MobCollectionDefinition collection) in eggs)
         {
-            string targetPath = Path.Combine(packDir, "textures", "items", $"{mob.Id}.png");
+            string targetPath = Path.Combine(packDir, "textures", "items", $"{id}.png");
             Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
-            WriteTintedTexture(egg, targetPath, mob.Collection!.EggTint);
+            WriteTintedTexture(egg, targetPath, collection.EggTint);
         }
 
         string atlasPath = Path.Combine(packDir, "textures", "item_texture.json");
         JsonNode? atlas = JsonNode.Parse(StripJsonComments(File.ReadAllText(atlasPath)))
             ?? throw new InvalidOperationException("Malformed textures/item_texture.json.");
         JsonObject textureData = atlas["texture_data"]!.AsObject();
-        foreach (MobDefinition mob in collection)
+        foreach ((string id, _) in eggs)
         {
-            textureData[mob.Id] = new JsonObject { ["textures"] = $"textures/items/{mob.Id}" };
+            textureData[id] = new JsonObject { ["textures"] = $"textures/items/{id}" };
         }
 
         File.WriteAllText(atlasPath, atlas.ToJsonString(IndentJson));
@@ -950,11 +977,11 @@ public static class ContentInjector
         JsonNode? itemsClient = JsonNode.Parse(StripJsonComments(File.ReadAllText(itemsClientPath)))
             ?? throw new InvalidOperationException("Malformed items_client.json.");
         JsonObject clientItems = itemsClient["items"]!.AsObject();
-        foreach (MobDefinition mob in collection)
+        foreach ((string id, _) in eggs)
         {
-            clientItems[mob.Id] = new JsonObject
+            clientItems[id] = new JsonObject
             {
-                ["icon"] = mob.Id,
+                ["icon"] = id,
                 ["category"] = "Nature",
                 ["use_animation"] = null,
                 ["render_offsets"] = "miscellaneous",

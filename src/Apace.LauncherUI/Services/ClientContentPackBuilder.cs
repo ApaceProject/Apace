@@ -348,6 +348,37 @@ public static class ClientContentPackBuilder
             WithCollection(ShulkerMob(), eggTint: "#8a6d8a", health: 30, biome: "THE_END", behavior: "HOSTILE", order: 15),
             WithCollection(EnderCrystalMob(), eggTint: "#d9a7e0", health: 5, biome: "THE_END", behavior: "NEUTRAL", order: 16),
         ],
+
+        // the farm four are VANILLA tappables - the client already renders
+        // their actors, so they join the collection economy with no content
+        // injection: only the MOB catalog records, the journal entries and
+        // the tinted egg icons (the bridge natively summons all four). The
+        // everyday farm animals are COMMON collectibles, the mob's own
+        // vanilla health, the bestiary's own "1.20.4 mobs" group at the
+        // group's tail (after the end wave's order 16)
+        VanillaCollections =
+        [
+            new VanillaCollectionDefinition
+            {
+                Id = "cow",
+                Collection = new MobCollectionDefinition { EggTint = "#443626", Health = 10, Rarity = "COMMON", Biome = "PLAINS", Order = 17 },
+            },
+            new VanillaCollectionDefinition
+            {
+                Id = "pig",
+                Collection = new MobCollectionDefinition { EggTint = "#f0a5a2", Health = 10, Rarity = "COMMON", Biome = "PLAINS", Order = 18 },
+            },
+            new VanillaCollectionDefinition
+            {
+                Id = "chicken",
+                Collection = new MobCollectionDefinition { EggTint = "#e8c78e", Health = 4, Rarity = "COMMON", Biome = "PLAINS", Order = 19 },
+            },
+            new VanillaCollectionDefinition
+            {
+                Id = "sheep",
+                Collection = new MobCollectionDefinition { EggTint = "#e7e7e7", Health = 8, Rarity = "COMMON", Biome = "PLAINS", Order = 20 },
+            },
+        ],
         Items = [.. WaveThreeItems(), .. EndItems()],
         Tappables = [SuspiciousSandTappable(), GoldBlockTappable(), NetherChestTappable()],
         Crafting = [BrushRecipe()],
@@ -1494,10 +1525,16 @@ public static class ClientContentPackBuilder
                 return false;
             }
 
-            if (definition.Items.Count > 0)
+            if (definition.Items.Count > 0 || definition.VanillaCollections.Count > 0)
             {
                 string? items = ReadGenoaEntry(inner, "items_client.json");
-                if (items is null || !definition.Items.All(item => items.Contains($"\"{item.Id}\"")))
+                if (items is null
+                    || !definition.Items.All(item => items.Contains($"\"{item.Id}\""))
+                    // the vanilla collection mobs' eggs must have landed too:
+                    // the client resolves the bare item name into the pack's
+                    // registries, so a pack predating the farm four's
+                    // collection re-injects
+                    || !definition.VanillaCollections.All(vanilla => items.Contains($"\"{vanilla.Id}\"")))
                 {
                     return false;
                 }

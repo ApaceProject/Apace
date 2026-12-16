@@ -5,6 +5,7 @@
 // -----------------------------------------------------------------------------
 
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Apace.ContentUpdate;
 
@@ -30,7 +31,9 @@ public static class TappableWriter
     /// Writes a pool entry for every mob of the definition that has a
     /// tappable config, and for every block tappable, plus the golden
     /// tappables' marker entry (never spawned as-is: the generator rolls it
-    /// as a modifier over a regular spawn).
+    /// as a modifier over a regular spawn) - and rewrites the SERVED
+    /// classic pool configs of the vanilla collection mobs so their own egg
+    /// rides every tap award.
     /// </summary>
     public static void WriteAll(ContentDefinition definition, string tappablesDir)
     {
@@ -51,6 +54,8 @@ public static class TappableWriter
         {
             WriteGolden(golden, tappablesDir);
         }
+
+        WriteVanillaCollectionEggs(definition.VanillaCollections, tappablesDir);
     }
 
     /// <summary>
@@ -110,5 +115,69 @@ public static class TappableWriter
             JsonSerializer.Serialize(
                 new TappableConfig("genoa:golden", golden.DropSets, golden.ItemCounts, null, golden.ChancePerMille, null, null),
                 Json));
+    }
+
+    /// <summary>
+    /// Rewrites the SERVED classic pool configs of the vanilla collection
+    /// mobs (<c>&lt;id&gt;_tappable_map.json</c> in the tappables directory, not
+    /// the staticdata submodule the deployment copies them from): the mob's
+    /// own egg (its deterministic catalog UUID) joins every drop set's items
+    /// and the counts table gains its 1-1 entry - "z mobów wypadają moby",
+    /// the tap of a cow drops the cow exactly like the camel drops the
+    /// camel. Idempotent: a rewritten config passes through unchanged, an
+    /// absent config is skipped silently (nothing to gain an egg from).
+    /// </summary>
+    public static void WriteVanillaCollectionEggs(IReadOnlyList<VanillaCollectionDefinition> vanilla, string tappablesDir)
+    {
+        foreach (VanillaCollectionDefinition entry in vanilla)
+        {
+            string path = Path.Combine(tappablesDir, $"{entry.Id}_tappable_map.json");
+            if (!File.Exists(path))
+            {
+                continue;
+            }
+
+            try
+            {
+                JsonNode? root = JsonNode.Parse(File.ReadAllText(path));
+                if (root?["dropSets"] is not JsonArray dropSets || root["itemCounts"] is not JsonObject itemCounts)
+                {
+                    continue;
+                }
+
+                string egg = ContentInjector.ItemUuid(entry.Id);
+                bool changed = false;
+                foreach (JsonNode? dropSet in dropSets)
+                {
+                    if (dropSet?["items"] is not JsonArray items || items.Any(item => item?.GetValue<string>() == egg))
+                    {
+                        continue;
+                    }
+
+                    items.Add(egg);
+                    changed = true;
+                }
+
+                if (itemCounts[egg] is null)
+                {
+                    itemCounts[egg] = new JsonObject
+                    {
+                        ["min"] = 1,
+                        ["max"] = 1,
+                    };
+                    changed = true;
+                }
+
+                if (changed)
+                {
+                    File.WriteAllText(path, root!.ToJsonString(Json));
+                }
+            }
+            catch (JsonException)
+            {
+                // a malformed served config is the deployment's own to fix -
+                // the rest of the pool still gains its eggs
+            }
+        }
     }
 }

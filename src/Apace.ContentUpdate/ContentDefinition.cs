@@ -29,6 +29,17 @@ public sealed record ContentDefinition
 
     public IReadOnlyList<MobDefinition> Mobs { get; init; } = [];
 
+    /// <summary>
+    /// The vanilla map mobs (cow, pig, chicken, sheep) that join the
+    /// collection economy WITHOUT content injection: the client already
+    /// renders their tappable actors, so they need only the collection -
+    /// the MOB catalog record with its tinted spawn egg and journal entry,
+    /// and their egg riding every tap of their SERVED tappable config on
+    /// the staticdata volume. Never routed through the mob pipeline - no
+    /// assets are adapted, no bridge registries are patched.
+    /// </summary>
+    public IReadOnlyList<VanillaCollectionDefinition> VanillaCollections { get; init; } = [];
+
     public IReadOnlyList<ItemDefinition> Items { get; init; } = [];
 
     /// <summary>Block-shaped map tappables (the suspicious sand and friends).</summary>
@@ -99,6 +110,11 @@ public sealed record ContentDefinition
         "CONSTRUCTION", "EQUIPMENT", "ITEMS", "NATURE",
     };
 
+    private static readonly HashSet<string> Rarities = new(StringComparer.Ordinal)
+    {
+        "COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "OOBE",
+    };
+
     private void Validate(string source)
     {
         var errors = new List<string>();
@@ -139,6 +155,33 @@ public sealed record ContentDefinition
                         }
                     }
                 }
+            }
+        }
+
+        foreach (VanillaCollectionDefinition vanilla in VanillaCollections)
+        {
+            if (string.IsNullOrWhiteSpace(vanilla.Id))
+            {
+                errors.Add("a vanilla collection entry is missing its id");
+                continue;
+            }
+
+            if (!ids.Add("vanilla:" + vanilla.Id))
+            {
+                errors.Add($"duplicate vanilla collection id '{vanilla.Id}'");
+            }
+
+            // the mob of the same id owns its own collection through its
+            // Collection field - the two channels would double-write the
+            // same egg record and the same pool egg
+            if (Mobs.Any(mob => mob.Id.Equals(vanilla.Id, StringComparison.OrdinalIgnoreCase)))
+            {
+                errors.Add($"vanilla collection '{vanilla.Id}' collides with a content mob of the same id");
+            }
+
+            if (!Rarities.Contains(vanilla.Collection.Rarity, StringComparer.Ordinal))
+            {
+                errors.Add($"vanilla collection '{vanilla.Id}' has a collection rarity '{vanilla.Collection.Rarity}' that is unknown");
             }
         }
 
@@ -534,6 +577,28 @@ public sealed record CraftingOutputDefinition
     public required string ItemId { get; init; }
 
     public int Count { get; init; } = 1;
+}
+
+/// <summary>
+/// A vanilla map mob that joins the collection economy: the MOB catalog
+/// item (the tinted spawn egg) with its journal entry - the bestiary card -
+/// and its egg riding every tap of its served tappable config. The mob needs
+/// no content injection of its own.
+/// </summary>
+public sealed record VanillaCollectionDefinition
+{
+    /// <summary>
+    /// The vanilla mob id, e.g. <c>cow</c>: the bare catalog item name and
+    /// the served tappable config's file name stem
+    /// (<c>cow_tappable_map.json</c>).
+    /// </summary>
+    public required string Id { get; init; }
+
+    /// <summary>
+    /// The mob's collection profile - the spawn-egg MOB item, its journal
+    /// entry and the egg icon tint, exactly like a content mob's.
+    /// </summary>
+    public required MobCollectionDefinition Collection { get; init; }
 }
 
 /// <summary>

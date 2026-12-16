@@ -844,6 +844,122 @@ public sealed class ContentInjectorTests : IDisposable
     }
 
     /// <summary>
+    /// The farm four (cow, pig, chicken, sheep) join the collection economy
+    /// WITHOUT content injection: the fallback definition carries their
+    /// VanillaCollections, the catalog gains their MOB records (the
+    /// deterministic uuid, the bare name, the vanilla health, the bestiary
+    /// card in the content mobs' own group), the pack gains their tinted egg
+    /// icons, and their SERVED pool configs gain the mob's own egg in every
+    /// drop set - "z mobów wypadają moby": the tap of a cow drops the cow
+    /// exactly like the camel drops the camel.
+    /// </summary>
+    [Fact]
+    public void TheFarmFourJoinTheCollection()
+    {
+        ContentDefinition fallback = ClientContentPackBuilder.LoadContentDefinition(Path.Combine(_dir, "no-such-content-update.json"));
+        Assert.Equal(["cow", "pig", "chicken", "sheep"], fallback.VanillaCollections.Select(vanilla => vanilla.Id));
+
+        // the four are NEVER content mobs - nothing routes them through the
+        // asset adaptation (they keep their vanilla tappable actors)
+        Assert.DoesNotContain(fallback.Mobs, mob => fallback.VanillaCollections.Any(vanilla => vanilla.Id == mob.Id));
+
+        // the MOB catalog records: the deterministic uuid, the bare-name
+        // contract, the vanilla health and the COMMON rarity of the everyday
+        // animals, the bestiary card in the same "1.20.4 mobs" group
+        string catalogDir = Path.Combine(_dir, "catalog");
+        ContentInjector.WriteCatalogItems(fallback, catalogDir);
+        JsonArray records = JsonNode.Parse(File.ReadAllText(Path.Combine(catalogDir, "items_content.json")))!.AsArray();
+
+        foreach (string id in new[] { "cow", "pig", "chicken", "sheep" })
+        {
+            JsonNode record = records.Single(node => node!["name"]!.GetValue<string>() == id)!;
+            Assert.Equal(ContentInjector.ItemUuid(id), record["id"]!.GetValue<string>());
+            Assert.Equal("MOB", record["type"]!.GetValue<string>());
+            Assert.Equal("MOBS", record["category"]!.GetValue<string>());
+            Assert.Equal("COMMON", record["rarity"]!.GetValue<string>());
+            Assert.Equal(id switch { "cow" or "pig" => 10, "chicken" => 4, _ => 8 }, record["mobInfo"]!["health"]!.GetValue<int>());
+            Assert.Equal("1.20.4 mobs", record["journalEntry"]!["group"]!.GetValue<string>());
+            Assert.Equal("PLAINS", record["journalEntry"]!["biome"]!.GetValue<string>());
+            Assert.Equal("PASSIVE", record["journalEntry"]!["behavior"]!.GetValue<string>());
+        }
+
+        // the four join the content mobs' journal group - one group record,
+        // no duplicates
+        JsonArray groups = JsonNode.Parse(File.ReadAllText(Path.Combine(catalogDir, "itemJournalGroups_content.json")))!.AsArray();
+        Assert.Single(groups);
+        Assert.Equal("1.20.4 mobs", groups[0]!["name"]!.GetValue<string>());
+
+        // the pack: the four tinted egg icons + the atlas and client journal
+        // entries under their bare ids (the client resolves the icon by it)
+        string samples = ContentPackFixtures.WriteSamplesFixture(_dir);
+        string pack = ContentPackFixtures.WriteGenoaPackFixture(_dir);
+        ClientContentPackBuilder.InjectTappables(pack, samples);
+
+        foreach (string id in new[] { "cow", "pig", "chicken", "sheep" })
+        {
+            Assert.True(File.Exists(Path.Combine(pack, "textures", "items", $"{id}.png")), $"egg icon for {id}");
+        }
+
+        JsonNode atlas = JsonNode.Parse(File.ReadAllText(Path.Combine(pack, "textures", "item_texture.json")))!;
+        JsonNode clientItems = JsonNode.Parse(File.ReadAllText(Path.Combine(pack, "items_client.json")))!;
+        foreach (string id in new[] { "cow", "pig", "chicken", "sheep" })
+        {
+            Assert.Equal($"textures/items/{id}", atlas["texture_data"]![id]!["textures"]!.GetValue<string>());
+            Assert.Equal(id, clientItems["items"]![id]!["icon"]!.GetValue<string>());
+        }
+
+        // the SERVED pool configs gain the egg: every drop set carries it,
+        // the counts table pins it 1-1, and the rewrite is idempotent
+        string tappablesDir = Path.Combine(_dir, "tappables");
+        Directory.CreateDirectory(tappablesDir);
+        foreach (string id in new[] { "cow", "pig", "chicken" })
+        {
+            File.WriteAllText(Path.Combine(tappablesDir, $"{id}_tappable_map.json"), $$$"""
+                {
+                  "icon": "genoa:{{{id}}}_tappable_map",
+                  "dropSets": [
+                    { "items": [ "{{{CactusItemId}}}"], "chance": 60 },
+                    { "items": [ "{{{WheatSeedsItemId}}}", "{{{BoneMealItemId}}}"], "chance": 40 }
+                  ],
+                  "itemCounts": {
+                    "{{{CactusItemId}}}": { "min": 1, "max": 2 },
+                    "{{{WheatSeedsItemId}}}": { "min": 1, "max": 3 },
+                    "{{{BoneMealItemId}}}": { "min": 1, "max": 2 }
+                  }
+                }
+                """);
+        }
+
+        // no sheep config on disk - the rewrite skips it gracefully
+        TappableWriter.WriteAll(fallback, tappablesDir);
+
+        foreach (string id in new[] { "cow", "pig", "chicken" })
+        {
+            string egg = ContentInjector.ItemUuid(id);
+            JsonNode pool = JsonNode.Parse(File.ReadAllText(Path.Combine(tappablesDir, $"{id}_tappable_map.json")))!;
+            Assert.Equal($"genoa:{id}_tappable_map", pool["icon"]!.GetValue<string>());
+            Assert.All(
+                pool["dropSets"]!.AsArray(),
+                dropSet => Assert.Contains(egg, dropSet!["items"]!.AsArray().Select(item => item!.GetValue<string>())));
+            Assert.Equal(1, pool["itemCounts"]![egg]!["min"]!.GetValue<int>());
+            Assert.Equal(1, pool["itemCounts"]![egg]!["max"]!.GetValue<int>());
+        }
+
+        Assert.False(File.Exists(Path.Combine(tappablesDir, "sheep_tappable_map.json")));
+
+        // idempotent: re-running the writer leaves the bytes identical (the
+        // egg is never appended twice)
+        string cowJson = File.ReadAllText(Path.Combine(tappablesDir, "cow_tappable_map.json"));
+        TappableWriter.WriteAll(fallback, tappablesDir);
+        Assert.Equal(cowJson, File.ReadAllText(Path.Combine(tappablesDir, "cow_tappable_map.json")));
+
+        // the pool loader still validates the rewritten configs - every
+        // dropped item carries its count, the egg included
+        var withModern = new TappablesConfig(tappablesDir, workshopBoosts: false, modernMobs: true);
+        Assert.Contains(withModern.Tappables, tappable => tappable.Icon == "genoa:cow_tappable_map");
+    }
+
+    /// <summary>
     /// With no content-update.json the panel falls back to the built-in
     /// definition: the sniffer and the camel with the exact tappable configs
     /// the generated staticdata-extras files used to carry and their original
@@ -2815,6 +2931,60 @@ public sealed class ContentInjectorTests : IDisposable
                 "Order": 16,
                 "Biome": "THE_END",
                 "Behavior": "NEUTRAL",
+                "JournalExperience": 50
+              }
+            }
+          ],
+          "VanillaCollections": [
+            {
+              "Id": "cow",
+              "Collection": {
+                "Health": 10,
+                "Rarity": "COMMON",
+                "EggTint": "#443626",
+                "JournalGroup": "1.20.4 mobs",
+                "Order": 17,
+                "Biome": "PLAINS",
+                "Behavior": "PASSIVE",
+                "JournalExperience": 50
+              }
+            },
+            {
+              "Id": "pig",
+              "Collection": {
+                "Health": 10,
+                "Rarity": "COMMON",
+                "EggTint": "#f0a5a2",
+                "JournalGroup": "1.20.4 mobs",
+                "Order": 18,
+                "Biome": "PLAINS",
+                "Behavior": "PASSIVE",
+                "JournalExperience": 50
+              }
+            },
+            {
+              "Id": "chicken",
+              "Collection": {
+                "Health": 4,
+                "Rarity": "COMMON",
+                "EggTint": "#e8c78e",
+                "JournalGroup": "1.20.4 mobs",
+                "Order": 19,
+                "Biome": "PLAINS",
+                "Behavior": "PASSIVE",
+                "JournalExperience": 50
+              }
+            },
+            {
+              "Id": "sheep",
+              "Collection": {
+                "Health": 8,
+                "Rarity": "COMMON",
+                "EggTint": "#e7e7e7",
+                "JournalGroup": "1.20.4 mobs",
+                "Order": 20,
+                "Biome": "PLAINS",
+                "Behavior": "PASSIVE",
                 "JournalExperience": 50
               }
             }
