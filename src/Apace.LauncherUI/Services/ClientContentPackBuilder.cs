@@ -1354,7 +1354,7 @@ public static class ClientContentPackBuilder
         }
 
         AddVerbatimEntry(mcpack, assets.GeometryFile, $"models/entity/{Path.GetFileName(assets.GeometryFile)}", addedEntries);
-        AddVerbatimEntry(mcpack, assets.TextureFile, assets.TextureReference + ".png", addedEntries);
+        AddTextureEntry(mcpack, assets.TextureFile, assets.TextureReference + ".png", addedEntries);
         AddVerbatimEntry(mcpack, Path.Combine(samplesDir, assets.AnimationsRelative), assets.AnimationsRelative, addedEntries);
 
         // a variant mob's render controller selects its skin through
@@ -1392,6 +1392,24 @@ public static class ClientContentPackBuilder
         }
 
         mcpack.CreateEntryFromFile(sourcePath, entryPath);
+    }
+
+    /// <summary>
+    /// The entity's texture entry: PNG sources copy verbatim, non-PNG
+    /// samples textures (the enderman's TGA) decode and re-encode to PNG -
+    /// the pack carries PNG names for every entity texture.
+    /// </summary>
+    private static void AddTextureEntry(ZipArchive mcpack, string sourcePath, string entryPath, HashSet<string> addedEntries)
+    {
+        if (!addedEntries.Add(entryPath))
+        {
+            return;
+        }
+
+        byte[] png = ContentInjector.TextureAsPngBytes(sourcePath);
+        var entry = mcpack.CreateEntry(entryPath);
+        using Stream entryStream = entry.Open();
+        entryStream.Write(png, 0, png.Length);
     }
 
     private static void AddAdaptedEntity(

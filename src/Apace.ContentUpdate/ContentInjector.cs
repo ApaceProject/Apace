@@ -1670,7 +1670,10 @@ public static class ContentInjector
 
         // geometry: the value names the sibling (geometry.hoglin -> the
         // hoglin's files); own-file mobs reference geometry.<mob> and
-        // resolve to themselves
+        // resolve to themselves. Versioned references (the enderman's
+        // geometry.enderman.v1.8, the shulker's geometry.shulker.v1.8)
+        // resolve to the PLAIN file: the version suffix rides the
+        // identifier, never the .geo.json file name
         string geometryShort = mob;
         if (description["geometry"] is JsonObject geometries)
         {
@@ -1678,7 +1681,11 @@ public static class ContentInjector
             {
                 if (geometry.Value?.GetValue<string>() is { } named)
                 {
-                    geometryShort = ShortIdentifier(named);
+                    string candidate = GeometryFileName(named);
+                    if (File.Exists(Path.Combine(samplesDir, "models", "entity", $"{candidate}.geo.json")))
+                    {
+                        geometryShort = candidate;
+                    }
                 }
             }
         }
@@ -1751,7 +1758,17 @@ public static class ContentInjector
         string textureFile = Path.Combine(samplesDir, textureReference + ".png");
         if (!File.Exists(textureFile))
         {
-            throw new InvalidOperationException($"bedrock-samples has no texture for '{mob}' at {textureReference}.png");
+            // some samples textures ship as TGA (the enderman) - the pack
+            // copy converts to PNG, so the resolver accepts either
+            string tga = Path.Combine(samplesDir, textureReference + ".tga");
+            if (File.Exists(tga))
+            {
+                textureFile = tga;
+            }
+            else
+            {
+                throw new InvalidOperationException($"bedrock-samples has no texture for '{mob}' at {textureReference}.png");
+            }
         }
 
         return new EntityAssets(
@@ -1889,6 +1906,143 @@ public static class ContentInjector
 
     private static string ShortIdentifier(string identifier)
         => identifier[(identifier.LastIndexOf('.') + 1)..];
+
+    /// <summary>
+    /// The samples texture as PNG bytes: PNG sources pass through verbatim,
+    /// the TGA ones (the enderman) decode with the built-in TGA reader and
+    /// re-encode - the pack carries PNG names for every entity texture
+    /// whatever the samples file is. (SkiaSharp's codec set has no TGA
+    /// decoder, hence the hand-rolled one below: the samples' TGAs are the
+    /// plain true-color types, uncompressed (2) and RLE (10), at 24 or 32
+    /// bits per pixel.)
+    /// </summary>
+    public static byte[] TextureAsPngBytes(string sourcePath)
+    {
+        if (sourcePath.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+        {
+            return File.ReadAllBytes(sourcePath);
+        }
+
+        SKImage image = DecodeTgaImage(File.ReadAllBytes(sourcePath))
+            ?? throw new InvalidOperationException($"Could not decode the samples texture '{sourcePath}'");
+        using (image)
+        using (var encoded = image.Encode(SKEncodedImageFormat.Png, 100))
+        using (MemoryStream output = new())
+        {
+            encoded.SaveTo(output);
+            return output.ToArray();
+        }
+    }
+
+    /// <summary>The minimal TGA reader the samples' entity textures need: true-color uncompressed (2) and RLE (10), 24 and 32 bits per pixel, either vertical origin.</summary>
+    internal static SKImage? DecodeTgaImage(byte[] data)
+    {
+        if (data.Length < 18)
+        {
+            return null;
+        }
+
+        int idLength = data[0];
+        int imageType = data[2];
+        int width = data[12] | (data[13] << 8);
+        int height = data[14] | (data[15] << 8);
+        int depthBits = data[16];
+        bool topOrigin = (data[17] & 0x20) != 0;
+        if (imageType is not (2 or 10) || depthBits is not (24 or 32) || width <= 0 || height <= 0)
+        {
+            return null;
+        }
+
+        int bytesPerPixel = depthBits / 8;
+        int pixelCount = width * height;
+        byte[] bgra = new byte[pixelCount * 4];
+
+        int read = 18 + idLength;
+        int pixel = 0;
+        byte[] ReadPixels(int count)
+        {
+            byte[] chunk = new byte[count * bytesPerPixel];
+            Buffer.BlockCopy(data, read, chunk, 0, chunk.Length);
+            read += chunk.Length;
+            return chunk;
+        }
+
+        while (pixel < pixelCount)
+        {
+            byte[] source;
+            if (imageType == 10)
+            {
+                byte packet = data[read++];
+                int count = (packet & 0x7F) + 1;
+                if ((packet & 0x80) != 0)
+                {
+                    // an RLE run: one pixel repeated count times
+                    byte[] one = ReadPixels(1);
+                    source = new byte[count * bytesPerPixel];
+                    for (int i = 0; i < count; i++)
+                    {
+                        Buffer.BlockCopy(one, 0, source, i * bytesPerPixel, bytesPerPixel);
+                    }
+                }
+                else
+                {
+                    // a raw packet: count literal pixels
+                    source = ReadPixels(count);
+                }
+            }
+            else
+            {
+                source = ReadPixels(pixelCount - pixel);
+            }
+
+            int chunkPixels = source.Length / bytesPerPixel;
+            for (int i = 0; i < chunkPixels; i++)
+            {
+                if (pixel >= pixelCount)
+                {
+                    break;
+                }
+
+                // the TGA stores BGR(A); BGRA8888 keeps the same channel
+                // order, only the 24-bit pixels gain the opaque alpha
+                bgra[pixel * 4] = source[i * bytesPerPixel];
+                bgra[pixel * 4 + 1] = source[i * bytesPerPixel + 1];
+                bgra[pixel * 4 + 2] = source[i * bytesPerPixel + 2];
+                bgra[pixel * 4 + 3] = bytesPerPixel == 4 ? source[i * bytesPerPixel + 3] : (byte)0xFF;
+                pixel++;
+            }
+        }
+
+        // a bottom-origin TGA stores its rows upside down - flip once
+        if (!topOrigin)
+        {
+            int rowBytes = width * 4;
+            byte[] flipped = new byte[bgra.Length];
+            for (int y = 0; y < height; y++)
+            {
+                Buffer.BlockCopy(bgra, (height - 1 - y) * rowBytes, flipped, y * rowBytes, rowBytes);
+            }
+
+            bgra = flipped;
+        }
+
+        var info = new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Unpremul);
+        return SKImage.FromPixelCopy(info, bgra);
+    }
+
+    /// <summary>
+    /// The geometry file name an entity definition's geometry reference
+    /// resolves to: the identifier minus the "geometry." prefix and minus
+    /// a trailing version suffix - <c>geometry.enderman.v1.8</c> resolves
+    /// to <c>enderman.geo.json</c> (the version rides the identifier, the
+    /// samples file is plain). The "geometry." prefix is optional for the
+    /// namespace-less references the community packs write.
+    /// </summary>
+    private static string GeometryFileName(string named)
+    {
+        string name = named.StartsWith("geometry.", StringComparison.Ordinal) ? named["geometry.".Length..] : named;
+        return System.Text.RegularExpressions.Regex.Replace(name, @"\.v[\d.]+$", "");
+    }
 
     private static MobSkeleton LoadMobSkeleton(string geometryFile, string mob)
     {
