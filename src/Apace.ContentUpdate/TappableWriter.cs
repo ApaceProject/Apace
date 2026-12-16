@@ -145,7 +145,13 @@ public static class TappableWriter
                     continue;
                 }
 
-                string egg = ContentInjector.ItemUuid(entry.Id);
+                // the egg the tap drops: the game's own record's uuid when
+                // the game's catalog owns the mob's name (the chicken - the
+                // raw-chicken item IS the chicken's collectible; the MOB
+                // record over it is skipped and this resolves the game's
+                // uuid), the deterministic content uuid otherwise
+                string catalogDir = Path.Combine(Directory.GetParent(tappablesDir)!.FullName, "catalog");
+                string egg = ContentInjector.VanillaCollectionEggItemId(entry.Id, catalogDir);
                 bool changed = false;
                 foreach (JsonNode? dropSet in dropSets)
                 {
