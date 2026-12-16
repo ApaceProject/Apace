@@ -479,13 +479,16 @@ public static class ClientContentPackBuilder
     /// egg - one egg out of every ~70 taps of that mob.
     /// </summary>
     private static MobDefinition WithCollection(
-        MobDefinition mob, string eggTint, int health, string biome, int order, string behavior = "PASSIVE", string rarity = "RARE", string terrain = "land")
+        MobDefinition mob, string eggTint, int health, string biome, int order, string behavior = "PASSIVE", string rarity = "RARE", string terrain = "land", int eggChance = 120)
     {
         string egg = ContentInjector.ItemUuid(mob.Id);
         TappableDefinition tappable = mob.Tappable is { } config
             ? config with
             {
-                DropSets = [.. config.DropSets, new TappableDropSet { Items = [egg], Chance = mob.Collection?.EggDropChance ?? 8 }],
+                // the mob's own egg is its signature drop: the collection's
+                // core loop is "tap the camel, get the camel" - the egg
+                // rolls at the top of the table, not as a curiosity
+                DropSets = [.. config.DropSets, new TappableDropSet { Items = [egg], Chance = eggChance }],
                 ItemCounts = new Dictionary<string, TappableItemCount>(config.ItemCounts) { [egg] = new TappableItemCount(1, 1) },
             }
             : null;
@@ -619,6 +622,11 @@ public static class ClientContentPackBuilder
     {
         Id = "sniffer",
         Animations = "verbatim",
+        // the sniffer is a creature of forests and spring: eight times as
+        // common under the trees, eight times as common in spring (and
+        // correspondingly rare elsewhere and off-season)
+        BiomeWeights = new Dictionary<string, int> { ["forest"] = 8 },
+        SeasonWeights = new Dictionary<string, int> { ["spring"] = 8 },
         Tappable = new TappableDefinition
         {
             DropSets =
@@ -646,6 +654,10 @@ public static class ClientContentPackBuilder
     {
         Id = "camel",
         Animations = "verbatim",
+        // the camel is a creature of sand and summer: eight times as common
+        // on beaches and deserts, eight times as common in summer
+        BiomeWeights = new Dictionary<string, int> { ["sand"] = 8 },
+        SeasonWeights = new Dictionary<string, int> { ["summer"] = 8 },
         Tappable = new TappableDefinition
         {
             DropSets =
@@ -675,6 +687,11 @@ public static class ClientContentPackBuilder
     {
         Id = "goat",
         Animations = "auto",
+        // the goat is a creature of mountains and winter: eight times as
+        // common on the painted rock, eight times as common in the snowy
+        // months (the map is snow-covered exactly then)
+        BiomeWeights = new Dictionary<string, int> { ["mountain"] = 8 },
+        SeasonWeights = new Dictionary<string, int> { ["winter"] = 8 },
         Tappable = new TappableDefinition
         {
             DropSets =

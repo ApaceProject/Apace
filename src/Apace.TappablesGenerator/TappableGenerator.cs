@@ -20,6 +20,16 @@ public class TappableGenerator
     // sampled (the tappable simply does not spawn that cycle)
     private const int TerrainPlacementTries = 10;
 
+    // every distinct area type byte the tile renderer paints (see Terrain.cs
+    // AreaTypes) - the pool is indexed by each of them at construction
+    private static readonly byte[] AllAreaTypes =
+    [
+        AreaTypes.RestrictedArea, AreaTypes.HighwayMajor, AreaTypes.HighwayMinor, AreaTypes.HighwayService,
+        AreaTypes.CyclePath, AreaTypes.Mountain, AreaTypes.Sand, AreaTypes.Pier,
+        AreaTypes.Footpath, AreaTypes.Water, AreaTypes.AthleticField, AreaTypes.OpenPrivateArea,
+        AreaTypes.OpenPublicArea, AreaTypes.Forest, AreaTypes.Building, AreaTypes.Background,
+    ];
+
     private readonly StaticData.StaticData _staticData;
 
     private readonly TerrainClassifier? _terrainClassifier;
@@ -30,6 +40,14 @@ public class TappableGenerator
     // (the jackpot table + the per-mille roll) when the definition wrote one
     private readonly TappablesConfig.TappableConfig[] _pool;
     private readonly TappablesConfig.TappableConfig? _goldenPool;
+
+    // the pool indexed by the painted area type of the spawn point: the
+    // entries whose terrain the area satisfies, precomputed once (the lava
+    // entries sit in NONE of them - the nether event owns them - and the
+    // nether variant adds them to the land areas while the window runs).
+    // The entries also resolve their area-name once for the biome weighting.
+    private readonly Dictionary<byte, List<TappablesConfig.TappableConfig>> _candidatesByArea = [];
+    private readonly Dictionary<byte, List<TappablesConfig.TappableConfig>> _netherCandidatesByArea = [];
 
     public TappableGenerator(StaticData.StaticData staticData, TerrainClassifier? terrainClassifier = null)
     {
@@ -48,6 +66,47 @@ public class TappableGenerator
             Log.Information("Golden tappables are on - {ChancePerMille} per mille of spawns come out golden", _goldenPool.Chance ?? 0);
         }
 
+        // index the pool per painted area type: every distinct area byte the
+        // renderer paints gets the entries that may spawn there. The lava
+        // entries never join (the nether event opens their gate separately).
+        foreach (TappablesConfig.TappableConfig config in _pool)
+        {
+            TerrainKind kind = TerrainRules.Resolve(config.Terrain, config.Icon);
+            if (kind == TerrainKind.LAVA)
+            {
+                continue;
+            }
+
+            foreach (byte areaType in AllAreaTypes)
+            {
+                if (TerrainRules.Accepts(kind, areaType))
+                {
+                    if (!_candidatesByArea.TryGetValue(areaType, out List<TappablesConfig.TappableConfig>? areaList))
+                    {
+                        _candidatesByArea[areaType] = areaList = [];
+                    }
+
+                    areaList.Add(config);
+                }
+            }
+        }
+
+        // while the nether window runs the lava entries walk the overworld's
+        // land - precompute the augmented lists once instead of per spawn
+        TappablesConfig.TappableConfig[] lavaEntries = [.. _pool.Where(config => TerrainRules.Resolve(config.Terrain, config.Icon) == TerrainKind.LAVA)];
+        if (lavaEntries.Length > 0)
+        {
+            foreach (byte areaType in AllAreaTypes)
+            {
+                if (TerrainRules.Accepts(TerrainKind.LAND, areaType))
+                {
+                    _netherCandidatesByArea[areaType] = [.. (_candidatesByArea.TryGetValue(areaType, out var baseList) ? baseList : []), .. lavaEntries];
+                }
+            }
+
+            Log.Information("Nether pool of {Count} lava-gated entr(y/ies) joins the overworld while the nether event window runs", lavaEntries.Length);
+        }
+
         _random = new Random();
     }
 
@@ -55,14 +114,20 @@ public class TappableGenerator
         => MAX_DELAY + MAX_DURATION + 30 * 1000;
 
     /// <summary>
-    /// Generates the tappables of one spawn cycle for the tile. When a
-    /// terrain classifier is attached, each tappable is placed on a random
-    /// point whose painted area type satisfies the entry's terrain
-    /// requirement (water mobs on water, land mobs off water and roads);
-    /// when the tile's terrain is unavailable (renderer down, timeout) the
-    /// placement falls back to the free random point, and when the tile
-    /// never satisfies the requirement the tappable does not spawn that
-    /// cycle at all (the strider's lava, reserved for the nether event).
+    /// Generates the tappables of one spawn cycle for the tile. The spawn
+    /// point is sampled FIRST (up to <see cref="TerrainPlacementTries"/>
+    /// tries), and its painted area type picks the candidate entries: the
+    /// entries whose terrain the area satisfies (water mobs on water, land
+    /// mobs off water and roads) - so every spawn finds ground the map
+    /// actually paints. Among the candidates the pick is weighted: an
+    /// entry's biome map multiplies its weight on the matching area (the
+    /// sniffer in forests) and its season map multiplies it during the
+    /// matching months (spring). The lava-terrain entries (the nether
+    /// pool: piglins, strider, the nether blocks) are candidates ONLY
+    /// while the nether event window runs - never in the plain overworld,
+    /// with the terrain feature on OR off. When the tile's terrain is
+    /// unavailable (renderer down, timeout, the feature off) the placement
+    /// is free and every non-lava entry is a candidate.
     /// </summary>
     public async Task<Tappable[]> GenerateTappablesAsync(int tileX, int tileY, long currentTime, CancellationToken cancellationToken = default)
     {
@@ -79,24 +144,62 @@ public class TappableGenerator
             ? null
             : await _terrainClassifier.GetAreaTypesAsync(tileX, tileY, cancellationToken);
 
+        bool netherWindow = NetherEvent.Active(U.CurrentTimeMillis());
+        string season = SeasonFor(U.CurrentTimeMillis());
+
         LinkedList<Tappable> tappables = new();
         Span<float> tileBounds = stackalloc float[4];
+        GetTileBounds(tileX, tileY, tileBounds);
         for (int count = _random.Next(MIN_COUNT, MAX_COUNT + 1); count > 0; count--)
         {
             long spawnDelay = _random.NextInt64(MIN_DELAY, MAX_DELAY + 1);
             long duration = _random.NextInt64(MIN_DURATION, MAX_DURATION + 1);
 
-            TappablesConfig.TappableConfig tappableConfig = _pool[_random.Next(0, _pool.Length)];
+            // sample the spawn point first: its painted area type decides
+            // which entries may spawn there (and weights them). A point
+            // whose area fits no entry at all is re-sampled, up to the
+            // placement tries; a tile that never fits anything spawns
+            // nothing that cycle
+            float lat = 0, lon = 0;
+            byte? area = null;
+            List<TappablesConfig.TappableConfig>? candidates = null;
+            for (int attempt = 0; attempt < TerrainPlacementTries; attempt++)
+            {
+                float candLat = _random.NextSingle(tileBounds[1], tileBounds[0]);
+                float candLon = _random.NextSingle(tileBounds[2], tileBounds[3]);
+                byte? areaType = terrain is null ? null : TerrainClassifier.AreaAt(terrain, tileX, tileY, candLat, candLon);
+
+                List<TappablesConfig.TappableConfig>? fitting = CandidatesFor(areaType, netherWindow);
+                if (fitting is { Count: > 0 })
+                {
+                    lat = candLat;
+                    lon = candLon;
+                    area = areaType;
+                    candidates = fitting;
+                    break;
+                }
+            }
+
+            if (candidates is null)
+            {
+                Log.Debug(
+                    "Tile {TileX},{TileY} fits no tappable in {Tries} samples - not spawning this cycle",
+                    tileX, tileY, TerrainPlacementTries);
+                continue;
+            }
+
+            // the weighted pick: the biome map prefers the entry on the
+            // matching ground, the season map prefers it in the matching
+            // months (both absent = the neutral 1)
+            TappablesConfig.TappableConfig tappableConfig = PickWeighted(candidates, area, season);
 
             // the terrain requirement resolves from the base icon BEFORE the
             // golden roll (the squid's golden variant is still a water mob)
             TerrainKind terrainKind = TerrainRules.Resolve(tappableConfig.Terrain, tappableConfig.Icon);
-
-            // the nether event window: while it runs the lava gate opens -
-            // the piglins, the hoglins, the strider and the nether blocks
-            // (all lava-terrain) walk the overworld's land
-            if (terrainKind == TerrainKind.LAVA && NetherEvent.Active(U.CurrentTimeMillis()))
+            if (terrainKind == TerrainKind.LAVA && netherWindow)
             {
+                // the candidates already restricted the lava entries to
+                // the window; the kind flips for the log below only
                 terrainKind = TerrainKind.LAND;
             }
 
@@ -113,40 +216,6 @@ public class TappableGenerator
                     ItemCounts = goldenPool.ItemCounts,
                 };
             }
-
-
-            // place the tappable on ground the map actually paints
-            (float Lat, float Lon, byte? AreaType)? placed = null;
-            for (int attempt = 0; attempt < TerrainPlacementTries; attempt++)
-            {
-                GetTileBounds(tileX, tileY, tileBounds);
-                float candLat = _random.NextSingle(tileBounds[1], tileBounds[0]);
-                float candLon = _random.NextSingle(tileBounds[2], tileBounds[3]);
-
-                if (terrain is null)
-                {
-                    // terrain unknown: free placement, like the feature is off
-                    placed = (candLat, candLon, null);
-                    break;
-                }
-
-                byte? areaType = TerrainClassifier.AreaAt(terrain, tileX, tileY, candLat, candLon);
-                if (areaType is null || TerrainRules.Accepts(terrainKind, areaType.Value))
-                {
-                    placed = (candLat, candLon, areaType);
-                    break;
-                }
-            }
-
-            if (placed is null)
-            {
-                Log.Debug(
-                    "Tile {TileX},{TileY} never satisfied the terrain of {Icon} in {Tries} samples - not spawning this cycle",
-                    tileX, tileY, tappableConfig.Icon, TerrainPlacementTries);
-                continue;
-            }
-
-            (float lat, float lon, byte? area) = placed.Value;
 
             int dropSetIndex = _random.Next(0, tappableConfig.DropSets.Select(dropSet => dropSet.Chance).Sum());
             TappablesConfig.TappableConfig.DropSetR? dropSet = null;
@@ -201,6 +270,82 @@ public class TappableGenerator
 
         return [.. tappables];
     }
+
+    /// <summary>
+    /// The candidate entries for a spawn point painted with this area type:
+    /// the precomputed list for the area (the lava entries join only while
+    /// the nether window runs). An unknown area (terrain unavailable, the
+    /// feature off) admits every entry but the lava ones outside the
+    /// window - the free placement of the terrain feature being off.
+    /// </summary>
+    internal List<TappablesConfig.TappableConfig>? CandidatesFor(byte? areaType, bool netherWindow)
+    {
+        if (areaType is null)
+        {
+            // free placement: the whole pool (lava only inside the window)
+            return netherWindow
+                ? _pool.ToList()
+                : [.. _pool.Where(config => TerrainRules.Resolve(config.Terrain, config.Icon) != TerrainKind.LAVA)];
+        }
+
+        Dictionary<byte, List<TappablesConfig.TappableConfig>> index = netherWindow ? _netherCandidatesByArea : _candidatesByArea;
+        return index.TryGetValue(areaType.Value, out List<TappablesConfig.TappableConfig>? fitting)
+            ? fitting
+            : null;
+    }
+
+    /// <summary>
+    /// The weighted pick among the candidates: an entry's weight is its
+    /// biome map's value for the spawn point's area name (absent = 1)
+    /// times its season map's value for the current season (absent = 1).
+    /// </summary>
+    internal TappablesConfig.TappableConfig PickWeighted(List<TappablesConfig.TappableConfig> candidates, byte? area, string season)
+    {
+        string? biome = area is null ? null : TerrainAreas.Name(area.Value);
+        int totalWeight = 0;
+        foreach (TappablesConfig.TappableConfig candidate in candidates)
+        {
+            totalWeight += SpawnWeight(candidate, biome, season);
+        }
+
+        int roll = _random.Next(totalWeight);
+        foreach (TappablesConfig.TappableConfig candidate in candidates)
+        {
+            roll -= SpawnWeight(candidate, biome, season);
+            if (roll < 0)
+            {
+                return candidate;
+            }
+        }
+
+        return candidates[^1];
+    }
+
+    /// <summary>An entry's spawn weight on this ground in this season: the biome map times the season map, both neutral 1.</summary>
+    internal static int SpawnWeight(TappablesConfig.TappableConfig candidate, string? biome, string season)
+    {
+        int biomeWeight = biome is not null
+            && candidate.BiomeWeights is { } biomes
+            && biomes.TryGetValue(biome, out int weight)
+            ? weight
+            : 1;
+
+        int seasonWeight = candidate.SeasonWeights is { } seasons && seasons.TryGetValue(season, out int seasonMultiplier)
+            ? seasonMultiplier
+            : 1;
+
+        return Math.Max(1, biomeWeight * seasonWeight);
+    }
+
+    /// <summary>The real season of a timestamp: December-February winter, March-May spring, June-August summer, September-November autumn.</summary>
+    internal static string SeasonFor(long timestamp)
+        => DateTimeOffset.FromUnixTimeMilliseconds(timestamp).UtcDateTime.Month switch
+        {
+            12 or 1 or 2 => "winter",
+            3 or 4 or 5 => "spring",
+            6 or 7 or 8 => "summer",
+            _ => "autumn",
+        };
 
     private static void GetTileBounds(int tileX, int tileY, Span<float> dest)
     {

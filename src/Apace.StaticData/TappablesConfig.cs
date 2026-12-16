@@ -133,7 +133,9 @@ namespace Apace.StaticData;
         TappableConfig.DropSetR[] DropSets,
         Dictionary<string, TappableConfig.ItemCount> ItemCounts,
         string? Terrain = null,
-        int? Chance = null
+        int? Chance = null,
+        Dictionary<string, int>? BiomeWeights = null,
+        Dictionary<string, int>? SeasonWeights = null
     )
     {
         public record DropSetR(

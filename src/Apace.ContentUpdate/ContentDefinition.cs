@@ -332,10 +332,30 @@ public sealed record MobDefinition
     public string Terrain { get; init; } = "land";
 
     /// <summary>
+    /// Where the tappable spawns MORE often: biome key (the tile's painted
+    /// area - <c>forest</c>, <c>mountain</c>, <c>sand</c>, <c>water</c>,
+    /// <c>building</c>, <c>background</c>...) to a spawn weight multiplier.
+    /// Keys absent from the map (and entries without the field) stay at the
+    /// neutral 1 - the sniffer at <c>{"forest": 8}</c> spawns eight times
+    /// as often in forests and normal elsewhere. Absent = neutral.
+    /// </summary>
+    public IReadOnlyDictionary<string, int>? BiomeWeights { get; init; }
+
+    /// <summary>
+    /// When the tappable spawns MORE often: season key (<c>spring</c>,
+    /// <c>summer</c>, <c>autumn</c>, <c>winter</c> - the real UTC month:
+    /// December-February winter, March-May spring, June-August summer,
+    /// September-November autumn) to a spawn weight multiplier. The sniffer
+    /// at <c>{"spring": 8}</c> is eight times as common in spring and rare
+    /// the rest of the year. Absent = neutral.
+    /// </summary>
+    public IReadOnlyDictionary<string, int>? SeasonWeights { get; init; }
+
+    /// <summary>
     /// The mob joins the collection economy: a MOB catalog item (the spawn
     /// egg with the mob's journal entry - the bestiary), the egg icon
     /// tinted from bedrock-samples' egg.png, and the tap of the mob itself
-    /// rarely drops its own egg.
+    /// drops its own egg as the signature collectible.
     /// </summary>
     public MobCollectionDefinition? Collection { get; init; }
 }
@@ -536,9 +556,6 @@ public sealed record MobCollectionDefinition
 
     /// <summary>The journal unlock experience points.</summary>
     public int JournalExperience { get; init; } = 50;
-
-    /// <summary>The chance weight of the mob dropping its own egg on a tap; default 8.</summary>
-    public int EggDropChance { get; init; } = 8;
 }
 
 /// <summary>

@@ -48,10 +48,49 @@ public static class AreaTypes
     public const byte HighwayMajor = 0x11;
     public const byte HighwayMinor = 0x22;
     public const byte HighwayService = 0x33;
+    public const byte CyclePath = 0x44;
+    public const byte Mountain = 0x55;
     public const byte Sand = 0x66;
+    public const byte Pier = 0x77;
+    public const byte Footpath = 0x88;
     public const byte Water = 0x99;
+    public const byte AthleticField = 0xAA;
+    public const byte OpenPrivateArea = 0xBB;
+    public const byte OpenPublicArea = 0xCC;
+    public const byte Forest = 0xDD;
     public const byte Building = 0xEE;
     public const byte Background = 0xFF;
+}
+
+/// <summary>
+/// The biome names the spawn-weight maps key on - one per painted area
+/// type, lowercase like the content definition's biome keys (forest,
+/// mountain, sand, water...). The biome-weighted pick looks the spawn
+/// point's area name up in the entry's map.
+/// </summary>
+public static class TerrainAreas
+{
+    public static string? Name(byte areaType)
+        => areaType switch
+        {
+            AreaTypes.RestrictedArea => "restricted_area",
+            AreaTypes.HighwayMajor => "highway_major",
+            AreaTypes.HighwayMinor => "highway_minor",
+            AreaTypes.HighwayService => "highway_service",
+            AreaTypes.CyclePath => "cycle_path",
+            AreaTypes.Mountain => "mountain",
+            AreaTypes.Sand => "sand",
+            AreaTypes.Pier => "pier",
+            AreaTypes.Footpath => "footpath",
+            AreaTypes.Water => "water",
+            AreaTypes.AthleticField => "athletic_field",
+            AreaTypes.OpenPrivateArea => "open_private_area",
+            AreaTypes.OpenPublicArea => "open_public_area",
+            AreaTypes.Forest => "forest",
+            AreaTypes.Building => "building",
+            AreaTypes.Background => "background",
+            _ => null,
+        };
 }
 
 /// <summary>

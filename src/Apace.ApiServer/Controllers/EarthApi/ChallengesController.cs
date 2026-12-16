@@ -244,7 +244,11 @@ internal sealed class ChallengesController : ControllerBase
             dailyEndTime,
             weeklyEndTime,
             (step, order, done, currentCount, threshold, prerequisites) => new ChallengeRecord(
-                step.Key,
+                // the reference id is the step's localization UUID - the
+                // client resolves challenge_<LocId>.title/.desc.single/.multiple
+                // from master_loc_contents.json (a plain string key would
+                // render as the zero GUID and show the raw loc key)
+                step.LocId,
                 null,
                 step.Key.StartsWith("chain-daily", StringComparison.Ordinal) ? ChallengeChains.DailyChainGroupId : ChallengeChains.WeeklyChainGroupId,
                 "PersonalTimed",

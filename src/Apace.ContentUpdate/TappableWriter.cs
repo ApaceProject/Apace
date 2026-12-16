@@ -38,7 +38,7 @@ public static class TappableWriter
         {
             if (mob.Tappable is { } tappable)
             {
-                Write(mob.Id, tappable, tappablesDir, mob.Terrain);
+                Write(mob.Id, tappable, tappablesDir, mob.Terrain, mob.BiomeWeights, mob.SeasonWeights);
             }
         }
 
@@ -57,30 +57,43 @@ public static class TappableWriter
     /// Writes <paramref name="tappablesDir"/>/modern/&lt;mob&gt;_tappable_map.json
     /// from the tappable config - overwrite, idempotent. The mob's terrain
     /// requirement lands in the entry ("water", "lava", "any" or "land")
-    /// so the generator can place the tappable on matching ground.
+    /// so the generator can place the tappable on matching ground, and the
+    /// optional biome/season weight maps ride along so the generator can
+    /// prefer the right ground at the right time of year.
     /// </summary>
-    public static void Write(string mob, TappableDefinition tappable, string tappablesDir, string terrain = "land")
+    public static void Write(string mob, TappableDefinition tappable, string tappablesDir, string terrain = "land",
+        IReadOnlyDictionary<string, int>? biomeWeights = null, IReadOnlyDictionary<string, int>? seasonWeights = null)
     {
         string modernDir = Path.Combine(tappablesDir, "modern");
         Directory.CreateDirectory(modernDir);
         File.WriteAllText(
             Path.Combine(modernDir, $"{mob}_tappable_map.json"),
             JsonSerializer.Serialize(
-                new TappableConfig($"genoa:{mob}_tappable_map", tappable.DropSets, tappable.ItemCounts, terrain, null),
+                new TappableConfig(
+                    $"genoa:{mob}_tappable_map",
+                    tappable.DropSets,
+                    tappable.ItemCounts,
+                    terrain,
+                    null,
+                    biomeWeights is null ? null : new Dictionary<string, int>(biomeWeights),
+                    seasonWeights is null ? null : new Dictionary<string, int>(seasonWeights)),
                 Json));
     }
 
     // the wire record of a tappable pool entry - written camelCase exactly
     // like the hand-maintained tappables JSONs the loader already reads; the
     // optional terrain tells the generator where the tappable may spawn
-    // (absent = the loader's own defaults, e.g. the squid on water) and the
-    // optional chance carries the golden marker's per-mille roll
+    // (absent = the loader's own defaults, e.g. the squid on water), the
+    // optional chance carries the golden marker's per-mille roll, and the
+    // optional weight maps bias the spawn toward biomes and seasons
     private sealed record TappableConfig(
         string Icon,
         IReadOnlyList<TappableDropSet> DropSets,
         Dictionary<string, TappableItemCount> ItemCounts,
         string? Terrain,
-        int? Chance
+        int? Chance,
+        IReadOnlyDictionary<string, int>? BiomeWeights,
+        IReadOnlyDictionary<string, int>? SeasonWeights
     );
 
     /// <summary>
@@ -95,7 +108,7 @@ public static class TappableWriter
         File.WriteAllText(
             Path.Combine(tappablesDir, "golden_tappable_map.json"),
             JsonSerializer.Serialize(
-                new TappableConfig("genoa:golden", golden.DropSets, golden.ItemCounts, null, golden.ChancePerMille),
+                new TappableConfig("genoa:golden", golden.DropSets, golden.ItemCounts, null, golden.ChancePerMille, null, null),
                 Json));
     }
 }

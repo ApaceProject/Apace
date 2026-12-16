@@ -1117,6 +1117,12 @@ public sealed class ContentInjectorTests : IDisposable
         {
           "icon": "genoa:sniffer_tappable_map",
           "terrain": "land",
+          "biomeWeights": {
+            "forest": 8
+          },
+          "seasonWeights": {
+            "spring": 8
+          },
           "dropSets": [
             {
               "items": [
@@ -1159,7 +1165,7 @@ public sealed class ContentInjectorTests : IDisposable
               "items": [
                 "8fe97d0e-bfff-52a4-bb43-a39357ed7198"
               ],
-              "chance": 8
+              "chance": 120
             }
           ],
           "itemCounts": {
@@ -1195,6 +1201,12 @@ public sealed class ContentInjectorTests : IDisposable
         {
           "icon": "genoa:camel_tappable_map",
           "terrain": "land",
+          "biomeWeights": {
+            "sand": 8
+          },
+          "seasonWeights": {
+            "summer": 8
+          },
           "dropSets": [
             {
               "items": [
@@ -1238,7 +1250,7 @@ public sealed class ContentInjectorTests : IDisposable
               "items": [
                 "dbf2dccb-1fe6-5027-bc05-bd96ad55f734"
               ],
-              "chance": 8
+              "chance": 120
             }
           ],
           "itemCounts": {
@@ -1316,6 +1328,12 @@ public sealed class ContentInjectorTests : IDisposable
           "Mobs": [
             {
               "Id": "sniffer",
+              "BiomeWeights": {
+                "forest": 8
+              },
+              "SeasonWeights": {
+                "spring": 8
+              },
               "Tappable": {
                 "DropSets": [
                   {
@@ -1359,7 +1377,7 @@ public sealed class ContentInjectorTests : IDisposable
                     "Items": [
                       "8fe97d0e-bfff-52a4-bb43-a39357ed7198"
                     ],
-                    "Chance": 8
+                    "Chance": 120
                   }
                 ],
                 "ItemCounts": {
@@ -1400,12 +1418,17 @@ public sealed class ContentInjectorTests : IDisposable
                 "Order": 1,
                 "Biome": "PLAINS",
                 "Behavior": "PASSIVE",
-                "JournalExperience": 50,
-                "EggDropChance": 8
+                "JournalExperience": 50
               }
             },
             {
               "Id": "camel",
+              "BiomeWeights": {
+                "sand": 8
+              },
+              "SeasonWeights": {
+                "summer": 8
+              },
               "Tappable": {
                 "DropSets": [
                   {
@@ -1450,7 +1473,7 @@ public sealed class ContentInjectorTests : IDisposable
                     "Items": [
                       "dbf2dccb-1fe6-5027-bc05-bd96ad55f734"
                     ],
-                    "Chance": 8
+                    "Chance": 120
                   }
                 ],
                 "ItemCounts": {
@@ -1487,12 +1510,17 @@ public sealed class ContentInjectorTests : IDisposable
                 "Order": 2,
                 "Biome": "DESERT",
                 "Behavior": "PASSIVE",
-                "JournalExperience": 50,
-                "EggDropChance": 8
+                "JournalExperience": 50
               }
             },
             {
               "Id": "goat",
+              "BiomeWeights": {
+                "mountain": 8
+              },
+              "SeasonWeights": {
+                "winter": 8
+              },
               "Tappable": {
                 "DropSets": [
                   {
@@ -1537,7 +1565,7 @@ public sealed class ContentInjectorTests : IDisposable
                     "Items": [
                       "f449fc40-0f3f-504c-87b5-185146536b1c"
                     ],
-                    "Chance": 8
+                    "Chance": 120
                   }
                 ],
                 "ItemCounts": {
@@ -1574,8 +1602,7 @@ public sealed class ContentInjectorTests : IDisposable
                 "Order": 3,
                 "Biome": "SAVANNA",
                 "Behavior": "PASSIVE",
-                "JournalExperience": 50,
-                "EggDropChance": 8
+                "JournalExperience": 50
               }
             },
             {
@@ -1623,7 +1650,7 @@ public sealed class ContentInjectorTests : IDisposable
                     "Items": [
                       "8b9234a1-7855-5240-ab62-c6af119aa9de"
                     ],
-                    "Chance": 8
+                    "Chance": 120
                   }
                 ],
                 "ItemCounts": {
@@ -1665,8 +1692,7 @@ public sealed class ContentInjectorTests : IDisposable
                 "Order": 4,
                 "Biome": "FLOWER_FOREST",
                 "Behavior": "PASSIVE",
-                "JournalExperience": 50,
-                "EggDropChance": 8
+                "JournalExperience": 50
               }
             },
             {
@@ -1715,7 +1741,7 @@ public sealed class ContentInjectorTests : IDisposable
                     "Items": [
                       "91225d07-1f05-557e-9380-83e3121b1ee4"
                     ],
-                    "Chance": 8
+                    "Chance": 120
                   }
                 ],
                 "ItemCounts": {
@@ -1752,8 +1778,7 @@ public sealed class ContentInjectorTests : IDisposable
                 "Order": 5,
                 "Biome": "SWAMP",
                 "Behavior": "PASSIVE",
-                "JournalExperience": 50,
-                "EggDropChance": 8
+                "JournalExperience": 50
               }
             },
             {
@@ -1802,7 +1827,7 @@ public sealed class ContentInjectorTests : IDisposable
                     "Items": [
                       "4e5b1fbd-792b-5c23-b620-09d0139f205e"
                     ],
-                    "Chance": 8
+                    "Chance": 120
                   }
                 ],
                 "ItemCounts": {
@@ -1839,8 +1864,7 @@ public sealed class ContentInjectorTests : IDisposable
                 "Order": 6,
                 "Biome": "NETHER",
                 "Behavior": "HOSTILE",
-                "JournalExperience": 50,
-                "EggDropChance": 8
+                "JournalExperience": 50
               }
             },
             {
@@ -1890,7 +1914,7 @@ public sealed class ContentInjectorTests : IDisposable
                     "Items": [
                       "c3243e88-1be9-5f8d-b947-04d2da5e076b"
                     ],
-                    "Chance": 8
+                    "Chance": 120
                   }
                 ],
                 "ItemCounts": {
@@ -1923,8 +1947,7 @@ public sealed class ContentInjectorTests : IDisposable
                 "Order": 7,
                 "Biome": "NETHER",
                 "Behavior": "HOSTILE",
-                "JournalExperience": 50,
-                "EggDropChance": 8
+                "JournalExperience": 50
               }
             },
             {
@@ -1972,7 +1995,7 @@ public sealed class ContentInjectorTests : IDisposable
                     "Items": [
                       "8da3df09-44f5-5ba9-865c-01880a63c15d"
                     ],
-                    "Chance": 8
+                    "Chance": 120
                   }
                 ],
                 "ItemCounts": {
@@ -2013,8 +2036,7 @@ public sealed class ContentInjectorTests : IDisposable
                 "Order": 8,
                 "Biome": "NETHER",
                 "Behavior": "NEUTRAL",
-                "JournalExperience": 50,
-                "EggDropChance": 8
+                "JournalExperience": 50
               }
             },
             {
@@ -2062,7 +2084,7 @@ public sealed class ContentInjectorTests : IDisposable
                     "Items": [
                       "46203512-5c46-528a-81f5-58e5fcb6d2bb"
                     ],
-                    "Chance": 8
+                    "Chance": 120
                   }
                 ],
                 "ItemCounts": {
@@ -2103,8 +2125,7 @@ public sealed class ContentInjectorTests : IDisposable
                 "Order": 9,
                 "Biome": "NETHER",
                 "Behavior": "HOSTILE",
-                "JournalExperience": 50,
-                "EggDropChance": 8
+                "JournalExperience": 50
               }
             },
             {
@@ -2152,7 +2173,7 @@ public sealed class ContentInjectorTests : IDisposable
                     "Items": [
                       "d8596c21-2b34-5bb7-bd6a-c23258c9e575"
                     ],
-                    "Chance": 8
+                    "Chance": 120
                   }
                 ],
                 "ItemCounts": {
@@ -2193,8 +2214,7 @@ public sealed class ContentInjectorTests : IDisposable
                 "Order": 10,
                 "Biome": "SWAMP",
                 "Behavior": "PASSIVE",
-                "JournalExperience": 50,
-                "EggDropChance": 8
+                "JournalExperience": 50
               }
             },
             {
@@ -2242,7 +2262,7 @@ public sealed class ContentInjectorTests : IDisposable
                     "Items": [
                       "063d50cb-b7a4-5768-816c-9c091c5fd194"
                     ],
-                    "Chance": 8
+                    "Chance": 120
                   }
                 ],
                 "ItemCounts": {
@@ -2283,8 +2303,7 @@ public sealed class ContentInjectorTests : IDisposable
                 "Order": 11,
                 "Biome": "SWAMP",
                 "Behavior": "PASSIVE",
-                "JournalExperience": 50,
-                "EggDropChance": 8
+                "JournalExperience": 50
               }
             },
             {
@@ -2332,7 +2351,7 @@ public sealed class ContentInjectorTests : IDisposable
                     "Items": [
                       "811510ab-e760-5dba-9818-91580115388b"
                     ],
-                    "Chance": 8
+                    "Chance": 120
                   }
                 ],
                 "ItemCounts": {
@@ -2373,8 +2392,7 @@ public sealed class ContentInjectorTests : IDisposable
                 "Order": 12,
                 "Biome": "NETHER",
                 "Behavior": "PASSIVE",
-                "JournalExperience": 50,
-                "EggDropChance": 8
+                "JournalExperience": 50
               }
             }
           ],

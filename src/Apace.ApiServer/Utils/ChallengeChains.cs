@@ -43,17 +43,23 @@ public static class ChallengeChains
         int Rubies,
         int ExperiencePoints,
         string? ItemId,
-        int ItemCount);
+        int ItemCount,
+        string LocId);
 
     /// <summary>
     /// The daily chain: warm up with taps, collect the loot, meet the mob -
-    /// the sherd step is the archaeology nudge.
+    /// the sherd step is the archaeology nudge. Each step's LocId is its
+    /// localization UUID (a pinned UUID v5 of the step key): the client
+    /// resolves challenge_&lt;LocId&gt;.title / .desc.single / .desc.multiple
+    /// from master_loc_contents.json, and the challenge's reference id
+    /// MUST be a real UUID - a plain string renders as the zero GUID and
+    /// the card shows the raw loc key.
     /// </summary>
     private static readonly ChainStep[] DailySteps =
     [
-        new("chain-daily-1", "chain-daily-taps", Category.Tap, 5, 2, 25, null, 0),
-        new("chain-daily-2", "chain-daily-items", Category.Items, 10, 0, 25, "bea5f037-98d5-5341-b66d-949a7a5d915d", 1),
-        new("chain-daily-3", "chain-daily-mobs", Category.Mob, 3, 3, 25, null, 0),
+        new("chain-daily-1", "chain-daily-taps", Category.Tap, 5, 2, 25, null, 0, "031ed5ab-61be-5c96-b278-02560bed62cc"),
+        new("chain-daily-2", "chain-daily-items", Category.Items, 10, 0, 25, "bea5f037-98d5-5341-b66d-949a7a5d915d", 1, "498633b5-b545-5e96-bcfb-b0f240c821ae"),
+        new("chain-daily-3", "chain-daily-mobs", Category.Mob, 3, 3, 25, null, 0, "e03570e0-e11c-5a4e-b77e-f0ac137429c7"),
     ];
 
     /// <summary>
@@ -63,17 +69,20 @@ public static class ChallengeChains
     /// </summary>
     private static readonly ChainStep[] WeeklySteps =
     [
-        new("chain-week-1", "chain-week-taps", Category.Tap, 15, 5, 50, null, 0),
-        new("chain-week-2", "chain-week-mobs", Category.Mob, 10, 0, 50, "1553015e-188d-506d-a3a5-14d928ef0759", 1),
-        new("chain-week-3", "chain-week-items", Category.Items, 35, 0, 50, "74742eec-8464-59b6-964c-3431f80a5451", 1),
-        new("chain-week-4", "chain-week-golden", Category.Golden, 1, 0, 75, "e7dcfd2b-c479-5a44-b885-6899a6ce6f76", 1),
-        new("chain-week-5", "chain-week-chests", Category.Chest, 3, 5, 100, "01ffa323-8f35-56c8-a9c6-f8bb88b44a88", 1),
+        new("chain-week-1", "chain-week-taps", Category.Tap, 15, 5, 50, null, 0, "9ded0f53-c253-5ddf-b8dc-48f55c620300"),
+        new("chain-week-2", "chain-week-mobs", Category.Mob, 10, 0, 50, "1553015e-188d-506d-a3a5-14d928ef0759", 1, "dd4e2cde-1df6-5aff-88ce-988f6734d9b1"),
+        new("chain-week-3", "chain-week-items", Category.Items, 35, 0, 50, "74742eec-8464-59b6-964c-3431f80a5451", 1, "016b4f9f-0bd4-5d2a-a65f-fe8100440713"),
+        new("chain-week-4", "chain-week-golden", Category.Golden, 1, 0, 75, "e7dcfd2b-c479-5a44-b885-6899a6ce6f76", 1, "dad08bfe-bc1c-54ee-ae17-908f6487a839"),
+        new("chain-week-5", "chain-week-chests", Category.Chest, 3, 5, 100, "01ffa323-8f35-56c8-a9c6-f8bb88b44a88", 1, "1c6e36d7-95a6-5cc1-9bd1-47fa4d70a483"),
     ];
 
     /// <summary>All chain step keys (for the daily/weekly claim resets).</summary>
     public static readonly string[] DailyChainKeys = [.. DailySteps.Select(step => step.Key)];
 
     public static readonly string[] WeeklyChainKeys = [.. WeeklySteps.Select(step => step.Key)];
+
+    /// <summary>Every chain step with its localization id (the tests pin the loc coverage).</summary>
+    internal static readonly ChainStep[] AllSteps = [.. DailySteps, .. WeeklySteps];
 
     /// <summary>The ISO-week stamp of a timestamp, e.g. <c>2026-W51</c>.</summary>
     public static string WeekKey(long timestamp)

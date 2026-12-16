@@ -15170,5 +15170,173 @@
     "daily_login.slots_full": {
         "en_US": "Slots full!",
         "neutral": "Slots full!"
-    }
+    },
+  "challenge_031ed5ab-61be-5c96-b278-02560bed62cc.title": {
+    "neutral": "Chain: Warm-Up",
+    "en_US": "Chain: Warm-Up",
+    "en_GB": "Chain: Warm-Up",
+    "pl_PL": "Łańcuch: Rozgrzewka",
+    "it_IT": "Chain: Warm-Up"
+  },
+  "challenge_031ed5ab-61be-5c96-b278-02560bed62cc.desc.single": {
+    "neutral": "Tap 5 tappables on the map",
+    "en_US": "Tap 5 tappables on the map",
+    "en_GB": "Tap 5 tappables on the map",
+    "pl_PL": "Tapnij 5 obiektów na mapie",
+    "it_IT": "Tap 5 tappables on the map"
+  },
+  "challenge_031ed5ab-61be-5c96-b278-02560bed62cc.desc.multiple": {
+    "neutral": "Tap 5 tappables on the map",
+    "en_US": "Tap 5 tappables on the map",
+    "en_GB": "Tap 5 tappables on the map",
+    "pl_PL": "Tapnij 5 obiektów na mapie",
+    "it_IT": "Tap 5 tappables on the map"
+  },
+  "challenge_498633b5-b545-5e96-bcfb-b0f240c821ae.title": {
+    "neutral": "Chain: Collector",
+    "en_US": "Chain: Collector",
+    "en_GB": "Chain: Collector",
+    "pl_PL": "Łańcuch: Kolekcjoner",
+    "it_IT": "Chain: Collector"
+  },
+  "challenge_498633b5-b545-5e96-bcfb-b0f240c821ae.desc.single": {
+    "neutral": "Collect 10 items from tappables",
+    "en_US": "Collect 10 items from tappables",
+    "en_GB": "Collect 10 items from tappables",
+    "pl_PL": "Zbierz 10 przedmiotów z tapnięć",
+    "it_IT": "Collect 10 items from tappables"
+  },
+  "challenge_498633b5-b545-5e96-bcfb-b0f240c821ae.desc.multiple": {
+    "neutral": "Collect 10 items from tappables",
+    "en_US": "Collect 10 items from tappables",
+    "en_GB": "Collect 10 items from tappables",
+    "pl_PL": "Zbierz 10 przedmiotów z tapnięć",
+    "it_IT": "Collect 10 items from tappables"
+  },
+  "challenge_e03570e0-e11c-5a4e-b77e-f0ac137429c7.title": {
+    "neutral": "Chain: Tamer",
+    "en_US": "Chain: Tamer",
+    "en_GB": "Chain: Tamer",
+    "pl_PL": "Łańcuch: Oswajacz",
+    "it_IT": "Chain: Tamer"
+  },
+  "challenge_e03570e0-e11c-5a4e-b77e-f0ac137429c7.desc.single": {
+    "neutral": "Tap 3 mob tappables",
+    "en_US": "Tap 3 mob tappables",
+    "en_GB": "Tap 3 mob tappables",
+    "pl_PL": "Tapnij 3 moby na mapie",
+    "it_IT": "Tap 3 mob tappables"
+  },
+  "challenge_e03570e0-e11c-5a4e-b77e-f0ac137429c7.desc.multiple": {
+    "neutral": "Tap 3 mob tappables",
+    "en_US": "Tap 3 mob tappables",
+    "en_GB": "Tap 3 mob tappables",
+    "pl_PL": "Tapnij 3 moby na mapie",
+    "it_IT": "Tap 3 mob tappables"
+  },
+  "challenge_9ded0f53-c253-5ddf-b8dc-48f55c620300.title": {
+    "neutral": "Chain: Week of Taps",
+    "en_US": "Chain: Week of Taps",
+    "en_GB": "Chain: Week of Taps",
+    "pl_PL": "Łańcuch: Tydzień tapnięć",
+    "it_IT": "Chain: Week of Taps"
+  },
+  "challenge_9ded0f53-c253-5ddf-b8dc-48f55c620300.desc.single": {
+    "neutral": "Tap 15 tappables",
+    "en_US": "Tap 15 tappables",
+    "en_GB": "Tap 15 tappables",
+    "pl_PL": "Tapnij 15 obiektów na mapie",
+    "it_IT": "Tap 15 tappables"
+  },
+  "challenge_9ded0f53-c253-5ddf-b8dc-48f55c620300.desc.multiple": {
+    "neutral": "Tap 15 tappables",
+    "en_US": "Tap 15 tappables",
+    "en_GB": "Tap 15 tappables",
+    "pl_PL": "Tapnij 15 obiektów na mapie",
+    "it_IT": "Tap 15 tappables"
+  },
+  "challenge_dd4e2cde-1df6-5aff-88ce-988f6734d9b1.title": {
+    "neutral": "Chain: Week of Mobs",
+    "en_US": "Chain: Week of Mobs",
+    "en_GB": "Chain: Week of Mobs",
+    "pl_PL": "Łańcuch: Tydzień mobów",
+    "it_IT": "Chain: Week of Mobs"
+  },
+  "challenge_dd4e2cde-1df6-5aff-88ce-988f6734d9b1.desc.single": {
+    "neutral": "Tap 10 mob tappables",
+    "en_US": "Tap 10 mob tappables",
+    "en_GB": "Tap 10 mob tappables",
+    "pl_PL": "Tapnij 10 mobów na mapie",
+    "it_IT": "Tap 10 mob tappables"
+  },
+  "challenge_dd4e2cde-1df6-5aff-88ce-988f6734d9b1.desc.multiple": {
+    "neutral": "Tap 10 mob tappables",
+    "en_US": "Tap 10 mob tappables",
+    "en_GB": "Tap 10 mob tappables",
+    "pl_PL": "Tapnij 10 mobów na mapie",
+    "it_IT": "Tap 10 mob tappables"
+  },
+  "challenge_016b4f9f-0bd4-5d2a-a65f-fe8100440713.title": {
+    "neutral": "Chain: Week of Loot",
+    "en_US": "Chain: Week of Loot",
+    "en_GB": "Chain: Week of Loot",
+    "pl_PL": "Łańcuch: Tydzień łupów",
+    "it_IT": "Chain: Week of Loot"
+  },
+  "challenge_016b4f9f-0bd4-5d2a-a65f-fe8100440713.desc.single": {
+    "neutral": "Collect 35 items from tappables",
+    "en_US": "Collect 35 items from tappables",
+    "en_GB": "Collect 35 items from tappables",
+    "pl_PL": "Zbierz 35 przedmiotów z tapnięć",
+    "it_IT": "Collect 35 items from tappables"
+  },
+  "challenge_016b4f9f-0bd4-5d2a-a65f-fe8100440713.desc.multiple": {
+    "neutral": "Collect 35 items from tappables",
+    "en_US": "Collect 35 items from tappables",
+    "en_GB": "Collect 35 items from tappables",
+    "pl_PL": "Zbierz 35 przedmiotów z tapnięć",
+    "it_IT": "Collect 35 items from tappables"
+  },
+  "challenge_dad08bfe-bc1c-54ee-ae17-908f6487a839.title": {
+    "neutral": "Chain: Gold Rush",
+    "en_US": "Chain: Gold Rush",
+    "en_GB": "Chain: Gold Rush",
+    "pl_PL": "Łańcuch: Gorączka złota",
+    "it_IT": "Chain: Gold Rush"
+  },
+  "challenge_dad08bfe-bc1c-54ee-ae17-908f6487a839.desc.single": {
+    "neutral": "Tap a golden tappable",
+    "en_US": "Tap a golden tappable",
+    "en_GB": "Tap a golden tappable",
+    "pl_PL": "Tapnij złoty obiekt na mapie",
+    "it_IT": "Tap a golden tappable"
+  },
+  "challenge_dad08bfe-bc1c-54ee-ae17-908f6487a839.desc.multiple": {
+    "neutral": "Tap golden tappables",
+    "en_US": "Tap golden tappables",
+    "en_GB": "Tap golden tappables",
+    "pl_PL": "Tapnij złoty obiekt na mapie",
+    "it_IT": "Tap golden tappables"
+  },
+  "challenge_1c6e36d7-95a6-5cc1-9bd1-47fa4d70a483.title": {
+    "neutral": "Chain: Nether Finale",
+    "en_US": "Chain: Nether Finale",
+    "en_GB": "Chain: Nether Finale",
+    "pl_PL": "Łańcuch: Finał Netheru",
+    "it_IT": "Chain: Nether Finale"
+  },
+  "challenge_1c6e36d7-95a6-5cc1-9bd1-47fa4d70a483.desc.single": {
+    "neutral": "Tap 3 chest tappables",
+    "en_US": "Tap 3 chest tappables",
+    "en_GB": "Tap 3 chest tappables",
+    "pl_PL": "Otwórz 3 skrzynie na mapie",
+    "it_IT": "Tap 3 chest tappables"
+  },
+  "challenge_1c6e36d7-95a6-5cc1-9bd1-47fa4d70a483.desc.multiple": {
+    "neutral": "Tap 3 chest tappables",
+    "en_US": "Tap 3 chest tappables",
+    "en_GB": "Tap 3 chest tappables",
+    "pl_PL": "Otwórz 3 skrzynie na mapie",
+    "it_IT": "Tap 3 chest tappables"
+  }
 }

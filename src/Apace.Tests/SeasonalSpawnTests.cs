@@ -1,0 +1,223 @@
+// -----------------------------------------------------------------------------
+// Apace Content Update License - see LICENSE-CONTENT-UPDATE.md.
+// Proprietary: no copying, no derivative works, no reimplementation,
+// no AI training. Do not use this file as a basis for other software.
+// -----------------------------------------------------------------------------
+
+using System.Text.Json.Nodes;
+using Apace.ContentUpdate;
+using Apace.LauncherUI.Services;
+using Apace.StaticData;
+using Apace.TappablesGenerator;
+
+namespace Apace.Tests;
+
+/// <summary>
+/// The field-feedback spawn contract: the nether pool exists ONLY inside
+/// the nether event window (the strider never walks the overworld, with
+/// the terrain feature on OR off), the biome/season weight maps bias the
+/// pick (the sniffer in forests, the goat in the snowy months), and the
+/// mob's own egg is the signature drop of its tap.
+/// </summary>
+public sealed class SeasonalSpawnTests : IDisposable
+{
+    private readonly string _dir;
+
+    public SeasonalSpawnTests()
+    {
+        _dir = Path.Combine(Path.GetTempPath(), $"apace-seasonal-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(_dir);
+    }
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_dir, recursive: true);
+        }
+        catch
+        {
+        }
+    }
+
+    private static readonly string NeutralItemId = "e5a9653f-62bf-1782-cc4c-4deafd4ab098"; // wheat seeds
+
+    private void WritePool(params (string Icon, string? Terrain, Dictionary<string, int>? Biomes, Dictionary<string, int>? Seasons)[] entries)
+    {
+        string tappablesDir = Path.Combine(_dir, "staticdata", "tappables");
+        Directory.CreateDirectory(tappablesDir);
+        foreach ((string icon, string? terrain, var biomes, var seasons) in entries)
+        {
+            JsonObject? biomeNode = biomes is null
+                ? null
+                : new JsonObject(biomes.Select(kv => new KeyValuePair<string, JsonNode?>(kv.Key, JsonValue.Create(kv.Value))));
+            JsonObject? seasonNode = seasons is null
+                ? null
+                : new JsonObject(seasons.Select(kv => new KeyValuePair<string, JsonNode?>(kv.Key, JsonValue.Create(kv.Value))));
+
+            string file = Path.Combine(tappablesDir, $"{icon.Replace("genoa:", "").Replace(":", "_")}.json");
+            File.WriteAllText(file, new JsonObject
+            {
+                ["icon"] = icon,
+                ["terrain"] = terrain,
+                ["biomeWeights"] = biomeNode,
+                ["seasonWeights"] = seasonNode,
+                ["dropSets"] = new JsonArray(new JsonObject
+                {
+                    ["items"] = new JsonArray(NeutralItemId),
+                    ["chance"] = 100,
+                }),
+                ["itemCounts"] = new JsonObject
+                {
+                    [NeutralItemId] = new JsonObject { ["min"] = 1, ["max"] = 1 },
+                },
+            }.ToJsonString());
+        }
+    }
+
+    private TappableGenerator Generator()
+    {
+        var staticData = new StaticData.StaticData(Path.Combine(_dir, "staticdata"));
+        return new TappableGenerator(staticData);
+    }
+
+    [Fact]
+    public void TheNetherPoolSpawnsOnlyInsideTheEventWindow()
+    {
+        WritePool(
+            ("genoa:cow_tappable_map", "land", null, null),
+            ("genoa:strider_tappable_map", "lava", null, null));
+
+        TappableGenerator generator = Generator();
+
+        // outside the window the strider is a candidate NOWHERE - not on
+        // land, not on the background, not even with the terrain unknown
+        // (free placement): a strider in the overworld is the exact bug.
+        // A null candidate list (the area fits no entry - e.g. the water
+        // pixel for a land-only pool) is the strongest form of "not here":
+        // nothing spawns on that ground at all.
+        foreach (byte area in new[] { AreaTypes.Background, AreaTypes.Forest, AreaTypes.Sand, AreaTypes.Water, AreaTypes.Building, AreaTypes.Mountain })
+        {
+            IReadOnlyList<TappablesConfig.TappableConfig>? candidates = generator.CandidatesFor(area, netherWindow: false);
+            Assert.True(
+                candidates is null || candidates.All(c => c.Icon != "genoa:strider_tappable_map"),
+                $"the strider must not candidate on area 0x{area:X} outside the nether window");
+            if (area != AreaTypes.Water)
+            {
+                Assert.NotNull(candidates);
+            }
+        }
+
+        IReadOnlyList<TappablesConfig.TappableConfig>? free = generator.CandidatesFor(null, netherWindow: false);
+        Assert.DoesNotContain(free!, c => c.Icon == "genoa:strider_tappable_map");
+        Assert.Contains(free!, c => c.Icon == "genoa:cow_tappable_map");
+
+        // during the window the lava gate opens: the strider walks land and
+        // the background, and stays out of the water (the water pixel fits
+        // no overworld entry at all - the null list)
+        IReadOnlyList<TappablesConfig.TappableConfig>? landInWindow = generator.CandidatesFor(AreaTypes.Background, netherWindow: true);
+        Assert.Contains(landInWindow!, c => c.Icon == "genoa:strider_tappable_map");
+        IReadOnlyList<TappablesConfig.TappableConfig>? waterInWindow = generator.CandidatesFor(AreaTypes.Water, netherWindow: true);
+        Assert.True(
+            waterInWindow is null || waterInWindow.All(c => c.Icon != "genoa:strider_tappable_map"),
+            "the strider must not candidate on water during the nether window");
+        Assert.NotSame(landInWindow, waterInWindow);
+    }
+
+    [Fact]
+    public void TheSeasonOfATimestampFollowsTheCalendar()
+    {
+        Assert.Equal("winter", TappableGenerator.SeasonFor(new DateTimeOffset(2026, 12, 16, 10, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds()));
+        Assert.Equal("winter", TappableGenerator.SeasonFor(new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds()));
+        Assert.Equal("winter", TappableGenerator.SeasonFor(new DateTimeOffset(2027, 2, 28, 23, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds()));
+        Assert.Equal("spring", TappableGenerator.SeasonFor(new DateTimeOffset(2027, 3, 1, 0, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds()));
+        Assert.Equal("spring", TappableGenerator.SeasonFor(new DateTimeOffset(2027, 5, 31, 23, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds()));
+        Assert.Equal("summer", TappableGenerator.SeasonFor(new DateTimeOffset(2027, 6, 1, 0, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds()));
+        Assert.Equal("summer", TappableGenerator.SeasonFor(new DateTimeOffset(2027, 8, 31, 23, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds()));
+        Assert.Equal("autumn", TappableGenerator.SeasonFor(new DateTimeOffset(2027, 9, 1, 0, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds()));
+        Assert.Equal("autumn", TappableGenerator.SeasonFor(new DateTimeOffset(2027, 11, 30, 23, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds()));
+    }
+
+    [Fact]
+    public void TheSpawnWeightMultipliesBiomeAndSeason()
+    {
+        var config = new TappablesConfig.TappableConfig(
+            "genoa:sniffer_tappable_map",
+            [],
+            [],
+            null,
+            null,
+            new Dictionary<string, int> { ["forest"] = 8 },
+            new Dictionary<string, int> { ["spring"] = 8 });
+
+        // neutral ground off-season: 1
+        Assert.Equal(1, TappableGenerator.SpawnWeight(config, "background", "winter"));
+        // the forest alone: 8
+        Assert.Equal(8, TappableGenerator.SpawnWeight(config, "forest", "winter"));
+        // the season alone: 8
+        Assert.Equal(8, TappableGenerator.SpawnWeight(config, "background", "spring"));
+        // forest in spring: 64 - common in its home, in its season
+        Assert.Equal(64, TappableGenerator.SpawnWeight(config, "forest", "spring"));
+        // no biome knowledge (the terrain feature off): the season still weighs
+        Assert.Equal(8, TappableGenerator.SpawnWeight(config, null, "spring"));
+    }
+
+    [Fact]
+    public void TheWeightedPickPrefersTheBiomeHome()
+    {
+        WritePool(
+            ("genoa:cow_tappable_map", "land", null, null),
+            ("genoa:sniffer_tappable_map", "land", new Dictionary<string, int> { ["forest"] = 8 }, null));
+
+        TappableGenerator generator = Generator();
+        var forestCandidates = generator.CandidatesFor(AreaTypes.Forest, netherWindow: false)!;
+        var plainCandidates = generator.CandidatesFor(AreaTypes.Background, netherWindow: false)!;
+
+        // both entries spawn everywhere, but the sniffer wins the forest
+        // about eight times as often, and the split on open ground is even
+        int forestSniffers = 0, plainSniffers = 0;
+        for (int i = 0; i < 4000; i++)
+        {
+            if (generator.PickWeighted(forestCandidates, AreaTypes.Forest, "winter")!.Icon == "genoa:sniffer_tappable_map")
+            {
+                forestSniffers++;
+            }
+
+            if (generator.PickWeighted(plainCandidates, AreaTypes.Background, "winter")!.Icon == "genoa:sniffer_tappable_map")
+            {
+                plainSniffers++;
+            }
+        }
+
+        // ~88.9% vs ~50% with the 8x weight
+        Assert.InRange(forestSniffers, 4000 * 8 / 10, 4000);
+        Assert.InRange(plainSniffers, 4000 * 4 / 10, 4000 * 6 / 10);
+    }
+
+    [Fact]
+    public void TheMobEggIsTheSignatureDropOfItsTap()
+    {
+        // the camel drops the camel (its own egg at the top of the table,
+        // not as a curiosity) - "the camel does not drop camel, just sand"
+        // was the field report
+        ContentDefinition fallback = ClientContentPackBuilder.LoadContentDefinition(Path.Combine(_dir, "no-file.json"));
+        MobDefinition camel = fallback.Mobs.Single(mob => mob.Id == "camel");
+        string camelEgg = ContentInjector.ItemUuid("camel");
+
+        TappableDropSet eggSet = camel.Tappable!.DropSets.Single(set => set.Items.Count == 1 && set.Items[0] == camelEgg);
+        Assert.Equal(120, eggSet.Chance);
+        Assert.Equal(
+            camel.Tappable.DropSets.Select(set => set.Chance).Max(),
+            camel.Tappable.DropSets.MaxBy(set => set.Chance)!.Chance);
+        Assert.Contains(camelEgg, camel.Tappable.ItemCounts.Keys);
+
+        // every collection mob drops its own egg at the signature weight
+        foreach (MobDefinition mob in fallback.Mobs.Where(m => m.Collection is not null))
+        {
+            string egg = ContentInjector.ItemUuid(mob.Id);
+            TappableDropSet? set = mob.Tappable!.DropSets.SingleOrDefault(s => s.Items.Count == 1 && s.Items[0] == egg);
+            Assert.NotNull(set);
+            Assert.True(set!.Chance >= 100, $"the {mob.Id} egg rolls at {set.Chance}, not the signature weight");
+        }
+    }
+}
