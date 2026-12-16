@@ -25,6 +25,29 @@ internal static class ContentPackFixtures
     /// </summary>
     private const string SandPngBase64 = "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAHUlEQVR4nGM8saXiPwMFgIkSzaMGjBowasBgMgAAOWADE3s7TzIAAAAASUVORK5CYII=";
 
+    /// <summary>
+    /// A minimal true-color TGA (2x2, 24 bpp, top-left origin) the injector's
+    /// own minimal decoder reads - the bogged's fixture skin, proving the
+    /// extracted path converts TGA sources to real PNG bytes.
+    /// </summary>
+    private static byte[] TinyTga()
+    {
+        byte[] data = new byte[18 + 2 * 2 * 3];
+        data[2] = 2;                 // uncompressed true-color
+        data[12] = 2;                 // width
+        data[14] = 2;                 // height
+        data[16] = 24;                // bits per pixel
+        data[17] = 0x20;              // top-left origin
+        for (int i = 18; i < data.Length; i += 3)
+        {
+            data[i] = 0x30;           // B
+            data[i + 1] = 0x60;       // G
+            data[i + 2] = 0x90;       // R
+        }
+
+        return data;
+    }
+
     /// <summary>A minimal extracted genoa pack with the cow tappable to clone from.</summary>
     public static string WriteGenoaPackFixture(string dir)
     {
@@ -419,13 +442,20 @@ internal static class ContentPackFixtures
         // ender_crystal) - goat also doubles as a no-tappable mob in the
         // ContentInjectorTests definition, the frog/axolotl pair carries the
         // variant render controllers (Array.skins[query.variant], the
-        // fixed skins temperate and lucy), and the strider ships no
+        // fixed skins temperate and lucy), the strider ships no
         // animation_controllers file at all - its entity definition plays
-        // its animations through scripts.animate
+        // its animations through scripts.animate - and the second port
+        // wave's pair rides the family shapes: the bogged ships no
+        // animation or controllers file under its own name at all (its
+        // references span the shared skeleton-family files below) and its
+        // texture rides a TGA, the copper golem mixes its controller
+        // references into the animations map and carries render controller
+        // references the samples ship no file for (the flower and the eyes
+        // live inside the one copper_golem file)
         foreach (string mob in new[]
                  { "sniffer", "camel", "goat", "allay", "tadpole", "hoglin", "zoglin", "piglin", "piglin_brute",
                    "frog", "axolotl", "strider", "enderman", "endermite", "shulker", "ender_crystal",
-                   "armadillo", "breeze", "creaking", "happy_ghast" })
+                   "armadillo", "breeze", "creaking", "happy_ghast", "bogged", "copper_golem" })
         {
             Directory.CreateDirectory(Path.Combine(root, "entity"));
             Directory.CreateDirectory(Path.Combine(root, "models", "entity"));
@@ -471,9 +501,14 @@ internal static class ContentPackFixtures
             // sniffer does not - its signature idle is the sniffing - and the
             // rest only map their walk); the wave-two mobs map like their real
             // samples too - no "idle" on the frog or the strider, the
-            // axolotl's idle_float - and the allay maps its "idle" and its
+            // axolotl's idle_float - the allay maps its "idle" and its
             // "fly" like the real samples (the flight animation is what a
-            // hovering map actor plays)
+            // hovering map actor plays), and the second port wave mirrors
+            // the family shapes: the bogged's references span the shared
+            // skeleton-family files (humanoid, zombie, skeleton - the merged
+            // animations must cover), the copper golem references the shared
+            // look_at_target and wires its own controller names through the
+            // same map
             string entityAnimations = mob switch
             {
                 "camel" => """{ "walk": "animation.camel.walk", "idle": "animation.camel.idle" }""",
@@ -481,13 +516,18 @@ internal static class ContentPackFixtures
                 "frog" => """{ "croak": "animation.frog.croak", "walk": "animation.frog.walk", "idle_water": "animation.frog.idle.water" }""",
                 "axolotl" => """{ "idle_float": "animation.axolotl.idle_underwater", "walk": "animation.axolotl.walk" }""",
                 "strider" => """{ "look_at_target": "animation.strider.look_at_target.default", "walk": "animation.strider.walk", "bristle_flow": "animation.strider.bristle_flow" }""",
+                "bogged" => """{ "look_at_target_default": "animation.humanoid.look_at_target.default", "move": "animation.humanoid.move", "swimming": "animation.zombie.swimming", "skeleton_attack": "animation.skeleton.attack", "riding_body": "animation.humanoid.riding.body" }""",
+                "copper_golem" => """{ "look_at_target": "animation.common.look_at_target", "walk": "animation.copper_golem.walk", "spin": "animation.copper_golem.spin", "walk_controller": "controller.animation.copper_golem.walk" }""",
                 _ => $$"""{ "walk": "animation.{{mob}}.walk" }""",
             };
 
             // the variant mobs select their skins through the render
             // controller's array (no "default" texture key at all - the
             // resolver pins the array's first entry), the strider maps all
-            // four of its skins with a "default" key present
+            // four of its skins with a "default" key present, and the
+            // second port wave mirrors the real multi-texture maps: the
+            // bogged's own skin plus its clothes overlay, the copper
+            // golem's oxidation set and eyes
             string textures = mob switch
             {
                 "frog" => """
@@ -514,14 +554,71 @@ internal static class ContentPackFixtures
                       "suffocated_saddled": "textures/entity/strider/strider_suffocated_saddled"
                     }
                   """,
+                "bogged" => """
+                    "textures": {
+                      "default": "textures/entity/bogged/bogged",
+                      "overlay": "textures/entity/bogged/bogged_clothes"
+                    }
+                  """,
+                "copper_golem" => """
+                    "textures": {
+                      "default": "textures/entity/copper_golem/copper_golem",
+                      "exposed": "textures/entity/copper_golem/copper_golem_exposed",
+                      "weathered": "textures/entity/copper_golem/copper_golem_weathered",
+                      "oxidized": "textures/entity/copper_golem/copper_golem_oxidized",
+                      "eyes_default": "textures/entity/copper_golem/copper_golem_eyes",
+                      "flower": "textures/entity/copper_golem/copper_golem_flower"
+                    }
+                  """,
                 _ => $"\"textures\": {{ \"default\": \"textures/entity/{mob}/{mob}\" }}",
             };
 
             // the controller-less strider has no animation_controllers list
-            // (and no controllers file below), exactly like the real samples
-            string controllers = mob == "strider"
-                ? ""
-                : $"\"animation_controllers\": [ {{ \"general\": \"controller.animation.{mob}.general\" }} ],";
+            // (and no controllers file below), exactly like the real samples;
+            // the bogged's list rides the shared skeleton-family controllers
+            // (no controllers file under its own name either - the merged
+            // controllers must cover)
+            string controllers = mob switch
+            {
+                "strider" => "",
+                "bogged" => """
+                    "animation_controllers": [
+                        { "look_at_target": "controller.animation.humanoid.move" },
+                        { "swimming": "controller.animation.zombie.swimming" },
+                        { "skeleton_attack": "controller.animation.skeleton.attack" }
+                      ],
+                  """,
+                _ => $"\"animation_controllers\": [ {{ \"general\": \"controller.animation.{mob}.general\" }} ],",
+            };
+
+            // the geometry map the family shapes need: the bogged's default
+            // rig is declared under the SKELETON namespace (bogged.geo.json
+            // declares geometry.skeleton.bogged - the resolver scans the
+            // declared ids), its armor overlay rides along unresolved, and
+            // the copper golem's pose rigs sit beside the default
+            string geometryMap = mob switch
+            {
+                "bogged" => """geometry": { "default": "geometry.skeleton.bogged", "overlay": "geometry.bogged.armor" }""",
+                "copper_golem" => """geometry": { "default": "geometry.copper_golem", "sitting": "geometry.copper_golem.sitting", "star": "geometry.copper_golem.star" }""",
+                _ => $"\"geometry\": {{ \"default\": \"geometry.{mob}\" }}",
+            };
+
+            // a family mob's geometry file DECLARES the family id, not its
+            // own - the bogged's file is bogged.geo.json carrying
+            // geometry.skeleton.bogged inside
+            string geometryIdentifier = mob == "bogged" ? "geometry.skeleton.bogged" : $"geometry.{mob}";
+
+            // the multi-controller mobs name more controllers than the
+            // samples ship files for: the bogged's clothes overlay renders
+            // beside the main body, the copper golem's flower and eyes ride
+            // inside the one copper_golem file - the resolver settles on the
+            // mob-named main controller
+            string renderControllers = mob switch
+            {
+                "bogged" => """[ "controller.render.bogged_clothes", "controller.render.bogged" ]""",
+                "copper_golem" => """[ "controller.render.copper_golem_flower", "controller.render.copper_golem", "controller.render.copper_golem_eyes" ]""",
+                _ => $"[ \"controller.render.{mob}\" ]",
+            };
 
             File.WriteAllText(Path.Combine(root, "entity", $"{mob}.entity.json"), $$"""
                 {
@@ -532,10 +629,10 @@ internal static class ContentPackFixtures
                       "materials": { "default": "{{mob}}" },
                       {{textures}},
                       {{scripts}},
-                      "geometry": { "default": "geometry.{{mob}}" },
+                      {{geometryMap}},
                       "animations": {{entityAnimations}},
                       {{controllers}}
-                      "render_controllers": [ "controller.render.{{mob}}" ],
+                      "render_controllers": {{renderControllers}},
                       "sound_effects": { "dig": "mob.{{mob}}.dig" },
                       "particle_effects": { "digging": "mob.{{mob}}.digging" },
                       "spawn_egg": { "base_color": "#871E09", "overlay_color": "#25AB70" }
@@ -639,7 +736,7 @@ internal static class ContentPackFixtures
                   "format_version": "1.12.0",
                   "minecraft:geometry": [
                     {
-                      "description": { "identifier": "geometry.{{mob}}", "texture_width": 64, "texture_height": 64 },
+                      "description": { "identifier": "{{geometryIdentifier}}", "texture_width": 64, "texture_height": 64 },
                       "bones": {{bones}}
                     }
                   ]
@@ -650,9 +747,19 @@ internal static class ContentPackFixtures
             // pins must exist - the frog's temperate, the axolotl's lucy
             // (first entry of the render controller array, not the first
             // declared texture), the strider's base. All real PNGs: the
-            // golden-tappable gilding decodes every tappable texture.
+            // golden-tappable gilding decodes every tappable texture. The
+            // bogged ships its skin as a TGA like the real samples' - the
+            // resolver accepts either, and the pack's copy must come out a
+            // real PNG
             byte[] mobPng = Convert.FromBase64String(SandPngBase64);
-            File.WriteAllBytes(Path.Combine(root, "textures", "entity", mob, $"{mob}.png"), mobPng);
+            if (mob == "bogged")
+            {
+                File.WriteAllBytes(Path.Combine(root, "textures", "entity", mob, $"{mob}.tga"), TinyTga());
+            }
+            else
+            {
+                File.WriteAllBytes(Path.Combine(root, "textures", "entity", mob, $"{mob}.png"), mobPng);
+            }
             string[] variantSkins = mob switch
             {
                 "frog" => ["temperate_frog", "cold_frog", "warm_frog"],
@@ -754,11 +861,20 @@ internal static class ContentPackFixtures
                 _ => $$"""{ "format_version": "1.8.0", "animations": { "animation.{{mob}}.walk": { "loop": true, "bones": { "head": { "rotation": [0, 0, 0] } } } } }""",
             };
 
-            File.WriteAllText(Path.Combine(root, "animations", $"{mob}.animation.json"), animations);
+            // the family mob ships no animation file under its own name -
+            // the merged document gathers its entries from the shared
+            // skeleton-family files below
+            if (mob != "bogged")
+            {
+                File.WriteAllText(Path.Combine(root, "animations", $"{mob}.animation.json"), animations);
+            }
 
             // the strider ships no animation_controllers file at all - the
-            // resolver must treat that as legal, not as a missing asset
-            if (mob != "strider")
+            // resolver must treat that as legal, not as a missing asset -
+            // and neither does the bogged: the family mob's controllers
+            // ride the shared skeleton-family files below, merged at
+            // injection time
+            if (mob is not ("strider" or "bogged"))
             {
             File.WriteAllText(Path.Combine(root, "animation_controllers", $"{mob}.animation_controllers.json"), $$"""
                 {
@@ -851,6 +967,128 @@ internal static class ContentPackFixtures
             File.WriteAllText(Path.Combine(root, "render_controllers", $"{mob}.render_controllers.json"), renderControllers);
         }
 
+        // the bogged ships no animation file under its own name either -
+        // its references span the shared skeleton-family files the merged
+        // animation document gathers from (the unreferenced base_pose
+        // entry proves the merge copies only what the definition names)
+        File.Delete(Path.Combine(root, "animations", "bogged.animation.json"));
+        File.WriteAllText(Path.Combine(root, "animations", "humanoid.animation.json"), """
+            {
+              "format_version": "1.8.0",
+              "animations": {
+                "animation.humanoid.look_at_target.default": { "loop": true, "bones": { "head": { "rotation": [0, 0, 0] } } },
+                "animation.humanoid.move": { "loop": true, "bones": { "body": { "rotation": [0, 0, 0] } } },
+                "animation.humanoid.riding.body": { "loop": true, "bones": { "body": { "rotation": [0, 0, 0] } } },
+                "animation.humanoid.base_pose": { "loop": true, "bones": { "body": { "rotation": [0, 0, 0] } } }
+              }
+            }
+            """);
+        File.WriteAllText(Path.Combine(root, "animations", "zombie.animation.json"), """
+            {
+              "format_version": "1.8.0",
+              "animations": {
+                "animation.zombie.swimming": { "loop": true, "bones": { "body": { "rotation": [0, 0, 0] } } }
+              }
+            }
+            """);
+        File.WriteAllText(Path.Combine(root, "animations", "skeleton.animation.json"), """
+            {
+              "format_version": "1.8.0",
+              "animations": {
+                "animation.skeleton.attack": { "loop": true, "bones": { "body": { "rotation": [0, 0, 0] } } }
+              }
+            }
+            """);
+
+        // the shared skeleton-family controllers the bogged's merged
+        // controllers gather from: the humanoid move machine is
+        // client-computable and rides through the rewrite unchanged, the
+        // skeleton attack machine leans on a server-side query and takes
+        // the rewritten idle cycle
+        File.WriteAllText(Path.Combine(root, "animation_controllers", "humanoid.animation_controllers.json"), """
+            {
+              "format_version": "1.10.0",
+              "animation_controllers": {
+                "controller.animation.humanoid.move": {
+                  "initial_state": "default",
+                  "states": {
+                    "default": {
+                      "animations": [ "move" ],
+                      "transitions": [ { "walking": "variable.moving" } ]
+                    },
+                    "walking": {
+                      "animations": [ "move" ],
+                      "transitions": [ { "default": "!variable.moving" } ]
+                    }
+                  }
+                }
+              }
+            }
+            """);
+        File.WriteAllText(Path.Combine(root, "animation_controllers", "zombie.animation_controllers.json"), """
+            {
+              "format_version": "1.10.0",
+              "animation_controllers": {
+                "controller.animation.zombie.swimming": {
+                  "initial_state": "default",
+                  "states": {
+                    "default": {
+                      "animations": [ "swimming" ],
+                      "transitions": [ { "swimming": "query.is_in_water" } ]
+                    }
+                  }
+                }
+              }
+            }
+            """);
+        File.WriteAllText(Path.Combine(root, "animation_controllers", "skeleton.animation_controllers.json"), """
+            {
+              "format_version": "1.10.0",
+              "animation_controllers": {
+                "controller.animation.skeleton.attack": {
+                  "initial_state": "default",
+                  "states": {
+                    "default": {
+                      "animations": [ "skeleton_attack" ],
+                      "transitions": [ { "attacking": "query.has_target" } ]
+                    },
+                    "attacking": {
+                      "animations": [ "skeleton_attack" ],
+                      "transitions": [ { "default": "!query.has_target" } ]
+                    }
+                  }
+                }
+              }
+            }
+            """);
+
+        // the bogged's clothes overlay controller: the main body's own
+        // (mob-named) controller must win the resolver's pick instead
+        File.WriteAllText(Path.Combine(root, "render_controllers", "bogged_clothes.render_controllers.json"), """
+            {
+              "format_version": "1.8.0",
+              "render_controllers": {
+                "controller.render.bogged_clothes": {
+                  "geometry": "Geometry.overlay",
+                  "materials": [ { "*": "Material.overlay" } ],
+                  "textures": [ "Texture.overlay" ]
+                }
+              }
+            }
+            """);
+        File.WriteAllText(Path.Combine(root, "render_controllers", "bogged.render_controllers.json"), """
+            {
+              "format_version": "1.8.0",
+              "render_controllers": {
+                "controller.render.bogged": {
+                  "geometry": "Geometry.default",
+                  "materials": [ { "*": "Material.default" } ],
+                  "textures": [ "Texture.default" ]
+                }
+              }
+            }
+            """);
+
         // the item icon sources the definition-driven items are copied from
         // (the music-licensed discs, the glow ink sac and the nether crystal
         // have no samples icon - the injector falls back to the repository's
@@ -863,6 +1101,7 @@ internal static class ContentPackFixtures
                      "brush", "sniffer_egg",
                      "ender_pearl", "ender_eye", "chorus_fruit", "chorus_fruit_popped", "shulker_shell",
                      "armadillo_scute", "breeze_rod", "mace", "trial_key", "ominous_bottle", "resin_clump",
+                     "copper_ingot", "ominous_trial_key",
                      "angler_pottery_sherd", "archer_pottery_sherd", "arms_up_pottery_sherd", "blade_pottery_sherd",
                      "brewer_pottery_sherd", "burn_pottery_sherd", "danger_pottery_sherd", "explorer_pottery_sherd",
                      "friend_pottery_sherd", "heart_pottery_sherd", "heartbreak_pottery_sherd", "howl_pottery_sherd",

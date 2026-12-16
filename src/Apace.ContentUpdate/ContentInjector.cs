@@ -305,7 +305,7 @@ public static class ContentInjector
         // (world/root/body/head/legN); retarget them onto the mob's own
         // skeleton, then replace the map idle with the mob's own idle
         RetargetTappableAnimations(packDir, id, skeleton);
-        WriteMobMapIdle(mob, samplesDir, Path.Combine(samplesDir, assets.AnimationsRelative), packDir, skeleton.RootBone);
+        WriteMobMapIdle(mob, samplesDir, assets.MergedAnimations ?? ReadTextIfExists(Path.Combine(samplesDir, assets.AnimationsRelative)), packDir, skeleton.RootBone);
 
         // the tap sequence entity keeps the cow's opaque "entity" material,
         // but the real mob textures are largely transparent with black RGB
@@ -344,41 +344,58 @@ public static class ContentInjector
         // references (animation.hoglin.* for the zoglin), the controllers
         // at the mob's own path (never colliding with the sibling's own
         // rewritten copy), the render controller at the name the
-        // definition gives. Shared namespaces (humanoid, the generic
-        // look_at_target) are left alone - the served genoa pack already
-        // carries versions the old engine knows
-        foreach ((string sourceRelative, string targetRelative) in new[]
-                 {
-                     (assets.AnimationsRelative, assets.AnimationsRelative),
-                     (assets.RenderControllersRelative, assets.RenderControllersRelative),
-                 })
+        // definition gives. A family mob's animations and controllers
+        // ride the MERGED documents under the mob's own path instead - the
+        // shared humanoid machinery the references lean on stays the base
+        // packs' own, never duplicated here
+        if (assets.MergedAnimations is { } mergedAnimations)
         {
-            string source = Path.Combine(samplesDir, sourceRelative);
+            string animationsTarget = Path.Combine(packDir, assets.AnimationsRelative);
+            Directory.CreateDirectory(Path.GetDirectoryName(animationsTarget)!);
+            File.WriteAllText(animationsTarget, mergedAnimations);
+        }
+        else
+        {
+            string source = Path.Combine(samplesDir, assets.AnimationsRelative);
             if (!File.Exists(source))
             {
-                throw new InvalidOperationException($"bedrock-samples has no {sourceRelative} for '{id}'");
+                throw new InvalidOperationException($"bedrock-samples has no {assets.AnimationsRelative} for '{id}'");
             }
 
-            string targetPath = Path.Combine(packDir, targetRelative);
-            Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
-
-            // a variant mob's render controller selects its skin through
-            // queries the old client never receives (Array.skins[
-            // query.variant], the strider's shaking conditional) - pin every
-            // dynamic texture expression to the fixed skin
-            string original = File.ReadAllText(source);
-            string pinned = FixVariantRenderControllerSkins(original);
-            if (ReferenceEquals(pinned, original))
-            {
-                File.Copy(source, targetPath, overwrite: true);
-            }
-            else
-            {
-                File.WriteAllText(targetPath, pinned);
-            }
+            File.Copy(source, Path.Combine(packDir, assets.AnimationsRelative), overwrite: true);
         }
 
-        if (assets.ControllersSourceRelative is not null)
+        // the render controller at the name the definition gives; a variant
+        // mob's controller selects its skin through queries the old client
+        // never receives (Array.skins[query.variant], the strider's shaking
+        // conditional) - pin every dynamic texture expression to the fixed
+        // skin
+        string renderControllersSource = Path.Combine(samplesDir, assets.RenderControllersRelative);
+        if (!File.Exists(renderControllersSource))
+        {
+            throw new InvalidOperationException($"bedrock-samples has no {assets.RenderControllersRelative} for '{id}'");
+        }
+
+        string renderControllersTarget = Path.Combine(packDir, assets.RenderControllersRelative);
+        Directory.CreateDirectory(Path.GetDirectoryName(renderControllersTarget)!);
+        string originalRenderControllers = File.ReadAllText(renderControllersSource);
+        string pinnedRenderControllers = FixVariantRenderControllerSkins(originalRenderControllers);
+        if (ReferenceEquals(pinnedRenderControllers, originalRenderControllers))
+        {
+            File.Copy(renderControllersSource, renderControllersTarget, overwrite: true);
+        }
+        else
+        {
+            File.WriteAllText(renderControllersTarget, pinnedRenderControllers);
+        }
+
+        if (assets.MergedControllers is { } mergedControllers)
+        {
+            string mergedTarget = Path.Combine(packDir, assets.ControllersRelative!);
+            Directory.CreateDirectory(Path.GetDirectoryName(mergedTarget)!);
+            File.WriteAllText(mergedTarget, usesAuto ? AnimationControllerRewriter.Rewrite(mergedControllers, id) : mergedControllers);
+        }
+        else if (assets.ControllersSourceRelative is not null)
         {
             string source = Path.Combine(samplesDir, assets.ControllersSourceRelative);
             string targetPath = Path.Combine(packDir, assets.ControllersRelative!);
@@ -397,19 +414,22 @@ public static class ContentInjector
         // tappables path and the AR entity path. The plain copy lands at
         // the path the entity definition references (reuse mobs reference
         // the sibling's texture directory - the piglin brute's texture is
-        // textures/entity/piglin/piglin_brute, not .../piglin_brute/...)
-        string texture = assets.TextureFile;
+        // textures/entity/piglin/piglin_brute, not .../piglin_brute/...).
+        // Whatever the samples file is, the pack carries PNG bytes: the
+        // TGA sources (the enderman) decode on the way in instead of
+        // landing as .png-named TGA bytes the old client cannot decode
+        byte[] texturePng = TextureAsPngBytes(assets.TextureFile);
         string textureReference = assets.TextureReference;
 
         string baseTexturePath = Path.Combine(packDir, textureReference + ".png");
         Directory.CreateDirectory(Path.GetDirectoryName(baseTexturePath)!);
-        File.Copy(texture, baseTexturePath, overwrite: true);
+        File.WriteAllBytes(baseTexturePath, texturePng);
 
         foreach (string target in new[] { $"tappables/{id}/{id}_tappable.png", $"textures/entity/{id}_tappable.png" })
         {
             string targetPath = Path.Combine(packDir, target);
             Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
-            File.Copy(texture, targetPath, overwrite: true);
+            File.WriteAllBytes(targetPath, texturePng);
         }
     }
 
@@ -1690,8 +1710,10 @@ public static class ContentInjector
     public sealed record EntityAssets(
         string GeometryFile,
         string AnimationsRelative,
+        string? MergedAnimations,
         string? ControllersRelative,
         string? ControllersSourceRelative,
+        string? MergedControllers,
         string RenderControllersRelative,
         string TextureFile,
         string TextureReference);
@@ -1712,7 +1734,10 @@ public static class ContentInjector
         // resolve to themselves. Versioned references (the enderman's
         // geometry.enderman.v1.8, the shulker's geometry.shulker.v1.8)
         // resolve to the PLAIN file: the version suffix rides the
-        // identifier, never the .geo.json file name
+        // identifier, never the .geo.json file name. A family mob's
+        // reference resolves by the file's own identifier (the bogged
+        // names geometry.skeleton.bogged, and bogged.geo.json - not any
+        // skeleton.bogged.geo.json - DECLARES that id)
         string geometryShort = mob;
         if (description["geometry"] is JsonObject geometries)
         {
@@ -1720,22 +1745,19 @@ public static class ContentInjector
             // wind parts, the armadillo's baby - names its MAIN rig there);
             // without a default the first resolvable reference wins
             if (geometries["default"]?.GetValue<string>() is { } named
-                && File.Exists(Path.Combine(samplesDir, "models", "entity", $"{GeometryFileName(named)}.geo.json")))
+                && TryGeometryShort(samplesDir, named, out string? byName))
             {
-                geometryShort = GeometryFileName(named);
+                geometryShort = byName;
             }
             else
             {
                 foreach (KeyValuePair<string, JsonNode?> geometry in geometries)
                 {
-                    if (geometry.Value?.GetValue<string>() is { } fallback)
+                    if (geometry.Value?.GetValue<string>() is { } fallback
+                        && TryGeometryShort(samplesDir, fallback, out string? candidate))
                     {
-                        string candidate = GeometryFileName(fallback);
-                        if (File.Exists(Path.Combine(samplesDir, "models", "entity", $"{candidate}.geo.json")))
-                        {
-                            geometryShort = candidate;
-                            break;
-                        }
+                        geometryShort = candidate;
+                        break;
                     }
                 }
             }
@@ -1749,11 +1771,23 @@ public static class ContentInjector
 
         // animations: the sibling's file, copied to the path the entity
         // definition references (the zoglin's definition names
-        // animation.hoglin.*, so the pack must carry hoglin.animation.json)
+        // animation.hoglin.*, so the pack must carry hoglin.animation.json).
+        // A family mob ships no animation file under its own name at all
+        // (the bogged reuses the skeleton family's - its references span
+        // the shared humanoid, zombie and skeleton files), so the entries
+        // the definition references MERGE into one document under the
+        // mob's own path instead of duplicating the shared family files
         string animationsRelative = $"animations/{geometryShort}.animation.json";
+        string? mergedAnimations = null;
         if (!File.Exists(Path.Combine(samplesDir, animationsRelative)))
         {
-            throw new InvalidOperationException($"bedrock-samples has no {animationsRelative} for '{mob}'");
+            mergedAnimations = MergeFamilyEntries(samplesDir, "animations", "animations", ReferencedAnimationNames(description));
+            if (mergedAnimations is null)
+            {
+                throw new InvalidOperationException($"bedrock-samples has no {animationsRelative} for '{mob}'");
+            }
+
+            animationsRelative = $"animations/{mob}.animation.json";
         }
 
         // animation controllers: the sibling's file, written at the mob's
@@ -1761,20 +1795,50 @@ public static class ContentInjector
         // A mob that ships none (the strider - its entity definition has no
         // animation_controllers list either, its animations play through
         // scripts.animate) leaves both null and the pack simply carries no
-        // controllers entry for it
+        // controllers entry for it. A family mob (the bogged again - no
+        // controllers file under its own name) contributes the MERGED
+        // controllers from the shared family files at its own path
         string controllersSourceRelative = $"animation_controllers/{geometryShort}.animation_controllers.json";
         string? controllersRelative = File.Exists(Path.Combine(samplesDir, controllersSourceRelative))
             ? $"animation_controllers/{mob}.animation_controllers.json"
             : null;
+        string? mergedControllers = null;
+        if (controllersRelative is null)
+        {
+            mergedControllers = MergeFamilyEntries(samplesDir, "animation_controllers", "animation_controllers", ReferencedControllerNames(description));
+            if (mergedControllers is not null)
+            {
+                controllersRelative = $"animation_controllers/{mob}.animation_controllers.json";
+            }
+        }
 
         // render controllers: the name the definition gives (reuse mobs
         // have their own - same rig, different texture). Versioned generic
         // names (the modern sniffer's controller.render.sniffer.v2) resolve
-        // to the versioned file: sniffer.v2.render_controllers.json
+        // to the versioned file: sniffer.v2.render_controllers.json. A
+        // multi-controller mob (the copper golem's flower and eyes
+        // companions, the bogged's clothes overlay) settles on its MAIN
+        // controller - the one named after the mob renders the default
+        // rig's own body - and a reference whose file the samples ship
+        // without (the golem's three controllers all live inside the one
+        // copper_golem file) falls through to the next resolvable one
         string renderShort = mob;
         if (description["render_controllers"] is JsonArray renderControllers && renderControllers.Count > 0)
         {
             renderShort = RenderControllerFileName(renderControllers[0]!.GetValue<string>());
+            foreach (JsonNode? reference in renderControllers)
+            {
+                if (reference is JsonValue value
+                    && value.TryGetValue<string>(out string? controller)
+                    && File.Exists(Path.Combine(samplesDir, "render_controllers", $"{RenderControllerFileName(controller)}.render_controllers.json")))
+                {
+                    renderShort = RenderControllerFileName(controller);
+                    if (renderShort == mob)
+                    {
+                        break;
+                    }
+                }
+            }
         }
 
         string renderControllersRelative = $"render_controllers/{renderShort}.render_controllers.json";
@@ -1827,8 +1891,10 @@ public static class ContentInjector
         return new EntityAssets(
             geometryFile,
             animationsRelative,
+            mergedAnimations,
             controllersRelative,
-            controllersRelative is null ? null : controllersSourceRelative,
+            controllersRelative is null || mergedControllers is not null ? null : controllersSourceRelative,
+            mergedControllers,
             renderControllersRelative,
             textureFile,
             textureReference);
@@ -2119,6 +2185,177 @@ public static class ContentInjector
         return System.Text.RegularExpressions.Regex.Replace(name, @"\.v[\d.]+$", "");
     }
 
+    /// <summary>
+    /// True when a geometry reference resolves to a samples file: the
+    /// filename-based lookup first, then the declared-identifier scan - a
+    /// family mob's file declares its id under the family's namespace (the
+    /// bogged's bogged.geo.json declares geometry.skeleton.bogged, and no
+    /// skeleton.bogged.geo.json exists), so the reference resolves by the id
+    /// the file itself DECLARES. The out parameter carries the resolved
+    /// file's short name.
+    /// </summary>
+    private static bool TryGeometryShort(string samplesDir, string named, out string? shortName)
+    {
+        string candidate = GeometryFileName(named);
+        if (File.Exists(Path.Combine(samplesDir, "models", "entity", $"{candidate}.geo.json")))
+        {
+            shortName = candidate;
+            return true;
+        }
+
+        shortName = GeometryShortByDeclaredIdentifier(samplesDir, named);
+        return shortName is not null;
+    }
+
+    /// <summary>
+    /// Scans the samples' candidate geometry files for one declaring the
+    /// given geometry identifier and returns its file's short name: the
+    /// bogged's reference names geometry.skeleton.bogged, and bogged.geo.json
+    /// declares exactly that id - the file resolves by WHAT it declares, not
+    /// by its name. The scan order is deterministic (ordinal by file name),
+    /// and it only runs after the filename-based lookup misses.
+    /// </summary>
+    private static string? GeometryShortByDeclaredIdentifier(string samplesDir, string named)
+    {
+        string wanted = named.StartsWith("geometry.", StringComparison.Ordinal) ? named : $"geometry.{named}";
+        string modelsDir = Path.Combine(samplesDir, "models", "entity");
+        if (!Directory.Exists(modelsDir))
+        {
+            return null;
+        }
+
+        foreach (string file in Directory.EnumerateFiles(modelsDir, "*.geo.json")
+                     .OrderBy(file => file, StringComparer.Ordinal))
+        {
+            if (JsonNode.Parse(StripJsonComments(File.ReadAllText(file)))?["minecraft:geometry"] is JsonArray geometries
+                && geometries.Any(geometry => geometry?["description"]?["identifier"]?.GetValue<string>() == wanted))
+            {
+                return Path.GetFileName(file)[..^".geo.json".Length];
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The animation names the entity definition references: every
+    /// <c>animations</c> value in the <c>animation.*</c> namespace (the
+    /// modern definitions mix controller references into the same map -
+    /// those belong to <see cref="ReferencedControllerNames"/>).
+    /// </summary>
+    private static IEnumerable<string> ReferencedAnimationNames(JsonObject description)
+    {
+        if (description["animations"] is not JsonObject animations)
+        {
+            yield break;
+        }
+
+        foreach (KeyValuePair<string, JsonNode?> animation in animations)
+        {
+            if (animation.Value?.GetValue<string>() is { } named
+                && named.StartsWith("animation.", StringComparison.Ordinal))
+            {
+                yield return named;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The animation controller names the entity definition references: the
+    /// <c>animation_controllers</c> list's values plus any <c>controller.*</c>
+    /// entries the <c>animations</c> map carries (the copper golem wires its
+    /// walk and idle machines through both).
+    /// </summary>
+    private static IEnumerable<string> ReferencedControllerNames(JsonObject description)
+    {
+        if (description["animations"] is JsonObject animations)
+        {
+            foreach (KeyValuePair<string, JsonNode?> animation in animations)
+            {
+                if (animation.Value?.GetValue<string>() is { } named
+                    && named.StartsWith("controller.", StringComparison.Ordinal))
+                {
+                    yield return named;
+                }
+            }
+        }
+
+        if (description["animation_controllers"] is JsonArray list)
+        {
+            foreach (JsonNode? entry in list)
+            {
+                if (entry is not JsonObject pair)
+                {
+                    continue;
+                }
+
+                foreach (KeyValuePair<string, JsonNode?> controller in pair)
+                {
+                    if (controller.Value?.GetValue<string>() is { } named
+                        && named.StartsWith("controller.", StringComparison.Ordinal))
+                    {
+                        yield return named;
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// The merged document for a family mob that ships no animation (or
+    /// controller) file under its own name: every referenced entry,
+    /// gathered from whichever samples files declare it (the bogged's
+    /// references span the shared humanoid, zombie and skeleton files) into
+    /// ONE document the pack carries under the mob's own path - each
+    /// referenced name exactly once, the unreferenced family entries and the
+    /// shared files themselves left out. Null when no referenced name
+    /// resolves to any samples file (the controller-less strider).
+    /// </summary>
+    private static string? MergeFamilyEntries(string samplesDir, string folder, string rootKey, IEnumerable<string> referenced)
+    {
+        HashSet<string> wanted = [.. referenced];
+        if (wanted.Count == 0)
+        {
+            return null;
+        }
+
+        string dir = Path.Combine(samplesDir, folder);
+        if (!Directory.Exists(dir))
+        {
+            return null;
+        }
+
+        JsonObject merged = [];
+        foreach (string file in Directory.EnumerateFiles(dir, "*.json").OrderBy(file => file, StringComparer.Ordinal))
+        {
+            if (wanted.Count == 0)
+            {
+                break;
+            }
+
+            if (JsonNode.Parse(StripJsonComments(File.ReadAllText(file)))?[rootKey] is not JsonObject entries)
+            {
+                continue;
+            }
+
+            foreach (string name in wanted.ToArray())
+            {
+                if (entries.TryGetPropertyValue(name, out JsonNode? entry) && entry is not null)
+                {
+                    merged[name] = entry.DeepClone();
+                    wanted.Remove(name);
+                }
+            }
+        }
+
+        return merged.Count == 0
+            ? null
+            : new JsonObject { ["format_version"] = "1.8.0", [rootKey] = merged }.ToJsonString(IndentJson);
+    }
+
+    private static string? ReadTextIfExists(string path)
+        => File.Exists(path) ? File.ReadAllText(path) : null;
+
     private static MobSkeleton LoadMobSkeleton(string geometryFile, string mob)
     {
         if (!File.Exists(geometryFile))
@@ -2285,9 +2522,9 @@ public static class ContentInjector
     /// loop, so the map actor hangs in the air instead of standing on
     /// the ground.
     /// </summary>
-    private static void WriteMobMapIdle(MobDefinition mob, string samplesDir, string? animationsFile, string packDir, string rootBone)
+    private static void WriteMobMapIdle(MobDefinition mob, string samplesDir, string? animationsJson, string packDir, string rootBone)
     {
-        JsonNode? idle = SelectMobIdle(mob, samplesDir, animationsFile)?.DeepClone() ?? new JsonObject();
+        JsonNode? idle = SelectMobIdle(mob, samplesDir, animationsJson)?.DeepClone() ?? new JsonObject();
         idle["loop"] = true;
 
         if (mob.Fly is float height)
@@ -2349,10 +2586,10 @@ public static class ContentInjector
     private static string NumberKey(float value)
         => value.ToString("0.###", CultureInfo.InvariantCulture);
 
-    private static JsonNode? SelectMobIdle(MobDefinition mob, string samplesDir, string? animationsFile)
+    private static JsonNode? SelectMobIdle(MobDefinition mob, string samplesDir, string? animationsJson)
     {
-        if (animationsFile is null || !File.Exists(animationsFile)
-            || JsonNode.Parse(File.ReadAllText(animationsFile))?["animations"] is not JsonObject animations
+        if (animationsJson is null
+            || JsonNode.Parse(StripJsonComments(animationsJson))?["animations"] is not JsonObject animations
             || animations.Count == 0)
         {
             return null;

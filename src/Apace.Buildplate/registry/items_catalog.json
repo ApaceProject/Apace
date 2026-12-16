@@ -536,6 +536,14 @@
     "rarity": "epic"
   },
   {
+    "uuid": "030fb0b3-a4d2-52d9-9ff2-60ddef7cfb60",
+    "name": "minecraft:bogged",
+    "aux": 0,
+    "stackable": true,
+    "category": "MOBS",
+    "rarity": "RARE"
+  },
+  {
     "uuid": "16efd285-2ece-c1cf-9b31-632c8958e482",
     "name": "minecraft:bone",
     "aux": 0,
@@ -1471,6 +1479,22 @@
     "stackable": true,
     "category": "equipment",
     "rarity": "uncommon"
+  },
+  {
+    "uuid": "384c25ba-8b16-5065-aaca-c4696fb8a60b",
+    "name": "minecraft:copper_golem",
+    "aux": 0,
+    "stackable": true,
+    "category": "MOBS",
+    "rarity": "RARE"
+  },
+  {
+    "uuid": "304d9569-87d4-5202-875c-ba7b54a5011e",
+    "name": "minecraft:copper_ingot",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "UNCOMMON"
   },
   {
     "uuid": "77103bc4-d7ba-4d1b-8e5e-16e6f61ef2f1",
@@ -3211,6 +3235,14 @@
   {
     "uuid": "c544c8aa-45c9-51e8-96f9-8c9d5d8e13d7",
     "name": "minecraft:ominous_bottle",
+    "aux": 0,
+    "stackable": true,
+    "category": "ITEMS",
+    "rarity": "EPIC"
+  },
+  {
+    "uuid": "461705a4-5287-5387-ac46-10c04f0f2e70",
+    "name": "minecraft:ominous_trial_key",
     "aux": 0,
     "stackable": true,
     "category": "ITEMS",

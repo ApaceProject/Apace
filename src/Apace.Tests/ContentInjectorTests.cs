@@ -3028,6 +3028,144 @@ public sealed class ContentInjectorTests : IDisposable
                 "Behavior": "PASSIVE",
                 "JournalExperience": 50
               }
+            },
+            {
+              "Id": "bogged",
+              "Tappable": {
+                "DropSets": [
+                  {
+                    "Items": [
+                      "461705a4-5287-5387-ac46-10c04f0f2e70"
+                    ],
+                    "Chance": 25
+                  },
+                  {
+                    "Items": [
+                      "16efd285-2ece-c1cf-9b31-632c8958e482"
+                    ],
+                    "Chance": 100
+                  },
+                  {
+                    "Items": [
+                      "eea50131-e909-214f-d5d2-e8b83febe31a"
+                    ],
+                    "Chance": 80
+                  },
+                  {
+                    "Items": [
+                      "16efd285-2ece-c1cf-9b31-632c8958e482",
+                      "eea50131-e909-214f-d5d2-e8b83febe31a"
+                    ],
+                    "Chance": 60
+                  },
+                  {
+                    "Items": [
+                      "030fb0b3-a4d2-52d9-9ff2-60ddef7cfb60"
+                    ],
+                    "Chance": 120
+                  }
+                ],
+                "ItemCounts": {
+                  "461705a4-5287-5387-ac46-10c04f0f2e70": {
+                    "Min": 1,
+                    "Max": 1
+                  },
+                  "16efd285-2ece-c1cf-9b31-632c8958e482": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "eea50131-e909-214f-d5d2-e8b83febe31a": {
+                    "Min": 2,
+                    "Max": 5
+                  },
+                  "030fb0b3-a4d2-52d9-9ff2-60ddef7cfb60": {
+                    "Min": 1,
+                    "Max": 1
+                  }
+                }
+              },
+              "Buildplate": false,
+              "Animations": "auto",
+              "Terrain": "land",
+              "Collection": {
+                "Health": 16,
+                "Rarity": "RARE",
+                "EggTint": "#6e8f6a",
+                "JournalGroup": "1.20.4 mobs",
+                "Order": 21,
+                "Biome": "SWAMP",
+                "Behavior": "HOSTILE",
+                "JournalExperience": 50
+              }
+            },
+            {
+              "Id": "copper_golem",
+              "Tappable": {
+                "DropSets": [
+                  {
+                    "Items": [
+                      "304d9569-87d4-5202-875c-ba7b54a5011e"
+                    ],
+                    "Chance": 130
+                  },
+                  {
+                    "Items": [
+                      "45a12ea7-aee9-e377-3d1e-f7fb27c8cbcc"
+                    ],
+                    "Chance": 70
+                  },
+                  {
+                    "Items": [
+                      "8765f3ca-41b4-455e-a8b6-81358e250ee1"
+                    ],
+                    "Chance": 50
+                  },
+                  {
+                    "Items": [
+                      "304d9569-87d4-5202-875c-ba7b54a5011e",
+                      "45a12ea7-aee9-e377-3d1e-f7fb27c8cbcc"
+                    ],
+                    "Chance": 60
+                  },
+                  {
+                    "Items": [
+                      "384c25ba-8b16-5065-aaca-c4696fb8a60b"
+                    ],
+                    "Chance": 120
+                  }
+                ],
+                "ItemCounts": {
+                  "304d9569-87d4-5202-875c-ba7b54a5011e": {
+                    "Min": 1,
+                    "Max": 3
+                  },
+                  "45a12ea7-aee9-e377-3d1e-f7fb27c8cbcc": {
+                    "Min": 1,
+                    "Max": 4
+                  },
+                  "8765f3ca-41b4-455e-a8b6-81358e250ee1": {
+                    "Min": 1,
+                    "Max": 2
+                  },
+                  "384c25ba-8b16-5065-aaca-c4696fb8a60b": {
+                    "Min": 1,
+                    "Max": 1
+                  }
+                }
+              },
+              "Buildplate": false,
+              "Animations": "auto",
+              "Terrain": "land",
+              "Collection": {
+                "Health": 20,
+                "Rarity": "RARE",
+                "EggTint": "#c8794a",
+                "JournalGroup": "1.20.4 mobs",
+                "Order": 22,
+                "Biome": "OVERWORLD",
+                "Behavior": "PASSIVE",
+                "JournalExperience": 50
+              }
             }
           ],
           "Items": [

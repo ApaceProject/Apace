@@ -308,6 +308,8 @@ public static class ClientContentPackBuilder
     private const string NetherbrickItemId = "7ff04f07-1b58-1e3c-5f78-5b8e251e4293";   // minecraft:netherbrick
     private const string MagmaCreamItemId = "0014bea1-1588-fed5-16e1-9ae3a6983e5c";      // minecraft:magma_cream
     private const string QuartzItemId = "bc7973d3-488f-54a0-3f59-93285b2fda7f";          // minecraft:quartz
+    private const string RedstoneItemId = "45a12ea7-aee9-e377-3d1e-f7fb27c8cbcc";        // minecraft:redstone
+    private const string IronIngotItemId = "8765f3ca-41b4-455e-a8b6-81358e250ee1";     // minecraft:iron_ingot
 
     /// <summary>
     /// The built-in fallback definition, used when no content-update.json
@@ -356,6 +358,8 @@ public static class ClientContentPackBuilder
             WithCollection(BreezeMob(), eggTint: "#8fd3e8", health: 30, biome: "OVERWORLD", behavior: "HOSTILE", order: 18),
             WithCollection(CreakingMob(), eggTint: "#4a4a52", health: 60, biome: "ROOFED_FOREST", behavior: "HOSTILE", order: 19),
             WithCollection(HappyGhastMob(), eggTint: "#e8e8e8", health: 20, biome: "OVERWORLD", order: 20),
+            WithCollection(BoggedMob(), eggTint: "#6e8f6a", health: 16, biome: "SWAMP", behavior: "HOSTILE", order: 21),
+            WithCollection(CopperGolemMob(), eggTint: "#c8794a", health: 20, biome: "OVERWORLD", order: 22),
         ],
         Items = [.. WaveThreeItems(), .. EndItems(), .. PortItems()],
         Tappables = [SuspiciousSandTappable(), GoldBlockTappable(), NetherChestTappable()],
@@ -462,7 +466,9 @@ public static class ClientContentPackBuilder
     /// <summary>
     /// The port wave's items, straight from CURRENT Minecraft: the armadillo
     /// scute, the breeze rod, the mace, the trial key, the ominous bottle
-    /// and the creaking's resin - all icons ship in the modern samples.
+    /// and the creaking's resin - all icons ship in the modern samples. The
+    /// second port wave adds the copper golem's cargo (the copper ingot)
+    /// and the bogged's ominous trial key.
     /// </summary>
     private static IReadOnlyList<ItemDefinition> PortItems() =>
     [
@@ -472,6 +478,8 @@ public static class ClientContentPackBuilder
         new ItemDefinition { Id = "trial_key", Category = "Items", Rarity = "RARE" },
         new ItemDefinition { Id = "ominous_bottle", Category = "Items", Rarity = "EPIC" },
         new ItemDefinition { Id = "resin_clump", Category = "Nature", Rarity = "UNCOMMON" },
+        new ItemDefinition { Id = "copper_ingot", Category = "Items", Rarity = "UNCOMMON" },
+        new ItemDefinition { Id = "ominous_trial_key", Category = "Items", Rarity = "EPIC" },
     ];
 
     /// <summary>
@@ -576,6 +584,62 @@ public static class ClientContentPackBuilder
             {
                 { LeatherItemId, new TappableItemCount(1, 3) },
                 { SlimeBallItemId, new TappableItemCount(1, 2) },
+            },
+        },
+    };
+
+    /// <summary>
+    /// The bogged: the swamp's trial-chamber skeleton - a family mob, its
+    /// geometry file declares the skeleton's id and its animations ride
+    /// the shared skeleton-family machinery. The ominous trial key is its
+    /// signature loot, with bones and arrows around it.
+    /// </summary>
+    private static MobDefinition BoggedMob() => new()
+    {
+        Id = "bogged",
+        Animations = "auto",
+        Tappable = new TappableDefinition
+        {
+            DropSets =
+            [
+                new TappableDropSet { Items = [ContentInjector.ItemUuid("ominous_trial_key")], Chance = 25 },
+                new TappableDropSet { Items = [BoneItemId], Chance = 100 },
+                new TappableDropSet { Items = [ArrowItemId], Chance = 80 },
+                new TappableDropSet { Items = [BoneItemId, ArrowItemId], Chance = 60 },
+            ],
+            ItemCounts = new Dictionary<string, TappableItemCount>
+            {
+                { ContentInjector.ItemUuid("ominous_trial_key"), new TappableItemCount(1, 1) },
+                { BoneItemId, new TappableItemCount(1, 2) },
+                { ArrowItemId, new TappableItemCount(2, 5) },
+            },
+        },
+    };
+
+    /// <summary>
+    /// The copper golem: the copper age's little sorter - a multi-rig mob
+    /// (its walk, sit and star poses, the flower it carries) whose copper
+    /// ingots are the signature loot, with the redstone and iron it swallows
+    /// while it sorts.
+    /// </summary>
+    private static MobDefinition CopperGolemMob() => new()
+    {
+        Id = "copper_golem",
+        Animations = "auto",
+        Tappable = new TappableDefinition
+        {
+            DropSets =
+            [
+                new TappableDropSet { Items = [ContentInjector.ItemUuid("copper_ingot")], Chance = 130 },
+                new TappableDropSet { Items = [RedstoneItemId], Chance = 70 },
+                new TappableDropSet { Items = [IronIngotItemId], Chance = 50 },
+                new TappableDropSet { Items = [ContentInjector.ItemUuid("copper_ingot"), RedstoneItemId], Chance = 60 },
+            ],
+            ItemCounts = new Dictionary<string, TappableItemCount>
+            {
+                { ContentInjector.ItemUuid("copper_ingot"), new TappableItemCount(1, 3) },
+                { RedstoneItemId, new TappableItemCount(1, 4) },
+                { IronIngotItemId, new TappableItemCount(1, 2) },
             },
         },
     };
@@ -1480,15 +1544,34 @@ public static class ClientContentPackBuilder
         // animation_controllers entry here either. Reuse mobs add their
         // controllers at the SIBLING's path (the path the entity
         // definition's controller names live under) so the entry dedupes
-        // with the sibling's own, exactly like the wave-one mcpack did
-        if (assets.ControllersSourceRelative is not null)
+        // with the sibling's own, exactly like the wave-one mcpack did. A
+        // family mob (the bogged - no controllers file under its own name)
+        // contributes the MERGED controllers document at its own path
+        // instead, and never duplicates the shared family files
+        if (assets.MergedControllers is { } mergedControllers)
+        {
+            AddContentEntry(mcpack, assets.ControllersRelative!, mergedControllers, addedEntries);
+        }
+        else if (assets.ControllersSourceRelative is not null)
         {
             AddVerbatimEntry(mcpack, Path.Combine(samplesDir, assets.ControllersSourceRelative), assets.ControllersSourceRelative, addedEntries);
         }
 
         AddVerbatimEntry(mcpack, assets.GeometryFile, $"models/entity/{Path.GetFileName(assets.GeometryFile)}", addedEntries);
         AddTextureEntry(mcpack, assets.TextureFile, assets.TextureReference + ".png", addedEntries);
-        AddVerbatimEntry(mcpack, Path.Combine(samplesDir, assets.AnimationsRelative), assets.AnimationsRelative, addedEntries);
+
+        // a family mob's animations merge under its own path too (the
+        // bogged's references span the shared humanoid, zombie and
+        // skeleton files); the own/sibling file rides verbatim at the
+        // path the entity definition references
+        if (assets.MergedAnimations is { } mergedAnimations)
+        {
+            AddContentEntry(mcpack, assets.AnimationsRelative, mergedAnimations, addedEntries);
+        }
+        else
+        {
+            AddVerbatimEntry(mcpack, Path.Combine(samplesDir, assets.AnimationsRelative), assets.AnimationsRelative, addedEntries);
+        }
 
         // a variant mob's render controller selects its skin through
         // queries the old client never receives - pin it to the fixed skin
@@ -1525,6 +1608,24 @@ public static class ClientContentPackBuilder
         }
 
         mcpack.CreateEntryFromFile(sourcePath, entryPath);
+    }
+
+    /// <summary>
+    /// The generated content entry (a family mob's merged animations or
+    /// controllers document): written under the mob's own path, deduped
+    /// by entry like the verbatim copies.
+    /// </summary>
+    private static void AddContentEntry(ZipArchive mcpack, string entryPath, string content, HashSet<string> addedEntries)
+    {
+        if (!addedEntries.Add(entryPath))
+        {
+            return;
+        }
+
+        var entry = mcpack.CreateEntry(entryPath);
+        using Stream entryStream = entry.Open();
+        using var writer = new StreamWriter(entryStream, leaveOpen: true);
+        writer.Write(content);
     }
 
     /// <summary>
