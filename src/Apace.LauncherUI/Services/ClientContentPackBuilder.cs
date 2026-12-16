@@ -616,11 +616,13 @@ public static class ClientContentPackBuilder
     /// <summary>
     /// Gives a definition mob its collection profile: the spawn-egg MOB item
     /// with its bestiary journal entry (the tinted-egg icon, the health, the
-    /// biome and the behavior), and the mob's own tap rarely dropping the
-    /// egg - one egg out of every ~70 taps of that mob.
+    /// biome and the behavior). The mob keeps its own terrain when the call
+    /// does not pin one - the strider arrives from its definition with
+    /// <c>lava</c> (the nether event's reservation) and a defaulted
+    /// <paramref name="terrain"/> here must not clobber it back to land.
     /// </summary>
     private static MobDefinition WithCollection(
-        MobDefinition mob, string eggTint, int health, string biome, int order, string behavior = "PASSIVE", string rarity = "RARE", string terrain = "land", int eggChance = 120)
+        MobDefinition mob, string eggTint, int health, string biome, int order, string behavior = "PASSIVE", string rarity = "RARE", string? terrain = null, int eggChance = 120)
     {
         string egg = ContentInjector.ItemUuid(mob.Id);
         TappableDefinition tappable = mob.Tappable is { } config
@@ -634,7 +636,7 @@ public static class ClientContentPackBuilder
             }
             : null;
 
-        return mob with { Tappable = tappable, Terrain = terrain, Collection = new MobCollectionDefinition { EggTint = eggTint, Health = health, Biome = biome, Behavior = behavior, Order = order, Rarity = rarity } };
+        return mob with { Tappable = tappable, Terrain = terrain ?? mob.Terrain, Collection = new MobCollectionDefinition { EggTint = eggTint, Health = health, Biome = biome, Behavior = behavior, Order = order, Rarity = rarity } };
     }
 
     /// <summary>The wave-three catalog UUID of the brush tool.</summary>

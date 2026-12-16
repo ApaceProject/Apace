@@ -69,6 +69,10 @@ public class TappableGenerator
         // index the pool per painted area type: every distinct area byte the
         // renderer paints gets the entries that may spawn there. The lava
         // entries never join (the nether event opens their gate separately).
+        // An entry with a biome map joins ONLY the areas the map names -
+        // MCE's own biome contract (the camel walks the sand, the goat the
+        // painted rock, the sniffer the forest), instead of the 8x bias
+        // that still let every mob wander every ground.
         foreach (TappablesConfig.TappableConfig config in _pool)
         {
             TerrainKind kind = TerrainRules.Resolve(config.Terrain, config.Icon);
@@ -79,7 +83,7 @@ public class TappableGenerator
 
             foreach (byte areaType in AllAreaTypes)
             {
-                if (TerrainRules.Accepts(kind, areaType))
+                if (TerrainRules.Accepts(kind, areaType) && BiomePermits(config, areaType))
                 {
                     if (!_candidatesByArea.TryGetValue(areaType, out List<TappablesConfig.TappableConfig>? areaList))
                     {
@@ -93,6 +97,8 @@ public class TappableGenerator
 
         // while the nether window runs the lava entries walk the overworld's
         // land - precompute the augmented lists once instead of per spawn
+        // (the same biome gate applies: a gated lava entry still honors its
+        // map, although the nether pool carries none today)
         TappablesConfig.TappableConfig[] lavaEntries = [.. _pool.Where(config => TerrainRules.Resolve(config.Terrain, config.Icon) == TerrainKind.LAVA)];
         if (lavaEntries.Length > 0)
         {
@@ -100,7 +106,10 @@ public class TappableGenerator
             {
                 if (TerrainRules.Accepts(TerrainKind.LAND, areaType))
                 {
-                    _netherCandidatesByArea[areaType] = [.. (_candidatesByArea.TryGetValue(areaType, out var baseList) ? baseList : []), .. lavaEntries];
+                    if (lavaEntries.Any(config => BiomePermits(config, areaType)))
+                    {
+                        _netherCandidatesByArea[areaType] = [.. (_candidatesByArea.TryGetValue(areaType, out var baseList) ? baseList : []), .. lavaEntries.Where(config => BiomePermits(config, areaType))];
+                    }
                 }
             }
 
@@ -119,15 +128,19 @@ public class TappableGenerator
     /// tries), and its painted area type picks the candidate entries: the
     /// entries whose terrain the area satisfies (water mobs on water, land
     /// mobs off water and roads) - so every spawn finds ground the map
-    /// actually paints. Among the candidates the pick is weighted: an
-    /// entry's biome map multiplies its weight on the matching area (the
-    /// sniffer in forests) and its season map multiplies it during the
-    /// matching months (spring). The lava-terrain entries (the nether
-    /// pool: piglins, strider, the nether blocks) are candidates ONLY
-    /// while the nether event window runs - never in the plain overworld,
-    /// with the terrain feature on OR off. When the tile's terrain is
-    /// unavailable (renderer down, timeout, the feature off) the placement
-    /// is free and every non-lava entry is a candidate.
+    /// actually paints - and, since the biome gate, ONLY the areas an
+    /// entry's biome map names when it carries one (the camel on sand,
+    /// the goat on the painted rock, the sniffer in the forest - MCE's
+    /// own biome contract instead of the old 8x bias that let every mob
+    /// wander every ground). Among the candidates the pick is weighted:
+    /// an entry's biome map orders it among its permitted grounds and
+    /// its season map multiplies it during the matching months (spring).
+    /// The lava-terrain entries (the nether pool: piglins, strider, the
+    /// nether blocks) are candidates ONLY while the nether event window
+    /// runs - never in the plain overworld, with the terrain feature on
+    /// OR off. When the tile's terrain is unavailable (renderer down,
+    /// timeout, the feature off) the placement is free and every
+    /// non-lava entry is a candidate.
     /// </summary>
     public async Task<Tappable[]> GenerateTappablesAsync(int tileX, int tileY, long currentTime, CancellationToken cancellationToken = default)
     {
@@ -293,6 +306,17 @@ public class TappableGenerator
             ? fitting
             : null;
     }
+
+    /// <summary>
+    /// Whether a biome-gated entry may spawn on this painted area: an entry
+    /// without a biome map does not care; an entry with one spawns ONLY on
+    /// the areas its map names (the camel's sand, the goat's mountain, the
+    /// sniffer's forest) - the map's weights still order the pick among the
+    /// permitted grounds.
+    /// </summary>
+    internal static bool BiomePermits(TappablesConfig.TappableConfig config, byte areaType)
+        => config.BiomeWeights is not { } biomes
+            || (TerrainAreas.Name(areaType) is { } name && biomes.ContainsKey(name));
 
     /// <summary>
     /// The weighted pick among the candidates: an entry's weight is its

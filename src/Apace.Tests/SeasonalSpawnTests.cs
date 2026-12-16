@@ -15,9 +15,11 @@ namespace Apace.Tests;
 /// <summary>
 /// The field-feedback spawn contract: the nether pool exists ONLY inside
 /// the nether event window (the strider never walks the overworld, with
-/// the terrain feature on OR off), the biome/season weight maps bias the
-/// pick (the sniffer in forests, the goat in the snowy months), and the
-/// mob's own egg is the signature drop of its tap.
+/// the terrain feature on OR off), the biome map GATES an entry to the
+/// grounds it names (the camel on sand, the goat on the painted rock,
+/// the sniffer in the forest - MCE's own biome contract) while the
+/// season map still biases the months, and the mob's own egg rides
+/// every tap's award.
 /// </summary>
 public sealed class SeasonalSpawnTests : IDisposable
 {
@@ -125,6 +127,59 @@ public sealed class SeasonalSpawnTests : IDisposable
     }
 
     [Fact]
+    public void TheBiomeMapGatesTheMobToItsOwnGround()
+    {
+        WritePool(
+            ("genoa:cow_tappable_map", "land", null, null),
+            ("genoa:camel_tappable_map", "land", new Dictionary<string, int> { ["sand"] = 8 }, null),
+            ("genoa:goat_tappable_map", "land", new Dictionary<string, int> { ["mountain"] = 8 }, null),
+            ("genoa:sniffer_tappable_map", "land", new Dictionary<string, int> { ["forest"] = 8 }, null));
+
+        TappableGenerator generator = Generator();
+
+        // the hard gate: a biome-gated entry candidates ONLY on the ground
+        // its map names - the camel on the sand pixel, the goat on the
+        // painted rock, the sniffer in the forest. "Everything walks
+        // everywhere" was the field report; the 8x bias let the camel
+        // wander every grass pixel at weight 1 - the gate closes that.
+        IReadOnlyList<TappablesConfig.TappableConfig>? sand = generator.CandidatesFor(AreaTypes.Sand, netherWindow: false);
+        Assert.Contains(sand!, c => c.Icon == "genoa:camel_tappable_map");
+        IReadOnlyList<TappablesConfig.TappableConfig>? rock = generator.CandidatesFor(AreaTypes.Mountain, netherWindow: false);
+        Assert.Contains(rock!, c => c.Icon == "genoa:goat_tappable_map");
+        IReadOnlyList<TappablesConfig.TappableConfig>? forest = generator.CandidatesFor(AreaTypes.Forest, netherWindow: false);
+        Assert.Contains(forest!, c => c.Icon == "genoa:sniffer_tappable_map");
+
+        // and NOWHERE else - not the background grass, not the buildings,
+        // not the parks: a gated entry off its ground is not a candidate
+        // at all, so a tile that paints none of its ground spawns none
+        // of it that cycle
+        foreach (byte area in new[] { AreaTypes.Background, AreaTypes.Building, AreaTypes.OpenPublicArea, AreaTypes.OpenPrivateArea, AreaTypes.Footpath, AreaTypes.AthleticField })
+        {
+            IReadOnlyList<TappablesConfig.TappableConfig>? candidates = generator.CandidatesFor(area, netherWindow: false);
+            Assert.DoesNotContain(candidates ?? [], c => c.Icon == "genoa:camel_tappable_map");
+            Assert.DoesNotContain(candidates ?? [], c => c.Icon == "genoa:goat_tappable_map");
+            Assert.DoesNotContain(candidates ?? [], c => c.Icon == "genoa:sniffer_tappable_map");
+        }
+
+        // the ungated cow still walks every land ground
+        foreach (byte area in new[] { AreaTypes.Background, AreaTypes.Forest, AreaTypes.Sand, AreaTypes.Mountain })
+        {
+            IReadOnlyList<TappablesConfig.TappableConfig>? candidates = generator.CandidatesFor(area, netherWindow: false);
+            Assert.Contains(candidates!, c => c.Icon == "genoa:cow_tappable_map");
+        }
+
+        // the map's weights still order the pick among the permitted
+        // grounds: a map naming both the forest (8) and the park (2)
+        // candidates on both and prefers the forest four to one
+        Assert.True(TappableGenerator.BiomePermits(
+            new TappablesConfig.TappableConfig("genoa:x_tappable_map", [], [], null, null, new Dictionary<string, int> { ["forest"] = 8, ["open_public_area"] = 2 }, null),
+            AreaTypes.OpenPublicArea));
+        Assert.False(TappableGenerator.BiomePermits(
+            new TappablesConfig.TappableConfig("genoa:x_tappable_map", [], [], null, null, new Dictionary<string, int> { ["forest"] = 8 }, null),
+            AreaTypes.Background));
+    }
+
+    [Fact]
     public void TheSeasonOfATimestampFollowsTheCalendar()
     {
         Assert.Equal("winter", TappableGenerator.SeasonFor(new DateTimeOffset(2026, 12, 16, 10, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds()));
@@ -185,38 +240,6 @@ public sealed class SeasonalSpawnTests : IDisposable
         var weighted = new TappablesConfig.TappableConfig("genoa:tree_oak_b_tappable_map", [], [], null, null,
             new Dictionary<string, int> { ["forest"] = 8 }, null);
         Assert.Equal(24, TappableGenerator.SpawnWeight(weighted, "forest", "spring"));
-    }
-
-    [Fact]
-    public void TheWeightedPickPrefersTheBiomeHome()
-    {
-        WritePool(
-            ("genoa:cow_tappable_map", "land", null, null),
-            ("genoa:sniffer_tappable_map", "land", new Dictionary<string, int> { ["forest"] = 8 }, null));
-
-        TappableGenerator generator = Generator();
-        var forestCandidates = generator.CandidatesFor(AreaTypes.Forest, netherWindow: false)!;
-        var plainCandidates = generator.CandidatesFor(AreaTypes.Background, netherWindow: false)!;
-
-        // both entries spawn everywhere, but the sniffer wins the forest
-        // about eight times as often, and the split on open ground is even
-        int forestSniffers = 0, plainSniffers = 0;
-        for (int i = 0; i < 4000; i++)
-        {
-            if (generator.PickWeighted(forestCandidates, AreaTypes.Forest, "winter")!.Icon == "genoa:sniffer_tappable_map")
-            {
-                forestSniffers++;
-            }
-
-            if (generator.PickWeighted(plainCandidates, AreaTypes.Background, "winter")!.Icon == "genoa:sniffer_tappable_map")
-            {
-                plainSniffers++;
-            }
-        }
-
-        // ~88.9% vs ~50% with the 8x weight
-        Assert.InRange(forestSniffers, 4000 * 8 / 10, 4000);
-        Assert.InRange(plainSniffers, 4000 * 4 / 10, 4000 * 6 / 10);
     }
 
     [Fact]

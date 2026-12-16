@@ -1835,7 +1835,7 @@ public sealed class ContentInjectorTests : IDisposable
               },
               "Buildplate": false,
               "Animations": "auto",
-              "Terrain": "land",
+              "Terrain": "water",
               "Collection": {
                 "Health": 14,
                 "Rarity": "RARE",
@@ -2360,7 +2360,7 @@ public sealed class ContentInjectorTests : IDisposable
               },
               "Buildplate": false,
               "Animations": "verbatim",
-              "Terrain": "land",
+              "Terrain": "water",
               "Collection": {
                 "Health": 14,
                 "Rarity": "RARE",
@@ -2449,7 +2449,7 @@ public sealed class ContentInjectorTests : IDisposable
               },
               "Buildplate": false,
               "Animations": "auto",
-              "Terrain": "land",
+              "Terrain": "lava",
               "Collection": {
                 "Health": 20,
                 "Rarity": "RARE",
@@ -2874,10 +2874,10 @@ public sealed class ContentInjectorTests : IDisposable
             },
             {
               "Id": "adventure_crystal_nether",
-              "Name": "adventure_crystal_nether",
               "Category": "Items",
               "Rarity": "LEGENDARY",
               "Type": "ADVENTURE_SCROLL",
+              "Name": "adventure_crystal_nether",
               "CatalogCategory": "ITEMS"
             },
             {
