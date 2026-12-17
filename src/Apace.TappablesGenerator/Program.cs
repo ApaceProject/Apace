@@ -18,6 +18,9 @@ internal static class Program
         [Option("dir", Default = "./staticdata", Required = false, HelpText = "Static data path")]
         public string StaticDataPath { get; set; }
 
+        [Option("definition", Default = null, Required = false, HelpText = "Content definition file (content-update.json) the boot heal rewrites the pool and the catalog from; defaults to the panel data dir probing")]
+        public string? DefinitionPath { get; set; }
+
         [Option("eventbus", Default = "localhost:5532", Required = false, HelpText = "Event bus address")]
         public string EventBusConnectionString { get; set; }
 
@@ -88,6 +91,27 @@ internal static class Program
         var log = loggerConfig.CreateLogger();
 
         Log.Logger = log;
+
+        // The definition-data heal the panel used to run alone: this process
+        // rolls the pool, so it rewrites the pool AND the catalog itself,
+        // before loading - a panel-side skip or a mid-way throw no longer
+        // leaves the map rolling stale eggless tables or the app a
+        // bestiary without the content mobs (the 18.12 field report: frogs
+        // tapped clay on the newest image because the panel's single heal
+        // call never landed its catalog half). Per-step resilient, so one
+        // failing write does not cost the others.
+        try
+        {
+            ContentDefinitionHeal.RefreshDefinitionData(
+                options.DefinitionPath,
+                options.StaticDataPath,
+                message => Log.Information(message),
+                message => Log.Error(message));
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Could not refresh the definition data: {ex.Message} - the generator rolls the pool as on disk");
+        }
 
         Log.Information("Loading static data");
         StaticData.StaticData staticData;

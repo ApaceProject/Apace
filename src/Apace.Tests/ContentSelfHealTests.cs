@@ -504,6 +504,65 @@ public sealed class ContentSelfHealTests : IDisposable
     }
 
     [Fact]
+    public void TheRefreshWritesTheCatalogEvenWhenThePoolStepDies()
+    {
+        // 18.12 field report: frogs tapped clay and the bestiary showed only
+        // OG mobs on the NEWEST image - the panel's single heal call died
+        // mid-way, and whatever step threw took every LATER step down with
+        // it (the pool landing while the catalog died), with nothing left
+        // retrying it. The refresh is per-step now, and the serving
+        // processes (the tappable generator, the ApiServer) heal themselves
+        // - so a failing pool write must not cost the catalog its bestiary
+        // cards.
+        string stored = Path.Combine(_dir, "content-update.json");
+        ClientContentPackBuilder.DefaultContentDefinition().Save(stored);
+
+        // a file where the tappables DIRECTORY belongs: the pool step dies on it
+        string poolBlocker = Path.Combine(_dir, "tappables");
+        File.WriteAllText(poolBlocker, "not a directory");
+
+        var errors = new List<string>();
+        ContentDefinitionHeal.RefreshDefinitionData(stored, _dir, null, errors.Add);
+
+        // the pool step failed - loudly, and without taking the rest down
+        Assert.Contains(errors, error => error.Contains("Could not refresh the tappable pool"));
+
+        // the catalog steps still landed: the bestiary cards and the group
+        string items = Path.Combine(_dir, "catalog", "items_content.json");
+        Assert.True(File.Exists(items));
+        Assert.Contains("journalEntry", File.ReadAllText(items));
+        Assert.True(File.Exists(Path.Combine(_dir, "catalog", "itemJournalGroups_content.json")));
+
+        // the blocker file is untouched - the failed step wrote nothing
+        Assert.Equal("not a directory", File.ReadAllText(poolBlocker));
+    }
+
+    [Fact]
+    public void TheRefreshIsSafeToRunAtEveryProcessStart()
+    {
+        // the generator, the ApiServer and the panel all run the heal now -
+        // the second (and third) run must leave byte-identical files
+        // (idempotent writes, the named mutex serializing concurrent boots)
+        string stored = Path.Combine(_dir, "content-update.json");
+        ClientContentPackBuilder.DefaultContentDefinition().Save(stored);
+
+        ContentDefinitionHeal.RefreshDefinitionData(stored, _dir, null, null);
+        string firstItems = File.ReadAllText(Path.Combine(_dir, "catalog", "items_content.json"));
+        string firstPool = File.ReadAllText(Path.Combine(_dir, "tappables", "modern", "frog_tappable_map.json"));
+
+        ContentDefinitionHeal.RefreshDefinitionData(stored, _dir, null, null);
+        Assert.Equal(firstItems, File.ReadAllText(Path.Combine(_dir, "catalog", "items_content.json")));
+        Assert.Equal(firstPool, File.ReadAllText(Path.Combine(_dir, "tappables", "modern", "frog_tappable_map.json")));
+
+        // and the pool carries the frog's own egg after the heal - the
+        // collection mob's tap can roll its own item again
+        string egg = ContentInjector.ItemUuid("frog");
+        JsonNode root = JsonNode.Parse(File.ReadAllText(Path.Combine(_dir, "tappables", "modern", "frog_tappable_map.json")))!;
+        Assert.All((JsonArray)root["dropSets"]!, set =>
+            Assert.Contains(egg, ((JsonArray)set!["items"]!).Select(node => node!.GetValue<string>())));
+    }
+
+    [Fact]
     public void TheNetherWindowStatePersistsAndReadsBack()
     {
         string dir = Path.Combine(_dir, "staticdata");

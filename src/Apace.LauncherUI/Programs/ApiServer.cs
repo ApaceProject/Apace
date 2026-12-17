@@ -37,6 +37,9 @@ internal static class ApiServer
             $"--objectstore=localhost:{settings.ObjectStorePort}",
             $"--logger-url={Program.LoggerAddress}",
             $"--dir={Program.StaticDataDir}",
+            // the ApiServer heals the catalog itself at boot - it needs the
+            // stored definition to do that without guessing
+            $"--definition={Path.Combine(Program.DataDir, "content-update.json")}",
             $"--playable-scale={settings.PlayableScale}",
             $"--adventure-blocks-per-meter={(settings.AdventureBlocksPerMeter ?? 1.0).ToString(System.Globalization.CultureInfo.InvariantCulture)}",
             $"--skinpack-cache-budget-mb={settings.SkinPackCacheBudgetMb ?? 0}",

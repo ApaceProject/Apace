@@ -85,6 +85,9 @@ internal static class TappablesGenerator
             $"--eventbus=localhost:{settings.EventBusPort}",
             $"--logger-url={Program.LoggerAddress}",
             $"--dir={Program.StaticDataDir}",
+            // the generator heals the pool + catalog itself at start - it
+            // needs the stored definition to do that without guessing
+            $"--definition={Path.Combine(Program.DataDir, "content-update.json")}",
         ];
 
         if (settings.WorkshopBoosts is true)

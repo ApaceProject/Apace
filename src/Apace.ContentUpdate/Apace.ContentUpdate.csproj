@@ -16,6 +16,9 @@
     <PackageReference Include="SkiaSharp" Version="3.119.2" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.2" />
     <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="3.119.2" />
+    <!-- the definition heal's own diagnostics (the merged-heal log lines);
+         the ambient static logger - a no-op until the host configures it -->
+    <PackageReference Include="Serilog" Version="4.3.1" />
   </ItemGroup>
 
 </Project>
