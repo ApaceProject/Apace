@@ -45,10 +45,6 @@ services:
       - DOTNET_GCHeapHardLimit=536870912
       - ASPNETCORE_URLS=http://0.0.0.0:5000
       - APACE_LOG_CLIENT_REQUESTS=1
-      # boot the ApiServer/tappables generator/event bus automatically - without
-      # this the container comes up with the panel alone after every image
-      # update and nothing serves the app (the 18.12 field report)
-      - APACE_AUTOSTART=1
       - APACE_CHANNEL=dev
       # Host bridge port mapping, mirrored into the container so the panel's
       # in-place self-update re-publishes the same port (SelfUpdateService).
