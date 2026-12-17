@@ -1,5 +1,6 @@
 ﻿using Serilog;
 using System.Buffers;
+using System.Collections.Concurrent;
 using System.IO.Pipelines;
 using System.Net;
 using System.Net.Sockets;
@@ -11,6 +12,8 @@ namespace Apace.EventBus.Server;
 
 public sealed class NetworkServer : IDisposable
 {
+    private const int MaxLoggedCommandLength = 80;
+
     private readonly Server _server;
     private readonly TcpListener _serverSocket;
     private readonly CancellationTokenSource _cts = new();
@@ -57,6 +60,9 @@ public sealed class NetworkServer : IDisposable
     public void Stop()
         => _cts.Cancel();
 
+    private static string Shorten(string command)
+        => command.Length <= MaxLoggedCommandLength ? command : command[..MaxLoggedCommandLength] + "...";
+
     private sealed class Connection
     {
         private readonly NetworkServer _networkServer;
@@ -85,6 +91,7 @@ public sealed class NetworkServer : IDisposable
             var writer = PipeWriter.Create(stream);
 
             Task sendTask = SendLoopAsync(writer);
+            string lastCommand = "";
 
             try
             {
@@ -96,8 +103,10 @@ public sealed class NetworkServer : IDisposable
                     while (TryReadLine(ref buffer, out ReadOnlySequence<byte> line))
                     {
                         string command = Encoding.ASCII.GetString(line);
+                        lastCommand = command;
                         if (!HandleCommand(command))
                         {
+                            Log.Warning("Closing connection after an invalid command: {Command} ({Channels})", Shorten(command), DescribeChannels());
                             return; // graceful exit
                         }
                     }
@@ -112,7 +121,7 @@ public sealed class NetworkServer : IDisposable
             }
             catch (Exception ex)
             {
-                Log.Warning($"Connection error: {ex.Message}");
+                Log.Error(ex, "Connection error after command: {Command} ({Channels})", Shorten(lastCommand), DescribeChannels());
             }
             finally
             {
@@ -122,6 +131,9 @@ public sealed class NetworkServer : IDisposable
                 await sendTask;
             }
         }
+
+        private string DescribeChannels()
+            => string.Join(", ", _channels.Select(channel => $"{channel.Key}: {channel.Value.Description}"));
 
         private static bool TryReadLine(ref ReadOnlySequence<byte> buffer, out ReadOnlySequence<byte> line)
         {
@@ -151,7 +163,7 @@ public sealed class NetworkServer : IDisposable
             }
             catch (Exception ex)
             {
-                Log.Warning($"SendLoop exception: {ex.Message}");
+                Log.Warning(ex, "SendLoop exception");
             }
         }
 
@@ -285,6 +297,8 @@ public sealed class NetworkServer : IDisposable
         }
 
         public abstract bool IsValid { get; }
+
+        public virtual string Description => GetType().Name;
 
         public abstract void HandleCommand(string command);
         public abstract void HandleClose();
@@ -493,18 +507,22 @@ public sealed class NetworkServer : IDisposable
 
     private sealed class RequestHandlerChannel : ChannelHandler
     {
+        private readonly string _queueName;
         private readonly Server.RequestHandler _requestHandler;
-        private readonly Dictionary<int, TaskCompletionSource<string?>> _pendingResponses = [];
+        private readonly ConcurrentDictionary<int, TaskCompletionSource<string?>> _pendingResponses = new();
         private int _nextRequestId = 1;
         private bool _error;
 
         public RequestHandlerChannel(Connection connection, int channelId, string queueName, NetworkServer networkServer)
             : base(connection, channelId)
         {
+            _queueName = queueName;
             _requestHandler = networkServer._server.AddRequestHandler(queueName, HandleRequest, HandleError) ?? throw new ArgumentException($"{nameof(queueName)} is invalid.", nameof(queueName));
         }
 
         public override bool IsValid => _requestHandler is not null;
+
+        public override string Description => $"handler for {_queueName}, {_pendingResponses.Count} pending, next request {_nextRequestId}";
 
         public override void HandleCommand(string command)
         {
@@ -533,16 +551,15 @@ public sealed class NetworkServer : IDisposable
 
                 string data = fields[1];
 
-                if (_pendingResponses.TryGetValue(requestId, out TaskCompletionSource<string?>? responseCompletableFuture))
+                if (_pendingResponses.TryRemove(requestId, out TaskCompletionSource<string?>? responseCompletableFuture))
                 {
                     responseCompletableFuture.SetResult(data);
                 }
                 else
                 {
+                    Log.Error("Unexpected response for request {RequestId} ({Channel})", requestId, Description);
                     Error();
                 }
-
-                _pendingResponses.Remove(requestId);
             }
             else if (parts[0] is "NREP")
             {
@@ -552,13 +569,13 @@ public sealed class NetworkServer : IDisposable
                     return;
                 }
 
-                TaskCompletionSource<string?>? responseCompletableFuture = _pendingResponses.JavaRemove(requestId);
-                if (responseCompletableFuture is not null)
+                if (_pendingResponses.TryRemove(requestId, out TaskCompletionSource<string?>? responseCompletableFuture))
                 {
                     responseCompletableFuture.SetResult(null);
                 }
                 else
                 {
+                    Log.Error("Unexpected empty response for request {RequestId} ({Channel})", requestId, Description);
                     Error();
                 }
             }

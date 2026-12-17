@@ -21,6 +21,7 @@
     <ProjectReference Include="..\Apace.ApiServer\Apace.ApiServer.csproj" />
     <ProjectReference Include="..\Apace.LauncherUI\Apace.LauncherUI.csproj" />
     <ProjectReference Include="..\Apace.Buildplate\Apace.Buildplate.csproj" />
+    <ProjectReference Include="..\Apace.EventBus.Server\Apace.EventBus.Server.csproj" />
     <ProjectReference Include="..\Apace.ObjectStore.Client\Apace.ObjectStore.Client.csproj" />
     <ProjectReference Include="..\Apace.ObjectStore.Server\Apace.ObjectStore.Server.csproj" />
     <ProjectReference Include="..\Apace.StaticData\Apace.StaticData.csproj" />
