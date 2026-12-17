@@ -18,8 +18,13 @@ internal sealed class EventBusTileRenderer : IAsyncDisposable
         _renderer = TileRenderer.Create(dataSource.GetTagMapJson(staticData.TileRenderer), Log.Logger);
     }
 
+    /// <summary>
+    /// Serves render requests and returns when the event bus connection is lost.
+    /// </summary>
     public async Task RunAsync()
     {
+        var connectionLost = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
         await _eventBus.AddRequestHandlerAsync("tile", new RequestHandlerLister(async request =>
         {
             if (request.Type == "renderTile")
@@ -57,20 +62,15 @@ internal sealed class EventBusTileRenderer : IAsyncDisposable
             {
                 return null;
             }
-        }, async () =>
+        }, () =>
         {
-            Log.Error("Event bus subscriber error");
-            await DisposeAsync();
-            Log.CloseAndFlush();
-            Environment.Exit(1);
+            connectionLost.TrySetResult();
+            return Task.CompletedTask;
         }));
 
         Log.Information("Started");
 
-        while (true)
-        {
-            await Task.Delay(1000);
-        }
+        await connectionLost.Task;
     }
 
     public async ValueTask DisposeAsync()
