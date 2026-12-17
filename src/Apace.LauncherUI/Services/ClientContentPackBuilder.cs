@@ -589,72 +589,110 @@ public static class ClientContentPackBuilder
             await DownloadCommunityPackAsync(cancellationToken);
         }
 
-        string workDir = Path.Combine(Path.GetTempPath(), $"apace-genoa-{Guid.NewGuid():N}");
-        try
+        // the served pack can be an OLD/BROKEN base - a pack from before the
+        // community repo carried the sand_mound templates, or a partial one:
+        // the injection then dies on the template clone ("no sand_mound
+        // tappable to clone from ... it must be the standard Minecraft Earth
+        // genoa pack") and every later re-injection dies the same death
+        // forever, because a PRESENT-but-broken pack never re-downloads (the
+        // 18.12 field report: the pack never gained the content and the
+        // client's bestiary stayed OG-only whatever the server healed). One
+        // retry: quarantine the broken base, re-download the community pack,
+        // inject again.
+        for (int attempt = 1; ; attempt++)
         {
-            // extract genoa.mcpack out of the served zip
-            using (var outer = ZipFile.OpenRead(ServedPackPath))
-            {
-                var genoa = outer.GetEntry("genoa.mcpack")
-                    ?? throw new InvalidOperationException("The served resource pack has no genoa.mcpack inside - it is not a Minecraft Earth resource pack.");
-                using var inner = new ZipArchive(genoa.Open(), ZipArchiveMode.Read);
-                inner.ExtractToDirectory(workDir, overwriteFiles: true);
-            }
-
-            // the mob geometry and textures come from the official samples
-            if (!Directory.Exists(SamplesResourcePackDir))
-            {
-                log?.Invoke($"Downloading bedrock-samples {SamplesTag} from Mojang's GitHub (one-time)...");
-                Directory.CreateDirectory(ContentPacksDir);
-                await DownloadSamplesAsync(cancellationToken);
-            }
-
-            ContentInjector.Inject(definition, workDir, SamplesResourcePackDir, message => log?.Invoke(message), ExtrasIconsDir());
-
-            // swap the served pack in, keeping the previous one as a backup.
-            // The cross-process gate covers the swap itself - the tappables
-            // generator may be swapping the map palette for a nether window
-            // at the same moment
-            ServedPackSurgery.Gated<object?>(() =>
-            {
-                string backup = ServedPackPath + ".bak-" + DateTimeOffset.UtcNow.ToString("yyyyMMdd-HHmmss");
-                if (File.Exists(backup))
-                {
-                    File.Delete(backup);
-                }
-
-                if (File.Exists(ServedPackPath))
-                {
-                    File.Move(ServedPackPath, backup);
-                }
-
-                string swapped = Path.Combine(Path.GetTempPath(), $"genoa-{Guid.NewGuid():N}.mcpack");
-                try
-                {
-                    ZipFile.CreateFromDirectory(workDir, swapped);
-                    using (var output = new FileStream(ServedPackPath, FileMode.Create, FileAccess.Write))
-                    using (var zip = new ZipArchive(output, ZipArchiveMode.Create))
-                    {
-                        zip.CreateEntryFromFile(swapped, "genoa.mcpack");
-                    }
-                }
-                finally
-                {
-                    File.Delete(swapped);
-                }
-
-                log?.Invoke($"Served resource pack updated (previous one kept as {Path.GetFileName(backup)}). Clients pick it up on their next pack sync.");
-                return null;
-            });
-        }
-        finally
-        {
+            string workDir = Path.Combine(Path.GetTempPath(), $"apace-genoa-{Guid.NewGuid():N}");
             try
             {
-                Directory.Delete(workDir, recursive: true);
+                string? notStandardPack = null;
+                try
+                {
+                    // extract genoa.mcpack out of the served zip
+                    using (var outer = ZipFile.OpenRead(ServedPackPath))
+                    {
+                        var genoa = outer.GetEntry("genoa.mcpack")
+                            ?? throw new InvalidOperationException("The served resource pack has no genoa.mcpack inside - it is not a Minecraft Earth resource pack.");
+                        using var inner = new ZipArchive(genoa.Open(), ZipArchiveMode.Read);
+                        inner.ExtractToDirectory(workDir, overwriteFiles: true);
+                    }
+
+                    // the mob geometry and textures come from the official samples
+                    if (!Directory.Exists(SamplesResourcePackDir))
+                    {
+                        log?.Invoke($"Downloading bedrock-samples {SamplesTag} from Mojang's GitHub (one-time)...");
+                        Directory.CreateDirectory(ContentPacksDir);
+                        await DownloadSamplesAsync(cancellationToken);
+                    }
+
+                    ContentInjector.Inject(definition, workDir, SamplesResourcePackDir, message => log?.Invoke(message), ExtrasIconsDir());
+                }
+                catch (InvalidOperationException ex) when (attempt == 1
+                    && (ex.Message.Contains("standard Minecraft Earth genoa pack")
+                        || ex.Message.Contains("not a Minecraft Earth resource pack")))
+                {
+                    notStandardPack = ex.Message;
+                }
+
+                if (notStandardPack is not null)
+                {
+                    log?.Invoke($"The served resource pack is not the standard genoa pack - quarantining it and re-downloading the community pack (one retry). {notStandardPack}");
+                    string quarantine = ServedPackPath + ".broken-" + DateTimeOffset.UtcNow.ToString("yyyyMMdd-HHmmss");
+                    if (File.Exists(quarantine))
+                    {
+                        File.Delete(quarantine);
+                    }
+
+                    File.Move(ServedPackPath, quarantine);
+                    await DownloadCommunityPackAsync(cancellationToken);
+                    continue;
+                }
+
+                // swap the served pack in, keeping the previous one as a backup.
+                // The cross-process gate covers the swap itself - the tappables
+                // generator may be swapping the map palette for a nether window
+                // at the same moment
+                ServedPackSurgery.Gated<object?>(() =>
+                {
+                    string backup = ServedPackPath + ".bak-" + DateTimeOffset.UtcNow.ToString("yyyyMMdd-HHmmss");
+                    if (File.Exists(backup))
+                    {
+                        File.Delete(backup);
+                    }
+
+                    if (File.Exists(ServedPackPath))
+                    {
+                        File.Move(ServedPackPath, backup);
+                    }
+
+                    string swapped = Path.Combine(Path.GetTempPath(), $"genoa-{Guid.NewGuid():N}.mcpack");
+                    try
+                    {
+                        ZipFile.CreateFromDirectory(workDir, swapped);
+                        using (var output = new FileStream(ServedPackPath, FileMode.Create, FileAccess.Write))
+                        using (var zip = new ZipArchive(output, ZipArchiveMode.Create))
+                        {
+                            zip.CreateEntryFromFile(swapped, "genoa.mcpack");
+                        }
+                    }
+                    finally
+                    {
+                        File.Delete(swapped);
+                    }
+
+                    log?.Invoke($"Served resource pack updated (previous one kept as {Path.GetFileName(backup)}). Clients pick it up on their next pack sync.");
+                    return null;
+                });
+                break;
             }
-            catch
+            finally
             {
+                try
+                {
+                    Directory.Delete(workDir, recursive: true);
+                }
+                catch
+                {
+                }
             }
         }
     }
