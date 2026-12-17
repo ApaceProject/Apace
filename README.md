@@ -74,8 +74,9 @@ On `main` since the latest release:
 * **Earth mobs** — the remaining Earth mobs are shown, the muddy pig looks for mud and rolls in it, the jolly llama eats ferns and prances, the bone spider spits bone shards, and glow squids drop ink sacs.
 * **Mining and sounds** — block cracks show while mining and stay until the block breaks; more block and mob sounds, including buttons, pressure plates, doors and fence gates.
 * **TNT, witches and mob indicators** — TNT and creepers show and sound their explosion and TNT stays on the ground, poison and weakness from witches show with a timer, and nearby hostile mobs get their icon at the edge of the screen.
+* **Skeletons, hotbar and logins** — skeletons and strays raise their bow while they attack, hotbar items with no Java counterpart stay in the inventory instead of being removed, and a login that sends many packets at once is no longer blocked by the bridge's packet limit.
 * **Workshop** — crafting times and smelting heat per recipe; long jobs cost fewer rubies per minute to finish early.
-* **Stability** — components are supervised without the status page open, large responses are streamed, inventory responses are built once per catalog state, and map tiles render in parallel with a disk cache.
+* **Stability** — components are supervised without the status page open, large responses are streamed, inventory responses are built once per catalog state, and map tiles render in parallel with a disk cache; the event bus keeps parallel requests apart, and a tile renderer that loses the event bus exits so the launcher restarts it.
 * **Play mode** — pickups in Play mode stay out of the real inventory.
 * **Bridge and Fabric jars** — rebuilt from ApaceProject dev.
 * **Adventure chests mod** — the server-side adventure chests Fabric mod is bundled at 0.9.2.
