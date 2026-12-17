@@ -106,7 +106,7 @@ public sealed class StaticData
         string stamp = "";
         try
         {
-            foreach (string file in Directory.EnumerateFiles(dir, "*.json", SearchOption.AllDirectories)
+            foreach (string file in System.IO.Directory.EnumerateFiles(dir, "*.json", SearchOption.AllDirectories)
                          .OrderBy(file => file, StringComparer.Ordinal))
             {
                 stamp += file + ":" + File.GetLastWriteTimeUtc(file).Ticks + ";";
