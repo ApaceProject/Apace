@@ -394,6 +394,66 @@ public sealed class ContentSelfHealTests : IDisposable
     }
 
     [Fact]
+    public void TheWriterPinsTheOwnEggIntoEveryDropSetOfACollectionMob()
+    {
+        // 17.12 field report: "tadpoles don't drop tadpoles" - the operator's
+        // stored definition predates the eggs, the merge heal preserves drop
+        // sets verbatim by design, so the served pool rolled forever without
+        // the mob's own egg. The writer now pins the egg into every drop set
+        // of every collection mob, whatever the stored definition says.
+        string tappablesDir = Path.Combine(_dir, "tappables");
+        string egg = ContentInjector.ItemUuid("tadpole");
+
+        ContentDefinition definition = new()
+        {
+            Mobs =
+            [
+                new MobDefinition
+                {
+                    Id = "tadpole",
+                    Terrain = "water",
+                    Tappable = new TappableDefinition
+                    {
+                        // the pre-egg shape: themed loot, no own egg anywhere
+                        DropSets =
+                        [
+                            new TappableDropSet { Items = ["051081b4-0e56-33c6-23db-1fab31aa7143"], Chance = 60 },
+                            new TappableDropSet { Items = ["6f27b4c0-4b16-4f7f-b7ff-7d16cd5d0e11"], Chance = 40 },
+                        ],
+                        ItemCounts = new Dictionary<string, TappableItemCount>
+                        {
+                            { "051081b4-0e56-33c6-23db-1fab31aa7143", new TappableItemCount(1, 2) },
+                        },
+                    },
+                    Collection = new MobCollectionDefinition { EggTint = "#1c9dc9", Biome = "NONE" },
+                },
+            ],
+        };
+
+        TappableWriter.WriteAll(definition, tappablesDir);
+
+        string written = Path.Combine(tappablesDir, "modern", "tadpole_tappable_map.json");
+        Assert.True(File.Exists(written));
+        JsonNode root = JsonNode.Parse(File.ReadAllText(written))!;
+
+        // every drop set carries the mob's own egg, the counts pin it 1-1
+        foreach (JsonNode? dropSet in (JsonArray)root["dropSets"]!)
+        {
+            Assert.Contains(egg, ((JsonArray)dropSet!["items"]!).Select(node => node!.GetValue<string>()));
+        }
+
+        Assert.NotNull(root["itemCounts"]![egg]);
+        Assert.Equal(1, (int)root["itemCounts"]![egg]!["min"]!);
+        Assert.Equal(1, (int)root["itemCounts"]![egg]!["max"]!);
+
+        // idempotent: rewriting the same definition does not duplicate the egg
+        string first = File.ReadAllText(written);
+        TappableWriter.WriteAll(definition, tappablesDir);
+        string second = File.ReadAllText(written);
+        Assert.Equal(first, second);
+    }
+
+    [Fact]
     public void TheNetherWindowStatePersistsAndReadsBack()
     {
         string dir = Path.Combine(_dir, "staticdata");

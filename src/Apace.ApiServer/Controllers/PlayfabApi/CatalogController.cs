@@ -1677,10 +1677,8 @@ internal sealed class CatalogController : ApaceControllerBase
             },
             item.FriendlyId is null ? [] : [new("FriendlyId", item.FriendlyId.Value)],
             item.FriendlyId,
-            ((IEnumerable<KeyValuePair<string, string>>)[new("NEUTRAL", item.Title), .. item.TitleTranslations, new("neutral", item.Title)])
-                .ToDictionary(),
-            ((IEnumerable<KeyValuePair<string, string>>)[new("NEUTRAL", item.Description), .. item.DescriptionTranslations, new("neutral", item.Description)])
-                .ToDictionary(),
+            DisplayTextMap(item.Title, item.TitleTranslations),
+            DisplayTextMap(item.Description, item.DescriptionTranslations),
             item.Keywords.ToDictionary(item => item.Key, item => new Item.KeywordValues(item.Value.Values)),
             item.Data switch
             {
@@ -1791,6 +1789,34 @@ internal sealed class CatalogController : ApaceControllerBase
         ),
         _ => throw new UnreachableException(),
     };
+
+    // The display-text map (title/description): NEUTRAL + the item's own
+    // translations + the lowercase fallback. Built as a DUPLICATE-SAFE map,
+    // last write wins in the same order the list literal expressed: a source
+    // whose translations already carry "neutral" (the daily rotation's
+    // offers do - 17.12 field report) once made ToDictionary throw
+    // ArgumentException mid-composition, killing EVERY Catalog/Search with
+    // "search failed, returning no items" and hanging the client's store,
+    // dressing-room and seasons screens on an empty catalog.
+    private static Dictionary<string, string> DisplayTextMap(string text, IReadOnlyDictionary<string, string> translations)
+    {
+        var map = new Dictionary<string, string>(translations.Count + 2);
+        map["NEUTRAL"] = text;
+        foreach (KeyValuePair<string, string> translation in translations)
+        {
+            map[translation.Key] = translation.Value;
+        }
+
+        map["neutral"] = text;
+        return map;
+    }
+
+    /// <summary>Regression seam: maps one staticdata CItem through the same
+    /// item mapping the search pipeline uses - throws exactly like a real
+    /// search would (the rotation's duplicate "neutral" key once killed
+    /// every store search; the tests pin the mapping against that class of
+    /// bug).</summary>
+    internal static void MapCItemForTest(Apace.StaticData.Playfab.Item item) => CIItemToItem(item);
 
     private static Item ToResponse(Item item, HttpRequest request)
     {
