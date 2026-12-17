@@ -76,9 +76,17 @@ internal static class DailyRotationShop
         new("063d50cb-b7a4-5768-816c-9c091c5fd194", "Axolotl Egg", "The pond cutie, in an egg.", 35, CItem.Rarity.Rare, 1),
     ];
 
+    /// <summary>The nether crystal's catalog item id - the pinned door to the
+    /// nether event ("no field for the crystal anywhere" - 17.12 field report:
+    /// the broken searches hid it, and on most days the shuffle would bury
+    /// it anyway; now the store always carries the crystal card).</summary>
+    internal const string NetherCrystalItemId = "01ffa323-8f35-56c8-a9c6-f8bb88b44a88";
+
     /// <summary>
     /// The day's offers: a seeded shuffle of the pool - the same six for
-    /// every player that UTC day, a different six the next.
+    /// every player that UTC day, a different six the next - with the
+    /// nether crystal PINNED: the day always carries the event's entry
+    /// door, the shuffle fills the remaining slots.
     /// </summary>
     internal static IReadOnlyList<RotationOffer> ForDate(DateOnly utcDate)
     {
@@ -90,7 +98,17 @@ internal static class DailyRotationShop
             (shuffled[i], shuffled[j]) = (shuffled[j], shuffled[i]);
         }
 
-        return shuffled.Take(OffersPerDay).ToArray();
+        RotationOffer[] day = [.. shuffled.Take(OffersPerDay)];
+        if (day.Any(offer => offer.ItemId == NetherCrystalItemId))
+        {
+            return day;
+        }
+
+        // the crystal did not surface in the day's shuffle: pin it over the
+        // last slot (deterministic per day - only WHICH entry it displaces
+        // changes, never the crystal's presence)
+        day[^1] = Pool[0];
+        return day;
     }
 
     /// <summary>
@@ -130,15 +148,18 @@ internal static class DailyRotationShop
             new Dictionary<string, CItem.KeywordValues>(),
             [],
             [new CItem.ItemReference(itemId, offer.Amount)],
+            // translations carry ONLY the locale keys the base map does not add
+            // itself - CIItemToItem appends NEUTRAL + neutral, so a "neutral"
+            // entry here duplicated the key and killed every store search
+            // (17.12 field report: ArgumentException mid-composition, the
+            // store/dressing-room/seasons screens hung on the empty catalog)
             new Dictionary<string, string>
             {
                 ["en-US"] = offer.Title,
-                ["neutral"] = offer.Title,
             },
             new Dictionary<string, string>
             {
                 ["en-US"] = offer.Description,
-                ["neutral"] = offer.Description,
             });
     }
 

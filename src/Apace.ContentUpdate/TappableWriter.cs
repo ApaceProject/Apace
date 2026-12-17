@@ -41,6 +41,17 @@ public static class TappableWriter
         {
             if (mob.Tappable is { } tappable)
             {
+                // the mob's own egg rides every tap award when it collects.
+                // The operator's saved definition may predate the eggs (the
+                // merge heal preserves drop sets verbatim by design - the
+                // hand-customized camel keeps its table), so the WRITER pins
+                // the egg here, idempotently: whatever the stored definition
+                // says, the served pool never ships an egg-less collection
+                // mob (17.12 field report: "tadpoles don't drop tadpoles" -
+                // the stale on-disk table rolled without the egg forever).
+                tappable = mob.Collection is null
+                    ? tappable
+                    : WithOwnCollectionEgg(mob.Id, tappable);
                 Write(mob.Id, tappable, tappablesDir, mob.Terrain, mob.BiomeWeights, mob.SeasonWeights);
             }
         }
@@ -83,6 +94,29 @@ public static class TappableWriter
                     biomeWeights is null ? null : new Dictionary<string, int>(biomeWeights),
                     seasonWeights is null ? null : new Dictionary<string, int>(seasonWeights)),
                 Json));
+    }
+
+    /// <summary>
+    /// Appends the mob's own collection egg to every drop set (and its 1-1
+    /// stack to the counts table), mirroring what the built-in defaults'
+    /// WithCollection does for a fresh definition - idempotent: a table
+    /// that already carries the egg in every set passes through unchanged.
+    /// </summary>
+    private static TappableDefinition WithOwnCollectionEgg(string mob, TappableDefinition tappable)
+    {
+        string egg = ContentInjector.ItemUuid(mob);
+        bool missing = !tappable.ItemCounts.ContainsKey(egg)
+            || tappable.DropSets.Any(set => !set.Items.Contains(egg));
+        if (!missing)
+        {
+            return tappable;
+        }
+
+        return tappable with
+        {
+            DropSets = [.. tappable.DropSets.Select(set => set with { Items = [.. set.Items, egg] })],
+            ItemCounts = new Dictionary<string, TappableItemCount>(tappable.ItemCounts) { [egg] = new TappableItemCount(1, 1) },
+        };
     }
 
     // the wire record of a tappable pool entry - written camelCase exactly

@@ -4,6 +4,8 @@
 // no AI training. Do not use this file as a basis for other software.
 // -----------------------------------------------------------------------------
 
+using Apace.ApiServer;
+using Apace.ApiServer.Controllers.PlayfabApi;
 using Apace.ApiServer.Services;
 using CItem = Apace.StaticData.Playfab.Item;
 
@@ -15,10 +17,31 @@ namespace Apace.Tests;
 /// offer identities deterministic per (day, item) so a restart mid-day
 /// serves the very same offer ids the client already knows.
 /// </summary>
-public sealed class DailyRotationShopTests
+[Collection("LiveCatalog")]
+public sealed class DailyRotationShopTests : IDisposable
 {
     private static readonly DateOnly Day = new(2026, 12, 16);
     private static readonly DateOnly NextDay = new(2026, 12, 17);
+
+    private readonly TempStaticData _data = new();
+    private readonly object? _previousStaticData;
+
+    public DailyRotationShopTests()
+    {
+        // the controller's static ctor reads Program.staticData - give it a
+        // minimal staticdata before the first mapping call
+        _previousStaticData = typeof(Program).GetField("staticData", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!.GetValue(null);
+        Directory.CreateDirectory(Path.Combine(_data.Root, "playfab", "items"));
+        Directory.CreateDirectory(Path.Combine(_data.Root, "playfab", "shop_tabs"));
+        _data.Write("playfab/shop_not_search_query_tags.txt", "");
+        Program.staticData = _data.Load();
+    }
+
+    public void Dispose()
+    {
+        Program.staticData = (Apace.StaticData.StaticData)_previousStaticData!;
+        _data.Dispose();
+    }
 
     [Fact]
     public void TheDayCarriesSixOffersAndThePoolCoversEverythingOverAMonth()
@@ -125,6 +148,41 @@ public sealed class DailyRotationShopTests
                 Assert.False(string.IsNullOrWhiteSpace(offer.Title));
                 Assert.False(string.IsNullOrWhiteSpace(offer.Description));
             }
+        }
+    }
+
+    [Fact]
+    public void EveryDaysOffersMapCleanlyThroughTheStoreSearchPipeline()
+    {
+        // 17.12 field report: the rotation's TitleTranslations carried
+        // "neutral", CIItemToItem appends its own "neutral" and
+        // ToDictionary threw ArgumentException mid-composition - from the
+        // first search after the content catalog resolved, EVERY
+        // Catalog/Search died ("search failed, returning no items") and the
+        // client's store, dressing-room and seasons screens hung forever.
+        // This maps every day's offers through the real pipeline seam: it
+        // must not throw, whatever the translations carry.
+        for (int day = 0; day < 40; day++)
+        {
+            DateOnly date = new DateOnly(2026, 12, 1).AddDays(day);
+            foreach (DailyRotationShop.RotationOffer offer in DailyRotationShop.ForDate(date))
+            {
+                CItem item = DailyRotationShop.ToCatalogItem(offer, date);
+                CatalogController.MapCItemForTest(item); // no throw
+            }
+        }
+    }
+
+    [Fact]
+    public void TheNetherCrystalIsPinnedInEveryDaysOffers()
+    {
+        // "no field for the nether crystal anywhere" - the store now ALWAYS
+        // carries the event's door, whatever the day's shuffle rolls
+        for (int day = 0; day < 90; day++)
+        {
+            Assert.Contains(
+                DailyRotationShop.NetherCrystalItemId,
+                DailyRotationShop.ForDate(new DateOnly(2026, 12, 1).AddDays(day)).Select(offer => offer.ItemId));
         }
     }
 }
