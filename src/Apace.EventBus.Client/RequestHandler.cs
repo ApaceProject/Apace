@@ -118,8 +118,10 @@ public sealed class RequestHandler
                 }
             }
         }
-        catch
+        catch (Exception ex)
         {
+            Log.Error(ex, "Request handler failed: {Type} on queue {QueueName}", type, _queueName);
+
             if (!_closed)
             {
                 await _client.SendMessageAsync(_channelId, $"NREP {requestId}");

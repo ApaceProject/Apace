@@ -226,8 +226,12 @@ internal static class Program
         await using (var renderer = new EventBusTileRenderer(tileDataSource, eventBusClient, staticData))
         {
             await renderer.RunAsync();
+
+            Log.Fatal("Lost the event bus connection, exiting so the launcher restarts the tile renderer");
+            Log.CloseAndFlush();
+            Environment.Exit(1);
         }
 
-        return 0;
+        return 1;
     }
 }
