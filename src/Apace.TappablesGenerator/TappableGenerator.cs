@@ -36,34 +36,90 @@ public class TappableGenerator
 
     private readonly Random _random;
 
+    // the config snapshot the pool and the indices below were built from:
+    // when StaticData hands out a NEW TappablesConfig (the pool files'
+    // mtimes changed under the running generator) the indices are rebuilt
+    // before the next cycle rolls
+    private TappablesConfig? _poolConfig;
+
     // the spawn pool without the golden marker entry, and the marker itself
     // (the jackpot table + the per-mille roll) when the definition wrote one
-    private readonly TappablesConfig.TappableConfig[] _pool;
-    private readonly TappablesConfig.TappableConfig? _goldenPool;
+    private TappablesConfig.TappableConfig[] _pool = [];
+    private TappablesConfig.TappableConfig? _goldenPool;
 
     // the pool indexed by the painted area type of the spawn point: the
-    // entries whose terrain the area satisfies, precomputed once (the lava
+    // entries whose terrain the area satisfies, precomputed (the lava
     // entries sit in NONE of them - the nether event owns them - and the
     // nether variant adds them to the land areas while the window runs).
     // The entries also resolve their area-name once for the biome weighting.
-    private readonly Dictionary<byte, List<TappablesConfig.TappableConfig>> _candidatesByArea = [];
-    private readonly Dictionary<byte, List<TappablesConfig.TappableConfig>> _netherCandidatesByArea = [];
+    private Dictionary<byte, List<TappablesConfig.TappableConfig>> _candidatesByArea = [];
+    private Dictionary<byte, List<TappablesConfig.TappableConfig>> _netherCandidatesByArea = [];
 
     public TappableGenerator(StaticData.StaticData staticData, TerrainClassifier? terrainClassifier = null)
     {
         _staticData = staticData;
         _terrainClassifier = terrainClassifier;
+        _random = new Random();
 
-        if (_staticData.TappablesConfig.Tappables.Length == 0)
+        BuildIndices(_staticData.TappablesConfig);
+    }
+
+    /// <summary>
+    /// The pool the generator rolls from follows the files: the panel's Apply
+    /// (and the definition refresh at the generator's own start) rewrite
+    /// tappables/modern/* while this process keeps running, and a generator
+    /// that stays on its boot-time snapshot keeps rolling the pre-Apply drop
+    /// sets - the "tadpoles do not drop tadpoles" class of bug. StaticData
+    /// rebuilds its TappablesConfig when the pool files' mtimes change; a NEW
+    /// instance handed out here rebuilds the indices before this cycle
+    /// rolls. A rebuild that catches a rewrite mid-file keeps the current
+    /// pool and retries the next cycle instead of taking the generator down.
+    /// </summary>
+    private void ReloadPoolIfChanged()
+    {
+        TappablesConfig config;
+        try
+        {
+            config = _staticData.TappablesConfig;
+        }
+        catch (Exception exception)
+        {
+            Log.Warning(exception, "Tappable pool reload failed - the current pool keeps rolling this cycle, the reload retries the next");
+            return;
+        }
+
+        if (ReferenceEquals(config, _poolConfig))
+        {
+            return;
+        }
+
+        int previousCount = _pool.Length;
+        BuildIndices(config);
+        Log.Information(
+            "Tappable pool reloaded - {Previous} entries were rolling before the files changed, {Fresh} roll now",
+            previousCount, _pool.Length);
+    }
+
+    /// <summary>
+    /// Indexes the pool of one config snapshot: the area lists the spawn
+    /// candidates are picked from (the biome-gated entries join only the
+    /// areas their map names), the golden marker, and the nether variant of
+    /// the lists for while the event window runs. Swapped in whole so a
+    /// reader sees either the previous pool or the fresh one, never a
+    /// half-built one.
+    /// </summary>
+    private void BuildIndices(TappablesConfig config)
+    {
+        if (config.Tappables.Length == 0)
         {
             Log.Warning("No tappable configs provided");
         }
 
-        _pool = [.. _staticData.TappablesConfig.Tappables.Where(config => config.Icon != TappablesConfig.GoldenIcon)];
-        _goldenPool = _staticData.TappablesConfig.Tappables.FirstOrDefault(config => config.Icon == TappablesConfig.GoldenIcon);
-        if (_goldenPool is not null)
+        List<TappablesConfig.TappableConfig> pool = [.. config.Tappables.Where(entry => entry.Icon != TappablesConfig.GoldenIcon)];
+        TappablesConfig.TappableConfig? goldenPool = config.Tappables.FirstOrDefault(entry => entry.Icon == TappablesConfig.GoldenIcon);
+        if (goldenPool is not null)
         {
-            Log.Information("Golden tappables are on - {ChancePerMille} per mille of spawns come out golden", _goldenPool.Chance ?? 0);
+            Log.Information("Golden tappables are on - {ChancePerMille} per mille of spawns come out golden", goldenPool.Chance ?? 0);
         }
 
         // index the pool per painted area type: every distinct area byte the
@@ -73,9 +129,10 @@ public class TappableGenerator
         // MCE's own biome contract (the camel walks the sand, the goat the
         // painted rock, the sniffer the forest), instead of the 8x bias
         // that still let every mob wander every ground.
-        foreach (TappablesConfig.TappableConfig config in _pool)
+        Dictionary<byte, List<TappablesConfig.TappableConfig>> candidatesByArea = [];
+        foreach (TappablesConfig.TappableConfig entry in pool)
         {
-            TerrainKind kind = TerrainRules.Resolve(config.Terrain, config.Icon);
+            TerrainKind kind = TerrainRules.Resolve(entry.Terrain, entry.Icon);
             if (kind == TerrainKind.LAVA)
             {
                 continue;
@@ -83,14 +140,14 @@ public class TappableGenerator
 
             foreach (byte areaType in AllAreaTypes)
             {
-                if (TerrainRules.Accepts(kind, areaType) && BiomePermits(config, areaType))
+                if (TerrainRules.Accepts(kind, areaType) && BiomePermits(entry, areaType))
                 {
-                    if (!_candidatesByArea.TryGetValue(areaType, out List<TappablesConfig.TappableConfig>? areaList))
+                    if (!candidatesByArea.TryGetValue(areaType, out List<TappablesConfig.TappableConfig>? areaList))
                     {
-                        _candidatesByArea[areaType] = areaList = [];
+                        candidatesByArea[areaType] = areaList = [];
                     }
 
-                    areaList.Add(config);
+                    areaList.Add(entry);
                 }
             }
         }
@@ -99,16 +156,17 @@ public class TappableGenerator
         // land - precompute the augmented lists once instead of per spawn
         // (the same biome gate applies: a gated lava entry still honors its
         // map, although the nether pool carries none today)
-        TappablesConfig.TappableConfig[] lavaEntries = [.. _pool.Where(config => TerrainRules.Resolve(config.Terrain, config.Icon) == TerrainKind.LAVA)];
+        Dictionary<byte, List<TappablesConfig.TappableConfig>> netherCandidatesByArea = [];
+        TappablesConfig.TappableConfig[] lavaEntries = [.. pool.Where(entry => TerrainRules.Resolve(entry.Terrain, entry.Icon) == TerrainKind.LAVA)];
         if (lavaEntries.Length > 0)
         {
             foreach (byte areaType in AllAreaTypes)
             {
                 if (TerrainRules.Accepts(TerrainKind.LAND, areaType))
                 {
-                    if (lavaEntries.Any(config => BiomePermits(config, areaType)))
+                    if (lavaEntries.Any(entry => BiomePermits(entry, areaType)))
                     {
-                        _netherCandidatesByArea[areaType] = [.. (_candidatesByArea.TryGetValue(areaType, out var baseList) ? baseList : []), .. lavaEntries.Where(config => BiomePermits(config, areaType))];
+                        netherCandidatesByArea[areaType] = [.. (candidatesByArea.TryGetValue(areaType, out var baseList) ? baseList : []), .. lavaEntries.Where(entry => BiomePermits(entry, areaType))];
                     }
                 }
             }
@@ -116,7 +174,11 @@ public class TappableGenerator
             Log.Information("Nether pool of {Count} lava-gated entr(y/ies) joins the overworld while the nether event window runs", lavaEntries.Length);
         }
 
-        _random = new Random();
+        _pool = [.. pool];
+        _goldenPool = goldenPool;
+        _candidatesByArea = candidatesByArea;
+        _netherCandidatesByArea = netherCandidatesByArea;
+        _poolConfig = config;
     }
 
     public static long GetMaxTappableLifetime()
@@ -144,6 +206,8 @@ public class TappableGenerator
     /// </summary>
     public async Task<Tappable[]> GenerateTappablesAsync(int tileX, int tileY, long currentTime, CancellationToken cancellationToken = default)
     {
+        ReloadPoolIfChanged();
+
         if (_pool.Length == 0)
         {
             return [];

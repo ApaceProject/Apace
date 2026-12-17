@@ -52,6 +52,7 @@ public sealed class StaticData
 
     private PlayerLevels? _levels;
     private TappablesConfig? _tappablesConfig;
+    private string? _tappablesConfigStamp;
     private EncountersConfig? _encountersConfig;
     private AdventuresConfig? _adventuresConfig;
     private AdventureChestBlocks? _adventureChestBlocks;
@@ -74,7 +75,51 @@ public sealed class StaticData
 
     public PlayerLevels Levels => _levels ??= new PlayerLevels(Path.Combine(Directory, "levels"));
 
-    public TappablesConfig TappablesConfig => _tappablesConfig ??= new TappablesConfig(Path.Combine(Directory, "tappables"), _workshopBoosts, _modernMobs);
+    /// <summary>
+    /// The tappables pool, reloaded when the pool files change underneath a
+    /// running process: the panel's Apply (and the generator's own definition
+    /// refresh) rewrite tappables/modern/* and golden_tappable_map.json
+    /// while the TappablesGenerator keeps running, and a generator that stays
+    /// on its boot-time snapshot keeps rolling the pre-Apply drop sets - the
+    /// exact "tadpoles do not drop tadpoles" class of bug. The stamp is the
+    /// mtimes of every pool json, recursive; a rebuild is cheap and races
+    /// benignly (the loser's instance is garbage-collected).
+    /// </summary>
+    public TappablesConfig TappablesConfig
+    {
+        get
+        {
+            string stamp = TappablesConfigStamp();
+            if (_tappablesConfig is null || _tappablesConfigStamp != stamp)
+            {
+                _tappablesConfig = new TappablesConfig(Path.Combine(Directory, "tappables"), _workshopBoosts, _modernMobs);
+                _tappablesConfigStamp = stamp;
+            }
+
+            return _tappablesConfig;
+        }
+    }
+
+    private string TappablesConfigStamp()
+    {
+        string dir = Path.Combine(Directory, "tappables");
+        string stamp = "";
+        try
+        {
+            foreach (string file in Directory.EnumerateFiles(dir, "*.json", SearchOption.AllDirectories)
+                         .OrderBy(file => file, StringComparer.Ordinal))
+            {
+                stamp += file + ":" + File.GetLastWriteTimeUtc(file).Ticks + ";";
+            }
+        }
+        catch (DirectoryNotFoundException)
+        {
+            // no pool directory at all: the config then reports the classic
+            // pool's absence the same way its constructor does
+        }
+
+        return stamp;
+    }
 
     public EncountersConfig EncountersConfig => _encountersConfig ??= new EncountersConfig(Path.Combine(Directory, "encounters"));
 
