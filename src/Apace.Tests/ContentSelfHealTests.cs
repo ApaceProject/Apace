@@ -8,6 +8,8 @@ using System.IO.Compression;
 using System.Text.Json.Nodes;
 using Apace.ContentUpdate;
 using Apace.LauncherUI.Services;
+using Apace.StaticData;
+using Apace.TappablesGenerator;
 
 namespace Apace.Tests;
 
@@ -560,6 +562,112 @@ public sealed class ContentSelfHealTests : IDisposable
         JsonNode root = JsonNode.Parse(File.ReadAllText(Path.Combine(_dir, "tappables", "modern", "frog_tappable_map.json")))!;
         Assert.All((JsonArray)root["dropSets"]!, set =>
             Assert.Contains(egg, ((JsonArray)set!["items"]!).Select(node => node!.GetValue<string>())));
+    }
+
+    [Fact]
+    public void TheHealedRuntimeRollsTheMobsOwnEggFromTheOldEraDefinition()
+    {
+        // the 18.12 field report, END TO END: the operator's stored
+        // content-update.json is from the pre-collection era (clay-only drop
+        // sets, no Collection anywhere - the exact shape the field carried),
+        // the runtime heals at start, and the very next frog/tadpole taps
+        // must roll the mob's own egg alongside the clay - with the bestiary
+        // cards landing in the served catalog. The whole chain, no seams
+        // skipped: stored file -> heal -> pool files -> the real pool loader
+        // -> the real drop-set roll (the panel-trigger's roll mirrors the
+        // generator's own) -> the award's items.
+        string staticdata = Path.Combine(_dir, "staticdata");
+        string stored = Path.Combine(_dir, "content-update.json");
+
+        // the deployment's staticdata carries the game's own catalog (the
+        // staticdata submodule's files) beside the content the heal writes
+        string repoCatalog = FindRepoCatalog();
+        foreach (string file in Directory.GetFiles(repoCatalog, "*.json"))
+        {
+            Directory.CreateDirectory(Path.Combine(staticdata, "catalog"));
+            File.Copy(file, Path.Combine(staticdata, "catalog", Path.GetFileName(file)));
+        }
+
+        string clay = "538fb01a-61f7-9513-d991-a416641ae037";        // minecraft:clay
+        string clayBall = "4165940c-458f-e81c-b694-9446460ef9f5";    // minecraft:clay_ball
+        new ContentDefinition
+        {
+            MapBiome = "winter",
+            Mobs =
+            [
+                new MobDefinition
+                {
+                    Id = "frog",
+                    Animations = "auto",
+                    Tappable = new TappableDefinition
+                    {
+                        // the pre-egg, pre-collection era: clay only
+                        DropSets = [new TappableDropSet { Items = [clay], Chance = 120 }],
+                        ItemCounts = new Dictionary<string, TappableItemCount> { { clay, new TappableItemCount(1, 2) } },
+                    },
+                },
+                new MobDefinition
+                {
+                    Id = "tadpole",
+                    Animations = "auto",
+                    Terrain = "water",
+                    Tappable = new TappableDefinition
+                    {
+                        DropSets = [new TappableDropSet { Items = [clayBall], Chance = 80 }],
+                        ItemCounts = new Dictionary<string, TappableItemCount> { { clayBall, new TappableItemCount(1, 2) } },
+                    },
+                },
+            ],
+        }.Save(stored);
+
+        // the generator's own start step, verbatim
+        ContentDefinitionHeal.RefreshDefinitionData(stored, staticdata, null, null);
+
+        // the healed pool file carries the mob's own egg in EVERY set
+        string frogEgg = ContentInjector.ItemUuid("frog");
+        string tadpoleEgg = ContentInjector.ItemUuid("tadpole");
+        JsonNode frogFile = JsonNode.Parse(File.ReadAllText(Path.Combine(staticdata, "tappables", "modern", "frog_tappable_map.json")))!;
+        JsonNode tadpoleFile = JsonNode.Parse(File.ReadAllText(Path.Combine(staticdata, "tappables", "modern", "tadpole_tappable_map.json")))!;
+        Assert.All((JsonArray)frogFile["dropSets"]!, set => Assert.Contains(frogEgg, ((JsonArray)set!["items"]!).Select(node => node!.GetValue<string>())));
+        Assert.All((JsonArray)tadpoleFile["dropSets"]!, set => Assert.Contains(tadpoleEgg, ((JsonArray)set!["items"]!).Select(node => node!.GetValue<string>())));
+
+        // the generator boots on the healed files (the real loader, modern
+        // mobs on) and the ROLL hands the egg out with the clay
+        var staticData = new StaticData.StaticData(staticdata, workshopBoosts: false, modernMobs: true);
+        Assert.Contains(staticData.TappablesConfig.Tappables, entry => entry.Icon == "genoa:frog_tappable_map");
+
+        var request = new TappableSpawnRequest("genoa:frog_tappable_map", 52.0, 21.0, 5);
+        var random = new Random(20261218);
+        for (int i = 0; i < 100; i++)
+        {
+            var rolled = TappableSpawnHandler.Build(staticData, request, 1_000_000L, random);
+            Assert.NotNull(rolled);
+            Assert.Contains(rolled!.Items, item => item.Id == frogEgg);
+        }
+
+        // the bestiary cards landed in the SERVED catalog - through the real
+        // loader's merge: the "1.20.4 mobs" group rides next to the game's
+        // own groups, and the frog's own MOB record carries its journal entry
+        Assert.Contains(staticData.Catalog.ItemJournalGroupsCatalog.Groups, group => group.Name == "1.20.4 mobs");
+        Assert.NotNull(staticData.Catalog.ItemsCatalog.GetItem(frogEgg)?.JournalEntry);
+        Assert.NotNull(staticData.Catalog.ItemsCatalog.GetItem(tadpoleEgg)?.JournalEntry);
+    }
+
+    /// <summary>Locates the repo's checked-out staticdata submodule catalog
+    /// (the CI checkouts carry the submodule; the local discipline does too).
+    /// </summary>
+    private static string FindRepoCatalog()
+    {
+        for (string? dir = AppContext.BaseDirectory; dir is not null; dir = Path.GetDirectoryName(dir))
+        {
+            string candidate = Path.Combine(dir, "staticdata", "catalog");
+            if (File.Exists(Path.Combine(candidate, "items.json")))
+            {
+                return candidate;
+            }
+        }
+
+        throw new InvalidOperationException("The staticdata submodule's catalog is not checked out - init the submodule to run this test");
     }
 
     [Fact]
