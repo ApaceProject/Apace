@@ -422,6 +422,18 @@ internal sealed class TappablesController : ApaceControllerBase
                         rewards.AddExperiencePoints(experiencePoints * item.Count);
                     }
 
+                    // the tap's award, spelled out for the field reports:
+                    // what the pre-roll carried (id + the catalog's name for
+                    // it) - "the allay tap awarded allay x1, clay_ball x2"
+                    var awardedItems = loot
+                        .Select(item =>
+                        {
+                            string name = staticData.Catalog.ItemsCatalog.GetItem(item.Id)?.Name ?? "(not in catalog)";
+                            return $"{name} x{item.Count}";
+                        })
+                        .ToList();
+                    Log.Information("The tap of {TileId} by {PlayerId} awarded: {Award}", tileId, playerId, string.Join(", ", awardedItems));
+
                     rewards.AddRubies(1); // TODO
 
                     challengeProgress.EnsureDate(requestStartedOn);

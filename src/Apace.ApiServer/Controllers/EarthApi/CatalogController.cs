@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using System.Diagnostics;
 using System.Text.Json;
+using Serilog;
 using Apace.ApiServer.Types.Catalog;
 using Apace.ApiServer.Utils;
 using Apace.StaticData;
@@ -35,7 +36,28 @@ internal sealed class CatalogController : ApaceControllerBase
 
     [HttpGet("inventory/catalogv3")]
     public ContentHttpResult GetItemsCatalog()
-        => EarthJson(CatalogResponseCache<ItemsCatalog>.GetOrCreate(() => MakeItemsCatalogApiResponse(catalog), CacheTtl));
+        => EarthJson(CatalogResponseCache<ItemsCatalog>.GetOrCreate(() =>
+        {
+            var response = MakeItemsCatalogApiResponse(catalog);
+            LogCatalogSummary(response);
+            return response;
+        }, CacheTtl));
+
+    // One line per built response (the 15-minute cache keeps it rare): the
+    // field-report diagnostics - what the served catalog actually carries.
+    private static void LogCatalogSummary(ItemsCatalog response)
+    {
+        var mobRecords = response.Items.Where(item => item.Item?.Type == "Mob").ToList();
+        var journalGroups = mobRecords
+            .Select(item => item.Item?.JournalMetadata?.GroupKey)
+            .Where(group => group is not null)
+            .Distinct()
+            .OrderBy(group => group)
+            .ToList()!;
+        Log.Information(
+            "catalogv3 built: {Items} items, {MobRecords} mob records, journal groups on the wire: {Groups}",
+            response.Items.Length, mobRecords.Count, string.Join(", ", journalGroups));
+    }
 
     [HttpGet("recipes")]
     public ContentHttpResult GetRecipeCatalog()
