@@ -176,27 +176,25 @@ public static class ClientContentPackBuilder
     }
 
     /// <summary>
-    /// Returns the built pack, downloading the samples and building it first
-    /// if needed. Safe to call for every patch job - once built it is reused.
+    /// Returns the resource pack the patcher should overlay: the served genoa
+    /// pack with the modern content injected into it. The patcher needs the
+    /// FULL community pack, not a mobs-only overlay - the overlay feeds the
+    /// crystal-slots UI patch (genoa UI files), and above all the APK's baked
+    /// vanilla_base is the client's effective ITEM REGISTRY: without the new
+    /// items_client.json entries + atlas + icons overlaid into it, the 0.33
+    /// app never learns the 1.20.4 items at all - the journal (bestiary), the
+    /// inventory and the tap-award popup render only what the baked registry
+    /// knows, however complete the served pack and the wire catalog are
+    /// (the 18.12 field report: tappable allay on the map, "awarded: allay
+    /// x1" server-side, no entry anywhere in the app). Ported from dev's
+    /// caf3adc - the content branches kept handing the mobs-only bundle.
+    /// Using the served pack also means a patched APK and the pack every
+    /// client downloads can never drift apart.
     /// </summary>
     public static async Task<string> EnsureBuiltAsync(Action<string>? log = null, CancellationToken cancellationToken = default)
     {
-        if (!IsBuilt)
-        {
-            Directory.CreateDirectory(ContentPacksDir);
-
-            if (!Directory.Exists(SamplesResourcePackDir))
-            {
-                log?.Invoke($"Downloading bedrock-samples {SamplesTag} from Mojang's GitHub (one-time, ~100 MB)...");
-                await DownloadSamplesAsync(cancellationToken);
-            }
-
-            log?.Invoke("Building the 1.20.4 client content pack...");
-            Build(SamplesResourcePackDir);
-            log?.Invoke($"Content pack ready: {OutputPath}");
-        }
-
-        return OutputPath;
+        await InjectIntoServedPackAsync(log, cancellationToken);
+        return ServedPackPath;
     }
 
     private static async Task DownloadSamplesAsync(CancellationToken cancellationToken)
