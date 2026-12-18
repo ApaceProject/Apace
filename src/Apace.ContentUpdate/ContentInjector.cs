@@ -10,6 +10,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Serilog;
 using SkiaSharp;
 
 namespace Apace.ContentUpdate;
@@ -64,7 +65,7 @@ public static class ContentInjector
     /// never reached the served pack (the shallow completeness check
     /// passed, the map idle was never regenerated) is why this exists.
     /// </summary>
-    public const int PipelineVersion = 5;
+    public const int PipelineVersion = 6;
 
     // relaxed escaping for everything the injector serializes: the adapted
     // entity definitions, the rewritten tappable animations and the mob's own
@@ -640,12 +641,17 @@ public static class ContentInjector
         File.WriteAllText(Path.Combine(catalogDir, "items_content.json"), records.ToJsonString(IndentJson));
 
         // the bestiary journal groups the MOB cards file under, merged over
-        // the game's own groups by the runtime catalog
-        HashSet<string> groupNames =
-        [
-            .. definition.Mobs.Where(mob => mob.Collection is not null).Select(mob => mob.Collection!.JournalGroup),
-            .. definition.VanillaCollections.Select(vanilla => vanilla.Collection.JournalGroup),
-        ];
+        // the game's own groups by the runtime catalog - but ONLY the names
+        // the vanilla catalog does not already declare: the wire groups are
+        // the mapped vanilla names (see VanillaJournalGroup), and a content
+        // entry with a vanilla name would shadow the game's own group record
+        // instead of joining it
+        HashSet<string> groupNames = definition.Mobs
+            .Where(mob => mob.Collection is not null)
+            .Select(mob => VanillaJournalGroup(mob.Id, mob.Collection!.JournalGroup))
+            .Concat(definition.VanillaCollections.Select(vanilla => VanillaJournalGroup(vanilla.Id, vanilla.Collection.JournalGroup)))
+            .Where(name => !VanillaJournalGroups.Contains(name, StringComparer.Ordinal))
+            .ToHashSet(StringComparer.Ordinal);
         if (groupNames.Count > 0)
         {
             var groups = new JsonArray();
@@ -662,6 +668,18 @@ public static class ContentInjector
             }
 
             File.WriteAllText(Path.Combine(catalogDir, "itemJournalGroups_content.json"), groups.ToJsonString(IndentJson));
+        }
+        else
+        {
+            // all mapped groups are vanilla - the game's own catalog declares
+            // them. Remove any content journal-group file an older injector
+            // wrote (the "1.20.4 mobs" group): a stale merged entry would
+            // keep declaring a group the 2019 client cannot render.
+            string legacyGroups = Path.Combine(catalogDir, "itemJournalGroups_content.json");
+            if (File.Exists(legacyGroups))
+            {
+                File.Delete(legacyGroups);
+            }
         }
     }
 
@@ -765,8 +783,12 @@ public static class ContentInjector
             },
             ["journalEntry"] = new JsonObject
             {
-                ["group"] = collection.JournalGroup,
-                ["order"] = collection.Order,
+                // the group the 2019 client can render: never a made-up name
+                // on the wire (see VanillaJournalGroup) - "1.20.4 mobs" is
+                // exactly the unknown string that made the client drop the
+                // whole catalog response
+                ["group"] = VanillaJournalGroup(id, collection.JournalGroup),
+                ["order"] = collection.Order + 5000,
                 ["biome"] = collection.Biome,
                 ["behavior"] = collection.Behavior,
                 ["sound"] = null,
@@ -1713,6 +1735,95 @@ public static class ContentInjector
         [0x6E, 0x2A, 0x11, 0x4C, 0x53, 0x0A, 0x4B, 0x18, 0xA2, 0x4D, 0x31, 0x7F, 0xC9, 0x5B, 0xE8, 0x03];
 
     private static readonly string[] Rarities = ["COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "OOBE"];
+
+    // The 0.33 client resolves an item's journalEntry.group against its own
+    // 2019-era journal-group universe - the exact 82 group names the game's
+    // own catalog carries (one journal group per vanilla species, plus the
+    // item-side groups). The 18.12 field report closed the loop: the served
+    // catalog's every other field was vanilla-shaped (bare names, known
+    // biomes with THE_END folded to None, known behaviors), the server-side
+    // data was healthy - and the client STILL showed only OG mobs in the
+    // bestiary and no tap ever resolved the mob item, because the shared
+    // journal group "1.20.4 mobs" is a name the client has never heard of:
+    // one unknown string in journalEntry and the client drops the whole
+    // /inventory/catalogv3 response (the same reject-all the unknown-biome
+    // rule documents). The rule, restated: nothing on the wire that the
+    // vanilla items.json does not carry - the journal group included.
+    private static readonly string[] VanillaJournalGroups =
+    [
+        "bat", "beds", "bee", "blaze", "carpets", "cat", "chicken", "coal", "concrete",
+        "cooked food", "cow", "crafted glass", "creeper", "diamond tools", "dolphin", "donkey",
+        "drowned", "dyes", "elder guardian", "ender dragon", "enderman", "endermite", "equipment",
+        "evoker", "fish", "food", "fox", "ghast", "golden tools", "golem", "guardian", "horse",
+        "husk", "iron tools", "llama", "magma cube", "manufactured blocks", "manufactured items",
+        "mechanisms", "mob drops", "mob of me", "mule", "natural blocks", "natural items", "ocelot",
+        "panda", "parrot", "phantom", "pig", "pillager", "plants", "polar bear", "rabbit", "ravager",
+        "sheep", "shulker", "silverfish", "skeleton", "slime", "smelted materials", "special buckets",
+        "spider", "squid", "stone blocks", "stone slabs", "stone stairs", "stone tools", "stone walls",
+        "stray", "turtle", "vex", "villager", "vindicator", "wandering trader", "witch", "wither",
+        "wither skeleton", "wolf", "wooden tools", "wool", "zombie", "zombie villager",
+    ];
+
+    // Where the 1.20.4 mobs file in the bestiary: the closest vanilla group
+    // per mob (the camel is a camelid, the allay is a friendly vex, the
+    // copper golem a golem - and the pig family stays together), so every
+    // new mob lands in a journal section the 2019 client already knows how
+    // to render. An operator's definition that already names a vanilla group
+    // passes through unchanged; an unmapped id falls back to the panda - a
+    // rare-animal section a stray content mob renders acceptably under -
+    // with the miss logged for the operator to refine in content-update.json.
+    private static readonly Dictionary<string, string> VanillaJournalGroupByMob = new()
+    {
+        ["enderman"] = "enderman",
+        ["endermite"] = "endermite",
+        ["shulker"] = "shulker",
+        ["ender_crystal"] = "ender dragon",
+        ["copper_golem"] = "golem",
+        ["happy_ghast"] = "ghast",
+        ["bogged"] = "skeleton",
+        ["breeze"] = "blaze",
+        ["strider"] = "magma cube",
+        ["piglin"] = "pig",
+        ["piglin_brute"] = "pig",
+        ["hoglin"] = "pig",
+        ["zoglin"] = "pig",
+        ["axolotl"] = "fish",
+        ["tadpole"] = "fish",
+        ["frog"] = "turtle",
+        ["armadillo"] = "turtle",
+        ["camel"] = "llama",
+        ["allay"] = "vex",
+        ["goat"] = "sheep",
+        ["sniffer"] = "panda",
+        ["creaking"] = "zombie",
+        // the vanilla collection mobs ride their own exact groups
+        ["cow"] = "cow",
+        ["pig"] = "pig",
+        ["chicken"] = "chicken",
+        ["sheep"] = "sheep",
+    };
+
+    /// <summary>
+    /// The journal group the wire record carries: the definition's own group
+    /// when it is a name the vanilla catalog already declares, the per-mob
+    /// mapping otherwise (whatever the stored operator definition says -
+    /// like the tappable egg pinning, the writer normalizes, idempotently).
+    /// </summary>
+    private static string VanillaJournalGroup(string mob, string group)
+    {
+        if (VanillaJournalGroups.Contains(group, StringComparer.Ordinal))
+        {
+            return group;
+        }
+
+        if (VanillaJournalGroupByMob.TryGetValue(mob, out string? mapped))
+        {
+            return mapped;
+        }
+
+        Log.Warning("The journal group '{Group}' of mob '{Mob}' is not a vanilla group and has no mapping - the bestiary entry files under the panda section", group, mob);
+        return "panda";
+    }
 
     /// <summary>
     /// The deterministic catalog UUID for a custom item id: UUID v5-style

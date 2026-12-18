@@ -529,11 +529,13 @@ public sealed class ContentSelfHealTests : IDisposable
         // the pool step failed - loudly, and without taking the rest down
         Assert.Contains(errors, error => error.Contains("Could not refresh the tappable pool"));
 
-        // the catalog steps still landed: the bestiary cards and the group
+        // the catalog steps still landed: the bestiary cards (the journal
+        // groups are all vanilla names now - the content journal-group file
+        // is NOT written, and the loader's own groups carry the entries)
         string items = Path.Combine(_dir, "catalog", "items_content.json");
         Assert.True(File.Exists(items));
         Assert.Contains("journalEntry", File.ReadAllText(items));
-        Assert.True(File.Exists(Path.Combine(_dir, "catalog", "itemJournalGroups_content.json")));
+        Assert.False(File.Exists(Path.Combine(_dir, "catalog", "itemJournalGroups_content.json")));
 
         // the blocker file is untouched - the failed step wrote nothing
         Assert.Equal("not a directory", File.ReadAllText(poolBlocker));
@@ -646,9 +648,14 @@ public sealed class ContentSelfHealTests : IDisposable
         }
 
         // the bestiary cards landed in the SERVED catalog - through the real
-        // loader's merge: the "1.20.4 mobs" group rides next to the game's
-        // own groups, and the frog's own MOB record carries its journal entry
-        Assert.Contains(staticData.Catalog.ItemJournalGroupsCatalog.Groups, group => group.Name == "1.20.4 mobs");
+        // loader's merge: the frog's own MOB record carries its journal entry
+        // under a VANILLA group name ("turtle" - the 2019 client resolves the
+        // group against its own universe; "1.20.4 mobs" made it drop the
+        // whole catalog response), and the game's own groups are untouched
+        Assert.DoesNotContain(staticData.Catalog.ItemJournalGroupsCatalog.Groups, group => group.Name == "1.20.4 mobs");
+        Assert.Contains(staticData.Catalog.ItemJournalGroupsCatalog.Groups, group => group.Name == "turtle");
+        Assert.Equal("turtle", staticData.Catalog.ItemsCatalog.GetItem(frogEgg)?.JournalEntry?.Group);
+        Assert.Equal("fish", staticData.Catalog.ItemsCatalog.GetItem(tadpoleEgg)?.JournalEntry?.Group);
         Assert.NotNull(staticData.Catalog.ItemsCatalog.GetItem(frogEgg)?.JournalEntry);
         Assert.NotNull(staticData.Catalog.ItemsCatalog.GetItem(tadpoleEgg)?.JournalEntry);
     }

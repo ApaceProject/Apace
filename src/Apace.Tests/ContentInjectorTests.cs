@@ -866,7 +866,8 @@ public sealed class ContentInjectorTests : IDisposable
 
         // the MOB catalog records: the deterministic uuid, the bare-name
         // contract, the vanilla health and the COMMON rarity of the everyday
-        // animals, the bestiary card in the same "1.20.4 mobs" group
+        // animals, the bestiary card in the mob's own vanilla group (the
+        // 2019 client resolves the group against the vanilla universe)
         string catalogDir = Path.Combine(_dir, "catalog");
         ContentInjector.WriteCatalogItems(fallback, catalogDir);
         JsonArray records = JsonNode.Parse(File.ReadAllText(Path.Combine(catalogDir, "items_content.json")))!.AsArray();
@@ -879,16 +880,15 @@ public sealed class ContentInjectorTests : IDisposable
             Assert.Equal("MOBS", record["category"]!.GetValue<string>());
             Assert.Equal("COMMON", record["rarity"]!.GetValue<string>());
             Assert.Equal(id switch { "cow" or "pig" => 10, "chicken" => 4, _ => 8 }, record["mobInfo"]!["health"]!.GetValue<int>());
-            Assert.Equal("1.20.4 mobs", record["journalEntry"]!["group"]!.GetValue<string>());
+            Assert.Equal(id, record["journalEntry"]!["group"]!.GetValue<string>());
             Assert.Equal("PLAINS", record["journalEntry"]!["biome"]!.GetValue<string>());
             Assert.Equal("PASSIVE", record["journalEntry"]!["behavior"]!.GetValue<string>());
         }
 
-        // the four join the content mobs' journal group - one group record,
-        // no duplicates
-        JsonArray groups = JsonNode.Parse(File.ReadAllText(Path.Combine(catalogDir, "itemJournalGroups_content.json")))!.AsArray();
-        Assert.Single(groups);
-        Assert.Equal("1.20.4 mobs", groups[0]!["name"]!.GetValue<string>());
+        // all mapped groups are vanilla - the game's own catalog declares
+        // them, so the content journal-group file must not exist (and a
+        // legacy "1.20.4 mobs" file from an older injector is gone)
+        Assert.False(File.Exists(Path.Combine(catalogDir, "itemJournalGroups_content.json")));
 
         // the pack: the four tinted egg icons + the atlas and client journal
         // entries under their bare ids (the client resolves the icon by it)
@@ -958,6 +958,80 @@ public sealed class ContentInjectorTests : IDisposable
         // dropped item carries its count, the egg included
         var withModern = new TappablesConfig(tappablesDir, workshopBoosts: false, modernMobs: true);
         Assert.Contains(withModern.Tappables, tappable => tappable.Icon == "genoa:cow_tappable_map");
+    }
+
+
+    /// <summary>
+    /// The 18.12 field-report regression: the shared journal group
+    /// "1.20.4 mobs" is a name the 2019 client has never heard of, and one
+    /// unknown string in journalEntry makes it drop the WHOLE catalogv3
+    /// response - the bestiary then renders only the OG mobs baked into the
+    /// client and no tap ever resolves the mob item (the frog popup showed
+    /// clay and nothing else, the journal showed no new mob at all). The
+    /// writer now normalizes whatever the stored definition says onto the
+    /// vanilla group universe, exactly like the tappable egg pinning.
+    /// </summary>
+    [Fact]
+    public void TheJournalGroupRidesTheVanillaUniverse()
+    {
+        ContentDefinition fallback = ClientContentPackBuilder.LoadContentDefinition(Path.Combine(_dir, "no-such-content-update.json"));
+        string catalogDir = Path.Combine(_dir, "catalog-legacy");
+        Directory.CreateDirectory(catalogDir);
+
+        // a legacy injector's journal-group file on disk - the new writer
+        // must remove it, not leave the unknown group declared on the wire
+        string legacyGroups = Path.Combine(catalogDir, "itemJournalGroups_content.json");
+        File.WriteAllText(legacyGroups, """[]" """);
+
+        ContentInjector.WriteCatalogItems(fallback, catalogDir);
+        Assert.False(File.Exists(legacyGroups));
+
+        JsonArray records = JsonNode.Parse(File.ReadAllText(Path.Combine(catalogDir, "items_content.json")))!.AsArray();
+        var expected = new Dictionary<string, string>
+        {
+            ["frog"] = "turtle",
+            ["tadpole"] = "fish",
+            ["axolotl"] = "fish",
+            ["armadillo"] = "turtle",
+            ["camel"] = "llama",
+            ["allay"] = "vex",
+            ["sniffer"] = "panda",
+            ["goat"] = "sheep",
+            ["strider"] = "magma cube",
+            ["breeze"] = "blaze",
+            ["creaking"] = "zombie",
+            ["happy_ghast"] = "ghast",
+            ["bogged"] = "skeleton",
+            ["copper_golem"] = "golem",
+            ["ender_crystal"] = "ender dragon",
+            ["enderman"] = "enderman",
+            ["endermite"] = "endermite",
+            ["shulker"] = "shulker",
+            ["piglin"] = "pig",
+            ["piglin_brute"] = "pig",
+            ["hoglin"] = "pig",
+            ["zoglin"] = "pig",
+            ["cow"] = "cow",
+            ["pig"] = "pig",
+            ["chicken"] = "chicken",
+            ["sheep"] = "sheep",
+        };
+
+        foreach (var (id, group) in expected)
+        {
+            JsonNode record = records.Single(node => node!["name"]!.GetValue<string>() == id)!;
+            Assert.True(record["journalEntry"]!["group"]!.GetValue<string>() == group, $"group of {id}");
+        }
+
+        // the operator's own group name passes through when it is vanilla
+        var definition = ContentDefaults.Default();
+        definition = definition with
+        {
+            Mobs = [definition.Mobs[0] with { Collection = definition.Mobs[0].Collection! with { JournalGroup = "polar bear" } }],
+        };
+        ContentInjector.WriteCatalogItems(definition, catalogDir);
+        JsonArray rewritten = JsonNode.Parse(File.ReadAllText(Path.Combine(catalogDir, "items_content.json")))!.AsArray();
+        Assert.Equal("polar bear", rewritten.Single(node => node!["name"]!.GetValue<string>() == definition.Mobs[0].Id)!["journalEntry"]!["group"]!.GetValue<string>());
     }
 
     /// <summary>
