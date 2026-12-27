@@ -63,6 +63,7 @@ jobs:
             python3 -m py_compile scripts/migrate-from-solace.py
           else
             echo "::notice::skipping missing script: scripts/migrate-from-solace.py"
+          fi
   build:
     strategy:
       matrix:
