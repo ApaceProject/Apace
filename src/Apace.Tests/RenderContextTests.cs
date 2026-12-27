@@ -76,9 +76,12 @@ public class RenderContextTests
             Assert.True(ctx.TryGetLayer("highway", cls, out _), $"highway/{cls} lost");
         }
 
-        Assert.Equal(RenderLayer.LAYER_HIGHWAY_MINOR, ctx.TryGetLayer("highway", "tertiary", out var tertiary) ? tertiary : default);
-        Assert.Equal(RenderLayer.LAYER_HIGHWAY_SERVICE, ctx.TryGetLayer("highway", "unclassified", out var unclassified) ? unclassified : default);
-        Assert.Equal(RenderLayer.LAYER_FOOTPATH, ctx.TryGetLayer("highway", "footway", out var footway) ? footway : default);
+        Assert.True(ctx.TryGetLayer("highway", "tertiary", out var tertiary));
+        Assert.Equal(RenderLayer.LAYER_HIGHWAY_MINOR, tertiary);
+        Assert.True(ctx.TryGetLayer("highway", "unclassified", out var unclassified));
+        Assert.Equal(RenderLayer.LAYER_HIGHWAY_SERVICE, unclassified);
+        Assert.True(ctx.TryGetLayer("highway", "footway", out var footway));
+        Assert.Equal(RenderLayer.LAYER_FOOTPATH, footway);
     }
 
     [Fact]
