@@ -6,9 +6,21 @@ public class RenderContextTests
 {
     [Theory]
     [InlineData("highway", "motorway")]       // the OSM tag (database source)
+    [InlineData("highway", "motorway_link")]
     [InlineData("highway", "trunk")]
+    [InlineData("highway", "trunk_link")]
+    [InlineData("highway", "primary")]
+    [InlineData("highway", "primary_link")]
+    [InlineData("highway", "secondary")]
+    [InlineData("highway", "secondary_link")]
     [InlineData("transportation", "motorway")] // the MapTiler layer class
+    [InlineData("transportation", "motorway_link")]
     [InlineData("transportation", "trunk")]
+    [InlineData("transportation", "trunk_link")]
+    [InlineData("transportation", "primary")]
+    [InlineData("transportation", "primary_link")]
+    [InlineData("transportation", "secondary")]
+    [InlineData("transportation", "secondary_link")]
     public void BiggestRoadsDrawWithoutATagMapEntry(string tagName, string tagValue)
     {
         var ctx = new RenderContext(new(), new());
@@ -48,11 +60,33 @@ public class RenderContextTests
     }
 
     [Fact]
+    public void EveryRoadClassHasABuiltinFallbackUnderBothTagNames()
+    {
+        var ctx = new RenderContext(new(), new());
+
+        string[] highwayClasses =
+        {
+            "motorway", "motorway_link", "trunk", "trunk_link",
+            "primary", "primary_link", "secondary", "secondary_link",
+            "tertiary", "tertiary_link", "unclassified", "residential",
+            "footway", "bridleway", "path", "cycleway",
+        };
+        foreach (string cls in highwayClasses)
+        {
+            Assert.True(ctx.TryGetLayer("highway", cls, out _), $"highway/{cls} lost");
+        }
+
+        Assert.Equal(RenderLayer.LAYER_HIGHWAY_MINOR, ctx.TryGetLayer("highway", "tertiary", out var tertiary) ? tertiary : default);
+        Assert.Equal(RenderLayer.LAYER_HIGHWAY_SERVICE, ctx.TryGetLayer("highway", "unclassified", out var unclassified) ? unclassified : default);
+        Assert.Equal(RenderLayer.LAYER_FOOTPATH, ctx.TryGetLayer("highway", "footway", out var footway) ? footway : default);
+    }
+
+    [Fact]
     public void OtherUnmappedClassesStillFallThrough()
     {
         var ctx = new RenderContext(new(), new());
 
-        Assert.False(ctx.TryGetLayer("highway", "path", out _));
         Assert.False(ctx.TryGetLayer("landuse", "forest", out _));
+        Assert.False(ctx.TryGetLayer("building", "yes", out _));
     }
 }
